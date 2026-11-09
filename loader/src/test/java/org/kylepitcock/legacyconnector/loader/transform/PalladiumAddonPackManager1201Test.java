@@ -139,6 +139,29 @@ class PalladiumAddonPackManager1201Test implements Opcodes {
         return node;
     }
 
+    private static ClassNode addonPackManagerNodeWithCompatFactory() {
+        ClassNode node = new ClassNode();
+        node.version = V21;
+        node.access = ACC_PUBLIC;
+        node.name = PalladiumAddonPackManager1201.ADDON_PACK_MANAGER;
+        node.superName = "java/lang/Object";
+
+        MethodNode constructor = new MethodNode(ACC_PUBLIC, "<init>", "()V", null, null);
+        constructor.instructions.add(new VarInsnNode(ALOAD, 0));
+        constructor.instructions.add(new MethodInsnNode(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false));
+        constructor.instructions.add(new InsnNode(ACONST_NULL));
+        constructor.instructions.add(new InsnNode(ACONST_NULL));
+        constructor.instructions.add(new InsnNode(ACONST_NULL));
+        constructor.instructions.add(new MethodInsnNode(
+                INVOKESTATIC, COMPAT_HELPERS, "folderRepositorySource", COMPAT_FACTORY_DESCRIPTOR, false));
+        constructor.instructions.add(new InsnNode(POP));
+        constructor.instructions.add(new InsnNode(RETURN));
+        constructor.maxStack = 3;
+        constructor.maxLocals = 1;
+        node.methods.add(constructor);
+        return node;
+    }
+
     private static ClassNode addonPackManagerNode(String constructorDescriptor) {
         ClassNode node = new ClassNode();
         node.version = V21;
