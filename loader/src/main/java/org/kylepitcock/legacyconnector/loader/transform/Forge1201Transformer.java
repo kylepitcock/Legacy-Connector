@@ -842,6 +842,10 @@ public final class Forge1201Transformer {
                     + palladiumKubejsChanges + " bytecode rewrite(s), "
                     + palladiumKubejsClassesDropped + " obsolete KubeJS 6 class(es) removed");
         }
+        if (palladiumAddonPackChanges > 0) {
+            result.notes.add("Palladium addon-pack FolderRepositorySource constructor adapted with Minecraft's symlink validator: "
+                    + palladiumAddonPackChanges + " constructor call(s)");
+        }
         if (ownUnit) {
             // an isolated library next to its native build registers the same ids as the native one: its deferred registers are not attached to the bus
             for (ClassNode node : nodes) {
