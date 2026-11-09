@@ -837,6 +837,11 @@ public final class Forge1201Transformer {
             result.notes.add("Palladium loot-pool Gson deserialization migrated to NeoForge 1.21.1 loot codecs: "
                     + palladiumLootChanges + " manager class(es)");
         }
+        if (palladiumKubejsChanges > 0 || palladiumKubejsClassesDropped > 0) {
+            result.notes.add("Palladium KubeJS 6 integration adapted for KubeJS 7: "
+                    + palladiumKubejsChanges + " bytecode rewrite(s), "
+                    + palladiumKubejsClassesDropped + " obsolete KubeJS 6 class(es) removed");
+        }
         if (ownUnit) {
             // an isolated library next to its native build registers the same ids as the native one: its deferred registers are not attached to the bus
             for (ClassNode node : nodes) {
