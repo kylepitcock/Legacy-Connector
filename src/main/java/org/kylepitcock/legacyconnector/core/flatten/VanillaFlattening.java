@@ -3,6 +3,7 @@ package org.kylepitcock.legacyconnector.core.flatten;
 import com.mojang.serialization.Dynamic;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -38,9 +39,10 @@ public final class VanillaFlattening {
     /** 1.12.2 data version; item stacks in legacy format are upgraded from here. */
     private static final int LEGACY_ITEM_VERSION = 1343;
 
-    private static BlockState[] states;
+    private static volatile BlockState[] states;
     private static Map<BlockState, Integer> reverseStates;
     private static Map<Block, Integer> reverseBlocks;
+    private static Map<Block, int[]> reverseStateKeysByBlock;
     private static Map<String, Integer> blockIds;
     private static String[] blockNames;
     private static Map<BlockState, Integer> nearest;
@@ -80,49 +82,68 @@ public final class VanillaFlattening {
         return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
     }
 
-    private static synchronized void initBlocks() {
+    /**
+     * Builds the tables once. The array is published last (volatile), so a reader that sees it also sees the finished reverse maps; lookups
+     * after the first take no lock.
+     */
+    private static void initBlocks() {
         if (states != null) return;
-        states = new BlockState[4096];
-        reverseStates = new HashMap<>();
-        reverseBlocks = new HashMap<>();
-        long t0 = System.nanoTime();
-        boolean fromFile = loadBlockTable();
-        if (!fromFile) {
-            for (int key = 0; key < 4096; key++) states[key] = upgrade(BlockStateData.getTag(key));
-            saveBlockTable();
-        }
-        // The data fixers upgrade every vine with up=true (a world's first neighbour update would correct it). Placed without updates,
-        // as legacy world generation does, a vine column keeps it and draws a horizontal sheet in every block: only a vine with no wall
-        // (metadata 0, hanging from the block above) is an "up" vine.
-        for (int key = 106 << 4; key < 107 << 4; key++) {
-            if (states[key] != null && states[key].getBlock() instanceof net.minecraft.world.level.block.VineBlock) {
-                states[key] = states[key].setValue(net.minecraft.world.level.block.VineBlock.UP, (key & 15) == 0);
+        synchronized (VanillaFlattening.class) {
+            if (states != null) return;
+            BlockState[] built = new BlockState[4096];
+            Map<BlockState, Integer> builtReverseStates = new HashMap<>();
+            Map<Block, Integer> builtReverseBlocks = new IdentityHashMap<>();
+            Map<Block, java.util.ArrayList<Integer>> keysByBlock = new IdentityHashMap<>();
+            long t0 = System.nanoTime();
+            boolean fromFile = loadBlockTable(built);
+            if (!fromFile) {
+                for (int key = 0; key < 4096; key++) built[key] = upgrade(BlockStateData.getTag(key));
+                saveBlockTable(built);
             }
+            // The data fixers upgrade every vine with up=true (a world's first neighbour update would correct it). Placed without updates,
+            // as legacy world generation does, a vine column keeps it and draws a horizontal sheet in every block: only a vine with no wall
+            // (metadata 0, hanging from the block above) is an "up" vine.
+            for (int key = 106 << 4; key < 107 << 4; key++) {
+                if (built[key] != null && built[key].getBlock() instanceof net.minecraft.world.level.block.VineBlock) {
+                    built[key] = built[key].setValue(net.minecraft.world.level.block.VineBlock.UP, (key & 15) == 0);
+                }
+            }
+            // The flattening turns every head (id 144) into air: the head type came from its block entity, which the block state fixers
+            // never read. A head is a block of its own in 1.7.10 (and 1.12): metadata 1 on the ground, 2-5 on a wall (the face it hangs on).
+            // Witchery's vampire ritual compares the block of its skull with Blocks.skull.
+            built[SKULL_ID << 4 | 1] = Blocks.SKELETON_SKULL.defaultBlockState();
+            for (int meta = 2; meta <= 5; meta++) {
+                built[SKULL_ID << 4 | meta] = Blocks.SKELETON_WALL_SKULL.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.WallSkullBlock.FACING, skullFacing(meta));
+            }
+            for (int key = 0; key < 4096; key++) {
+                BlockState s = built[key];
+                if (s == null) continue;
+                if (builtReverseStates.putIfAbsent(s, key) == null) {
+                    builtReverseBlocks.putIfAbsent(s.getBlock(), key);
+                    keysByBlock.computeIfAbsent(s.getBlock(), block -> new java.util.ArrayList<>()).add(key);
+                }
+            }
+            // the canonical keys of each block, so nearestLegacyKey scans a block's own states instead of all 4096
+            Map<Block, int[]> builtKeysByBlock = new IdentityHashMap<>(keysByBlock.size());
+            keysByBlock.forEach((block, keys) -> builtKeysByBlock.put(block, keys.stream().mapToInt(Integer::intValue).toArray()));
+            LOG.info("[LegacyConnector/Perf] legacy block flattening table {} in {} ms", fromFile ? "read from the cache" : "built with the data fixers", (System.nanoTime() - t0) / 1_000_000);
+            Map<String, Integer> builtBlockIds = new HashMap<>();
+            String[] builtBlockNames = new String[256];
+            for (Object2IntMap.Entry<String> e : BlockStateData.ID_BY_OLD_NAME.object2IntEntrySet()) {
+                builtBlockIds.put(e.getKey(), e.getIntValue() >> 4);
+                int id = e.getIntValue() >> 4;
+                if (id >= 0 && id < 256 && (builtBlockNames[id] == null || e.getKey().compareTo(builtBlockNames[id]) < 0)) builtBlockNames[id] = e.getKey();
+            }
+            reverseStates = builtReverseStates;
+            reverseBlocks = builtReverseBlocks;
+            reverseStateKeysByBlock = builtKeysByBlock;
+            blockIds = builtBlockIds;
+            blockNames = builtBlockNames;
+            nearest = new java.util.concurrent.ConcurrentHashMap<>();
+            LOG.debug("Built legacy block flattening table: {} states", builtReverseStates.size());
+            states = built;
         }
-        // The flattening turns every head (id 144) into air: the head type came from its block entity, which the block state fixers
-        // never read. A head is a block of its own in 1.7.10 (and 1.12): metadata 1 on the ground, 2-5 on a wall (the face it hangs on).
-        // Witchery's vampire ritual compares the block of its skull with Blocks.skull.
-        states[SKULL_ID << 4 | 1] = Blocks.SKELETON_SKULL.defaultBlockState();
-        for (int meta = 2; meta <= 5; meta++) {
-            states[SKULL_ID << 4 | meta] = Blocks.SKELETON_WALL_SKULL.defaultBlockState()
-                    .setValue(net.minecraft.world.level.block.WallSkullBlock.FACING, skullFacing(meta));
-        }
-        for (int key = 0; key < 4096; key++) {
-            BlockState s = states[key];
-            if (s == null) continue;
-            reverseStates.putIfAbsent(s, key);
-            reverseBlocks.putIfAbsent(s.getBlock(), key);
-        }
-        LOG.info("[LegacyConnector/Perf] legacy block flattening table {} in {} ms", fromFile ? "read from the cache" : "built with the data fixers", (System.nanoTime() - t0) / 1_000_000);
-        blockIds = new HashMap<>();
-        blockNames = new String[256];
-        for (Object2IntMap.Entry<String> e : BlockStateData.ID_BY_OLD_NAME.object2IntEntrySet()) {
-            blockIds.put(e.getKey(), e.getIntValue() >> 4);
-            int id = e.getIntValue() >> 4;
-            if (id >= 0 && id < 256 && (blockNames[id] == null || e.getKey().compareTo(blockNames[id]) < 0)) blockNames[id] = e.getKey();
-        }
-        nearest = new java.util.concurrent.ConcurrentHashMap<>();
-        LOG.debug("Built legacy block flattening table: {} states", reverseStates.size());
     }
 
     private static java.nio.file.Path blockTableFile() {
@@ -134,7 +155,7 @@ public final class VanillaFlattening {
      * only, so it is kept next to the item names ({@code vanilla-blocks-<data version>.txt}: key TAB block state string). Any unreadable line
      * discards the file and the table is built again.
      */
-    private static boolean loadBlockTable() {
+    private static boolean loadBlockTable(BlockState[] states) {
         try {
             java.nio.file.Path file = blockTableFile();
             if (!java.nio.file.Files.exists(file)) return false;
@@ -163,7 +184,7 @@ public final class VanillaFlattening {
         }
     }
 
-    private static void saveBlockTable() {
+    private static void saveBlockTable(BlockState[] states) {
         try {
             StringBuilder sb = new StringBuilder("#4096\n");
             for (int key = 0; key < 4096; key++) {
@@ -233,14 +254,16 @@ public final class VanillaFlattening {
         if (known != null) return known;
         int best = -1;
         int bestScore = -1;
-        for (int key = 0; key < states.length; key++) {
-            BlockState s = states[key];
-            if (s == null || s.getBlock() != state.getBlock() || reverseStates.get(s) != key) continue;
-            int score = 0;
-            for (var p : state.getProperties()) if (s.getValue(p).equals(state.getValue(p))) score++;
-            if (score > bestScore) {
-                bestScore = score;
-                best = key;
+        int[] candidates = reverseStateKeysByBlock.get(state.getBlock());
+        if (candidates != null) {
+            for (int key : candidates) {
+                BlockState s = states[key];
+                int score = 0;
+                for (var p : state.getProperties()) if (s.getValue(p).equals(state.getValue(p))) score++;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = key;
+                }
             }
         }
         nearest.put(state, best);
