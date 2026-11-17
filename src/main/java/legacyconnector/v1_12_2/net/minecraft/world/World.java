@@ -34,6 +34,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
  * level: no neighbour updates, sounds or entity searches). Coordinates are absolute, so legacy code sees the modern height range.
  */
 public class World implements IBlockAccess {
+    private static final int LOADED_ENTITY_CAPACITY_LIMIT = 16_384;
     private final LevelAccessor access;
     private final Level level;
 
@@ -99,6 +100,7 @@ public class World implements IBlockAccess {
     private int lastLightningBolt;
     private legacyconnector.v1_12_2.net.minecraft.world.gen.ChunkProviderServer mcc$chunkProvider;
     private legacyconnector.v1_12_2.net.minecraft.world.storage.WorldInfo mcc$ownInfo;
+    private volatile int mcc$loadedEntityCapacityHint;
 
     protected World(Level level) {
         this((LevelAccessor) level);
