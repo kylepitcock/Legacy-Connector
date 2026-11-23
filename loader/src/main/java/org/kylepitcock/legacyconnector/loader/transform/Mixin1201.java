@@ -40,6 +40,7 @@ final class Mixin1201 {
     static final class Stats {
         int mixinClasses;
         int stringsMoved;
+        int adapters;
         int requireRemoved;
         int localsRelaxed;
         final List<String> dropped = new ArrayList<>();
