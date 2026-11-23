@@ -28604,6 +28604,15 @@
    "notes": "Automated check: translates offline and everything it uses exists (124 classes). 4 minor feature(s) it uses are empty placeholders. The game was not started: this only shows the jar translates, not that it works."
   },
   {
+   "name": "Starlight",
+   "version": "1.1.2+forge.1cda73c",
+   "mc": "1.20.1",
+   "source": "client",
+   "date": "2026-11-24",
+   "status": "crashes",
+   "notes": "NeoForge 21.1.267: isolated world creation failed in the legacy lighting scheduler because ChunkMap.releaseLightTicket(ChunkPos) no longer exists. Native ScalableLux 0.1.0.1 is a separate alternative that passed world creation, block light updates, and save in the combined client."
+  },
+  {
    "name": "Starminer Mod",
    "version": "0.9.7",
    "mc": "1.7.10",
