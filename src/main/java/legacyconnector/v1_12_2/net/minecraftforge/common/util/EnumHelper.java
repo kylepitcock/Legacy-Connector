@@ -16,7 +16,9 @@ public class EnumHelper {
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.item.EnumRarity addRarity(String name, legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting color, String displayName) {
-        return new legacyconnector.v1_12_2.net.minecraft.item.EnumRarity(name, color, displayName);
+        return addEnum(legacyconnector.v1_12_2.net.minecraft.item.EnumRarity.class, name,
+                new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting.class, String.class},
+                color, displayName);
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.enchantment.EnumEnchantmentType addEnchantmentType(String name, com.google.common.base.Predicate<Item> test) {
