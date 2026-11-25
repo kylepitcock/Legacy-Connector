@@ -75,6 +75,14 @@ public final class AbsentDependencyStubber {
             insn = next;
         }
         if (changed) {
+            // Frames in the remaining cold branches may refer to NEW instructions from a removed tail.
+            // No path can carry that uninitialized reference after the linkage throw.
+            for (AbstractInsnNode n : m.instructions) {
+                if (n instanceof FrameNode frame) {
+                    forgetRemovedAllocations(frame.local);
+                    forgetRemovedAllocations(frame.stack);
+                }
+            }
             m.localVariables = null;
             m.visibleLocalVariableAnnotations = null;
             m.invisibleLocalVariableAnnotations = null;
@@ -95,6 +103,15 @@ public final class AbsentDependencyStubber {
             }
         }
         return changed;
+    }
+
+    private static void forgetRemovedAllocations(java.util.List<Object> types) {
+        if (types == null) return;
+        types.replaceAll(type -> {
+            if (!(type instanceof org.objectweb.asm.tree.LabelNode label)) return type;
+            AbstractInsnNode allocation = realNeighbour(label, true);
+            return allocation != null && allocation.getOpcode() == Opcodes.NEW ? type : Opcodes.NULL;
+        });
     }
 
     /**
