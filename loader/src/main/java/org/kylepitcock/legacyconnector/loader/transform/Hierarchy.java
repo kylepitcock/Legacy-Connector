@@ -83,6 +83,10 @@ public final class Hierarchy {
         return l == null ? null : l.id();
     }
 
+    boolean missingFromRequiredLibrary(String name) {
+        return requiredLibrary(name) != null && modernRequired(name) == null;
+    }
+
     private ClassInfo modernRequired(String name) {
         if (requiredLibs.isEmpty()) return null;
         return requiredLibCache.computeIfAbsent(name, n -> {

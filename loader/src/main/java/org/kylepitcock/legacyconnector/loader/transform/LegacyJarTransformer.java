@@ -694,6 +694,7 @@ public final class LegacyJarTransformer {
         // A synthesized class can only be generated with its legacy supertypes, which may be synthesized too.
         for (String c : List.copyOf(result.demand.classes)) closeSupertypes(c, hierarchy, result.demand);
         result.links.synthesizedClasses.addAll(result.demand.classes);
+        if (!modernLibraries.isEmpty()) result.links.checkBridgedLibraries(hierarchy);
 
         outClasses = sanitizePackages(outClasses);
         Manifest outManifest = cleanManifest(manifest, jar);
