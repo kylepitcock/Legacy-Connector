@@ -177,16 +177,15 @@ public enum LegacyVersion {
     }
 
     public static boolean isRelocatedRoot(String internalName) {
-        for (String root : bridgedRoots) if (internalName.startsWith(root)) return true;
-        for (String root : RELOCATED_ROOTS) {
-            if (internalName.startsWith(root)) {
-                // Exact-class roots (no trailing slash) must not swallow e.g. "org/lwjgl/opengl/GL11Ext".
-                if (root.endsWith("/") || internalName.length() == root.length() || internalName.charAt(root.length()) == '$') {
-                    return true;
-                }
-            }
-        }
+        for (String root : bridgedRoots) if (matchesRoot(internalName, root)) return true;
+        for (String root : RELOCATED_ROOTS) if (matchesRoot(internalName, root)) return true;
         return false;
+    }
+
+    // Exact-class roots (no trailing slash) include nested classes, not unrelated names with the same prefix.
+    private static boolean matchesRoot(String internalName, String root) {
+        return internalName.startsWith(root) && (root.endsWith("/") || internalName.length() == root.length()
+                || internalName.charAt(root.length()) == '$');
     }
 
     /**
