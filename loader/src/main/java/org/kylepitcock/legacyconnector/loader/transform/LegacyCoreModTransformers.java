@@ -718,6 +718,7 @@ public final class LegacyCoreModTransformers {
         bytes = CoremodPatches.apply(bytes);
         bytes = guavaCalls(bytes);
         bytes = AsmNodeCompat.apply(bytes);
+        bytes = AsmVisitorCompat.apply(bytes);
         Map<String, String> renames = new HashMap<>();
         for (var e : LegacyRemapper.JDK_RELOCATIONS.entrySet()) {
             if (e.getKey().startsWith("org/objectweb/asm/")) renames.put(e.getKey(), e.getValue());
