@@ -31,6 +31,16 @@ def example():
 
 
 class Conversion(unittest.TestCase):
+    def test_generated_custom_task_event_listeners_return_architectury_results(self):
+        book = Book(example(), {}, ExampleNames(), {})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            book.write(root)
+            script = (root / "minecraft/kubejs/startup_scripts/legacyconnector_bq_task_groups.js").read_text()
+
+        self.assertIn("Java.loadClass('dev.architectury.event.EventResult')", script)
+        self.assertEqual(script.count("return EventResult.pass()"), 6)
+
     def test_stable_source_slots_and_nonclaimable_incomplete_choice(self):
         book = Book(example(), {"quest.title": "The Ore"}, ExampleNames(), {})
         with tempfile.TemporaryDirectory() as tmp:
