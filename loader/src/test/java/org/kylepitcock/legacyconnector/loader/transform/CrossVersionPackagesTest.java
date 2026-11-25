@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.kylepitcock.legacyconnector.loader.LegacyVersion;
+import org.kylepitcock.legacyconnector.loader.shim.ShimIndex;
 
 /** {@link CrossVersionPackages}: packages two legacy versions both define keep the oldest version's names, the others are relocated. */
 class CrossVersionPackagesTest {
@@ -33,6 +35,9 @@ class CrossVersionPackagesTest {
         c.modern(Set.of(pkg), Set.of()).done();
         assertNull(c.map(NEW, operation));
         assertTrue(c.relocated(NEW).isEmpty());
+        // The discovery loader cannot see the game layer. Calls to the host copy must still survive translation.
+        Hierarchy hierarchy = new Hierarchy(new ShimIndex(Map.of()), null, Map.of(), NEW);
+        assertFalse(hierarchy.isAbsent(operation));
     }
 
     @Test

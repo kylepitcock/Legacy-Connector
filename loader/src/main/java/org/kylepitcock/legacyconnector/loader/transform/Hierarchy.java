@@ -58,6 +58,8 @@ public final class Hierarchy {
      */
     public boolean isAbsent(String name) {
         if (name.startsWith("legacyconnector") || isLocal(name) || isPeer(name) || isShim(name) || isSynth(name) || bundledElsewhere.contains(name)) return false;
+        // Bundled copies are removed because NeoForge provides them in another module layer.
+        if (LegacyJarTransformer.isPlatformLibrary(name)) return false;
         for (String p : RUNTIME_LIBRARIES) if (name.startsWith(p)) return false;
         return find(name) == null;
     }
