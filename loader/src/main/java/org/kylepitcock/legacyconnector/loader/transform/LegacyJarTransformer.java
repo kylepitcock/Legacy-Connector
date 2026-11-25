@@ -584,6 +584,11 @@ public final class LegacyJarTransformer {
 
         if (optionalCaptures > 0) result.notes.add(optionalCaptures + " local-capturing mixin callback(s) on shim classes skip the injection if the target locals differ");
 
+        if (version == LegacyVersion.V1_12_2) {
+            String event = version.linkPrefix() + "net/minecraftforge/fml/common/eventhandler/Event";
+            for (ClassNode node : nodes.values()) ForgeEventConstructors.apply(node, hierarchy, event);
+        }
+
         // Pass 2: call-site fixes and link checking, then serialize.
         Map<String, byte[]> outClasses = new LinkedHashMap<>();
         if (side != null) {
