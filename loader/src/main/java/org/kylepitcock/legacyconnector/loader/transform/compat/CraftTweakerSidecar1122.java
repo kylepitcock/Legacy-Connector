@@ -45,6 +45,9 @@ public final class CraftTweakerSidecar1122 {
                 }
             }
         }
+        if (node.name.equals("crafttweaker/mc1120/CraftTweaker")) {
+            softenOptionalZenRegisterTypes(node);
+        }
         if (!hasNativeCompiler()) return;
         if (node.name.equals("crafttweaker/mc1120/brackets/BracketHandlerItem")) {
             for (var method : node.methods) {
@@ -78,6 +81,51 @@ public final class CraftTweakerSidecar1122 {
                     literal.cst = "legacy-scripts/1.12.2";
                 }
             }
+        }
+    }
+
+    /**
+     * CraftTweaker's {@code @ZenRegister} discovery loads each API class and calls
+     * {@code CraftTweakerAPI.registerClass}. Some registered classes expose methods whose signatures
+     * mention optional mods. On Java 21, reflecting the whole declared-method array can throw a
+     * {@link LinkageError} when any such signature cannot be resolved, aborting CraftTweaker's entire
+     * preInit callback. The source callback already isolates ClassNotFoundException per class, so
+     * make missing optional signature types follow the same path and let other registrations proceed.
+     */
+    private static void softenOptionalZenRegisterTypes(ClassNode node) {
+        for (var method : node.methods) {
+            if (!method.name.equals("lambda$onPreInitialization$2")
+                    || !method.desc.endsWith("ASMDataTable$ASMData;)V")) continue;
+            for (var handler : method.tryCatchBlocks) {
+                if (!"java/lang/ClassNotFoundException".equals(handler.type)) continue;
+                boolean alreadyCovered = method.tryCatchBlocks.stream().anyMatch(candidate ->
+                        "java/lang/LinkageError".equals(candidate.type)
+                                && candidate.start == handler.start && candidate.end == handler.end
+                                && candidate.handler == handler.handler);
+                if (!alreadyCovered) method.tryCatchBlocks.add(new org.objectweb.asm.tree.TryCatchBlockNode(
+                        handler.start, handler.end, handler.handler, "java/lang/LinkageError"));
+                softenDiscoveryLog(method);
+                return;
+            }
+        }
+    }
+
+    private static void softenDiscoveryLog(org.objectweb.asm.tree.MethodNode method) {
+        for (var instruction : method.instructions) {
+            if (!(instruction instanceof MethodInsnNode call)
+                    || !call.owner.equals("org/apache/logging/log4j/Logger")
+                    || !call.name.equals("catching") || !call.desc.equals("(Ljava/lang/Throwable;)V")) continue;
+            var throwable = call.getPrevious();
+            var logger = throwable == null ? null : throwable.getPrevious();
+            if (!(throwable instanceof org.objectweb.asm.tree.VarInsnNode load)
+                    || load.getOpcode() != Opcodes.ALOAD
+                    || !(logger instanceof FieldInsnNode field)
+                    || field.getOpcode() != Opcodes.GETSTATIC) return;
+            method.instructions.insert(field, new LdcInsnNode(
+                    "CraftTweaker skipped an API class because an optional type could not be resolved"));
+            call.name = "warn";
+            call.desc = "(Ljava/lang/Object;Ljava/lang/Throwable;)V";
+            return;
         }
     }
 }
