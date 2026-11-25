@@ -269,6 +269,26 @@ class LegacyMixinConfigsTest implements Opcodes {
     }
 
     @Test
+    void onlyLocalCapturingInjectionsOnShimTargetsMaySkipAnIncompatibleLayout() {
+        var h = hierarchy();
+        for (String target : List.of(SHIM_ENTITY, "mod/OriginalTarget")) {
+            var mx = mixin("mod/mixin/Capturing", "java/lang/Object", target);
+            for (String mode : List.of("NO_CAPTURE", "PRINT", "CAPTURE_FAILSOFT", "CAPTURE_FAILHARD", "CAPTURE_FAILEXCEPTION")) {
+                var a = inject(mx, mode, "onUpdate").visibleAnnotations.get(0);
+                a.visitEnum("locals", "Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", mode);
+                a.visit("require", 1);
+            }
+            assertEquals(target.equals(SHIM_ENTITY) ? 3 : 0, LegacyMixinConfigs.softenShimLocalCapture(mx, h));
+            for (var method : mx.methods) {
+                var values = method.visibleAnnotations.get(0).values;
+                boolean optional = target.equals(SHIM_ENTITY) && method.name.startsWith("CAPTURE_");
+                assertEquals(optional ? "CAPTURE_FAILSOFT" : method.name, ((String[]) values.get(3))[1]);
+                assertEquals(optional ? 0 : 1, values.get(5));
+            }
+        }
+    }
+
+    @Test
     void injectorWithoutAMethodNameDoesNotResolve() {
         ClassNode mx = mixin("mod/mixin/Empty", "java/lang/Object", SHIM_ENTITY);
         inject(mx, "h");

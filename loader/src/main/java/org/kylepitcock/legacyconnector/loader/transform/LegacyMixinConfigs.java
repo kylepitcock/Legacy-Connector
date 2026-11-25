@@ -199,15 +199,49 @@ final class LegacyMixinConfigs {
         return JVM_OBJECT.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement("L" + remapper.mapType(match.group(1)) + ";"));
     }
 
-    private static boolean isShimMixin(ClassNode mixin, Hierarchy hierarchy) {
+    /**
+     * A shim implements the same member with different bytecode. Mixin itself compares the locals at the injection site:
+     * matching captures still run, while a mismatch must not prevent the entire target class from loading.
+     */
+    static int softenShimLocalCapture(ClassNode mixin, Hierarchy hierarchy) {
+        if (!targetsOnlyShims(mixin, hierarchy)) return 0;
+        int changed = 0;
+        for (var method : mixin.methods) {
+            for (AnnotationNode a : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (!"Lorg/spongepowered/asm/mixin/injection/Inject;".equals(a.desc) || a.values == null) continue;
+                int locals = -1, require = -1;
+                for (int i = 0; i < a.values.size(); i += 2) {
+                    if ("locals".equals(a.values.get(i))) locals = i + 1;
+                    if ("require".equals(a.values.get(i))) require = i + 1;
+                }
+                if (locals < 0 || !(a.values.get(locals) instanceof String[] capture) || capture.length != 2
+                        || !"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;".equals(capture[0])
+                        || !capture[1].startsWith("CAPTURE_")) continue;
+                boolean required = require >= 0 && a.values.get(require) instanceof Integer n && n > 0;
+                if ("CAPTURE_FAILSOFT".equals(capture[1]) && !required) continue;
+                a.values.set(locals, new String[] {capture[0], "CAPTURE_FAILSOFT"});
+                if (required) a.values.set(require, 0);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private static boolean targetsOnlyShims(ClassNode mixin, Hierarchy hierarchy) {
         if (mixin.invisibleAnnotations == null) return false;
         for (AnnotationNode a : mixin.invisibleAnnotations) {
             if (!MIXIN_DESC.equals(a.desc) || a.values == null) continue;
-            for (int i = 0; i + 1 < a.values.size(); i += 2) {
-                if (a.values.get(i + 1) instanceof List<?> list) {
-                    for (Object o : list) if (o instanceof Type t && hierarchy.isShim(t.getInternalName())) return true;
+            boolean found = false;
+            for (int i = 0; i < a.values.size(); i += 2) {
+                if (!("value".equals(a.values.get(i)) || "targets".equals(a.values.get(i)))) continue;
+                if (!(a.values.get(i + 1) instanceof List<?> targets)) return false;
+                for (Object target : targets) {
+                    String name = target instanceof Type t ? t.getInternalName() : String.valueOf(target).replace('.', '/');
+                    if (!hierarchy.isShim(name)) return false;
+                    found = true;
                 }
             }
+            return found;
         }
         return false;
     }
