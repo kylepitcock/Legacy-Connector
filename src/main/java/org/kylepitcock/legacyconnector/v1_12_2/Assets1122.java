@@ -1860,6 +1860,15 @@ public final class Assets1122 implements GeneratedPack.Contributor {
      * model file (modern blockstate variants have no texture overrides). Returns null when the model does not exist.
      */
     private static final Map<String, String> VANILLA_MODEL_RENAMES = Map.ofEntries(
+            Map.entry("block/portal_ew", "block/nether_portal_ew"),
+            Map.entry("block/portal_ns", "block/nether_portal_ns"),
+            Map.entry("block/stone_pressure_plate_up", "block/stone_pressure_plate"),
+            Map.entry("block/wooden_pressure_plate_up", "block/oak_pressure_plate"),
+            Map.entry("block/wooden_pressure_plate_down", "block/oak_pressure_plate_down"),
+            Map.entry("block/light_pressure_plate_up", "block/light_weighted_pressure_plate"),
+            Map.entry("block/light_pressure_plate_down", "block/light_weighted_pressure_plate_down"),
+            Map.entry("block/heavy_pressure_plate_up", "block/heavy_weighted_pressure_plate"),
+            Map.entry("block/heavy_pressure_plate_down", "block/heavy_weighted_pressure_plate_down"),
             Map.entry("block/half_slab", "block/slab"), Map.entry("block/upper_slab", "block/slab_top"),
             Map.entry("block/grass_path", "block/dirt_path"), Map.entry("block/slime", "block/slime_block"), Map.entry("block/grass", "block/grass_block"),
             Map.entry("block/door_bottom", "block/door_bottom_left"), Map.entry("block/door_top", "block/door_top_left"),
