@@ -119,7 +119,19 @@ public class TextureAtlasSprite {
     /** The modern sprite this one shows (stitched lazily if legacy code asks before the atlas reload told it). */
     public net.minecraft.client.renderer.texture.TextureAtlasSprite mcc$modern() {
         // a private sprite keeps its own uv range (the atlas has no sprite of its name: syncing gave it the missing sprite's)
-        if (mcc$modern == null && !mcc$ownSheet) mcc$sync(Sprites1122.sprite(getIconName()));
+        if (mcc$modern == null && !mcc$ownSheet) {
+            // Model texture getters can return a private sprite already placed within a stitched sheet.
+            // Let its own UV and pixel callbacks describe that region before resolving a texture by name.
+            if (!mcc$pinned && width > 0 && height > 0) {
+                mcc$pinned = true;
+                try {
+                    mcc$modern = org.kylepitcock.legacyconnector.v1_12_2.client.SpriteRegion1122.of(this);
+                } finally {
+                    mcc$pinned = false;
+                }
+            }
+            if (mcc$modern == null) mcc$sync(Sprites1122.sprite(getIconName()));
+        }
         return mcc$modern;
     }
 
