@@ -29,6 +29,11 @@ public class EventBus implements IEventExceptionHandler {
         public boolean isCanceled(Object event) {
             return ((Event) event).isCanceled();
         }
+
+        @Override
+        public Object currentOwnerToken() {
+            return org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+        }
     };
 
     /** Buses by id, as Forge numbered them for listener lists: FML's bus 0, Forge's main, terrain and ore buses 1 to 3. */
