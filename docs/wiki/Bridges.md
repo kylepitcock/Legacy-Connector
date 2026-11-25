@@ -134,12 +134,18 @@ lifecycle callback validate and run synchronously, as in 1.12.2. A rejected acti
 A dedicated-server check exercised Universal Tweaks' Thermal Expansion fertilizer conversion, AbyssalCraft
 Integration's stack and ore conversions, and valid and rejected actions in both execution contexts.
 
-Add-ons that register ZenScript types through `CraftTweakerAPI.registerClass` or aliases through
-`crafttweaker.zenscript.GlobalRegistry` still need native script bindings or a port of the script operations.
-AbyssalCraft Integration 1.11.3 stops at its registration of the Crystallizer script class.
-LootTweaker 0.4.1 reaches this missing member in pre-initialization with native CraftTweaker 21.0.38, after
-installing its network checker and registering its loot serializers. Packs using its loot changes need to port their
-table and pool edits to 1.21.1 loot data or the native loot API and verify the resulting drops.
+Packs using the original `CraftTweakerAPI.registerClass`, `GlobalRegistry` or ZenScript compiler extensions can
+run the original 1.12.2 compiler beside CraftTweaker 21. Keep the native CraftTweaker jar in `mods/`, place the
+original CraftTweaker 4 jar in `mods/1.12.2/`, and set `bridges.crafttweaker1122.enabled=false` in
+`config/legacyconnector.properties`. The original compiler runs its own lifecycle and loads the original add-on
+registrations. It reads `legacy-scripts/1.12.2/` and writes `crafttweaker.log` in the game directory. Native
+CraftTweaker reads `scripts/` and reports results in `logs/crafttweaker.log`. Activate each recipe in one folder
+to avoid applying it twice. A pack running only the original mod continues to use its usual script directory.
+
+A dedicated server with CraftTweaker 4.1.20.711 and 21.0.38 loaded ZenUtils 1.27.2, LootTweaker 0.4.1,
+AbyssalCraft Integration 1.11.3, InWorldCrafting 1.2.0 and ContentTweaker 4.10.0 through their legacy lifecycles.
+A 1.12 script resolved the iron-ingot bracket while a separate 1.21 script executed in the same run. Loot table
+changes still require a drop test against the host loot pipeline.
 
 In the 1.12.2 Forge shim, the network holder accepts a custom `NetworkChecker` and forwards compatibility queries,
 including the remote mod versions and side. A dedicated-server test exercised LootTweaker's responses to matching,
