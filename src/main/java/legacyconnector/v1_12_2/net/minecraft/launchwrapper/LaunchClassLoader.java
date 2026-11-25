@@ -6,7 +6,9 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +19,7 @@ import org.slf4j.LoggerFactory;
 public class LaunchClassLoader extends URLClassLoader {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/LaunchWrapper");
     private final ClassLoader game;
+    private final Map<String, byte[]> resourceCache = new ConcurrentHashMap<>();
     private final List<IClassTransformer> transformers = new ArrayList<>();
 
     public LaunchClassLoader(URL[] sources) {
@@ -40,20 +43,44 @@ public class LaunchClassLoader extends URLClassLoader {
         } catch (ClassNotFoundException e) {
             String relocated = relocate(name);
             if (relocated != null) return Class.forName(relocated, false, game);
+            byte[] generated = resourceCache.get(name);
+            if (generated != null) {
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> loaded = findLoadedClass(name);
+                    return loaded != null ? loaded : defineClass(name, generated, 0, generated.length);
+                }
+            }
             throw e;
         }
+    }
+
+    private String transformName(String name) {
+        String relocated = relocate(name);
+        return relocated == null ? name : relocated;
+    }
+
+    private String untransformName(String name) {
+        return name.startsWith("legacyconnector.v1_12_2.") ? name.substring("legacyconnector.v1_12_2.".length()) : name;
     }
 
     public byte[] getClassBytes(String name) throws IOException {
         // In a production game Minecraft's classes only existed under obfuscated names: mods probe for
         // "net.minecraft.world.World" to detect a development environment (and then ask for MCP mappings). Other
         // classes are read (CodeChickenLib builds multipart pass-through traits from ISidedInventory, IFluidHandler...).
-        String plain = name.startsWith("legacyconnector.v1_12_2.") ? name.substring("legacyconnector.v1_12_2.".length()) : name;
-        if (DEV_PROBES.contains(plain)) return null;
+        byte[] cached = resourceCache.get(name);
+        if (cached != null) return cached;
+        if (DEV_PROBES.contains(untransformName(name))) return null;
+        // LaunchWrapper searched its own URLs, which exclude the JDK. Bytecode tools fall back to reflection for
+        // those classes (java.lang.Object has no superclass in its class file).
+        if (ClassLoader.getPlatformClassLoader().getResource(name.replace('.', '/') + ".class") != null) return null;
         for (String n : new String[] {name, relocate(name)}) {
             if (n == null) continue;
             try (InputStream in = game.getResourceAsStream(n.replace('.', '/') + ".class")) {
-                if (in != null) return in.readAllBytes();
+                if (in != null) {
+                    byte[] bytes = in.readAllBytes();
+                    resourceCache.putIfAbsent(name, bytes);
+                    return bytes;
+                }
             }
         }
         return null;
