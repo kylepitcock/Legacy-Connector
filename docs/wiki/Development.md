@@ -346,7 +346,7 @@ python tools/compat/localized_item_ids.py --legacy legacy.tsv --modern modern.ts
 | Legacy | `legacy_id`, `metadata`, `translation_key`, `display_name`, `locale`, `source`, `provider` | Record the registry stack, including metadata 0, and its localized name. Add a `stack_kind` column with `variant`, `plain`, `damageable`, `nbt` or `unknown`. Positive metadata requires evidence that it denotes a variant. |
 | Modern | `native_id`, `translation_key`, `display_name`, `locale`, `source`, `provider` | Record item registry IDs and their localized default names. Asset or language keys alone cannot establish item registration. |
 | Providers | `legacy_provider`, `modern_provider` | Use the provider identifiers from the two evidence tables. Each row authorizes one pair. |
-| Optional reviewed overrides (`--overrides`) | `legacy_id`, `metadata`, `modern_id`, `reason` | The target must exist in a listed provider. Record the source of the manual decision. |
+| Optional reviewed overrides (`--overrides`) | `legacy_id`, `metadata`, `modern_id`, `reason` | The target must exist in a listed provider. Record the source of the manual decision. An empty target explicitly holds an unsafe match for review. |
 
 The output keeps one row per input stack, including candidates and source evidence for review. Only rows marked `resolved` contain a modern ID. Duplicate translated names on either side require review. Dynamic names, formatting placeholders, wildcard ingredients and durability or NBT conversion need separate treatment. Name resolution does not prove equivalent behavior or convert a stack's components.
 

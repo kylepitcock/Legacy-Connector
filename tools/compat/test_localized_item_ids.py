@@ -114,6 +114,16 @@ class LocalizedItemIds(unittest.TestCase):
                 self.resolve(self.overrides)
             self.assertEqual(self.output.read_bytes(), previous_bytes)
 
+    def test_review_can_withhold_a_known_same_name_with_different_contents(self):
+        self.old(("old:compound", 0, "old.name", "Salt", "en_us", "a", "previous"))
+        self.new(("new:salt", "new.name", "Salt", "en_us", "b", "successor"))
+        tsv(self.overrides, ("legacy_id", "metadata", "modern_id", "reason"),
+            [("old:compound", 0, "", "Pack gives this compound a different formula")])
+        row, = self.resolve(self.overrides)
+        self.assertEqual(row["method"], "reviewed_hold")
+        self.assertEqual(json.loads(row["candidates"]), ["new:salt"])
+        self.assertFalse(ids.read_resolved(self.output))
+
     def test_preserve_durability_and_nbt_and_do_not_fill_in_missing_metadata(self):
         self.old(("old:tool", 0, "toolname", "Hammer", "en_us", "items", "previous", "damageable"),
                  ("old:tool", 23, "toolname", "Hammer", "en_us", "items", "previous", "damageable"),

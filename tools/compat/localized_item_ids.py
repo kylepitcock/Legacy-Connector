@@ -125,8 +125,9 @@ def resolve(legacy_file, modern_file, providers_file, overrides_file=None, local
             key = stack_key(row["legacy_id"], row["metadata"])
             allowed = {p for n in legacy.get(key, ()) for p in scopes[n.provider]}
             target = row["modern_id"]
-            if (key not in legacy or metadata_problem(key[1], kinds[key]) or not row["reason"].strip()
-                    or not any(n.provider in allowed for n in modern.get(target, ()))):
+            if (key not in legacy or not row["reason"].strip()
+                    or (target and (metadata_problem(key[1], kinds[key])
+                                    or not any(n.provider in allowed for n in modern.get(target, ()))))):
                 raise ValueError(f"Override needs a known concrete stack, in-scope target and reason: {row}")
             if key in overrides:
                 raise ValueError(f"Duplicate override for {key}")
@@ -153,7 +154,10 @@ def resolve(legacy_file, modern_file, providers_file, overrides_file=None, local
         status = "unresolved"
         if key in overrides:
             target, reason = overrides[key]
-            status, method = "resolved", "reviewed_override"
+            if target:
+                status, method = "resolved", "reviewed_override"
+            else:
+                method = "reviewed_hold"
         elif problem := metadata_problem(key[1], kinds[key]):
             method = problem
         elif len(owners) != 1:
