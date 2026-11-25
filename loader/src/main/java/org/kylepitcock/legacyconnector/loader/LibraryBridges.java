@@ -59,6 +59,8 @@ public final class LibraryBridges {
             // The same for 1.12.2's Redstone Flux library (cofh.redstoneflux.api / .impl, a separate mod "redstoneflux" that Thermal Expansion,
             // Thermal Dynamics, Mekanism, ... need): re-implemented in the 1.12.2 shim, so the library jar itself is not loaded.
             new Bridge("redstoneflux", "cofh/redstoneflux/", null, "cofhEnergy"),
+            // 1.12.2 coremods still call MixinBooter's public API when NeoForge supplies the mixin engine.
+            new Bridge(null, "zone/rong/mixinbooter/", null, "mixinbooter"),
             // GTNH Mixins' API (IEarlyMixinLoader, ILateMixinLoader, the mixin/transformer catalogues): 90+ GTNH mods implement it. The library is an
             // engine mod (engine-mods.tsv) the layer never loads, so the API is kept in the 1.7.10 shim and the mods link and load without it.
             new Bridge(null, "com/gtnewhorizon/gtnhmixins/", null, "gtnhmixins"),
