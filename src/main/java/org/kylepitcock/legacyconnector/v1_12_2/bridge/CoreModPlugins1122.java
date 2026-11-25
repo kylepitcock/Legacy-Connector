@@ -8,17 +8,23 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.DummyModContainer;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer;
 import net.neoforged.fml.loading.FMLPaths;
+import org.kylepitcock.legacyconnector.compat.jdk.ResourceCompat;
+import org.kylepitcock.legacyconnector.core.LegacyMods;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Constructs 1.12.2 coremod plugins the way FML did before mods loaded: the plugin is instantiated, gets its injectData, and its
- * setup hook runs. Mods check that their coremod was loaded (EnderCore fails with "accessed too early" otherwise). The plugins are
+ * setup hook runs. FML then constructs and registers any mod containers declared by the plugins. The plugins are
  * driven by reflection, so they work with whatever the legacy plugin interface looks like after relocation.
  */
 public final class CoreModPlugins1122 {
@@ -70,7 +76,13 @@ public final class CoreModPlugins1122 {
             }
         }
         constructed.sort(Comparator.comparingInt(o -> (Integer) o[2]));
-        for (Object[] o : constructed) setUp((String) o[0], o[1], loader, gameDir);
+        // FML collected the container classes during coremod setup and constructed them during mod discovery.
+        Map<String, Class<?>> containers = new LinkedHashMap<>();
+        for (Object[] o : constructed) {
+            String container = setUp((String) o[0], o[1], loader, gameDir);
+            if (container != null && !container.isBlank()) containers.putIfAbsent(container.trim(), o[1].getClass());
+        }
+        containers.forEach(CoreModPlugins1122::registerContainer);
     }
 
     /**
@@ -84,7 +96,7 @@ public final class CoreModPlugins1122 {
         } catch (ClassNotFoundException first) {
             Set<ClassLoader> tried = new LinkedHashSet<>();
             tried.add(loader);
-            for (var mod : org.kylepitcock.legacyconnector.core.LegacyMods.all()) {
+            for (var mod : LegacyMods.all()) {
                 for (Class<?> c : new Class<?>[] {mod.mainClass, mod.instance == null ? null : mod.instance.getClass()}) {
                     if (c == null || c.getClassLoader() == null || !tried.add(c.getClassLoader())) continue;
                     try {
@@ -99,11 +111,10 @@ public final class CoreModPlugins1122 {
         }
     }
 
-    private static void setUp(String name, Object plugin, ClassLoader loader, File gameDir) {
+    private static String setUp(String name, Object plugin, ClassLoader loader, File gameDir) {
         Map<String, Object> data = new HashMap<>();
         data.put("mcLocation", gameDir);
         data.put("coremodList", new ArrayList<>());
-        data.put("coremodLocation", null);
         // FML's data map also carries the LaunchClassLoader: library plugins load their own classes through it (Forgelin's language adapter)
         data.put("classLoader", loader);
         // Production stance, as the loader's build-time coremod stage (LegacyCoreModTransformers) and Launch.blackboard["fml.deobfuscatedEnvironment"]
@@ -113,6 +124,7 @@ public final class CoreModPlugins1122 {
         data.put("runtimeDeobfuscationEnabled", Boolean.TRUE);
         data.put("mcVersion", "1.12.2");
         try {
+            data.put("coremodLocation", sourceOf(plugin.getClass()));
             Method inject = find(plugin.getClass(), "injectData", Map.class);
             if (inject != null) inject.invoke(plugin, data);
             Method setupClass = find(plugin.getClass(), "getSetupClass");
@@ -124,8 +136,34 @@ public final class CoreModPlugins1122 {
                 Method call = find(hook.getClass(), "call");
                 if (call != null) call.invoke(hook);
             }
+            Method getContainer = find(plugin.getClass(), "getModContainerClass");
+            return getContainer == null ? null : (String) getContainer.invoke(plugin);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             LOG.warn("Legacy coremod {} failed during setup: {}", name, why(e));
+            return null;
+        }
+    }
+
+    private static File sourceOf(Class<?> plugin) {
+        var mod = LegacyMods.find(plugin.getModule().getName());
+        if (mod != null) return mod.originalFile().toFile();
+        var source = plugin.getProtectionDomain().getCodeSource();
+        URL url = source == null ? null : ResourceCompat.getLocation(source);
+        try {
+            return url != null && "file".equals(url.getProtocol()) ? new File(url.toURI()) : null;
+        } catch (java.net.URISyntaxException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static void registerContainer(String name, Class<?> plugin) {
+        try {
+            var type = Class.forName(name, true, plugin.getClassLoader()).asSubclass(ModContainer.class);
+            ModContainer container = type.getConstructor().newInstance();
+            if (container instanceof DummyModContainer dummy && dummy.mcc$source == null) dummy.mcc$source = sourceOf(plugin);
+            Loader.mcc$addCoreModContainer(container);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            LOG.warn("Legacy coremod {} could not create its container {}: {}", plugin.getName(), name, why(e));
         }
     }
 
