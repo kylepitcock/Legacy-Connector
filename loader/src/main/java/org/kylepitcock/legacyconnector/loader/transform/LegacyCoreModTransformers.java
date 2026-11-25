@@ -133,7 +133,7 @@ public final class LegacyCoreModTransformers {
                     .newInstance(urls.toArray(URL[]::new), fml);
             // Forge 1.12 plugins bootstrap SpongePowered Mixin (MixinBooter and mixin-only coremods): their copy lives in the isolated loader, the game's own is not theirs to drive
             if (api == LegacyVersion.V1_12_2) lclClass.getMethod("mcc$isolate", String.class).invoke(lcl, "org.spongepowered.");
-            openJavaLang(lcl);
+            openLegacyReflectionPackages(lcl);
             Class<?> launch = apiLoader.loadClass("net.minecraft.launchwrapper.Launch");
             launch.getField("classLoader").set(null, lcl);
             String fmlPkg = fmlPackage(api);
@@ -357,8 +357,8 @@ public final class LegacyCoreModTransformers {
         return -1;
     }
 
-    /** Coremod code of the 1.5 era makes ClassLoader.defineClass accessible (CodeChickenCore's DelegatedTransformer); Java 8 let it. */
-    private static void openJavaLang(ClassLoader lcl) {
+    /** Coremods use Java 8 reflection on ClassLoader and MethodHandles.Lookup during early configuration. */
+    private static void openLegacyReflectionPackages(ClassLoader lcl) {
         try {
             java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
             f.setAccessible(true);
@@ -367,8 +367,9 @@ public final class LegacyCoreModTransformers {
             var impl = (java.lang.invoke.MethodHandles.Lookup) unsafe.getObject(unsafe.staticFieldBase(implField), unsafe.staticFieldOffset(implField));
             var addOpens = impl.findVirtual(Module.class, "implAddOpens", java.lang.invoke.MethodType.methodType(void.class, String.class, Module.class));
             addOpens.invoke(Object.class.getModule(), "java.lang", lcl.getUnnamedModule());
+            addOpens.invoke(Object.class.getModule(), "java.lang.invoke", lcl.getUnnamedModule());
         } catch (Throwable t) {
-            LOG.debug("Legacy Connector: could not open java.lang to the coremod class loader: {}", t.toString());
+            LOG.debug("Legacy Connector: could not open legacy reflection packages to the coremod class loader: {}", t.toString());
         }
     }
 
@@ -392,7 +393,7 @@ public final class LegacyCoreModTransformers {
         t.start();
         t.join(30_000);
         if (t.isAlive()) LOG.warn("Legacy Connector: coremod plugin {} of {} did not finish in 30 s; its transformers are not applied", plugin, jar.fileName());
-        else if (error.get() != null) LOG.warn("Legacy Connector: coremod plugin {} of {} failed; its transformers are not applied: {}", plugin, jar.fileName(), error.get().toString());
+        else if (error.get() != null) LOG.warn("Legacy Connector: coremod plugin {} of {} failed; its transformers are not applied: {}", plugin, jar.fileName(), rootChain(error.get()));
         return t.isAlive() ? null : result.get();
     }
 
