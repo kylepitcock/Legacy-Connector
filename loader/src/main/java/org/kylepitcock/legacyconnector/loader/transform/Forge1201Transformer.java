@@ -210,7 +210,8 @@ public final class Forge1201Transformer {
         if (name.equals(KUBEJS6_CONSOLE) || name.startsWith(KUBEJS6_CONSOLE + "$")) {
             return KUBEJS7_CONSOLE + name.substring(KUBEJS6_CONSOLE.length());
         }
-        if (!name.startsWith("net/minecraftforge/")) return name;
+        // curated renames outside Forge's packages (Kotlin for Forge 5 moved its loading context into a neoforge package)
+        if (!name.startsWith("net/minecraftforge/")) return classRenames.getOrDefault(name, name);
         int dollar = name.indexOf('$');
         String outerName = dollar > 0 ? name.substring(0, dollar) : name;
         boolean nativeAliasMustWin = NATIVE_ALIAS_OVERRIDES.contains(name)
