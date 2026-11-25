@@ -128,6 +128,7 @@ class Book:
         self.dimensions = dimensions
         self.ore_tags = ore_tags or {}
         self.ore_tasks = {}
+        self.dependency_tasks = []
         self.translations = {}
         self.gaps = []
         self.object_rows = []
@@ -223,6 +224,14 @@ class Book:
                 tasks.append(task)
                 codes.append(code)
             groups.append(codes)
+        if not tasks and quest["preRequisites:11"]:
+            # FTB raw progress for an empty quest can be 100%, but it has no Task.onCompleted
+            # transition to record completion and notify quests that depend on it.
+            code = slot_id(10, qid)
+            self.dependency_tasks.append(code)
+            tasks.append({"id": code, "type": "custom"})
+            self.object_rows.append((qid, "dependency_task", 0, 0, code, "custom"))
+            self.label("task", code, "Complete the prerequisite quests")
         if alternatives and groups:
             code = slot_id(8, qid)
             tasks.append({"type": "custom", "id": code})
@@ -328,7 +337,8 @@ class Book:
         script = Path(__file__).with_name("task_groups.js").read_text(encoding="utf-8")
         (startup / "legacyconnector_bq_task_groups.js").write_text(
             script.replace("/* BQ_GROUPS */ {}", json_key(self.groups)).replace(
-                "/* BQ_ORES */ {}", json_key(self.ore_tasks)), encoding="utf-8")
+                "/* BQ_ORES */ {}", json_key(self.ore_tasks)).replace(
+                "/* BQ_DEPENDENCIES */ []", json_key(self.dependency_tasks)), encoding="utf-8")
 
 
 def main():

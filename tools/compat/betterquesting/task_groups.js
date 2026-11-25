@@ -44,3 +44,15 @@ if (Object.keys(BQOres).length) {
     })
   })
 }
+
+const BQDependencyTasks = /* BQ_DEPENDENCIES */ []
+if (BQDependencyTasks.length) {
+  BQCustomTaskEvent.EVENT.register(event => {
+    const task = event.getTask()
+    if (!BQDependencyTasks.includes(String(task.getCodeString()))) return
+    task.setCheckTimer(20)
+    task.setCheck((data, player) => {
+      if (data.teamData().areDependenciesComplete(task.getQuest())) data.setProgress(1)
+    })
+  })
+}

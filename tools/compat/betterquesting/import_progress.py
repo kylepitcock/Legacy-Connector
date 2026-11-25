@@ -83,6 +83,9 @@ def import_progress(progress, book, object_rows, groups, team_rows):
             when = max(1, int(record.get("timestamp:4", 0)))
             complete(data, qcode, when)
             data["completion_count"][qcode] = 1
+            auto = by_role.get(("dependency_task", 0, 0))
+            if auto:
+                advance(data, auto, 1, 1, when)
             if record.get("claimed:1"):
                 if player is None:
                     pending.append((qid, "claim", uid, "source claim lacks a reviewed individual player UUID"))
