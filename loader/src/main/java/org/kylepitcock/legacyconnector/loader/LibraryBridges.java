@@ -45,6 +45,7 @@ public final class LibraryBridges {
             // mezz.jei.api, runtime compat/jei/Jei1122Bridge). JEI's API packages share names with the modern JEI's, so the legacy ones are relocated.
             // A JEI 1.12.2 jar itself (mod id "jei") is not loaded.
             new Bridge("jei", "mezz/jei/", "jei", "jei1122"),
+            new Bridge("avaritia", "morph/avaritia/", "avaritia", "avaritia1122"),
             // Native CraftTweaker hosts legacy add-on command callbacks under its Brigadier command tree.
             new Bridge("crafttweaker", "crafttweaker/mc1120/commands/CraftTweakerCommand", "crafttweaker", "crafttweaker1122"),
             new Bridge("crafttweaker", "crafttweaker/mc1120/commands/CTChatCommand", "crafttweaker", "crafttweaker1122"),
