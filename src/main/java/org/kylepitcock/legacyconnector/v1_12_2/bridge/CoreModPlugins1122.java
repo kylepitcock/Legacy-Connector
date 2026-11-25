@@ -116,7 +116,8 @@ public final class CoreModPlugins1122 {
         data.put("mcLocation", gameDir);
         data.put("coremodList", new ArrayList<>());
         // FML's data map also carries the LaunchClassLoader: library plugins load their own classes through it (Forgelin's language adapter)
-        data.put("classLoader", loader);
+        var launchLoader = legacyconnector.v1_12_2.net.minecraft.launchwrapper.Launch.classLoader;
+        data.put("classLoader", launchLoader);
         // Production stance, as the loader's build-time coremod stage (LegacyCoreModTransformers) and Launch.blackboard["fml.deobfuscatedEnvironment"]
         // = false already say. A plugin told "development environment" reads ForgeGradle's fields.csv/methods.csv (GradleStartCommon.CSV_DIR),
         // which do not exist here; told "production" it uses SRG names, and reflection resolves both kinds (ReflectionCompat + SrgNames, the
@@ -125,6 +126,12 @@ public final class CoreModPlugins1122 {
         data.put("mcVersion", "1.12.2");
         try {
             data.put("coremodLocation", sourceOf(plugin.getClass()));
+            Method declared = find(plugin.getClass(), "getASMTransformerClass");
+            if (declared != null && declared.invoke(plugin) instanceof String[] names) {
+                for (String transformer : names) {
+                    if (transformer != null && !transformer.isBlank()) launchLoader.registerTransformer(transformer.trim());
+                }
+            }
             Method inject = find(plugin.getClass(), "injectData", Map.class);
             if (inject != null) inject.invoke(plugin, data);
             Method setupClass = find(plugin.getClass(), "getSetupClass");

@@ -12,8 +12,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Stand-in for LaunchWrapper's class loader. Class lookups delegate to the game's module class loader; byte lookups
- * read class files from it (legacy Minecraft names are tried under the shim namespace too). Transformer and
- * exclusion registration is accepted and ignored.
+ * read class files from it (legacy Minecraft names are tried under the shim namespace too). Transformers are created for plugins that consult their state at runtime.
  */
 public class LaunchClassLoader extends URLClassLoader {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/LaunchWrapper");
@@ -71,7 +70,13 @@ public class LaunchClassLoader extends URLClassLoader {
     }
 
     public void registerTransformer(String transformerClassName) {
-        LOG.info("Ignoring legacy class transformer {} (legacy bytecode patches cannot apply to 1.21.1)", transformerClassName);
+        try {
+            Class<? extends IClassTransformer> type = findClass(transformerClassName).asSubclass(IClassTransformer.class);
+            for (IClassTransformer transformer : transformers) if (transformer.getClass() == type) return;
+            transformers.add(type.getDeclaredConstructor().newInstance());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOG.warn("Could not construct legacy class transformer {}", transformerClassName, e);
+        }
     }
 
     public List<IClassTransformer> getTransformers() {
