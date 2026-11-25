@@ -71,20 +71,32 @@ def json_key(data):
 
 
 class StackNames:
-    def __init__(self, item_map, retained, selectors, registry):
+    def __init__(self, item_map, retained, selectors, registry, icons=None):
         self.base = load_item_map(item_map)
         self.registry = {r["native_id"] for r in tsv(registry)}
         self.retained = {(r["legacy_id"], int(r["metadata"])): r["modern_id"] for r in tsv(retained)}
         self.selectors = {(r["legacy_id"], int(r["metadata"]), json_key(json.loads(r["legacy_tag"]))):
                           (r["modern_id"], json.loads(r["components"])) for r in tsv(selectors)}
 
-    def lookup(self, raw):
+        self.icons = {(r["legacy_id"], int(r["metadata"]), json_key(json.loads(r["legacy_tag"]))):
+                      (r["modern_id"], json.loads(r["components"])) for r in tsv(icons)}
+        self.tag_families = {}
+        for (item, meta, tag), (name, _) in self.selectors.items():
+            self.tag_families.setdefault((item, meta), set()).add(name)
+
+    def lookup(self, raw, icon=False, ignore_nbt=False):
         key = (raw["id:8"], raw.get("Damage:2", 0))
         tag = raw.get("tag:10", {})
         other = set(raw) - {"id:8", "Damage:2", "Count:3", "tag:10", "OreDict:8"}
         if other:
             return None, "unrecognized fields " + ", ".join(sorted(other))
-        selector = self.selectors.get((*key, json_key(tag)))
+        if ignore_nbt:
+            family = self.tag_families.get(key, set())
+            if len(family) > 1:
+                return None, "ignored NBT spans multiple native item IDs"
+            tag = {}
+        selector_key = (*key, json_key(tag))
+        selector = (self.icons.get(selector_key) if icon else None) or self.selectors.get(selector_key)
         components = {}
         if selector is not None:
             native_id, components = selector
@@ -102,11 +114,13 @@ class StackNames:
 
 
 class Book:
-    def __init__(self, data, strings, names, dimensions):
+    def __init__(self, data, strings, names, dimensions, ore_tags=None):
         self.data = data
         self.names = names
         self.strings = strings
         self.dimensions = dimensions
+        self.ore_tags = ore_tags or {}
+        self.ore_tasks = {}
         self.translations = {}
         self.gaps = []
         self.object_rows = []
@@ -121,8 +135,8 @@ class Book:
     def label(self, kind, code, name):
         self.translations[f"{kind}.{code}.title"] = name
 
-    def stack(self, raw, qid, role, allow_ore=False):
-        item, why = self.names.lookup(raw)
+    def stack(self, raw, qid, role, allow_ore=False, ignore_nbt=False):
+        item, why = self.names.lookup(raw, icon=(role == "icon"), ignore_nbt=ignore_nbt)
         ore = raw.get("OreDict:8")
         if ore and not allow_ore:
             item, why = None, "ore dictionary predicate " + ore
@@ -150,9 +164,24 @@ class Book:
                     self.gaps.append((qid, f"task/{slot}", "unavailable dimension", json_key(part)))
             elif source_type == "retrieval":
                 for index, raw in entries(part["requiredItems:9"]):
-                    item = self.stack(raw, qid, f"task/{slot}/{index}")
+                    ore = raw.get("OreDict:8")
+                    ore_tag = self.ore_tags.get(ore) if ore else None
+                    ignore = bool(part.get("ignoreNBT:1"))
+                    if ore_tag and (ignore or not raw.get("tag:10")):
+                        # BQ compares the exemplar OR the ore ingredient. Its empty NBT check also
+                        # rejects a non-empty tag under partial matching unless ignoreNBT is set.
+                        exemplar, _ = self.names.lookup(raw, ignore_nbt=ignore)
+                        if exemplar and exemplar.get("components"):
+                            self.gaps.append((qid, f"task/{slot}/{index}", "ore exemplar needs component comparison", json_key(raw)))
+                            members.append({"type": "custom"})
+                        else:
+                            members.append({"type": "custom", "_ore": {"tag": ore_tag, "ore": ore,
+                                            "exemplar": exemplar["id"] if exemplar else "",
+                                            "count": raw.get("Count:3", 1), "ignore_nbt": ignore}})
+                        continue
+                    item = self.stack(raw, qid, f"task/{slot}/{index}", ignore_nbt=ignore)
                     if item:
-                        match = "none" if part.get("ignoreNBT:1") else "fuzzy" if part.get("partialMatch:1") else "strict"
+                        match = "none" if part.get("ignoreNBT:1") else "fuzzy" if raw.get("tag:10") and part.get("partialMatch:1") else "strict"
                         if item.get("components") and part.get("ignoreNBT:1"):
                             # The selected component identifies a legacy item subtype.
                             match = "fuzzy"
@@ -171,7 +200,13 @@ class Book:
                 if alternatives:
                     task["optional_task"] = True
                 if task["type"] == "custom":
-                    if source_type == "location":
+                    ore = task.pop("_ore", None)
+                    if ore:
+                        self.ore_tasks[code] = ore
+                        name = f"{ore['count']} × {ore['ore']} (#{ore['tag']})"
+                        if ore["exemplar"]:
+                            task["recipe_focus"] = {"id": ore["exemplar"], "count": 1}
+                    elif source_type == "location":
                         name = part["name:8"]
                     else:
                         raw = entries(part["requiredItems:9"])[index][1]
@@ -284,13 +319,16 @@ class Book:
         startup.mkdir(parents=True, exist_ok=True)
         script = Path(__file__).with_name("task_groups.js").read_text(encoding="utf-8")
         (startup / "legacyconnector_bq_task_groups.js").write_text(
-            script.replace("/* BQ_GROUPS */ {}", json_key(self.groups)), encoding="utf-8")
+            script.replace("/* BQ_GROUPS */ {}", json_key(self.groups)).replace(
+                "/* BQ_ORES */ {}", json_key(self.ore_tasks)), encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("book", "language", "output"):
         parser.add_argument(arg, type=Path)
+    parser.add_argument("--ore-tags", type=Path, help="tagFor(ore) TSV from a loaded registry: ore_name, native_tag, member_count")
+    parser.add_argument("--icons", type=Path, help="exact visual-only selectors; same fields as --selectors")
     for arg in ("item-map", "retained", "selectors", "registry", "dimensions"):
         parser.add_argument("--" + arg, type=Path, required=True)
     args = parser.parse_args()
@@ -301,9 +339,10 @@ def main():
         parser.error("Expected Better Questing format 2.0.0")
     language = dict(line.split("=", 1) for line in args.language.read_text(encoding="utf-8-sig").splitlines()
                     if "=" in line and not line.startswith("#"))
-    names = StackNames(args.item_map, args.retained, args.selectors, args.registry)
+    names = StackNames(args.item_map, args.retained, args.selectors, args.registry, args.icons)
     dimensions = {int(r["legacy_id"]): r["modern_id"] for r in tsv(args.dimensions)}
-    Book(data, language, names, dimensions).write(args.output)
+    ores = {r["ore_name"]: r["native_tag"] for r in tsv(args.ore_tags) if int(r["member_count"]) > 0}
+    Book(data, language, names, dimensions, ores).write(args.output)
 
 
 if __name__ == "__main__":

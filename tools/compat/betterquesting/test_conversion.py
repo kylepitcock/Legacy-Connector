@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from convert import Book, object_id, slot_id, tsv
+from convert import Book, StackNames, object_id, slot_id, tsv
 from import_progress import import_progress, snbt
 
 PLAYER = "00000000-0000-4000-8000-000000000001"
@@ -11,7 +11,7 @@ TEAM = "00000000-0000-4000-8000-000000000010"
 
 
 class ExampleNames:
-    def lookup(self, stack):
+    def lookup(self, stack, **options):
         if stack["id:8"] == "known:ore":
             return {"id": "known:ore", "count": 1}, ""
         return None, "item missing"
@@ -45,6 +45,23 @@ class Conversion(unittest.TestCase):
             self.assertEqual(q["rewards"][0]["id"], slot_id(5, 17, 4))
             self.assertEqual(book.groups[q["tasks"][2]["id"]], [[q["tasks"][0]["id"]], [q["tasks"][1]["id"]]])
             self.assertEqual(len(tsv(root / "unresolved.tsv")), 1)
+
+    def test_ignore_nbt_obeys_verified_subtype_families_and_preserves_icon_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "map").write_text("legacy_id\tmetadata\tstatus\tmodern_id\nlegacy:device\t0\tresolved\tnative:device\n")
+            (root / "items").write_text("native_id\nnative:device\nnative:a\nnative:b\nnative:icon\n")
+            header = "legacy_id\tmetadata\tlegacy_tag\tmodern_id\tcomponents\n"
+            (root / "selectors").write_text(header + 'legacy:many\t0\t{"type:8":"a"}\tnative:a\t{}\n' +
+                                          'legacy:many\t0\t{"type:8":"b"}\tnative:b\t{}\n')
+            (root / "icons").write_text(header + "legacy:missing\t0\t{}\tnative:icon\t{}\n")
+            names = StackNames(root / "map", None, root / "selectors", root / "items", root / "icons")
+            named = {"id:8": "legacy:device", "tag:10": {"owner:8": "someone"}}
+            self.assertIsNone(names.lookup(named)[0])
+            self.assertEqual(names.lookup(named, ignore_nbt=True)[0]["id"], "native:device")
+            self.assertIsNone(names.lookup({"id:8": "legacy:many", "tag:10": {"type:8": "a"}}, ignore_nbt=True)[0])
+            self.assertIsNone(names.lookup({"id:8": "legacy:missing"})[0])
+            self.assertEqual(names.lookup({"id:8": "legacy:missing"}, icon=True)[0]["id"], "native:icon")
 
     def test_shared_team_and_individual_claim_retention(self):
         book = Book(example(), {}, ExampleNames(), {})

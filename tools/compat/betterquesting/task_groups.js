@@ -16,3 +16,31 @@ BQCustomTaskEvent.EVENT.register(event => {
     }
   })
 })
+
+const BQOres = /* BQ_ORES */ {}
+if (Object.keys(BQOres).length) {
+  const TagKey = Java.loadClass('net.minecraft.tags.TagKey')
+  const Registries = Java.loadClass('net.minecraft.core.registries.Registries')
+  const ResourceLocation = Java.loadClass('net.minecraft.resources.ResourceLocation')
+  const BuiltIns = Java.loadClass('net.minecraft.core.registries.BuiltInRegistries')
+  BQCustomTaskEvent.EVENT.register(event => {
+    const task = event.getTask()
+    const rule = BQOres[String(task.getCodeString())]
+    if (!rule) return
+    const key = TagKey.create(Registries.ITEM, ResourceLocation.parse(rule.tag))
+    task.setMaxProgress(rule.count)
+    task.setCheckTimer(20)
+    task.setCheck((data, player) => {
+      const inv = player.getInventory()
+      let found = 0
+      for (let i = 0; i < inv.getContainerSize() && found < rule.count; i++) {
+        const stack = inv.getItem(i)
+        if (stack.isEmpty()) continue
+        if (!rule.ignore_nbt && !stack.getComponentsPatch().isEmpty()) continue
+        if (stack['is(net.minecraft.tags.TagKey)'](key) ||
+            (rule.exemplar && String(BuiltIns.ITEM.getKey(stack.getItem())) === rule.exemplar)) found += stack.getCount()
+      }
+      if (found > data.getProgress()) data.setProgress(Math.min(rule.count, found))
+    })
+  })
+}
