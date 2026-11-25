@@ -1,6 +1,9 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.network;
 
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.NetworkModHolder;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side;
 
 public class NetworkRegistry {
     public static final NetworkRegistry INSTANCE = new NetworkRegistry();
@@ -12,22 +15,24 @@ public class NetworkRegistry {
     public static final io.netty.util.AttributeKey<Boolean> FML_MARKER = io.netty.util.AttributeKey.valueOf("fml:hasMarker");
 
     /** FML's private mod -> network holder map (mods read it reflectively); a mod never registered still gets a holder. */
-    private final java.util.Map<Object, legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.NetworkModHolder> registry =
-            new java.util.concurrent.ConcurrentHashMap<>() {
-                @Override
-                public legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.NetworkModHolder get(Object key) {
-                    var h = super.get(key);
-                    if (h == null && key != null) {
-                        h = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.NetworkModHolder();
-                        put(key, h);
-                    }
-                    return h;
-                }
-            };
+    private final java.util.Map<Object, NetworkModHolder> registry = new java.util.concurrent.ConcurrentHashMap<>() {
+        @Override
+        public NetworkModHolder get(Object key) {
+            return key == null ? null : computeIfAbsent(key, mod -> new NetworkModHolder(mod instanceof ModContainer c ? c : null));
+        }
+    };
 
-    /** FML's mod -> network holder map (the private field mods read; entries appear on first use). */
-    public java.util.Map<Object, legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.NetworkModHolder> registry() {
+    public java.util.Map<Object, NetworkModHolder> registry() {
         return registry;
+    }
+
+    public boolean isVanillaAccepted(Side remoteSide) {
+        return registry.values().stream().allMatch(holder -> holder.acceptsVanilla(remoteSide));
+    }
+
+    public java.util.Collection<String> getRequiredMods(Side remoteSide) {
+        return registry.values().stream().filter(holder -> holder.getContainer() != null && !holder.acceptsVanilla(remoteSide))
+                .map(holder -> holder.getContainer().getName()).sorted().collect(java.util.stream.Collectors.toList());
     }
 
     public SimpleNetworkWrapper newSimpleChannel(String name) {
