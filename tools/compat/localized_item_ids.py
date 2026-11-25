@@ -93,10 +93,23 @@ def resolve(legacy_file, modern_file, providers_file, overrides_file=None, local
     """Yield one row per legacy ID and metadata. Overrides require verified, in-scope IDs."""
     locale = locale.lower()
     scopes = defaultdict(set)
+    stack_scopes = defaultdict(set)
     for row in rows(providers_file, ("legacy_provider", "modern_provider")):
         if not row["legacy_provider"] or not row["modern_provider"]:
             raise ValueError(f"Empty provider in replacement policy: {row}")
-        scopes[row["legacy_provider"]].add(row["modern_provider"])
+        item, meta = row.get("legacy_id", ""), row.get("metadata", "")
+        if item or meta:
+            if not item or not meta:
+                raise ValueError(f"A stack-specific provider route needs both an item and metadata: {row}")
+            key = stack_key(item, meta)
+            if key[1] in WILDCARDS:
+                raise ValueError(f"A stack-specific provider route must be concrete: {row}")
+            stack_scopes[key, row["legacy_provider"]].add(row["modern_provider"])
+        else:
+            scopes[row["legacy_provider"]].add(row["modern_provider"])
+
+    def allowed_providers(key, names):
+        return {p for n in names for p in scopes[n.provider] | stack_scopes.get((key, n.provider), set())}
 
     legacy = defaultdict(set)
     kinds = defaultdict(set)
@@ -123,7 +136,7 @@ def resolve(legacy_file, modern_file, providers_file, overrides_file=None, local
     if overrides_file:
         for row in rows(overrides_file, ("legacy_id", "metadata", "modern_id", "reason")):
             key = stack_key(row["legacy_id"], row["metadata"])
-            allowed = {p for n in legacy.get(key, ()) for p in scopes[n.provider]}
+            allowed = allowed_providers(key, legacy.get(key, ()))
             target = row["modern_id"]
             if (key not in legacy or not row["reason"].strip()
                     or (target and (metadata_problem(key[1], kinds[key])
@@ -138,7 +151,7 @@ def resolve(legacy_file, modern_file, providers_file, overrides_file=None, local
     candidates = {}
     claimants = defaultdict(set)
     for key, names in legacy.items():
-        allowed = {p for n in names for p in scopes[n.provider]}
+        allowed = allowed_providers(key, names)
         old_labels = labels(names, locale)
         ids = {i for p in allowed for label in old_labels for i in by_label[p, label]}
         candidates[key] = (allowed, old_labels, ids)

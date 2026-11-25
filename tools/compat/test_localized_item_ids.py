@@ -114,6 +114,17 @@ class LocalizedItemIds(unittest.TestCase):
                 self.resolve(self.overrides)
             self.assertEqual(self.output.read_bytes(), previous_bytes)
 
+    def test_stack_specific_route_cannot_match_another_metadata(self):
+        self.old(("old:ingot", 0, "", "Iron Ingot", "en_us", "a", "previous"),
+                 ("old:ingot", 1, "", "Copper Ingot", "en_us", "a", "previous"))
+        self.new(("vanilla:iron_ingot", "", "Iron Ingot", "en_us", "b", "minecraft"),
+                 ("vanilla:copper_ingot", "", "Copper Ingot", "en_us", "b", "minecraft"))
+        tsv(self.policy, ("legacy_provider", "modern_provider", "legacy_id", "metadata"),
+            [("previous", "minecraft", "old:ingot", 1)])
+        iron, copper = self.resolve()
+        self.assertEqual(iron["method"], "no_replacement_provider")
+        self.assertEqual(copper["modern_id"], "vanilla:copper_ingot")
+
     def test_selectors_keep_complete_typed_nbt(self):
         header = ("legacy_id", "metadata", "legacy_tag", "modern_id", "components", "reason")
         tag = {"type:8": "fire", "tier:3": 1}
