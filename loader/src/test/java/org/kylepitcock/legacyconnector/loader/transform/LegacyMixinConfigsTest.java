@@ -111,6 +111,22 @@ class LegacyMixinConfigsTest implements Opcodes {
     }
 
     @Test
+    void launchWrapperInitConfigRunsInTheHostModPhase() {
+        ClassNode target = plain("mod/Machine");
+        ClassNode mx = mixin("mod/mixin/MachineMixin", "java/lang/Object", target.name);
+        for (String phase : List.of("@env(INIT)", "@env(PREINIT)", "@env(DEFAULT)", "CUSTOM")) {
+            JsonObject cfg = GSON.fromJson(config("mod.mixin", List.of("MachineMixin"), null, null), JsonObject.class);
+            cfg.addProperty("target", phase);
+            LegacyJar jar = new LegacyJar(Path.of("phases.jar"));
+            Map<String, byte[]> resources = files("early.json", cfg.toString());
+            LegacyMixinConfigs.apply(jar, resources, Map.of(mx.name, mx, target.name, target), hierarchy(target));
+            JsonObject output = GSON.fromJson(new String(resources.get(jar.mixinConfigResources.getFirst()), StandardCharsets.UTF_8), JsonObject.class);
+            if (phase.equals("@env(INIT)") || phase.equals("@env(PREINIT)")) assertFalse(output.has("target"));
+            else assertEquals(phase, output.get("target").getAsString());
+        }
+    }
+
+    @Test
     void mixinOnAClassOfTheJarKeepsItsConfigRewritten() {
         ClassNode target = plain("mod/Machine");
         ClassNode mx = mixin("mod/mixin/MachineMixin", "java/lang/Object", "mod/Machine");

@@ -105,6 +105,12 @@ final class LegacyMixinConfigs {
                     continue;
                 }
                 cfg.addProperty("required", false);
+                // LaunchWrapper selected these phases before mod construction. NeoForge registers translated configs
+                // in DEFAULT; retaining the old selector prevents even a valid mixin on a translated class from running.
+                if (cfg.has("target") && cfg.get("target").isJsonPrimitive()) {
+                    String phase = cfg.get("target").getAsString();
+                    if ("@env(INIT)".equalsIgnoreCase(phase) || "@env(PREINIT)".equalsIgnoreCase(phase)) cfg.remove("target");
+                }
                 cfg.remove("refmap");
                 cfg.remove("plugin");
                 JsonObject injectors = cfg.has("injectors") && cfg.get("injectors").isJsonObject() ? cfg.getAsJsonObject("injectors") : new JsonObject();

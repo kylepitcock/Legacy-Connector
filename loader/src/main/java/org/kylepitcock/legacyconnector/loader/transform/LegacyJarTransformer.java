@@ -123,6 +123,10 @@ public final class LegacyJarTransformer {
 
     private Contents readPatched(LegacyJar jar) throws IOException {
         Contents c = read(jar);
+        if (jar.version == LegacyVersion.V1_12_2
+                && org.kylepitcock.legacyconnector.loader.transform.compat.LateMixinBootstrap1122.adapt(jar, c.classes, c.other)) {
+            c.notes.add("The early mixin calls its bootstrap completion callback on mod construction; NeoForge registers the late config");
+        }
         if (patcher != null) {
             c.classes.replaceAll((name, bytes) -> patcher.patch(jar, name, bytes));
             // what coremods added to Minecraft's classes (interfaces and their accessors) becomes mixins on the shim classes, translated with the jar
