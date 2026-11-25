@@ -422,13 +422,15 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     @Override
     public boolean hasCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-        return false;
+        var providers = org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
+        return providers != null && providers.has(capability, facing);
     }
 
     @Override
     public <T> T getCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<T> capability,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-        return null;
+        var providers = org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
+        return providers == null ? null : providers.get(capability, facing);
     }
 
     @Override
