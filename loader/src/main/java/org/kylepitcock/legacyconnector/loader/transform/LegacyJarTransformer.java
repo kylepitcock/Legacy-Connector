@@ -574,6 +574,7 @@ public final class LegacyJarTransformer {
             }
             if (version == LegacyVersion.V1_12_2) {
                 LegacyMixinConfigs.relocateSelectors(node, remapper);
+                LegacyMixinConfigs.redirectRegistration(node);
                 optionalCaptures += LegacyMixinConfigs.softenShimLocalCapture(node, hierarchy);
             }
             ScalaSigRelocator.apply(node, name -> remapper.map(name));

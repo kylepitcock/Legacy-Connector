@@ -9,9 +9,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.kylepitcock.legacyconnector.loader.LegacyJar;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 
 /**
  * Mixin configs shipped by a 1.12.2 mod (MixinBooter / Mixin 0.7 style: {@code MixinConfigs} manifest attribute, early and late
@@ -162,6 +164,23 @@ final class LegacyMixinConfigs {
             }
         }
         return changed;
+    }
+
+    static void redirectRegistration(ClassNode node) {
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC
+                        || !call.owner.equals("org/spongepowered/asm/mixin/Mixins")) continue;
+                String argument;
+                if (call.name.equals("addConfiguration")) argument = "Ljava/lang/String;";
+                else if (call.name.equals("addConfigurations")) argument = "[Ljava/lang/String;";
+                else continue;
+                if (call.desc.equals("(" + argument + ")V")
+                        || call.desc.equals("(" + argument + "Lorg/spongepowered/asm/mixin/extensibility/IMixinConfigSource;)V")) {
+                    call.owner = "org/kylepitcock/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                }
+            }
+        }
     }
 
     /** ASM relocates annotation class literals, but member selectors store JVM descriptors as ordinary strings. */
