@@ -644,6 +644,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     public String getDisplayName() {
+        NBTTagCompound display = getSubCompound("display");
+        if (display != null && display.hasKey("Name", 8)) return display.getString("Name");
         if (item == null) return "";
         String n = item.getItemStackDisplayName(this);
         return n != null ? n : getUnlocalizedName();
