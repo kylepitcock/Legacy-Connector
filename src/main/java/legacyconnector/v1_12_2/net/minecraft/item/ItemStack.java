@@ -367,10 +367,10 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     public com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> getAttributeModifiers(
             legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot slot) {
         mcc$refreshTag();
+        com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> map;
         if (stackTagCompound != null && stackTagCompound.hasKey("AttributeModifiers", 9)) {
             // modifiers written to the stack replace the item's own (1.12)
-            com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> map =
-                    com.google.common.collect.HashMultimap.create();
+            map = com.google.common.collect.HashMultimap.create();
             var list = stackTagCompound.getTagList("AttributeModifiers", 10);
             for (int i = 0; i < list.tagCount(); i++) {
                 NBTTagCompound e = list.getCompoundTagAt(i);
@@ -380,9 +380,11 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 map.put(e.getString("AttributeName"), new legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier(id,
                         e.getString("Name"), e.getDouble("Amount"), e.getInteger("Operation")));
             }
-            return map;
+        } else {
+            map = getItem().getAttributeModifiers(slot, this);
         }
-        return getItem().getAttributeModifiers(slot, this);
+        // Legacy return injectors capture this result local on both paths.
+        return map;
     }
 
     /** Writes an attribute modifier on the stack (its {@code AttributeModifiers} list), for one equipment slot or any when null. */
