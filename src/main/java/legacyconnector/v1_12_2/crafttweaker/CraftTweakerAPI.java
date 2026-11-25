@@ -42,6 +42,24 @@ public final class CraftTweakerAPI {
     public static void logCommand(String message) { logger().info(message); }
     public static void logDefault(String message) { logger().info(message); }
 
+    /**
+     * CraftTweaker 4 uses this while reporting registration errors. In particular, ZenUtils parses the
+     * returned value unconditionally, so the synthesized null default turns an ordinary registration
+     * diagnostic into a preInit NPE. Match CT4's file:line lookup and its non-null fallback.
+     */
+    public static String getScriptFileAndLine() {
+        return getScriptFileAndLine(Thread.currentThread().getStackTrace());
+    }
+
+    static String getScriptFileAndLine(StackTraceElement[] stack) {
+        if (stack != null) for (StackTraceElement frame : stack) {
+            if (frame == null) continue;
+            String file = frame.getFileName();
+            if (file != null && file.endsWith(".zs")) return file + ":" + frame.getLineNumber();
+        }
+        return "<?>";
+    }
+
     private static Logger logger() {
         return com.blamejared.crafttweaker.api.CraftTweakerAPI.getLogger("LegacyConnector");
     }
