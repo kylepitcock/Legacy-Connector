@@ -82,7 +82,7 @@ final class LegacyApiLibraries1122 {
                     target.setTime(0L);
                     out.putNextEntry(target);
                     try (var in = zip.getInputStream(entry)) {
-                        out.write(removeEntrypoints(in.readAllBytes()));
+                        out.write(removeEntrypoints(in.readAllBytes(), nativeId));
                     }
                     out.closeEntry();
                 }
@@ -101,10 +101,11 @@ final class LegacyApiLibraries1122 {
         LOG.info("Legacy Connector: isolated {} API packages {} for native {}", id, roots, nativeId);
     }
 
-    private static byte[] removeEntrypoints(byte[] bytes) {
+    private static byte[] removeEntrypoints(byte[] bytes, String nativeId) {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, 0);
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+        var node = new org.objectweb.asm.tree.ClassNode();
+        reader.accept(new ClassVisitor(Opcodes.ASM9, node) {
             @Override
             public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 if (descriptor.equals("Lnet/minecraftforge/fml/common/Mod;")
@@ -113,6 +114,8 @@ final class LegacyApiLibraries1122 {
                 return super.visitAnnotation(descriptor, visible);
             }
         }, 0);
+        org.kylepitcock.legacyconnector.loader.transform.compat.TinkersApiBootstrap1122.isolate(nativeId, node);
+        node.accept(writer);
         return writer.toByteArray();
     }
 }
