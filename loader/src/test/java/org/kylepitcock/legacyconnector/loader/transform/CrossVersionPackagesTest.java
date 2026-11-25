@@ -24,6 +24,18 @@ class CrossVersionPackagesTest {
     }
 
     @Test
+    void strippedPlatformClassesKeepTheirHostNames() {
+        String pkg = "com/llamalad7/mixinextras/injector/wrapoperation";
+        String operation = pkg + "/Operation";
+        CrossVersionPackages c = new CrossVersionPackages();
+        c.add(OLD, operation);
+        c.add(NEW, operation);
+        c.modern(Set.of(pkg), Set.of()).done();
+        assertNull(c.map(NEW, operation));
+        assertTrue(c.relocated(NEW).isEmpty());
+    }
+
+    @Test
     void emptyInstanceMapsNothing() {
         assertTrue(CrossVersionPackages.NONE.isEmpty());
         assertNull(CrossVersionPackages.NONE.map(OLD, "a/B"));

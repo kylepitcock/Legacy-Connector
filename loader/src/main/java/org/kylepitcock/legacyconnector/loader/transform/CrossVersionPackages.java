@@ -27,6 +27,8 @@ public final class CrossVersionPackages {
 
     /** Records that a jar of {@code version} defines {@code className} (internal name). */
     public void add(LegacyVersion version, String className) {
+        // The transformer strips these bundled classes. Their callers must use the host's copy.
+        if (LegacyJarTransformer.isPlatformLibrary(className)) return;
         int slash = className.lastIndexOf('/');
         if (slash <= 0) return;
         packages.computeIfAbsent(className.substring(0, slash), k -> EnumSet.noneOf(LegacyVersion.class)).add(version);

@@ -771,6 +771,13 @@ public final class LegacyJarTransformer {
             // the client ships JOrbis/JOgg (sound); mods that bundle them for their own sound code (MTS) would split the package
             "com/jcraft/jorbis/", "com/jcraft/jogg/");
 
+    static boolean isPlatformLibrary(String className) {
+        for (String prefix : PLATFORM_LIBRARIES) {
+            if (className.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
     /**
      * Drops bundled copies of {@link #PLATFORM_LIBRARIES} (1.12.2 mods shaded Mixin for their own mixins, which target 1.12
      * classes and cannot apply here) and the service registrations that would load them as launcher or Mixin services.
@@ -804,13 +811,9 @@ public final class LegacyJarTransformer {
     static int dropPlatformLibraries(Map<String, byte[]> classes, Map<String, byte[]> other) {
         int dropped = 0;
         for (var it = classes.keySet().iterator(); it.hasNext(); ) {
-            String name = it.next();
-            for (String prefix : PLATFORM_LIBRARIES) {
-                if (name.startsWith(prefix)) {
-                    it.remove();
-                    dropped++;
-                    break;
-                }
+            if (isPlatformLibrary(it.next())) {
+                it.remove();
+                dropped++;
             }
         }
         for (var it = other.keySet().iterator(); it.hasNext(); ) {
