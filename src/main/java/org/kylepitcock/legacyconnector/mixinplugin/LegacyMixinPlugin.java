@@ -255,6 +255,10 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     }
                     return false;
                 });
+                for (Object entry : mixins) {
+                    IMixinInfo mixin = (IMixinInfo) entry;
+                    if (mixin.getConfig().getName().startsWith(LEGACY_PREFIX)) AsmMixinMetadata.prepare(mixin);
+                }
                 if (mixins.size() != before) {
                     System.out.println("[LegacyConnector] skipped " + (before - mixins.size()) + " unrelated mixin(s) on "
                             + (legacy ? "legacy" : "non-legacy") + " class " + name.replace('/', '.'));
