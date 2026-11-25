@@ -305,8 +305,15 @@ public final class Registries1122 {
                 LOG.warn("Ignoring an unnamed {} registration: {}", type.getSimpleName(), value);
                 return;
             }
-            if (byName.containsKey(name)) {
-                V first = byName.get(name);
+            // A lookup may have exposed a native block before the legacy registration event arrived.
+            // Keep the original registration callback and its position in the legacy registry.
+            V seen = byName.get(name);
+            boolean replacesStandIn = seen instanceof Vanilla1122.VanillaBlock && !"minecraft".equals(name.getNamespace());
+            if (replacesStandIn) {
+                byValue.remove(seen);
+                byId = null;
+            } else if (seen != null) {
+                V first = seen;
                 // A mod's block under a vanilla name (Colored Redstone's dust, repeaters and comparators) replaced vanilla's in 1.12; the game's own cannot be
                 // replaced, so the mod's block is registered in the mod's own namespace and the mod's items and code that use it work as they did.
                 if (first != value && name.getNamespace().equals("minecraft") && value instanceof legacyconnector.v1_12_2.net.minecraft.block.Block
@@ -321,7 +328,7 @@ public final class Registries1122 {
                     }
                 }
             }
-            if (byName.containsKey(name)) {
+            if (!replacesStandIn && byName.containsKey(name)) {
                 V first = byName.get(name);
                 // the same object registered again (a mod that fills the event from two paths) is a no-op, as in Forge
                 if (first != value) LOG.warn("{} {} registered twice; keeping the first (other instance of {}, first was {})", type.getSimpleName(), name, value.getClass().getName(), first.getClass().getName());
@@ -368,6 +375,18 @@ public final class Registries1122 {
                 // a vanilla name nobody asked for through Blocks/Items yet
                 Object made = type == Block.class ? Vanilla1122.blockByName(key.getPath()) : Vanilla1122.itemByName(key.getPath());
                 v = (V) made;
+            }
+            if (v == null && key != null && type == Block.class && !"minecraft".equals(key.getNamespace())) {
+                var id = net.minecraft.resources.ResourceLocation.tryBuild(key.getNamespace(), key.getPath());
+                var host = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+                if (id != null && host.containsKey(id)) {
+                    var modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(host, id);
+                    // Reading a native registry entry must not register its wrapper back into the host.
+                    if (!(modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)) {
+                        v = (V) Vanilla1122.standInBlock(modern);
+                        registerVanilla(v);
+                    }
+                }
             }
             if (v == null && key != null && type == Item.class && !BRIDGED_NAMESPACES.isEmpty() && BRIDGED_NAMESPACES.contains(key.getNamespace())) {
                 // an item of a modern mod a bridge stands in for a legacy library with (Patchouli's guide book): wrapped like a vanilla one

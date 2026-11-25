@@ -241,7 +241,7 @@ public final class Vanilla1122 {
 
     /**
      * An unregistered legacy block standing for a modern block 1.12.2 never had (a barrel, a modern mod's block), mapping back to it: legacy code
-     * reads a solid block there instead of air. Never enters the legacy registries.
+     * reads a solid block there instead of air. A named registry lookup may expose the same wrapper.
      */
     public static synchronized Block standInBlock(net.minecraft.world.level.block.Block modern) {
         Block existing = STAND_IN_BLOCKS.get(modern);
