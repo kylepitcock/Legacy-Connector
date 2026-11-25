@@ -43,6 +43,13 @@ def entries(value):
     return sorted(((int(k.split(":")[0]), v) for k, v in value.items()), key=lambda pair: pair[0])
 
 
+def position(placement):
+    # BQ's GuiRectangle starts at the top left. FTB positions square buttons by their centers.
+    width, height = placement.get("sizeX:3", 24), placement.get("sizeY:3", 24)
+    return {"x": (placement["x:3"] + width / 2) / 24, "y": (placement["y:3"] + height / 2) / 24,
+            "size": width / 24}
+
+
 def slot_id(kind, qid, slot=0, sub=0):
     if not (0 <= qid < 2**24 and 0 <= slot < 256 and 0 <= sub < 256):
         raise ValueError(f"Unrepresentable quest object {qid}/{slot}/{sub}")
@@ -261,8 +268,7 @@ class Book:
         absent = set(deps) - self.source_quests.keys()
         if absent:
             raise ValueError(f"Quest {qid} references missing prerequisites {absent}")
-        native = {"id": code, "x": placement["x:3"] / 24, "y": placement["y:3"] / 24,
-                  "size": placement.get("sizeX:3", 24) / 24,
+        native = {"id": code, **position(placement),
                   "dependencies": [object_id(2, n) for n in deps],
                   "tasks": self.make_tasks(qid, quest), "rewards": self.make_rewards(qid, quest)}
         if settings.get("questlogic:8") == "OR":
@@ -300,8 +306,7 @@ class Book:
                 qid = placement["id:3"]
                 if qid in placed:
                     native["quest_links"].append({"id": slot_id(9, cid, index >> 8, index & 255),
-                        "linked_quest": object_id(2, qid), "x": placement["x:3"] / 24, "y": placement["y:3"] / 24,
-                        "size": placement.get("sizeX:3", 24) / 24})
+                        "linked_quest": object_id(2, qid), **position(placement)})
                 else:
                     native["quests"].append(self.native_quest(qid, placement))
                     placed.add(qid)
