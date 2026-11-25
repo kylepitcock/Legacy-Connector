@@ -43,7 +43,7 @@ public final class GeneratedPack implements PackResources {
 
     private final PackLocationInfo location;
     private final PackType type;
-    private final Map<String, Supplier<byte[]>> files = new TreeMap<>();
+    private final TreeMap<String, Supplier<byte[]>> files = new TreeMap<>();
 
     private GeneratedPack(PackLocationInfo location, PackType type, boolean recipes) {
         this(location, type, recipes, false);
@@ -178,8 +178,8 @@ public final class GeneratedPack implements PackResources {
         if (packType != type) return;
         String prefix = packType.getDirectory() + "/" + namespace + "/" + path + "/";
         String root = packType.getDirectory() + "/" + namespace + "/";
-        for (var e : files.entrySet()) {
-            if (!e.getKey().startsWith(prefix)) continue;
+        for (var e : files.tailMap(prefix, true).entrySet()) {
+            if (!e.getKey().startsWith(prefix)) break;
             ResourceLocation rl = ResourceLocation.tryBuild(namespace, e.getKey().substring(root.length()));
             if (rl != null) output.accept(rl, stream(e.getValue()));
         }
