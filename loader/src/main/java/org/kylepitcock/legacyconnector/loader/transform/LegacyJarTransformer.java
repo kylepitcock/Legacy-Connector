@@ -571,6 +571,7 @@ public final class LegacyJarTransformer {
                 result.notes.add("Skipped unreadable class " + e.getKey() + ": " + ex);
                 continue;
             }
+            if (version == LegacyVersion.V1_12_2) LegacyMixinConfigs.relocateSelectors(node, remapper);
             ScalaSigRelocator.apply(node, name -> remapper.map(name));
             nodes.put(node.name, node);
             hierarchy.addLocal(ClassInfo.of(node));

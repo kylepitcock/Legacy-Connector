@@ -164,6 +164,41 @@ final class LegacyMixinConfigs {
         return changed;
     }
 
+    /** ASM relocates annotation class literals, but member selectors store JVM descriptors as ordinary strings. */
+    static void relocateSelectors(ClassNode node, LegacyRemapper remapper) {
+        if (!hasAnnotation(node.invisibleAnnotations, MIXIN_DESC)) return;
+        for (var method : node.methods) {
+            for (var annotation : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (annotation.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/") || annotation.desc.startsWith("Lcom/llamalad7/mixinextras/injector/")) {
+                    relocateSelectorValues(annotation, remapper);
+                }
+            }
+        }
+    }
+
+    private static final java.util.regex.Pattern JVM_OBJECT = java.util.regex.Pattern.compile("L([\\w$/]+);");
+
+    private static void relocateSelectorValues(AnnotationNode annotation, LegacyRemapper remapper) {
+        if (annotation.values == null) return;
+        for (int i = 0; i < annotation.values.size(); i += 2) {
+            String key = (String) annotation.values.get(i);
+            Object value = annotation.values.get(i + 1);
+            if (value instanceof List<?> list) {
+                List<Object> replacements = new ArrayList<>(list.size());
+                for (Object item : list) replacements.add(relocateSelectorValue(key, item, remapper));
+                annotation.values.set(i + 1, replacements);
+            } else {
+                annotation.values.set(i + 1, relocateSelectorValue(key, value, remapper));
+            }
+        }
+    }
+
+    private static Object relocateSelectorValue(String key, Object value, LegacyRemapper remapper) {
+        if (value instanceof AnnotationNode nested) relocateSelectorValues(nested, remapper);
+        if (!(value instanceof String text) || !("method".equals(key) || "target".equals(key)) || text.startsWith("/") || text.startsWith("@")) return value;
+        return JVM_OBJECT.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement("L" + remapper.mapType(match.group(1)) + ";"));
+    }
+
     private static boolean isShimMixin(ClassNode mixin, Hierarchy hierarchy) {
         if (mixin.invisibleAnnotations == null) return false;
         for (AnnotationNode a : mixin.invisibleAnnotations) {
