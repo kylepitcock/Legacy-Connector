@@ -19,6 +19,21 @@ public class GL11 extends GL11Guard {
     protected GL11() {
     }
 
+    private static volatile java.util.Map<Integer, String> driverStrings = java.util.Map.of();
+
+    public static void mcc$captureDriverStrings() {
+        var values = new java.util.HashMap<Integer, String>();
+        for (int key : new int[] {GL_VENDOR, GL_RENDERER, GL_VERSION, org.lwjgl.opengl.GL20.GL_SHADING_LANGUAGE_VERSION}) {
+            String value = org.lwjgl.opengl.GL11.glGetString(key);
+            if (value != null) values.put(key, value);
+        }
+        driverStrings = java.util.Map.copyOf(values);
+    }
+
+    public static String glGetString(int key) {
+        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL11.glGetString(key) : driverStrings.get(key);
+    }
+
     // ------------------------------------------------------------------ texture queries
 
     private static final int GL_TEXTURE_BINDING_2D = 0x8069;
