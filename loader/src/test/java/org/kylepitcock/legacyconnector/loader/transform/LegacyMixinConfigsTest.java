@@ -132,6 +132,24 @@ class LegacyMixinConfigsTest implements Opcodes {
     }
 
     @Test
+    void configsWithTheSameBasenameKeepBothRegistrations() {
+        ClassNode target = plain("mod/Machine");
+        ClassNode mx = mixin("mod/mixin/MachineMixin", "java/lang/Object", target.name);
+        LegacyJar jar = new LegacyJar(Path.of("example.jar"));
+        Map<String, byte[]> resources = files("common/machine.json", config("mod.mixin", List.of("MachineMixin"), null, null));
+        resources.putAll(files("client/machine.json", config("mod.mixin", null, List.of("MachineMixin"), null)));
+
+        LegacyMixinConfigs.apply(jar, resources, Map.of(mx.name, mx, target.name, target), hierarchy(target));
+
+        assertEquals(2, jar.mixinConfigResources.size());
+        assertEquals(2, resources.size());
+        JsonObject common = GSON.fromJson(new String(resources.get(jar.mixinConfigResources.get(0)), StandardCharsets.UTF_8), JsonObject.class);
+        JsonObject client = GSON.fromJson(new String(resources.get(jar.mixinConfigResources.get(1)), StandardCharsets.UTF_8), JsonObject.class);
+        assertTrue(common.has("mixins"));
+        assertTrue(client.has("client"));
+    }
+
+    @Test
     void mixinOnAVanillaClassTheShimDoesNotHaveIsDroppedAndTheConfigStays() {
         ClassNode mx = mixin("mod/mixin/WorldMixin", "java/lang/Object", "net/minecraft/world/World");
         LegacyJar jar = new LegacyJar(Path.of("m.jar"));

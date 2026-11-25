@@ -110,8 +110,7 @@ final class LegacyMixinConfigs {
                 JsonObject injectors = cfg.has("injectors") && cfg.get("injectors").isJsonObject() ? cfg.getAsJsonObject("injectors") : new JsonObject();
                 injectors.addProperty("defaultRequire", 0);
                 cfg.add("injectors", injectors);
-                String base = name.substring(name.lastIndexOf('/') + 1);
-                String out = PREFIX + jarKey + "." + base;
+                String out = PREFIX + jarKey + "." + name;
                 other.remove(name);
                 other.put(out, GSON.toJson(cfg).getBytes(StandardCharsets.UTF_8));
                 jar.mixinConfigResources.add(out);
