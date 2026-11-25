@@ -119,6 +119,28 @@ class CrossVersionPackagesTest {
     }
 
     @Test
+    void serviceLoaderDescriptorsFollowInterfaceAndProviderRelocation() {
+        String spi = "example/spi/Extensions";
+        String provider = "example/impl/Jvm$Extensions";
+        CrossVersionPackages c = new CrossVersionPackages();
+        c.add(NEW, spi);
+        c.add(NEW, provider);
+        c.modern(Set.of("example/spi", "example/impl"), Set.of()).done();
+        var prefix = CrossVersionPackages.prefix(NEW).replace('/', '.');
+        var out = new java.util.LinkedHashMap<String, byte[]>();
+        String path = "META-INF/services/example.spi.Extensions";
+        var utf8 = java.nio.charset.StandardCharsets.UTF_8;
+        var original = "# first line\r\n  example.impl.Jvm$Extensions  # keep comment\r\nother.Unchanged";
+        java.util.function.UnaryOperator<String> names = n -> java.util.Objects.requireNonNullElse(c.map(NEW, n), n);
+        LegacyJarTransformer.writeServiceDescriptor(out, path, original.getBytes(utf8), names);
+        // If another declaration maps onto this service, its providers must remain available too.
+        LegacyJarTransformer.writeServiceDescriptor(out, path, "another.Provider".getBytes(utf8), names);
+        assertEquals(Set.of("META-INF/services/" + prefix + "example.spi.Extensions"), out.keySet());
+        assertEquals("# first line\r\n  " + prefix + "example.impl.Jvm$Extensions  # keep comment\r\nother.Unchanged\nanother.Provider",
+                new String(out.values().iterator().next(), utf8));
+    }
+
+    @Test
     void versionsThatShareAShimStillGetSeparateRelocationPrefixes() {
         CrossVersionPackages c = new CrossVersionPackages();
         for (LegacyVersion v : new LegacyVersion[] {LegacyVersion.V1_4_7, LegacyVersion.V1_5_2, LegacyVersion.V1_6_4}) c.add(v, "lib/api/Thing");

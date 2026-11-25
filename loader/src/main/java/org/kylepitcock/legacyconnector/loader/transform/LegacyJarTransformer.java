@@ -45,6 +45,9 @@ public final class LegacyJarTransformer {
     /** Names the legacy coremod plugin class of a translated jar. */
     public static final String COREMOD_RESOURCE = "META-INF/legacyconnector-coremod.txt";
 
+    private static final String SERVICES = "META-INF/services/";
+    private static final java.util.regex.Pattern PROVIDER_LINE = java.util.regex.Pattern.compile("(?m)^([ \t]*)([^#\\s]+)(?=[ \t]*(?:#|$))");
+
     private final ShimIndex shim;
     private final ClassLoader libraries;
 
@@ -198,6 +201,7 @@ public final class LegacyJarTransformer {
                             if (n.isDirectory() || nn.startsWith("META-INF/") && !nn.startsWith("META-INF/services/")) continue;
                             byte[] bytes = nested.readAllBytes();
                             if (nn.endsWith(".class")) classes.putIfAbsent(nn.substring(0, nn.length() - 6), bytes);
+                            else if (nn.startsWith(SERVICES)) other.merge(nn, bytes, LegacyJarTransformer::joinProviders);
                             else other.putIfAbsent(nn, bytes);
                         }
                     }
@@ -215,6 +219,8 @@ public final class LegacyJarTransformer {
                     other.put(name, data);
                 } else if (name.endsWith(".class")) {
                     classes.put(name.substring(0, name.length() - 6), data);
+                } else if (name.startsWith(SERVICES)) {
+                    other.merge(name, data, LegacyJarTransformer::joinProviders);
                 } else {
                     other.put(name, data);
                 }
@@ -632,6 +638,10 @@ public final class LegacyJarTransformer {
         for (var e : other.entrySet()) {
             String name = e.getKey();
             if (isSignatureFile(name)) continue;
+            if (name.startsWith(SERVICES)) {
+                writeServiceDescriptor(outResources, name, e.getValue(), remapper::map);
+                continue;
+            }
             // Forge 1.5.2 kept a mod's files under /mods/<id>/ (textures, lang, sounds); they are the mod's assets/<id>/ for the modern resource system.
             // The original stays too: mods also read them as class path files.
             if (version.numericIds() && name.startsWith("mods/") && name.indexOf('/', 5) > 5 && !name.endsWith("/")) {
@@ -953,6 +963,26 @@ public final class LegacyJarTransformer {
         jos.putNextEntry(entry);
         jos.write(data);
         jos.closeEntry();
+    }
+
+    /** ServiceLoader looks up the binary interface name and instantiates the listed binary provider names. */
+    static void writeServiceDescriptor(Map<String, byte[]> out, String path, byte[] data, java.util.function.UnaryOperator<String> map) {
+        String service = path.substring(SERVICES.length());
+        String mappedPath = SERVICES + map.apply(service.replace('.', '/')).replace('/', '.');
+        String input = new String(data, java.nio.charset.StandardCharsets.UTF_8);
+        String mapped = PROVIDER_LINE.matcher(input).replaceAll(match -> {
+            String provider = map.apply(match.group(2).replace('.', '/')).replace('/', '.');
+            return java.util.regex.Matcher.quoteReplacement(match.group(1) + provider);
+        });
+        out.merge(mappedPath, mapped.equals(input) ? data : mapped.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                LegacyJarTransformer::joinProviders);
+    }
+
+    private static byte[] joinProviders(byte[] first, byte[] second) {
+        byte[] combined = java.util.Arrays.copyOf(first, first.length + 1 + second.length);
+        combined[first.length] = '\n';
+        System.arraycopy(second, 0, combined, first.length + 1, second.length);
+        return combined;
     }
 
     private static int idxOrMax(String s, String part) {
