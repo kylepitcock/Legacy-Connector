@@ -56,7 +56,21 @@ public class EventBus {
     /** The previous owner of a handler run whose drawing was moved (see ClientEvents1122.enterOwner). */
     private record Shifted(Object previous) {}
 
-    private final ReflectiveEventBus delegate;
+    private static final java.util.concurrent.ConcurrentHashMap<Integer, EventBus> BUSES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_ID = new java.util.concurrent.atomic.AtomicInteger();
+    // Forge exposes these fields to coremods which install prebuilt IEventListeners.
+    private final int busID = NEXT_ID.getAndIncrement();
+    private final java.util.concurrent.ConcurrentHashMap<Object, java.util.ArrayList<IEventListener>> listeners = new java.util.concurrent.ConcurrentHashMap<>();
+    final ReflectiveEventBus delegate;
+
+    static EventBus mcc$byId(int bus) {
+        return BUSES.get(bus);
+    }
+
+    void mcc$clear() {
+        listeners.clear();
+        delegate.clear(null);
+    }
 
     public EventBus() {
         this("legacy-1.12.2");
@@ -64,6 +78,7 @@ public class EventBus {
 
     public EventBus(String name) {
         delegate = new ReflectiveEventBus(name, ADAPTER);
+        BUSES.put(busID, this);
     }
 
     public void register(Object target) {
@@ -71,6 +86,8 @@ public class EventBus {
     }
 
     public void unregister(Object target) {
+        var direct = listeners.remove(target);
+        if (direct != null) direct.forEach(delegate::unregister);
         delegate.unregister(target);
     }
 

@@ -137,6 +137,36 @@ public final class ReflectiveEventBus {
         runDeferred();
     }
 
+    /** Registers a callback supplied through Forge's per-event listener lists. */
+    public synchronized void registerDirect(Object owner, Class<?> eventType, int priority, MethodHandle callback) {
+        Listener listener = new Listener(owner, eventType, priority, true, callback, owner.getClass().getName(), null, adapter.currentOwnerToken());
+        listeners.add(listener);
+        byOwner.computeIfAbsent(owner, key -> new ArrayList<>()).add(listener);
+        dispatchCache.clear();
+        interest.clear();
+        runDeferred();
+    }
+
+    public synchronized void unregisterDirect(Object owner, Class<?> eventType) {
+        List<Listener> own = byOwner.get(owner);
+        if (own == null) return;
+        own.removeIf(listener -> {
+            if (listener.eventType != eventType) return false;
+            listeners.remove(listener);
+            return true;
+        });
+        if (own.isEmpty()) byOwner.remove(owner);
+        dispatchCache.clear();
+        interest.clear();
+    }
+
+    public synchronized void clear(Class<?> eventType) {
+        for (var listener : List.copyOf(listeners)) {
+            if (eventType == null || listener.eventType == eventType) unregisterDirect(listener.owner, listener.eventType);
+        }
+        if (eventType == null) staticHandlers.clear();
+    }
+
     private record Deferred(Class<?> eventType, Runnable action) {}
 
     private final List<Deferred> deferred = new ArrayList<>();
