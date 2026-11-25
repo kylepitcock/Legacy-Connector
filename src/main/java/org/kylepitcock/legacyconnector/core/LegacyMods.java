@@ -2,17 +2,22 @@ package org.kylepitcock.legacyconnector.core;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Set;
 
 /** Registry of every legacy mod loaded through the compatibility layer, in dependency order. */
 public final class LegacyMods {
     private static final List<LegacyModRecord> MODS = new ArrayList<>();
     private static final Map<String, LegacyModRecord> BY_LEGACY_ID = new HashMap<>();
     private static final Map<String, LegacyPlatform> PLATFORMS = new LinkedHashMap<>();
+    private static final Set<String> REPORTED_ORDER_CYCLES = new HashSet<>();
 
     private LegacyMods() {}
 
@@ -48,40 +53,82 @@ public final class LegacyMods {
     }
 
     /**
-     * All mods, sorted so that {@code after:X} / {@code required-after:X} dependencies come first. Otherwise mods in
-     * coremod jars come first, as FML found them on the class path before it read the mods folder (ForgeMultipart
-     * registers its tile traits before AE2's integration adds pass-through interfaces), then by id.
+     * All mods in dependency order. {@code after:X} / {@code required-after:X} add an edge from X to this mod;
+     * {@code before:X} / {@code required-before:X} add an edge from this mod to X. Unconstrained mods retain the
+     * historical order: coremod jars first, then by id.
      */
     public static synchronized List<LegacyModRecord> ordered() {
         Map<String, LegacyModRecord> byId = new LinkedHashMap<>();
-        MODS.stream().sorted(java.util.Comparator.comparing((LegacyModRecord m) -> !m.inCoreModJar())
+        List<LegacyModRecord> stable = MODS.stream().sorted(Comparator.comparing((LegacyModRecord m) -> !m.inCoreModJar())
                         .thenComparing(m -> m.legacyId, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        stable.stream()
                 .forEach(m -> byId.put(key(m.version, m.legacyId), m));
-        List<LegacyModRecord> out = new ArrayList<>();
-        Map<LegacyModRecord, Integer> state = new HashMap<>();
-        for (LegacyModRecord m : byId.values()) visit(m, byId, state, out);
+        // Preserve the old duplicate-key behavior: the last stable entry wins.
+        List<LegacyModRecord> nodes = new ArrayList<>(byId.values());
+        Map<LegacyModRecord, Integer> stableIndex = new HashMap<>();
+        for (int i = 0; i < stable.size(); i++) stableIndex.put(stable.get(i), i);
+
+        Map<LegacyModRecord, Set<LegacyModRecord>> outgoing = new HashMap<>();
+        Map<LegacyModRecord, Integer> indegree = new HashMap<>();
+        for (LegacyModRecord mod : nodes) {
+            outgoing.put(mod, new HashSet<>());
+            indegree.put(mod, 0);
+        }
+        for (LegacyModRecord mod : nodes) {
+            for (String part : mod.dependencies().split(";")) {
+                int colon = part.indexOf(':');
+                if (colon < 0) continue;
+                String kind = part.substring(0, colon).trim();
+                boolean after = kind.equals("after") || kind.equals("required-after");
+                boolean before = kind.equals("before") || kind.equals("required-before");
+                if (!after && !before) continue;
+
+                String target = dependencyTarget(part.substring(colon + 1));
+                LegacyModRecord other = byId.get(key(mod.version, target));
+                if (other == null) other = compatible(nodes, target, mod.version);
+                if (other == null || other == mod) continue;
+
+                LegacyModRecord from = after ? other : mod;
+                LegacyModRecord to = after ? mod : other;
+                if (outgoing.get(from).add(to)) indegree.put(to, indegree.get(to) + 1);
+            }
+        }
+
+        PriorityQueue<LegacyModRecord> ready = new PriorityQueue<>(Comparator.comparingInt(stableIndex::get));
+        for (LegacyModRecord mod : nodes) if (indegree.get(mod) == 0) ready.add(mod);
+        List<LegacyModRecord> out = new ArrayList<>(nodes.size());
+        while (!ready.isEmpty()) {
+            LegacyModRecord mod = ready.remove();
+            out.add(mod);
+            for (LegacyModRecord next : outgoing.get(mod)) {
+                int remaining = indegree.compute(next, (ignored, count) -> count - 1);
+                if (remaining == 0) ready.add(next);
+            }
+        }
+
+        // FML tolerates dependency cycles. Keep deterministic startup rather than dropping mods, and make the
+        // unresolved ordering visible so the author can fix the declarations.
+        if (out.size() != nodes.size()) {
+            List<LegacyModRecord> cycle = nodes.stream().filter(mod -> indegree.get(mod) > 0)
+                    .sorted(Comparator.comparingInt(stableIndex::get)).toList();
+            String cycleIds = cycle.stream().map(mod -> mod.legacyId.toLowerCase(Locale.ROOT)).sorted()
+                    .collect(java.util.stream.Collectors.joining(","));
+            if (REPORTED_ORDER_CYCLES.add(cycleIds)) {
+                org.apache.logging.log4j.LogManager.getLogger("LegacyConnector")
+                        .warn("Ignoring cyclic legacy mod dependency ordering among: {}",
+                                cycle.stream().map(mod -> mod.legacyId).toList());
+            }
+            out.addAll(cycle);
+        }
         return out;
     }
 
-    private static void visit(LegacyModRecord m, Map<String, LegacyModRecord> byId, Map<LegacyModRecord, Integer> state, List<LegacyModRecord> out) {
-        Integer s = state.get(m);
-        if (s != null) return; // visited or on stack (cycle: legacy FML also just ignored those)
-        state.put(m, 1);
-        for (String part : m.dependencies().split(";")) {
-            int colon = part.indexOf(':');
-            if (colon < 0) continue;
-            String kind = part.substring(0, colon).trim();
-            if (!kind.endsWith("after")) continue;
-            String target = part.substring(colon + 1).trim();
-            int at = target.indexOf('@');
-            if (at >= 0) target = target.substring(0, at);
-            target = LegacyConfig.modAlias(target);
-            LegacyModRecord dep = byId.get(key(m.version, target));
-            if (dep == null) dep = compatible(byId.values(), target, m.version);
-            if (dep != null) visit(dep, byId, state, out);
-        }
-        state.put(m, 2);
-        out.add(m);
+    private static String dependencyTarget(String target) {
+        String id = target.trim();
+        int at = id.indexOf('@');
+        if (at >= 0) id = id.substring(0, at).trim();
+        return LegacyConfig.modAlias(id);
     }
 
     private static String key(String version, String id) {

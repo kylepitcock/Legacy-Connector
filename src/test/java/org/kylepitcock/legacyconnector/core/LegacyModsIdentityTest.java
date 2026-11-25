@@ -25,4 +25,14 @@ class LegacyModsIdentityTest {
         var previous=mod("1.7.10","shared","");var latest=mod("1.7.10","SHARED","");var user=mod("1.7.10","aaa","after:shared@1.0");
         withMods(List.of(previous,latest,user),()->assertEquals(List.of(latest,user),LegacyMods.ordered()));
     }
+    @Test void requiredBeforeDependencyRunsBeforeItsTarget()throws Exception{
+        var consumer=mod("1.12.2","aaa_consumer","required-before:library@[1.0,)");
+        var library=mod("1.12.2","library","");
+        withMods(List.of(consumer,library),()->assertEquals(List.of(consumer,library),LegacyMods.ordered()));
+    }
+    @Test void requiredAfterDependencyRunsBeforeDependent()throws Exception{
+        var dependent=mod("1.12.2","aaa_dependent","required-after:library@[1.0,)");
+        var library=mod("1.12.2","library","");
+        withMods(List.of(dependent,library),()->assertEquals(List.of(library,dependent),LegacyMods.ordered()));
+    }
 }
