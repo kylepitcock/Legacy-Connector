@@ -345,6 +345,7 @@ public final class Platform1122 implements LegacyPlatform {
     /** The capabilities Forge itself registers exist before any mod's preInit. */
     @Override
     public void beforePreInit() {
+        org.kylepitcock.legacyconnector.compat.groovyscript.GroovyScript1122Compat.prepareLegacyDecompiler();
         legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.register();
         legacyconnector.v1_12_2.net.minecraftforge.items.CapabilityItemHandler.register();
         legacyconnector.v1_12_2.net.minecraftforge.energy.CapabilityEnergy.register();
