@@ -352,6 +352,9 @@ The output keeps one row per input stack, including candidates and source eviden
 
 Python consumers can load the table with `localized_item_ids.read_resolved(path)` and call `resolve_stack(mapping, legacy_id, metadata, has_nbt=...)`. Pass zero when the source format defines omitted damage as zero. Pass `None` for unknown metadata. A missing result preserves the original reference for review. Run `python tools/compat/test_localized_item_ids.py` to check these rules.
 
+
+Pack tools can provide a separate, reviewed stack selector TSV with columns `legacy_id`, `metadata`, `legacy_tag`, `modern_id`, `components`, and `reason`. Store the complete source tag as Better Questing's typed JSON, including suffixes such as `:3` and `:8`. The components column holds a JSON object in the native item stack codec format. Confirm dynamic registry values against the target pack. Load the table with `read_stack_selectors(path)` and use `resolve_tagged_stack(selectors, legacy_id, metadata, typed_tag)`. A match returns the target ID and its components. A known empty source tag is `{}`. Additional keys, different NBT types and missing metadata require another explicit match.
+
 ## Mixins next to performance mods
 
 Every mixin of the layer was checked against the mixin targets of Sodium, Iris, FerriteCore, ModernFix, C2ME and the other perf mods of `run-perfmods/`; the table, the rules for new mixins and the open points are in [Mixin-Audit](Mixin-Audit.md).

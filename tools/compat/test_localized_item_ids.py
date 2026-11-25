@@ -114,6 +114,20 @@ class LocalizedItemIds(unittest.TestCase):
                 self.resolve(self.overrides)
             self.assertEqual(self.output.read_bytes(), previous_bytes)
 
+    def test_selectors_keep_complete_typed_nbt(self):
+        header = ("legacy_id", "metadata", "legacy_tag", "modern_id", "components", "reason")
+        tag = {"type:8": "fire", "tier:3": 1}
+        components = {"new:aspect": {"key": "new:fire"}}
+        tsv(self.overrides, header, [("old:shard", 0, json.dumps(tag), "new:crystal",
+                                      json.dumps(components), "both stack forms checked")])
+        rules = ids.read_stack_selectors(self.overrides)
+        self.assertEqual(ids.resolve_tagged_stack(rules, "old:shard", 0, {"tier:3": 1, "type:8": "fire"}),
+                         ("new:crystal", components))
+        for extra in [dict(tag, owner="player"), {"tier:1": 1, "type:8": "fire"}, {}, None]:
+            self.assertIsNone(ids.resolve_tagged_stack(rules, "old:shard", 0, extra))
+        for damage in [1, None, "*"]:
+            self.assertIsNone(ids.resolve_tagged_stack(rules, "old:shard", damage, tag))
+
     def test_review_can_withhold_a_known_same_name_with_different_contents(self):
         self.old(("old:compound", 0, "old.name", "Salt", "en_us", "a", "previous"))
         self.new(("new:salt", "new.name", "Salt", "en_us", "b", "successor"))

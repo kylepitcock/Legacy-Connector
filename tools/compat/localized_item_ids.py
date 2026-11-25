@@ -235,6 +235,36 @@ def resolve_stack(mapping, legacy_id, metadata, *, has_nbt):
     return mapping.get((item_id, int(meta)))
 
 
+def selector_key(legacy_id, metadata, typed_tag):
+    """BQ's suffixes carry NBT types. Match the entire compound, including its value types."""
+    if metadata is None or not isinstance(typed_tag, dict):
+        return None
+    item, meta = stack_key(legacy_id, metadata)
+    if meta in WILDCARDS:
+        return None
+    return item, int(meta), json.dumps(typed_tag, ensure_ascii=False, sort_keys=True,
+                                       separators=(",", ":"), allow_nan=False)
+
+
+def read_stack_selectors(path):
+    """Read reviewed whole-tag matches. Each target has the components the native stack needs."""
+    selectors = {}
+    for row in rows(path, ("legacy_id", "metadata", "legacy_tag", "modern_id", "components", "reason")):
+        key = selector_key(row["legacy_id"], row["metadata"], json.loads(row["legacy_tag"]))
+        components = json.loads(row["components"])
+        if (key is None or key in selectors or not RESOURCE.fullmatch(row["modern_id"])
+                or not isinstance(components, dict) or any(not RESOURCE.fullmatch(k) for k in components)
+                or not row["reason"].strip()):
+            raise ValueError(f"{path}: invalid stack selector {row}")
+        selectors[key] = row["modern_id"], components
+    return selectors
+
+
+def resolve_tagged_stack(selectors, legacy_id, metadata, typed_tag):
+    """Return a native ID/component pair only for a reviewed exact (ID, damage, NBT) identity."""
+    return selectors.get(selector_key(legacy_id, metadata, typed_tag))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--legacy", required=True, help="TSV: legacy_id, metadata, " + ", ".join(NAME_FIELDS) + ", stack_kind")
