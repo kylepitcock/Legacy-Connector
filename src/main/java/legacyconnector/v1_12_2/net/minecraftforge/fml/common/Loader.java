@@ -31,6 +31,8 @@ public class Loader {
     private static final Loader INSTANCE = new Loader();
 
     public static Loader instance() {
+        // game paths are initialized after some legacy shims are first touched by config setup
+        if (FMLPaths.GAMEDIR.get() != null) minecraftDir = mcc$dir(null);
         return INSTANCE;
     }
 
