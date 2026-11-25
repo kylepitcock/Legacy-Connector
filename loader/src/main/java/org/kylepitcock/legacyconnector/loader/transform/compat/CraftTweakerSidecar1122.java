@@ -1,0 +1,66 @@
+package org.kylepitcock.legacyconnector.loader.transform.compat;
+
+import org.kylepitcock.legacyconnector.loader.LegacyModDecl;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+
+/** Keep 1.12 script discovery separate from native scripts and use the translated LaunchWrapper environment. */
+public final class CraftTweakerSidecar1122 {
+    private CraftTweakerSidecar1122() {}
+
+    public static void apply(ClassNode node) {
+        if (node.name.equals("youyihj/zenutils/Reference")) {
+            // ZenUtils 1.27 infers Cleanroom solely from Java > 8. Here its actual loader is NeoForge with a
+            // LaunchWrapper facade. Selecting its normal Forge path keeps the original class-byte lookups.
+            for (var method : node.methods) if (method.name.equals("<clinit>")) {
+                for (var insn : method.instructions) {
+                    if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTSTATIC
+                            && field.owner.equals(node.name) && field.name.equals("IS_CLEANROOM") && field.desc.equals("Z")) {
+                        method.instructions.insertBefore(field, new InsnNode(Opcodes.POP));
+                        method.instructions.insertBefore(field, new InsnNode(Opcodes.ICONST_0));
+                    }
+                }
+            }
+        }
+        if (node.name.equals("youyihj/zenutils/impl/util/InternalUtils")) {
+            // Its direct jar scan must see the classes supplied to the JVM, including relocated descriptors and
+            // stripped @Optional members. The original fetcher's LaunchWrapper/reflection fallback still runs.
+            for (var method : node.methods) {
+                for (var insn : method.instructions) {
+                    if (insn instanceof MethodInsnNode call && call.owner.equals("java/util/Collections")
+                            && call.name.equals("singletonList") && call.getPrevious() instanceof MethodInsnNode paths
+                            && paths.owner.equals("java/nio/file/Paths") && paths.name.equals("get")) {
+                        call.owner = "org/kylepitcock/legacyconnector/v1_12_2/bridge/LegacyClasspath1122";
+                        call.name = "translatedSources";
+                        call.desc = "(Ljava/nio/file/Path;)Ljava/util/List;";
+                    }
+                }
+            }
+        }
+        if ("crafttweaker".equals(LegacyModDecl.toFmlId("crafttweaker"))) return;
+        if (node.name.equals("crafttweaker/mc1120/commands/CTChatCommand")) {
+            for (var method : node.methods) {
+                for (var insn : method.instructions) {
+                    if (!(insn instanceof LdcInsnNode literal)) continue;
+                    if (method.name.equals("func_71517_b") && "crafttweaker".equals(literal.cst)) literal.cst = "crafttweaker4";
+                    if (method.name.equals("<clinit>") && "ct".equals(literal.cst)) literal.cst = "ct4";
+                }
+            }
+        }
+        if (!node.name.equals("crafttweaker/mc1120/CraftTweaker") && !node.name.equals("crafttweaker/mc1120/commands/Commands$26")
+                && !node.name.equals("youyihj/zenutils/impl/runtime/ZenUtilsTweaker")) return;
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (insn instanceof LdcInsnNode literal && ("scripts".equals(literal.cst) || "scripts/".equals(literal.cst))
+                        && literal.getNext() instanceof MethodInsnNode call && call.owner.equals("java/io/File")
+                        && call.name.equals("<init>") && call.desc.equals("(Ljava/lang/String;)V")) {
+                    literal.cst = "legacy-scripts/1.12.2";
+                }
+            }
+        }
+    }
+}
