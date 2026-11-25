@@ -289,7 +289,10 @@ class Book:
             name = f"betterquesting_{cid}"
             code = object_id(1, cid)
             native = {"id": code, "filename": name, "order_index": chapter["order:3"], "quests": [], "quest_links": []}
-            self.label("chapter", code, self.localized(props(chapter)["name:8"]))
+            settings = props(chapter)
+            self.label("chapter", code, self.localized(settings["name:8"]))
+            if "desc:8" in settings:
+                self.translations[f"chapter.{code}.chapter_subtitle"] = self.localized(settings["desc:8"]).split("%n")
             if icon := props(chapter).get("icon:10"):
                 if item := self.stack(icon, f"chapter:{cid}", "icon", allow_ore=True):
                     native["icon"] = item
