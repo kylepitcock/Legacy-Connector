@@ -7,6 +7,7 @@
   "mixins": [
     "ArchitecturyEventImplMixin",
     "BetterP2POptionalTunnelMixin",
+    "MantleBlockDropsAttributeGuardMixin",
     "HbmTagStackDisplayMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
