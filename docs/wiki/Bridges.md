@@ -13,7 +13,7 @@ installed (the same idea as Connector Extras bridging Trinkets to Curios):
 | NotEnoughItems (`codechicken.nei`) | [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) | NEI is skipped; mods' `NEI*Config` plugins run; each legacy recipe handler becomes a JEI category drawn by the handler itself ([details](#nei--jei-recipe-categories)); NEI-hidden items are hidden in JEI. NEI always came with CodeChickenLib, so without a 1.7.10 CodeChickenLib jar its API (`codechicken.lib`: `GuiDraw`, `Rectangle4i`, ...) is bridged too (a modern CodeChickenLib in the pack does not count); NEI's GUI hooks (`INEIGuiHandler`, `INEIGuiAdapter`, `API.registerNEIGuiHandler`) are accepted and ignored, as JEI lays out its own panel. |
 | JEI 4 (`mezz.jei.api`, 1.12.2 only) | [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) | A JEI 1.12.2 jar is skipped; `@JEIPlugin` plugins run on the modern JEI and each legacy category becomes a modern one drawn by the category itself ([details](#jei-112--jei-recipe-categories)). |
 | Waila / HWYLA (`mcp.mobius.waila`) | [Jade](https://www.curseforge.com/minecraft/mc-mods/jade) | Waila is skipped; legacy head/body/tail/stack providers show their lines in Jade and NBT providers sync server data to the client ([per version](#waila-and-nei-per-legacy-version)). |
-| CraftTweaker 4 commands (1.12.2) | CraftTweaker for NeoForge 1.21.1 | Legacy add-ons can register subcommands through `CTChatCommand.registerCommand`. Native `/ct` dispatches to the add-on and uses its tab completions. |
+| CraftTweaker 4 (1.12.2) | CraftTweaker for NeoForge 1.21.1 | Native `/ct` runs subcommands and completions registered through `CTChatCommand.registerCommand`. The bridge also supports item-stack conversions, ore ingredients and validated actions. |
 | Patchouli 1.12 (`vazkii.patchouli.api`, 1.12.2 only) | [Patchouli](https://modrinth.com/mod/patchouli) | The legacy Patchouli is skipped; legacy mods' books are shown by the modern one ([details](#patchouli-books)). |
 | CoFH RF API (`cofh.api.energy` 1.6.4/1.7.10, shaded by most tech mods; Redstone Flux `cofh.redstoneflux` 1.12.2, a separate mod) | NeoForge Energy capability (built in) | Always on: RF tiles and items expose `IEnergyStorage` (1 RF = 1 FE), so modern cables and machines connect. The API is re-implemented in the shim of each version, so the Redstone Flux library jar is not loaded either (`bridges.cofhEnergy.enabled=false` loads it). See [Energy per version](#energy-per-version). |
 | MixinBooter 1.12.2 (`zone.rong.mixinbooter`) | NeoForge’s Mixin runtime | The shim exposes early and late loader interfaces, the configuration context and the hijacker API. Legacy Connector selects mixin resources during translation. MixinBooter’s dynamic queue and hijacking callbacks are not executed by that selector. |
@@ -117,8 +117,19 @@ above); *engine bridges* map a legacy system onto the 1.21 one it corresponds to
 
 ## CraftTweaker 4 scripts and LootTweaker
 
-The command bridge covers the legacy command classes. Add-ons that register ZenScript types or aliases through
-`crafttweaker.zenscript.GlobalRegistry` still need a compiler API bridge or a port of the script operations.
+Legacy recipe callbacks can exchange items through `CraftTweakerMC.getItemStack` and `getIItemStack`. A Java
+adapter can pass a CraftTweaker 21 stack's `getInternal()` to the shim's `CraftTweakerMC.fromModern` and wrap
+`CraftTweakerMC.toModern(legacyStack)` with native `IItemStack.of`. This preserves native components when a
+legacy add-on changes stack count or damage. Ore entries retain their dictionary name and can expose their item alternatives.
+
+`CraftTweakerAPI.apply(IAction)` delegates to CraftTweaker 21 during a native script run. Calls from a Forge
+lifecycle callback validate and run synchronously, as in 1.12.2. A rejected action logs `describeInvalid()`.
+A dedicated-server check exercised Universal Tweaks' Thermal Expansion fertilizer conversion, AbyssalCraft
+Integration's stack and ore conversions, and valid and rejected actions in both execution contexts.
+
+Add-ons that register ZenScript types through `CraftTweakerAPI.registerClass` or aliases through
+`crafttweaker.zenscript.GlobalRegistry` still need native script bindings or a port of the script operations.
+AbyssalCraft Integration 1.11.3 stops at its registration of the Crystallizer script class.
 LootTweaker 0.4.1 reaches this missing member in pre-initialization with native CraftTweaker 21.0.38, after
 installing its network checker and registering its loot serializers. Packs using its loot changes need to port their
 table and pool edits to 1.21.1 loot data or the native loot API and verify the resulting drops.
