@@ -16,6 +16,7 @@
     "KubeJSConsoleExecutorShutdownRaceMixin"
   ],
   "client": [
+    "DataComponentHolderGuardMixin",
     "RocketnauticsStarPlasmaMixin",
     "AurorasIrisStateMixin",
     "KubeJSKeybindLegacyMappingMixin",

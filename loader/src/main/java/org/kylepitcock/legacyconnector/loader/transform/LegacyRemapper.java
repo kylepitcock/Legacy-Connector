@@ -75,6 +75,7 @@ public final class LegacyRemapper extends Remapper {
 
     private final ShimIndex shim;
     private final SynthDemand demand;
+    private java.util.Set<String> localClasses = java.util.Set.of();
     private boolean recording = true;
 
     /** {@code shim} null disables synthesis (every legacy class is assumed to be hand-written). */
@@ -86,6 +87,11 @@ public final class LegacyRemapper extends Remapper {
         this.notch = version.numericIds() ? NotchNames.get(version.id()) : null;
         ForwardMembers table = version.forward() == null ? null : ForwardMembers.forVersion(version);
         this.members = table == null || table.isEmpty() ? null : table;
+    }
+
+    /** Names owned by this legacy jar set take precedence over an optional shim with the same binary name. */
+    public void localClasses(java.util.Collection<String> classes) {
+        this.localClasses = java.util.Set.copyOf(classes);
     }
 
     /** Member renames of a forward version (1.6.4 to 1.7.10 names), null for the others. */
@@ -439,6 +445,12 @@ public final class LegacyRemapper extends Remapper {
         if (jdk != null) return jdk;
         for (Map.Entry<String, String> e : JDK_PACKAGE_RELOCATION_LIST) {
             if (internalName.startsWith(e.getKey())) return e.getValue() + internalName.substring(e.getKey().length());
+        }
+        // Optional legacy APIs outside Minecraft/Forge can still have a connector-owned side-by-side shim
+        // (for example, Patchouli's 1.12 API). Keep those classes version-isolated and link legacy callers to
+        // the shim instead of an absent or incompatible class in the modern dependency.
+        if (!localClasses.contains(internalName) && shim != null && shim.contains(version.shimPrefix() + internalName)) {
+            return version.shimPrefix() + internalName;
         }
         if (LegacyVersion.isRelocatedRoot(internalName) || relocatedForVersion(internalName)) return relocate(internalName);
         String moved = crossVersion.map(version, internalName);

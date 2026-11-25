@@ -510,6 +510,10 @@ public final class LegacyJarTransformer {
         Map<String, byte[]> other = contents.other;
         Manifest manifest = contents.manifest;
 
+        java.util.Set<String> ownedClasses = new java.util.HashSet<>(classes.keySet());
+        ownedClasses.addAll(peers.keySet());
+        remapper.localClasses(ownedClasses);
+
         result.notes.addAll(contents.notes);
         int platformCopies = dropPlatformLibraries(classes, other);
         if (platformCopies > 0) result.notes.add("Dropped " + platformCopies + " bundled Mixin class(es) and launcher service file(s) (NeoForge provides Mixin)");
