@@ -60,6 +60,7 @@ public final class ReflectionCompat {
     private ReflectionCompat() {}
 
     private static final java.util.concurrent.atomic.AtomicInteger INVOCATION_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger MODULE_OPENS = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Method.invoke that records what an InvocationTargetException wraps (callers often log only the wrapper). */
     public static Object invoke(java.lang.reflect.Method method, Object target, Object... args)
@@ -68,6 +69,14 @@ public final class ReflectionCompat {
         if (method.equals(RUN_TRANSFORMERS) && !(method.getDeclaringClass().isInstance(target))) return args[2];
         args = adaptResourceLocationToResourceKey(method, args);
         try {
+            return method.invoke(target, args);
+        } catch (IllegalAccessException inaccessible) {
+            // Java 8 had no module boundary. A legacy Method.invoke call can target a public method on a
+            // non-public helper class in a named dependency module (ClassGraph's AntClassLoaderHandler is
+            // one example). The original caller lived in that module; this redirect lives in the connector
+            // module, so retry after opening only the declaring package to this compatibility helper.
+            if (!openDeclaringPackage(method.getDeclaringClass())) throw inaccessible;
+            if (!method.trySetAccessible()) throw inaccessible;
             return method.invoke(target, args);
         } catch (java.lang.reflect.InvocationTargetException e) {
             if (e.getCause() != null && INVOCATION_FAILURES.incrementAndGet() <= 40) {
@@ -115,6 +124,31 @@ public final class ReflectionCompat {
         if (registryType == net.minecraft.world.level.storage.loot.LootTable.class)
             return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, id);
         return null;
+    }
+
+    private static boolean openDeclaringPackage(Class<?> owner) {
+        Module target = owner.getModule();
+        Module recipient = ReflectionCompat.class.getModule();
+        String packageName = owner.getPackageName();
+        if (!target.isNamed() || target.isOpen(packageName, recipient)) return true;
+        try {
+            Field lookupField = java.lang.invoke.MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP");
+            java.lang.invoke.MethodHandles.Lookup trusted = (java.lang.invoke.MethodHandles.Lookup) UNSAFE.getObject(
+                    UNSAFE.staticFieldBase(lookupField), UNSAFE.staticFieldOffset(lookupField));
+            java.lang.invoke.MethodHandle addOpens = trusted.findVirtual(Module.class, "implAddOpens",
+                    java.lang.invoke.MethodType.methodType(void.class, String.class, Module.class));
+            addOpens.invoke(target, packageName, recipient);
+            if (MODULE_OPENS.incrementAndGet() <= 16) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").info(
+                        "Opened {} in {} to the legacy reflection bridge", packageName, target.getName());
+            }
+            return target.isOpen(packageName, recipient);
+        } catch (Throwable denied) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").warn(
+                    "Cannot reproduce legacy reflective access to {}.{} in module {}",
+                    packageName, owner.getSimpleName(), target.getName(), denied);
+            return false;
+        }
     }
 
     private static final java.lang.reflect.Method RUN_TRANSFORMERS = runTransformers();
