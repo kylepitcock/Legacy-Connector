@@ -163,6 +163,7 @@ public class ModelLoader extends legacyconnector.v1_12_2.net.minecraft.client.re
     }
 
     /** A plain white sprite for untextured quads (Forge's "white" texture). */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
     public static final class White extends legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite {
         public static final ResourceLocation LOCATION = new ResourceLocation("white");
         public static final White INSTANCE = new White();

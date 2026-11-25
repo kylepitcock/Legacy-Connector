@@ -14,6 +14,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122;
  * (registered sprites become atlas sources, see {@link Sprites1122}); after it is built every sprite held here is synchronized with
  * its modern counterpart. Binding {@link #LOCATION_BLOCKS_TEXTURE} binds the modern block atlas.
  */
+@net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
 public class TextureMap extends AbstractTexture implements ITickableTextureObject {
     public static final ResourceLocation LOCATION_MISSING_TEXTURE = new ResourceLocation("missingno");
     public static final ResourceLocation LOCATION_BLOCKS_TEXTURE = new ResourceLocation("textures/atlas/blocks.png");
@@ -22,7 +23,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
     protected final List<TextureAtlasSprite> listAnimatedSprites = Lists.newArrayList();
     protected final Map<String, TextureAtlasSprite> mapRegisteredSprites = Maps.newHashMap();
     /** Sprite objects a later registration under the same name replaced; legacy code may still hold them, so they are placed too. */
-    private final java.util.Set<TextureAtlasSprite> superseded = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private final java.util.List<TextureAtlasSprite> superseded = new java.util.ArrayList<>();
     private boolean registeringSprites;
     protected final Map<String, TextureAtlasSprite> mapUploadedSprites = Maps.newHashMap();
     protected final String basePath;
@@ -136,7 +137,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
     /** During Pre, Forge exposed only registrations from the current pass, even when an older atlas existed. */
     public void mcc$stitchPre(Runnable post) {
         synchronized (this) {
-            superseded.addAll(mapRegisteredSprites.values());
+            for (TextureAtlasSprite sprite : mapRegisteredSprites.values()) if (!superseded.contains(sprite)) superseded.add(sprite);
             mapRegisteredSprites.clear();
             registeringSprites = true;
         }
@@ -169,7 +170,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
             TextureAtlasSprite existing = mapRegisteredSprites.get(name);
             if (existing == entry) return false;
             // Legacy models may still hold the first object after a later registration replaces it.
-            if (existing != null) superseded.add(existing);
+            if (existing != null && !superseded.contains(existing)) superseded.add(existing);
             mapRegisteredSprites.put(name, entry);
         }
         Sprites1122.register(name);

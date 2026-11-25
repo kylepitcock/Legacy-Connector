@@ -52,6 +52,7 @@ public class AvaritiaRecipeManager {
         return FMLEnvironment.dist == Dist.CLIENT ? Client.level() : null;
     }
 
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
     private static class Client {
         static Level level() { return net.minecraft.client.Minecraft.getInstance().level; }
     }

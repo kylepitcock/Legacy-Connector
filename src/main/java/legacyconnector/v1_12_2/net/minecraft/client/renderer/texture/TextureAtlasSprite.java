@@ -13,6 +13,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122;
  * A 1.12.2 atlas sprite. The modern block atlas does the stitching: once it is built, every legacy sprite takes its position, size and
  * uv range from the modern sprite of the same name ({@link #mcc$sync}), and its first frame's pixels for code that reads them.
  */
+@net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
 public class TextureAtlasSprite {
     private ResourceLocation[] dependencies = new ResourceLocation[0];
     protected final String iconName;
