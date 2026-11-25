@@ -1,6 +1,6 @@
 package org.kylepitcock.legacyconnector.loader.transform.compat;
 
-import org.kylepitcock.legacyconnector.loader.LegacyModDecl;
+import org.kylepitcock.legacyconnector.loader.LibraryBridges;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -11,6 +11,10 @@ import org.objectweb.asm.tree.MethodInsnNode;
 /** Keep 1.12 script discovery separate from native scripts and use the translated LaunchWrapper environment. */
 public final class CraftTweakerSidecar1122 {
     private CraftTweakerSidecar1122() {}
+
+    public static boolean hasNativeCompiler() {
+        return LibraryBridges.seenModernIds().contains("crafttweaker");
+    }
 
     public static void apply(ClassNode node) {
         if (node.name.equals("youyihj/zenutils/Reference")) {
@@ -41,12 +45,25 @@ public final class CraftTweakerSidecar1122 {
                 }
             }
         }
-        if ("crafttweaker".equals(LegacyModDecl.toFmlId("crafttweaker"))) return;
+        if (!hasNativeCompiler()) return;
+        if (node.name.equals("crafttweaker/mc1120/brackets/BracketHandlerItem")) {
+            for (var method : node.methods) {
+                if (!method.name.equals("rebuildItemRegistry") || !method.desc.equals("()V")) continue;
+                for (var insn : method.instructions) {
+                    if (insn instanceof MethodInsnNode call && call.owner.equals("crafttweaker/mc1120/item/MCItemUtils")
+                            && call.name.equals("createItemList") && call.desc.equals("()V")) {
+                        method.instructions.insertBefore(call, new FieldInsnNode(Opcodes.GETSTATIC, node.name, "itemNames", "Ljava/util/Map;"));
+                        method.instructions.insertBefore(call, new MethodInsnNode(Opcodes.INVOKESTATIC,
+                                "org/kylepitcock/legacyconnector/compat/crafttweaker/NativeBrackets1122", "addHostItems", "(Ljava/util/Map;)V", false));
+                    }
+                }
+            }
+        }
         if (node.name.equals("crafttweaker/mc1120/commands/CTChatCommand")) {
             for (var method : node.methods) {
                 for (var insn : method.instructions) {
                     if (!(insn instanceof LdcInsnNode literal)) continue;
-                    if (method.name.equals("func_71517_b") && "crafttweaker".equals(literal.cst)) literal.cst = "crafttweaker4";
+                    if (method.name.equals("getName") && method.desc.equals("()Ljava/lang/String;") && "crafttweaker".equals(literal.cst)) literal.cst = "crafttweaker4";
                     if (method.name.equals("<clinit>") && "ct".equals(literal.cst)) literal.cst = "ct4";
                 }
             }
