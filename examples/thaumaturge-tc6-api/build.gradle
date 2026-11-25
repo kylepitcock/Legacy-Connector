@@ -16,13 +16,42 @@ def localJar = { key ->
 def donor = localJar('translatedTc6')
 dependencies {
     compileOnly files(donor, localJar('legacyRuntime'), localJar('thaumaturgeJar'))
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
 }
 
 tasks.named('jar') {
+    inputs.file(project.buildFile)
     // A private build takes the public API from the user's own translated BETA26 jar.
     // The mod entry point, mixins, assets, game implementation and registrations stay out.
     from(zipTree(donor)) {
         include 'thaumcraft/api/**/*.class'
+        include 'thaumcraft/common/world/aura/AuraChunk.class'
+        // Addons extend these classes and call the original multi-block and hit-testing algorithms.
+        include 'thaumcraft/codechicken/lib/**/*.class'
+        include 'thaumcraft/common/lib/crafting/DustTriggerMultiblock*.class'
+        include 'thaumcraft/common/entities/construct/EntityArcaneBore*.class'
+        include 'thaumcraft/common/entities/construct/EntityOwnedConstruct*.class'
+        include 'thaumcraft/common/entities/monster/EntityPech*.class'
+        include 'thaumcraft/common/entities/monster/EntityEldritchGuardian*.class'
+        include 'thaumcraft/common/entities/monster/tainted/EntityTaintCrawler*.class'
+        include 'thaumcraft/common/lib/network/FakeNetHandlerPlayServer*.class'
+        include 'thaumcraft/common/entities/ai/pech/*.class'
+        include 'thaumcraft/common/entities/monster/boss/EntityEldritchWarden*.class'
+        include 'thaumcraft/common/entities/monster/boss/EntityThaumcraftBoss*.class'
+        include 'thaumcraft/common/entities/monster/tainted/EntityTaintacle*.class'
+        include 'thaumcraft/common/blocks/basic/BlockBannerTCItem*.class'
+        include 'thaumcraft/common/blocks/basic/BlockPillar*.class'
+        include 'thaumcraft/common/golems/GolemProperties*.class'
         include 'assets/thaumcraft/lang/LICENSE'
     }
+}
+
+tasks.named('test') {
+    dependsOn tasks.named('jar')
+    systemProperty 'tc6ApiJar', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
 }

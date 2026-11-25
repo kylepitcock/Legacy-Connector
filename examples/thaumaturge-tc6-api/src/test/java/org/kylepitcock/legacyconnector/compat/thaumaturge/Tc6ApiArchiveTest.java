@@ -1,0 +1,39 @@
+package org.kylepitcock.legacyconnector.compat.thaumaturge;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.jar.JarFile;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class Tc6ApiArchiveTest {
+    private static final List<String> REQUIRED_ADDON_TYPES = List.of(
+            // Public TC6 API types required while Forge reflects over Thaumcraft Fix and other addons.
+            "thaumcraft/api/aspects/AspectList.class",
+            "thaumcraft/api/aspects/AspectRegistryEvent.class",
+            "thaumcraft/api/research/ResearchEntry.class",
+            "thaumcraft/api/research/ResearchEvent$Research.class",
+            // TC6 implementation types linked by add-ons even though the native Thaumcraft mod is replaced.
+            "thaumcraft/common/lib/crafting/DustTriggerMultiblock.class",
+            "thaumcraft/common/world/biomes/BiomeHandler.class"
+    );
+
+    @Test
+    void packagesTc6TypesRequiredByThaumcraftAddons() throws IOException {
+        try (var jar = new JarFile(System.getProperty("tc6ApiJar"))) {
+            for (String entry : REQUIRED_ADDON_TYPES) {
+                assertNotNull(jar.getEntry(entry), "Missing compatibility type " + entry);
+            }
+        }
+    }
+
+    @Test
+    void doesNotPackageTheReplacedThaumcraftGameEntrypoint() throws IOException {
+        try (var jar = new JarFile(System.getProperty("tc6ApiJar"))) {
+            assertNull(jar.getEntry("thaumcraft/common/Thaumcraft.class"));
+        }
+    }
+}
