@@ -135,7 +135,8 @@ class Book:
         alternatives = original.get("tasklogic:8") == "OR"
         tasks = []
         groups = []
-        for slot, part in entries(quest["tasks:9"]):
+        for position, part in entries(quest["tasks:9"]):
+            slot = part.get("index:3", position)
             source_type = part["taskID:8"].split(":")[-1]
             members = []
             if source_type == "checkbox":
@@ -176,7 +177,7 @@ class Book:
                         raw = entries(part["requiredItems:9"])[index][1]
                         name = f"{raw.get('Count:3', 1)} × {raw['id:8']} #{raw.get('Damage:2', 0)}"
                     self.label("task", code, name)
-                self.object_rows.append((qid, "task", slot, index, code))
+                self.object_rows.append((qid, "task", slot, index, code, task["type"]))
                 tasks.append(task)
                 codes.append(code)
             groups.append(codes)
@@ -189,7 +190,8 @@ class Book:
 
     def make_rewards(self, qid, quest):
         rewards = []
-        for slot, part in entries(quest["rewards:9"]):
+        for position, part in entries(quest["rewards:9"]):
+            slot = part.get("index:3", position)
             code = slot_id(5, qid, slot)
             choice = part["rewardID:8"] == "bq_standard:choice"
             if not choice and part["rewardID:8"] != "bq_standard:item":
@@ -213,7 +215,7 @@ class Book:
                           "table_data": {"rewards": candidates, "loot_size": 1}}
             reward.update(id=code, team_reward=False, auto="enabled" if props(quest).get("autoclaim:1") else "disabled")
             rewards.append(reward)
-            self.object_rows.append((qid, "reward", slot, 0, code))
+            self.object_rows.append((qid, "reward", slot, 0, code, reward["type"]))
         return rewards
 
     def native_quest(self, qid, placement):
@@ -241,7 +243,7 @@ class Book:
                 native["icon"] = item
         self.label("quest", code, self.localized(settings["name:8"]))
         self.translations[f"quest.{code}.quest_desc"] = self.localized(settings.get("desc:8", "")).split("%n")
-        self.object_rows.append((qid, "quest", 0, 0, code))
+        self.object_rows.append((qid, "quest", 0, 0, code, "quest"))
         return native
 
     def write(self, out):
@@ -276,7 +278,7 @@ class Book:
                 "quests": [self.native_quest(qid, {"x:3": i * 24, "y:3": 0}) for i, qid in enumerate(missing)]})
         write_snbt(destination / "lang/en_us.snbt", self.translations)
         report(out / "unresolved.tsv", ("legacy_quest_id", "role", "reason", "source"), self.gaps)
-        report(out / "objects.tsv", ("legacy_quest_id", "role", "slot", "sub_index", "ftb_id"), self.object_rows)
+        report(out / "objects.tsv", ("legacy_quest_id", "role", "slot", "sub_index", "ftb_id", "ftb_type"), self.object_rows)
         write_snbt(out / "minecraft/config/legacyconnector/bq-task-groups.json", self.groups)
         startup = out / "minecraft/kubejs/startup_scripts"
         startup.mkdir(parents=True, exist_ok=True)
