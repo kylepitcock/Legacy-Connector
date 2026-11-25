@@ -48,7 +48,11 @@ public final class LibraryBridges {
             // Native CraftTweaker hosts legacy add-on command callbacks under its Brigadier command tree.
             new Bridge("crafttweaker", "crafttweaker/mc1120/commands/CraftTweakerCommand", "crafttweaker", "crafttweaker1122"),
             new Bridge("crafttweaker", "crafttweaker/mc1120/commands/CTChatCommand", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/IAction", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/CraftTweakerAPI", "crafttweaker", "crafttweaker1122"),
             new Bridge("crafttweaker", "crafttweaker/api/item/IIngredient", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/item/IngredientStack", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/oredict/IOreDictEntry", "crafttweaker", "crafttweaker1122"),
             new Bridge("crafttweaker", "crafttweaker/api/item/IItemStack", "crafttweaker", "crafttweaker1122"),
             new Bridge("crafttweaker", "crafttweaker/api/minecraft/CraftTweakerMC", "crafttweaker", "crafttweaker1122"),
             // Patchouli's API (1.12.2: books, multiblocks, custom components) runs on the modern Patchouli; books legacy mods ship as
