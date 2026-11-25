@@ -1,0 +1,28 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = '6.1.BETA26'
+base { archivesName = 'thaumaturge-tc6-api' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge { version = '21.1.258' }
+
+def localJar = { key ->
+    def location = project.findProperty(key)
+    if (!location || !file(location).isFile()) throw new GradleException("Set -P" + key + " to the local input jar")
+    file(location)
+}
+def donor = localJar('translatedTc6')
+dependencies {
+    compileOnly files(donor, localJar('legacyRuntime'), localJar('thaumaturgeJar'))
+}
+
+tasks.named('jar') {
+    // A private build takes the public API from the user's own translated BETA26 jar.
+    // The mod entry point, mixins, assets, game implementation and registrations stay out.
+    from(zipTree(donor)) {
+        include 'thaumcraft/api/**/*.class'
+        include 'assets/thaumcraft/lang/LICENSE'
+    }
+}
