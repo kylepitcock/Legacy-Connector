@@ -6,6 +6,13 @@ package legacyconnector.v1_12_2.net.minecraft.client;
  * subclass it and read it back) and draws nothing.
  */
 public class LoadingScreenRenderer {
+    /**
+     * The 1.12 loading screen's buffer; mods can replace it through Forge reflection. Construct a
+     * minimal target because the native window need not exist when this shim is initialized.
+     * Modern loading screens do not currently call this renderer's framebuffer hooks.
+     */
+    private legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer framebuffer =
+            new legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer(1, 1, true);
     protected String message = "";
     protected final Minecraft mc;
     protected String currentlyDisplayedText = "";
