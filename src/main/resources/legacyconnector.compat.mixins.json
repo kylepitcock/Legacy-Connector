@@ -14,7 +14,8 @@
     "KubeJSItemBuilderLegacyGlowMixin",
     "KubeJSItemModificationLegacyBuilderMixin",
     "KubeJSBlockEntityTickLegacyViewMixin",
-    "KubeJSConsoleExecutorShutdownRaceMixin"
+    "KubeJSConsoleExecutorShutdownRaceMixin",
+    "UniDictIeIntegrationGuardMixin"
   ],
   "client": [
     "DataComponentHolderGuardMixin",
