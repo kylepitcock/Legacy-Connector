@@ -25,6 +25,8 @@ public final class JavaCompatRedirects {
     private static final Map<String, MethodInsnNode> INVOKES = new HashMap<>();
 
     static {
+        // Java 8 accepted oversized UUID components that Java 21 rejects.
+        staticToStatic("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", COMPAT + "UuidCompat", "fromString");
         // Java 15 removed the JDK Nashorn provider; use the host engine when the requested provider is absent.
         virtualToStatic("javax/script/ScriptEngineManager", "getEngineByName", "(Ljava/lang/String;)Ljavax/script/ScriptEngine;", COMPAT + "ScriptEngineCompat");
         // Java 12+: Field.modifiers is filtered from reflection, breaking the classic "remove final" hack.

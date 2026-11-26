@@ -56,6 +56,17 @@ class JavaCompatRedirectsTest implements Opcodes {
     }
 
     @Test
+    void redirectsUuidParsingForLegacyCode() {
+        ClassNode n = node("t/Uuid");
+        MethodNode m = method(n, "f", "(Ljava/lang/String;)Ljava/util/UUID;");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKESTATIC, "java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", false);
+        m.visitInsn(ARETURN);
+        assertEquals(1, JavaCompatRedirects.apply(n));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "UuidCompat.fromString(Ljava/lang/String;)Ljava/util/UUID;")));
+    }
+
+    @Test
     void scriptEngineLookupKeepsReceiverAndName() {
         ClassNode n = node("t/Script");
         MethodNode m = method(n, "f", "(Ljavax/script/ScriptEngineManager;)Ljavax/script/ScriptEngine;");
