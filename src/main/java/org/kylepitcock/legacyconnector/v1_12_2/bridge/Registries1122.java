@@ -42,6 +42,8 @@ public final class Registries1122 {
 
     static {
         ENTITIES.vanilla = Registries1122::vanillaEntities;
+        // Forge owns this legacy registry entry even though its stacks convert to modern fluid buckets.
+        ITEMS.vanilla = reg -> reg.registerVanilla(legacyconnector.v1_12_2.net.minecraftforge.common.ForgeModContainer.mcc$get$universalBucket(null));
         // the vanilla biomes register themselves when the constants class loads: a mod walking Biome.REGISTRY (BiomeDictionary spawn setups) must see them
         BIOMES.vanilla = reg -> {
             try {
