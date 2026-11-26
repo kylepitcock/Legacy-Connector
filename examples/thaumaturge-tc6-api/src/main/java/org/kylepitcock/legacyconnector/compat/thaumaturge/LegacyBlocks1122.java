@@ -44,6 +44,8 @@ final class LegacyBlocks1122 {
     static String nativePath(String legacyField, Predicate<String> nativeBlockExists) {
         String path = switch (legacyField == null ? "" : legacyField) {
             case "stoneAncient" -> "stone_ancient";
+            case "stoneAncientTile" -> "stone_ancient_tile";
+            case "stairsAncient" -> "stairs_ancient_tile";
             case "stoneEldritchTile" -> "stone_eldritch_tile";
             case "amberBlock" -> "amber_block";
             case "amberBrick" -> "amber_brick";

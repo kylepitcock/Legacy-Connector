@@ -16,7 +16,9 @@ class LegacyAlias1122Test {
         assertNull(LegacyBlocks1122.nativePath("stoneEldritchTile", path -> false));
         assertNull(LegacyBlocks1122.nativePath("amberBlock", path -> false));
         assertNull(LegacyBlocks1122.nativePath("amberBrick", path -> false));
-        assertNull(LegacyBlocks1122.nativePath("stoneAncientTile", path -> true));
+        assertEquals("stone_ancient_tile", LegacyBlocks1122.nativePath("stoneAncientTile", path -> true));
+        assertEquals("stairs_ancient_tile", LegacyBlocks1122.nativePath("stairsAncient", path -> true));
+        assertNull(LegacyBlocks1122.nativePath("stairsAncient", path -> false));
         assertNull(LegacyBlocks1122.nativePath("condenserlatticeDirty", path -> true));
         assertNull(LegacyBlocks1122.nativePath(null, path -> true));
     }
