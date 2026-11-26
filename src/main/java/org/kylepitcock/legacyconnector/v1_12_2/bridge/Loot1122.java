@@ -128,7 +128,10 @@ public final class Loot1122 {
         var b = net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(legacy.getRolls().mcc$modern())
                 .setBonusRolls(legacy.getBonusRolls().mcc$modern());
         if (named && legacy.getName() != null) b.name(legacy.getName());
-        for (LootEntry e : legacy.mcc$entries()) b.add(LegacyEntry.builder(e));
+        for (LootEntry e : legacy.mcc$entries()) {
+            if (e instanceof OpaqueNativeLootEntry nativeEntry) b.add(new ExactEntryBuilder(nativeEntry.mcc$nativeEntry()));
+            else b.add(LegacyEntry.builder(e));
+        }
         LootCondition[] conditions = legacy.mcc$conditions().toArray(new LootCondition[0]);
         if (conditions.length > 0) b.when(() -> condition(conditions));
         return b.build();
@@ -139,6 +142,90 @@ public final class Loot1122 {
         var f = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
         f.setAccessible(true);
         return (List<LootPoolEntryContainer>) f.get(pool);
+    }
+
+    /**
+     * Returns the original entries when a modern pool contains only translated legacy entries.
+     * Reusing those instances preserves the mod's functions and conditions. An empty optional
+     * means a native entry or inaccessible pool prevented a lossless legacy representation;
+     * callers must retain the original modern pool rather than rebuilding it from a partial list.
+     */
+    public static java.util.Optional<List<LootEntry>> legacyEntries(net.minecraft.world.level.storage.loot.LootPool pool) {
+        try {
+            return legacyEntriesFromContainers(entries(pool));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    static java.util.Optional<List<LootEntry>> legacyEntriesFromContainers(List<LootPoolEntryContainer> containers) {
+        List<LootEntry> result = new ArrayList<>();
+        for (LootPoolEntryContainer entry : containers) {
+            if (!(entry instanceof LegacyEntry translated)) return java.util.Optional.empty();
+            result.add(translated.legacy);
+        }
+        return java.util.Optional.of(List.copyOf(result));
+    }
+
+    /**
+     * A lossless entry view for a pool containing legacy, native, or mixed entries. Known native
+     * item and table references use their registry name; entries without a stable legacy name get
+     * explicitly marked snapshot-local names. Duplicate known names are rejected because legacy
+     * mutable-pool implementations commonly key entries by name and would otherwise discard one.
+     */
+    public static java.util.Optional<List<LootEntry>> entryViews(net.minecraft.world.level.storage.loot.LootPool pool) {
+        try {
+            List<LootPoolEntryContainer> containers = entries(pool);
+            List<String> names = new ArrayList<>(containers.size());
+            java.util.Set<String> used = new java.util.HashSet<>();
+            for (LootPoolEntryContainer entry : containers) {
+                String name = entry instanceof LegacyEntry translated ? translated.legacy.getEntryName() : nativeName(entry);
+                if (entry instanceof LegacyEntry && name == null) return java.util.Optional.empty();
+                if (name != null && !used.add(name)) return java.util.Optional.empty();
+                names.add(name);
+            }
+            List<LootEntry> result = new ArrayList<>(containers.size());
+            for (int i = 0; i < containers.size(); i++) {
+                LootPoolEntryContainer entry = containers.get(i);
+                if (entry instanceof LegacyEntry translated) {
+                    result.add(translated.legacy);
+                    continue;
+                }
+                String name = names.get(i);
+                boolean synthetic = name == null;
+                if (synthetic) {
+                    name = "legacyconnector:opaque_native_" + i;
+                    while (!used.add(name)) name += "_";
+                }
+                result.add(OpaqueNativeLootEntry.create(entry, name, synthetic));
+            }
+            return java.util.Optional.of(List.copyOf(result));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    private static String nativeName(LootPoolEntryContainer entry) {
+        if (entry instanceof net.minecraft.world.level.storage.loot.entries.LootItem item)
+            return item.item.unwrapKey().map(key -> key.location().toString()).orElse(null);
+        if (entry instanceof net.minecraft.world.level.storage.loot.entries.NestedLootTable nested)
+            return nested.contents.left().map(key -> key.location().toString()).orElse(null);
+        return null;
+    }
+
+    /** Call before replacing a modern pool reconstructed through legacy mutable wrappers. */
+    public static boolean canRebuildEntries(Iterable<LootEntry> entries) {
+        for (LootEntry entry : entries)
+            if (entry instanceof OpaqueNativeLootEntry nativeEntry && !nativeEntry.mcc$canRebuild()) return false;
+        return true;
+    }
+
+    /** A pool builder normally rebuilds entries; this builder retains the exact native object. */
+    private static final class ExactEntryBuilder extends LootPoolEntryContainer.Builder<ExactEntryBuilder> {
+        private final LootPoolEntryContainer original;
+        private ExactEntryBuilder(LootPoolEntryContainer original) { this.original = original; }
+        @Override protected ExactEntryBuilder getThis() { return this; }
+        @Override public LootPoolEntryContainer build() { return original; }
     }
 
     private static void setEntries(net.minecraft.world.level.storage.loot.LootPool pool, List<LootPoolEntryContainer> entries) throws ReflectiveOperationException {
