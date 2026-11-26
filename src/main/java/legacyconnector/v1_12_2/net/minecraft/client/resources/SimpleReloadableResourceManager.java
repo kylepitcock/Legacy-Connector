@@ -15,7 +15,9 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * thread (mods upload textures from them).
  */
 public class SimpleReloadableResourceManager implements IReloadableResourceManager {
-    private final List<IResourceManagerReloadListener> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<IResourceManagerReloadListener> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Alias retained for mods that reflected the earlier shim field. */
+    private final List<IResourceManagerReloadListener> listeners = reloadListeners;
     /** Per-domain pack stacks mods add their own packs to; lookups ask them first. */
     public final java.util.Map<String, FallbackResourceManager> domainResourceManagers = new java.util.concurrent.ConcurrentHashMap<>();
     public final legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer rmMetadataSerializer;
@@ -51,7 +53,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     @Override
     public void registerReloadListener(IResourceManagerReloadListener listener) {
-        listeners.add(listener);
+        reloadListeners.add(listener);
         notify(listener, true);
     }
 
@@ -62,7 +64,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
      * once the game has reloaded ({@link #mcc$reloaded}).
      */
     public void mcc$reloading() {
-        for (var l : listeners) {
+        for (var l : reloadListeners) {
             synchronized (toldBeforeStitch) {
                 toldBeforeStitch.add(l);
             }
@@ -75,7 +77,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         synchronized (toldBeforeStitch) {
             toldBeforeStitch.clear();
         }
-        for (var l : listeners) notify(l, false);
+        for (var l : reloadListeners) notify(l, false);
     }
 
     private void notify(IResourceManagerReloadListener listener, boolean registration) {
