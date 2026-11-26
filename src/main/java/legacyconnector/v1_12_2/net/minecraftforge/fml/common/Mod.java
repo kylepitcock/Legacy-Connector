@@ -37,6 +37,12 @@ public @interface Mod {
     @interface EventHandler {
     }
 
+    /** A static, no-argument factory returning the mod instance. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.METHOD)
+    @interface InstanceFactory {
+    }
+
     /** Registers the static {@code @SubscribeEvent} methods of the annotated class on the Forge event bus. */
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.TYPE)
