@@ -25,6 +25,8 @@ public final class JavaCompatRedirects {
     private static final Map<String, MethodInsnNode> INVOKES = new HashMap<>();
 
     static {
+        // Java 15 removed the JDK Nashorn provider; use the host engine when the requested provider is absent.
+        virtualToStatic("javax/script/ScriptEngineManager", "getEngineByName", "(Ljava/lang/String;)Ljavax/script/ScriptEngine;", COMPAT + "ScriptEngineCompat");
         // Java 12+: Field.modifiers is filtered from reflection, breaking the classic "remove final" hack.
         // Java 18+: static final fields can no longer be written through reflection at all.
         virtualToStatic("java/lang/Class", "getDeclaredField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");

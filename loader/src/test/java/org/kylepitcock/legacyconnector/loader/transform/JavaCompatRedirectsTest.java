@@ -56,6 +56,18 @@ class JavaCompatRedirectsTest implements Opcodes {
     }
 
     @Test
+    void scriptEngineLookupKeepsReceiverAndName() {
+        ClassNode n = node("t/Script");
+        MethodNode m = method(n, "f", "(Ljavax/script/ScriptEngineManager;)Ljavax/script/ScriptEngine;");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitLdcInsn("Nashorn");
+        m.visitMethodInsn(INVOKEVIRTUAL, "javax/script/ScriptEngineManager", "getEngineByName", "(Ljava/lang/String;)Ljavax/script/ScriptEngine;", false);
+        m.visitInsn(ARETURN);
+        assertEquals(1, JavaCompatRedirects.apply(n));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "ScriptEngineCompat.getEngineByName(Ljavax/script/ScriptEngineManager;Ljava/lang/String;)Ljavax/script/ScriptEngine;")));
+    }
+
+    @Test
     void classGetDeclaredFieldBecomesStaticWithReceiverFirst() {
         ClassNode n = node("t/A");
         MethodNode m = method(n, "f", "(Ljava/lang/Class;)Ljava/lang/reflect/Field;");
