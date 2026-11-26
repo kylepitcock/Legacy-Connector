@@ -130,7 +130,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
     public synchronized KeyMapping mcc$modern() {
         if (modern == null) {
             // 1.7.10 stored mouse buttons as -100 + button (middle click -98)
-            modern = mcc$code < 0 && mcc$code >= -100
+            modern = org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(mcc$code) >= 0
                     ? new KeyMapping(uniqueName(description), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE, mcc$code + 100, category)
                     : new KeyMapping(uniqueName(description), com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM, KeyCodes.toGlfw(mcc$code), category);
         }
@@ -170,7 +170,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
         KeyMapping m = modern;
         if (m == null) return mcc$code;
         var key = m.getKey();
-        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return key.getValue() - 100;
+        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) ? key.getValue() - 100 : 0;
         return key.getValue() == com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue() ? 0 : KeyCodes.fromGlfw(key.getValue());
     }
 
@@ -187,7 +187,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
         this.mcc$code = keyCode;
         KeyMapping m = modern;
         if (m != null) {
-            m.setKey(keyCode < 0 && keyCode >= -100 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
+            m.setKey(org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(keyCode) >= 0 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
                     : keyCode == 0 ? com.mojang.blaze3d.platform.InputConstants.UNKNOWN
                     : com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(keyCode)));
             KeyMapping.resetMapping();

@@ -55,7 +55,7 @@ public final class ModKeys125 {
         var key = mapping.getKey();
         long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
         if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
-            return org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
         }
         if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM) {
             return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, key.getValue());
