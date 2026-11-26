@@ -16,6 +16,8 @@ class Tc6ApiArchiveTest {
             "thaumcraft/api/aspects/AspectRegistryEvent.class",
             "thaumcraft/api/research/ResearchEntry.class",
             "thaumcraft/api/research/ResearchEvent$Research.class",
+            // Generic replacement for TC6's static object-aspect query helper.
+            "thaumcraft/common/lib/crafting/ThaumcraftCraftingManager.class",
             // TC6 implementation types linked by add-ons even though the native Thaumcraft mod is replaced.
             "thaumcraft/common/lib/crafting/DustTriggerMultiblock.class",
             "thaumcraft/common/world/biomes/BiomeHandler.class",
