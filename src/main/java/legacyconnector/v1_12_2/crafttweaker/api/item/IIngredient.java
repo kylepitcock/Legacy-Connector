@@ -9,6 +9,11 @@ public interface IIngredient {
     IIngredient amount(int amount);
     List<IItemStack> getItems();
 
+    /** CraftTweaker 4 ingredients may also describe liquid alternatives. */
+    default List<legacyconnector.v1_12_2.crafttweaker.api.liquid.ILiquidStack> getLiquids() {
+        return List.of();
+    }
+
     default IItemStack[] getItemArray() {
         return getItems().toArray(IItemStack[]::new);
     }
