@@ -37,7 +37,9 @@ class ACIIntegrationBindingTest {
 
     private static void assertBinding(Class<?> type, String zenName, String... methodNames) {
         assertEquals(zenName, type.getAnnotation(ZenCodeType.Name.class).value());
-        assertTrue(type.isAnnotationPresent(ZenRegister.class));
+        ZenRegister register = type.getAnnotation(ZenRegister.class);
+        assertTrue(register != null);
+        assertEquals(List.of("acintegration"), List.of(register.modDeps()));
         var actual = java.util.Arrays.stream(type.getDeclaredMethods())
                 .filter(method -> method.isAnnotationPresent(ZenCodeType.Method.class))
                 .map(method -> method.getName()).distinct().sorted().toList();
