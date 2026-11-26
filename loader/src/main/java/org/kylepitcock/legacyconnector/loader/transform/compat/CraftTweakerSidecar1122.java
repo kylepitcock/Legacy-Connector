@@ -46,7 +46,10 @@ public final class CraftTweakerSidecar1122 {
             }
         }
         if (node.name.equals("crafttweaker/mc1120/CraftTweaker")) {
-            softenOptionalZenRegisterTypes(node);
+            softenZenRegisterDiscovery(node);
+        }
+        if (node.name.equals("youyihj/zenutils/ZenUtils")) {
+            softenSidedZenRegisterDiscovery(node);
         }
         if (!hasNativeCompiler()) return;
         if (node.name.equals("crafttweaker/mc1120/brackets/BracketHandlerItem")) {
@@ -87,12 +90,11 @@ public final class CraftTweakerSidecar1122 {
     /**
      * CraftTweaker's {@code @ZenRegister} discovery loads each API class and calls
      * {@code CraftTweakerAPI.registerClass}. Some registered classes expose methods whose signatures
-     * mention optional mods. On Java 21, reflecting the whole declared-method array can throw a
-     * {@link LinkageError} when any such signature cannot be resolved, aborting CraftTweaker's entire
-     * preInit callback. The source callback already isolates ClassNotFoundException per class, so
-     * make missing optional signature types follow the same path and let other registrations proceed.
+     * mention optional mods, or a legacy binding that the host cannot provide. Keep those failures
+     * scoped to the one class so they do not abort discovery of later APIs. No registration is faked:
+     * the unsupported class is logged and skipped.
      */
-    private static void softenOptionalZenRegisterTypes(ClassNode node) {
+    private static void softenZenRegisterDiscovery(ClassNode node) {
         for (var method : node.methods) {
             if (!method.name.equals("lambda$onPreInitialization$2")
                     || !method.desc.endsWith("ASMDataTable$ASMData;)V")) continue;
@@ -104,13 +106,38 @@ public final class CraftTweakerSidecar1122 {
                                 && candidate.handler == handler.handler);
                 if (!alreadyCovered) method.tryCatchBlocks.add(new org.objectweb.asm.tree.TryCatchBlockNode(
                         handler.start, handler.end, handler.handler, "java/lang/LinkageError"));
-                softenDiscoveryLog(method);
+                addCatchType(method, handler, "java/lang/UnsupportedOperationException");
+                softenDiscoveryLog(method,
+                        "CraftTweaker skipped an API class after a discovery or binding failure");
                 return;
             }
         }
     }
 
-    private static void softenDiscoveryLog(org.objectweb.asm.tree.MethodNode method) {
+    private static void softenSidedZenRegisterDiscovery(ClassNode node) {
+        for (var method : node.methods) {
+            if (!method.name.equals("lambda$readSidedZenRegisters$1")
+                    || !method.desc.endsWith("ASMDataTable$ASMData;)V")) continue;
+            for (var handler : method.tryCatchBlocks) {
+                if (!"java/lang/ClassNotFoundException".equals(handler.type)) continue;
+                addCatchType(method, handler, "java/lang/UnsupportedOperationException");
+                softenDiscoveryLog(method,
+                        "ZenUtils skipped a sided API class after a discovery or binding failure");
+                return;
+            }
+        }
+    }
+
+    private static void addCatchType(org.objectweb.asm.tree.MethodNode method,
+            org.objectweb.asm.tree.TryCatchBlockNode handler, String type) {
+        boolean alreadyCovered = method.tryCatchBlocks.stream().anyMatch(candidate ->
+                type.equals(candidate.type) && candidate.start == handler.start && candidate.end == handler.end
+                        && candidate.handler == handler.handler);
+        if (!alreadyCovered) method.tryCatchBlocks.add(new org.objectweb.asm.tree.TryCatchBlockNode(
+                handler.start, handler.end, handler.handler, type));
+    }
+
+    private static void softenDiscoveryLog(org.objectweb.asm.tree.MethodNode method, String message) {
         for (var instruction : method.instructions) {
             if (!(instruction instanceof MethodInsnNode call)
                     || !call.owner.equals("org/apache/logging/log4j/Logger")
@@ -121,8 +148,7 @@ public final class CraftTweakerSidecar1122 {
                     || load.getOpcode() != Opcodes.ALOAD
                     || !(logger instanceof FieldInsnNode field)
                     || field.getOpcode() != Opcodes.GETSTATIC) return;
-            method.instructions.insert(field, new LdcInsnNode(
-                    "CraftTweaker skipped an API class because an optional type could not be resolved"));
+            method.instructions.insert(field, new LdcInsnNode(message));
             call.name = "warn";
             call.desc = "(Ljava/lang/Object;Ljava/lang/Throwable;)V";
             return;
