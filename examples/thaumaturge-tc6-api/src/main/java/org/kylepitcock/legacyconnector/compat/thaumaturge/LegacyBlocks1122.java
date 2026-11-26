@@ -42,8 +42,14 @@ final class LegacyBlocks1122 {
     }
 
     static String nativePath(String legacyField, Predicate<String> nativeBlockExists) {
-        if (!"stoneAncient".equals(legacyField)) return null;
-        String path = "stone_ancient";
+        String path = switch (legacyField == null ? "" : legacyField) {
+            case "stoneAncient" -> "stone_ancient";
+            case "stoneEldritchTile" -> "stone_eldritch_tile";
+            case "amberBlock" -> "amber_block";
+            case "amberBrick" -> "amber_brick";
+            default -> null;
+        };
+        if (path == null) return null;
         return nativeBlockExists.test(path) ? path : null;
     }
 

@@ -160,6 +160,15 @@ public final class Vanilla1122 {
         return i;
     }
 
+    /** Bind a legacy API-compatible item wrapper to its native replacement for both stack directions. */
+    public static synchronized void aliasItem(Item legacy, net.minecraft.world.item.Item modern) {
+        if (legacy == null || modern == null) return;
+        legacy.mcc$modern = modern;
+        legacy.mcc$vanillaModern = modern;
+        STAND_INS.put(modern, legacy);
+        ITEM_REVERSE.put(modern, legacy);
+    }
+
     public static synchronized Item item(String field) {
         String legacy = legacyPath(field);
         ResourceLocation id = find(BuiltInRegistries.ITEM, ITEM_NAMES.getOrDefault(field, BLOCK_NAMES.getOrDefault(field, legacy)));

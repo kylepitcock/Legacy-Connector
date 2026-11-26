@@ -91,4 +91,6 @@ tasks.named('jar') {
 tasks.named('test') {
     dependsOn tasks.named('jar')
     systemProperty 'tc6ApiJar', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    systemProperty 'translatedTc6Jar', donor.absolutePath
+    systemProperty 'thaumaturgeJar', localJar('thaumaturgeJar').absolutePath
 }

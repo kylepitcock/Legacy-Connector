@@ -15,6 +15,8 @@ public final class Tc6Provider {
             var registry = event.getRegistryKey().location();
             if (LegacyBlocks1122.isBlockRegistryEvent(registry.getNamespace(), registry.getPath())) {
                 LegacyBlocks1122.populate();
+            } else if (LegacyItemIds1122.isItemRegistryEvent(registry.getNamespace(), registry.getPath())) {
+                LegacyItems1122.populate();
             }
         });
     }

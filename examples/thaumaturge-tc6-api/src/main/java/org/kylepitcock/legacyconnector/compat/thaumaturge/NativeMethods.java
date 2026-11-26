@@ -36,7 +36,7 @@ import java.util.Map;
 final class NativeMethods implements IInternalMethodHandler {
     private final Map<String, ISeal> legacySeals = new HashMap<>();
 
-    private static synchronized Aspect aspect(IAspect value) {
+    static synchronized Aspect aspect(IAspect value) {
         Aspect existing = Aspect.getAspect(value.tag());
         if (existing != null) return existing;
         Aspect[] parents = value.components().stream().map(Holder::value).map(NativeMethods::aspect).toArray(Aspect[]::new);
