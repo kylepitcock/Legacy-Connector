@@ -6,14 +6,35 @@ import java.util.Random;
 public class RandomValueRange {
     private final float min;
     private final float max;
+    private final net.minecraft.world.level.storage.loot.providers.number.NumberProvider modern;
 
     public RandomValueRange(float min, float max) {
         this.min = min;
         this.max = max;
+        this.modern = null;
     }
 
     public RandomValueRange(float value) {
         this(value, value);
+    }
+
+    private RandomValueRange(float min, float max, net.minecraft.world.level.storage.loot.providers.number.NumberProvider modern) {
+        this.min = min;
+        this.max = max;
+        this.modern = modern;
+    }
+
+    /** A lossless view of a modern constant or uniform range; dynamic providers have no 1.12 range equivalent. */
+    public static java.util.Optional<RandomValueRange> mcc$view(net.minecraft.world.level.storage.loot.providers.number.NumberProvider provider) {
+        if (provider instanceof net.minecraft.world.level.storage.loot.providers.number.ConstantValue c) {
+            return java.util.Optional.of(new RandomValueRange(c.value(), c.value(), provider));
+        }
+        if (provider instanceof net.minecraft.world.level.storage.loot.providers.number.UniformGenerator u
+                && u.min() instanceof net.minecraft.world.level.storage.loot.providers.number.ConstantValue min
+                && u.max() instanceof net.minecraft.world.level.storage.loot.providers.number.ConstantValue max) {
+            return java.util.Optional.of(new RandomValueRange(min.value(), max.value(), provider));
+        }
+        return java.util.Optional.empty();
     }
 
     public float getMin() {
@@ -38,6 +59,7 @@ public class RandomValueRange {
     }
 
     public net.minecraft.world.level.storage.loot.providers.number.NumberProvider mcc$modern() {
+        if (modern != null) return modern;
         return min == max ? net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(min)
                 : net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.between(min, max);
     }
