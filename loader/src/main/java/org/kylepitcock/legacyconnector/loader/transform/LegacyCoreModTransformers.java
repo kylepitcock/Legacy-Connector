@@ -716,6 +716,7 @@ public final class LegacyCoreModTransformers {
     /** Classes of coremods compiled against ASM 5 use names ASM 9 replaced (see {@link LegacyRemapper#JDK_RELOCATIONS}). */
     private static byte[] modernizeApi(byte[] bytes) {
         bytes = CoremodPatches.apply(bytes);
+        bytes = LegacyAsmVisitorApi.upgrade(bytes);
         bytes = guavaCalls(bytes);
         bytes = AsmNodeCompat.apply(bytes);
         bytes = AsmVisitorCompat.apply(bytes);
