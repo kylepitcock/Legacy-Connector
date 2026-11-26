@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.compat;
 
+import org.kylepitcock.legacyconnector.compat.tinkers.FoundryClientApi1122;
 import org.kylepitcock.legacyconnector.compat.tinkers.FoundryFluids1122;
 import org.kylepitcock.legacyconnector.compat.tinkers.FoundryMaterials1122;
 
@@ -13,5 +14,6 @@ public final class Compat1122 {
 
     public static void beforePreInit() {
         FoundryFluids1122.bind();
+        FoundryClientApi1122.initialize();
     }
 }
