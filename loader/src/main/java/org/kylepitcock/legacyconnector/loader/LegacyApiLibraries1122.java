@@ -60,6 +60,14 @@ final class LegacyApiLibraries1122 {
             if (split <= 0) throw new IOException("main class has no package: " + mod.mainClass);
             roots.add(mod.mainClass.substring(0, split));
         }
+        // Forge APIs are often published in packages beside (not beneath) the @Mod entrypoint package.
+        // Those classes still belong to the declared API library and callers need the same side-by-side
+        // relocation as classes under the mod's main package.
+        for (String[] api : source.apis) {
+            if (api.length > 3 && api[3] != null && !api[3].isBlank()) {
+                roots.add(api[3].replace('.', '/'));
+            }
+        }
         if (units.stream().flatMap(u -> u.roots().stream()).anyMatch(a -> roots.stream().anyMatch(b -> a.equals(b) || a.startsWith(b + "/") || b.startsWith(a + "/")))) {
             throw new IOException("overlapping API package roots " + roots);
         }
