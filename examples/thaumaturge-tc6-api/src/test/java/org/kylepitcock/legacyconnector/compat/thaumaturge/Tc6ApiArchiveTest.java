@@ -23,7 +23,15 @@ class Tc6ApiArchiveTest {
             "thaumcraft/common/entities/monster/boss/EntityEldritchGolem.class",
             "thaumcraft/common/entities/monster/EntitySpellBat.class",
             "thaumcraft/common/golems/client/PartModelClaws.class",
-            "thaumcraft/common/items/ItemTCBase.class"
+            "thaumcraft/common/items/ItemTCBase.class",
+            "thaumcraft/common/entities/monster/EntityEldritchCrab.class",
+            "thaumcraft/common/entities/monster/EntityFireBat.class",
+            "thaumcraft/common/entities/monster/EntityWisp.class",
+            "thaumcraft/common/items/casters/ItemFocus.class",
+            "thaumcraft/common/lib/crafting/ContainerFake.class",
+            "thaumcraft/common/world/aura/AuraHandler.class",
+            "thaumcraft/common/world/aura/AuraThread.class",
+            "thaumcraft/common/world/aura/AuraWorld.class"
     );
 
     @Test
