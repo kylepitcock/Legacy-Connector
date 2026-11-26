@@ -58,6 +58,8 @@ tasks.named('jar') {
         include 'thaumcraft/common/world/aura/AuraHandler.class'
         include 'thaumcraft/common/world/aura/AuraThread.class'
         include 'thaumcraft/common/world/aura/AuraWorld.class'
+        // Thaumcraft Fix's client tick subscription reflects this exact TC6 event helper.
+        include 'thaumcraft/client/lib/events/RenderEventHandler.class'
         include 'thaumcraft/common/blocks/basic/BlockBannerTCItem*.class'
         include 'thaumcraft/common/blocks/basic/BlockPillar*.class'
         include 'thaumcraft/common/golems/GolemProperties*.class'

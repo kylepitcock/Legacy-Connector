@@ -31,7 +31,8 @@ class Tc6ApiArchiveTest {
             "thaumcraft/common/lib/crafting/ContainerFake.class",
             "thaumcraft/common/world/aura/AuraHandler.class",
             "thaumcraft/common/world/aura/AuraThread.class",
-            "thaumcraft/common/world/aura/AuraWorld.class"
+            "thaumcraft/common/world/aura/AuraWorld.class",
+            "thaumcraft/client/lib/events/RenderEventHandler.class"
     );
 
     @Test
