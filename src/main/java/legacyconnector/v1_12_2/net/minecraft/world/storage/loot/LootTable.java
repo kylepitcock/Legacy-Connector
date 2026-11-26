@@ -18,6 +18,7 @@ public class LootTable {
     private final List<LootPool> pools;
     private boolean isFrozen;
     private final net.minecraft.world.level.storage.loot.LootTable mcc$modern;
+    private boolean mcc$snapshotValid;
 
     public LootTable(LootPool[] pools) {
         this.pools = new ArrayList<>(java.util.Arrays.asList(pools == null ? new LootPool[0] : pools));
@@ -27,6 +28,19 @@ public class LootTable {
     private LootTable(net.minecraft.world.level.storage.loot.LootTable modern) {
         this.pools = new ArrayList<>();
         this.mcc$modern = modern;
+        try {
+            for (var pool : org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(modern)) {
+                var snapshot = LootPool.mcc$snapshot(pool);
+                if (snapshot.isEmpty()) {
+                    pools.clear();
+                    return;
+                }
+                pools.add(snapshot.get());
+            }
+            this.mcc$snapshotValid = true;
+        } catch (RuntimeException | LinkageError ex) {
+            pools.clear();
+        }
     }
 
     public static LootTable mcc$view(net.minecraft.world.level.storage.loot.LootTable modern) {
@@ -45,6 +59,21 @@ public class LootTable {
             else table.addPool(org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.modernPool(p, false));
         }
         return table;
+    }
+
+    /** Rejects a partial or edited opaque snapshot instead of silently discarding modern loot data. */
+    public boolean mcc$canRebuildFrom(LootTable source) {
+        if (source.mcc$modern == null || !source.mcc$snapshotValid) return false;
+        for (LootPool pool : pools) {
+            if (pool.mcc$conflictingSources()) return false;
+            if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.canRebuildEntries(pool.mcc$entries())) return false;
+            for (LootPool original : source.pools) {
+                if (java.util.Objects.equals(pool.getName(), original.getName()) && pool.mcc$sourcePool() != original.mcc$sourcePool()
+                        && original.mcc$sourcePool() != null
+                        && !org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.functions(original.mcc$sourcePool()).isEmpty()) return false;
+            }
+        }
+        return true;
     }
 
     public List<ItemStack> generateLootForPools(Random rand, LootContext context) {
@@ -139,6 +168,7 @@ public class LootTable {
 
     public LootPool getPool(String name) {
         if (mcc$modern != null) {
+            for (LootPool pool : pools) if (name != null && name.equals(pool.getName())) return pool;
             var found = mcc$modern.getPool(name);
             return LootPool.mcc$view(found != null ? found : mcc$legacyNamedPool(name));
         }
@@ -163,7 +193,11 @@ public class LootTable {
 
     public LootPool removePool(String name) {
         checkFrozen();
-        if (mcc$modern != null) return LootPool.mcc$view(mcc$modern.removePool(name));
+        if (mcc$modern != null) {
+            var removed = mcc$modern.removePool(name);
+            pools.removeIf(p -> java.util.Objects.equals(name, p.getName()));
+            return LootPool.mcc$view(removed);
+        }
         for (LootPool p : pools) {
             if (name != null && name.equals(p.getName())) {
                 pools.remove(p);
@@ -178,6 +212,7 @@ public class LootTable {
         if (pool == null) return;
         if (mcc$modern != null) {
             mcc$modern.addPool(pool.mcc$modern());
+            pools.add(pool);
             return;
         }
         for (LootPool p : pools) {

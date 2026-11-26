@@ -19,6 +19,7 @@ public class LootContext {
     private final EntityPlayer player;
     private final DamageSource damageSource;
     private final Set<LootTable> lootTables = new LinkedHashSet<>();
+    private net.minecraft.world.level.storage.loot.LootContext mcc$source;
 
     public LootContext(float luck, WorldServer world, LootTableManager lootTableManager, Entity lootedEntity, EntityPlayer player, DamageSource damageSource) {
         this.luck = luck;
@@ -125,8 +126,15 @@ public class LootContext {
         var killer = modern.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.LAST_DAMAGE_PLAYER);
         var source = modern.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE);
         EntityPlayer player = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(killer) instanceof EntityPlayer p ? p : null;
-        return new LootContext(modern.getLuck(), world, LootTableManager.mcc$of(level.getServer()),
+        var result = new LootContext(modern.getLuck(), world, LootTableManager.mcc$of(level.getServer()),
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(looted), player, source == null ? null : DamageSource.mcc$of(source));
+        result.mcc$source = modern;
+        return result;
+    }
+
+    /** The originating context when a modern loot callback enters the legacy API. */
+    public net.minecraft.world.level.storage.loot.LootContext mcc$source() {
+        return mcc$source;
     }
 
     public static class Builder {

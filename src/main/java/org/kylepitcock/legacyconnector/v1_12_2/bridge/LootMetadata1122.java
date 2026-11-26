@@ -32,6 +32,10 @@ public final class LootMetadata1122 {
         return List.copyOf(LootMetadata1122.<List<LootItemFunction>>read(LootPool.class, "functions", pool));
     }
 
+    public static List<LootPool> pools(LootTable table) {
+        return List.copyOf(LootMetadata1122.<List<LootPool>>read(LootTable.class, "pools", table));
+    }
+
     /** Copies the source's modern-only table metadata onto replacement pools, without mutating either input. */
     public static LootTable withReplacementPools(LootTable source, LootTable replacement) {
         List<LootPool> pools = read(LootTable.class, "pools", replacement);

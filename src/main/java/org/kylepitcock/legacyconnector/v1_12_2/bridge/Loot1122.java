@@ -24,6 +24,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 public final class Loot1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Loot1122");
     private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger UNSAFE_REPLACEMENTS = new java.util.concurrent.atomic.AtomicInteger();
     private static boolean registered;
 
     private Loot1122() {}
@@ -132,8 +133,13 @@ public final class Loot1122 {
             if (e instanceof OpaqueNativeLootEntry nativeEntry) b.add(new ExactEntryBuilder(nativeEntry.mcc$nativeEntry()));
             else b.add(LegacyEntry.builder(e));
         }
-        LootCondition[] conditions = legacy.mcc$conditions().toArray(new LootCondition[0]);
-        if (conditions.length > 0) b.when(() -> condition(conditions));
+        for (LootCondition c : legacy.mcc$conditions()) {
+            if (c instanceof NativeLootCondition1122 nativeCondition) b.when(nativeCondition::modern);
+            else b.when(() -> condition(new LootCondition[] { c }));
+        }
+        if (legacy.mcc$sourcePool() != null) {
+            for (var function : LootMetadata1122.functions(legacy.mcc$sourcePool())) b.apply(() -> function);
+        }
         return b.build();
     }
 
@@ -246,7 +252,7 @@ public final class Loot1122 {
     public static void appendEntry(net.minecraft.world.level.storage.loot.LootPool pool, LootEntry entry) {
         try {
             List<LootPoolEntryContainer> list = new ArrayList<>(entries(pool));
-            list.add(LegacyEntry.builder(entry).build());
+            list.add(entry instanceof OpaqueNativeLootEntry nativeEntry ? nativeEntry.mcc$nativeEntry() : LegacyEntry.builder(entry).build());
             setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOG.warn("Cannot add a 1.12.2 loot entry {} to pool {}: {}", entry.getEntryName(), pool.getName(), e.toString());
@@ -256,7 +262,8 @@ public final class Loot1122 {
     public static void removeEntry(net.minecraft.world.level.storage.loot.LootPool pool, LootEntry entry) {
         try {
             List<LootPoolEntryContainer> list = new ArrayList<>(entries(pool));
-            list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry);
+            list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry
+                    || entry instanceof OpaqueNativeLootEntry nativeEntry && e == nativeEntry.mcc$nativeEntry());
             setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
         } catch (ReflectiveOperationException | RuntimeException e) {
             // stays
@@ -284,7 +291,23 @@ public final class Loot1122 {
                 return;
             }
             if (event.getTable() != view) {
-                e.setTable(LootTables1122.named(event.getTable() == null ? null : event.getTable().mcc$modern(), e.getName()));
+                var replacement = event.getTable();
+                if (replacement == null) {
+                    e.setTable(LootTables1122.named(null, e.getName()));
+                } else {
+                    try {
+                        if (replacement.mcc$canRebuildFrom(view)) {
+                            e.setTable(LootTables1122.named(LootMetadata1122.withReplacementPools(e.getTable(), replacement.mcc$modern()), e.getName()));
+                        } else {
+                            int count = UNSAFE_REPLACEMENTS.incrementAndGet();
+                            if (count <= 3 || count % 200 == 0)
+                                LOG.warn("Cannot safely rebuild loot table {} through the legacy API; retaining its original pools ({} refusals so far)",
+                                        e.getName(), count);
+                        }
+                    } catch (RuntimeException | LinkageError ex) {
+                        failed(ex);
+                    }
+                }
             }
         });
     }
