@@ -22,6 +22,11 @@ class Tc6ApiArchiveTest {
             // Exact runtime types referenced by Thaumcraft Fix's entity and client hooks.
             "thaumcraft/common/entities/monster/boss/EntityEldritchGolem.class",
             "thaumcraft/common/entities/monster/EntitySpellBat.class",
+            // Thaumic Augmentation subclasses or instantiates these original TC6 mobs.
+            "thaumcraft/common/entities/monster/EntityInhabitedZombie.class",
+            "thaumcraft/common/entities/monster/boss/EntityTaintacleGiant.class",
+            "thaumcraft/common/entities/monster/tainted/EntityTaintSeed.class",
+            "thaumcraft/common/entities/monster/tainted/EntityTaintSeedPrime.class",
             "thaumcraft/common/golems/client/PartModelClaws.class",
             "thaumcraft/common/items/ItemTCBase.class",
             "thaumcraft/common/entities/monster/EntityEldritchCrab.class",
@@ -47,7 +52,8 @@ class Tc6ApiArchiveTest {
     @Test
     void doesNotPackageTheReplacedThaumcraftGameEntrypoint() throws IOException {
         try (var jar = new JarFile(System.getProperty("tc6ApiJar"))) {
-            assertNull(jar.getEntry("thaumcraft/common/Thaumcraft.class"));
+            assertNull(jar.getEntry("thaumcraft/Thaumcraft.class"));
+            assertNull(jar.getEntry("thaumcraft/common/config/ConfigEntities.class"));
         }
     }
 }

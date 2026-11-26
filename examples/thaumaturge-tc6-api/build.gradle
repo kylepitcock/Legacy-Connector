@@ -58,6 +58,14 @@ tasks.named('jar') {
         include 'thaumcraft/common/world/aura/AuraHandler.class'
         include 'thaumcraft/common/world/aura/AuraThread.class'
         include 'thaumcraft/common/world/aura/AuraWorld.class'
+        // Thaumic Augmentation subclasses and directly instantiates these TC6 mobs. Package only their
+        // original class implementations; ConfigEntities is intentionally omitted so no old entity IDs
+        // or duplicate registrations are installed beside Thaumaturge.
+        include 'thaumcraft/common/entities/monster/EntityEldritchCrab.class'
+        include 'thaumcraft/common/entities/monster/EntityInhabitedZombie.class'
+        include 'thaumcraft/common/entities/monster/boss/EntityTaintacleGiant.class'
+        include 'thaumcraft/common/entities/monster/tainted/EntityTaintSeed.class'
+        include 'thaumcraft/common/entities/monster/tainted/EntityTaintSeedPrime.class'
         // Thaumcraft Fix's client tick subscription reflects this exact TC6 event helper.
         include 'thaumcraft/client/lib/events/RenderEventHandler.class'
         include 'thaumcraft/common/blocks/basic/BlockBannerTCItem*.class'
