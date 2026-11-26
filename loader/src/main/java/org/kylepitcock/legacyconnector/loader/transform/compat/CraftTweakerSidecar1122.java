@@ -90,9 +90,9 @@ public final class CraftTweakerSidecar1122 {
     /**
      * CraftTweaker's {@code @ZenRegister} discovery loads each API class and calls
      * {@code CraftTweakerAPI.registerClass}. Some registered classes expose methods whose signatures
-     * mention optional mods, or a legacy binding that the host cannot provide. Keep those failures
-     * scoped to the one class so they do not abort discovery of later APIs. No registration is faked:
-     * the unsupported class is logged and skipped.
+     * mention optional mods or unsupported legacy bindings. Isolate those failures to one class so
+     * they do not abort discovery of later APIs. Handler frames are widened to Throwable because the
+     * existing CNFE handler is shared by errors and unsupported-operation exceptions as well.
      */
     private static void softenZenRegisterDiscovery(ClassNode node) {
         for (var method : node.methods) {
@@ -100,15 +100,11 @@ public final class CraftTweakerSidecar1122 {
                     || !method.desc.endsWith("ASMDataTable$ASMData;)V")) continue;
             for (var handler : method.tryCatchBlocks) {
                 if (!"java/lang/ClassNotFoundException".equals(handler.type)) continue;
-                boolean alreadyCovered = method.tryCatchBlocks.stream().anyMatch(candidate ->
-                        "java/lang/LinkageError".equals(candidate.type)
-                                && candidate.start == handler.start && candidate.end == handler.end
-                                && candidate.handler == handler.handler);
-                if (!alreadyCovered) method.tryCatchBlocks.add(new org.objectweb.asm.tree.TryCatchBlockNode(
-                        handler.start, handler.end, handler.handler, "java/lang/LinkageError"));
+                if (!widenHandlerFrame(method, handler.handler, "java/lang/Throwable")) return;
+                addCatchType(method, handler, "java/lang/LinkageError");
                 addCatchType(method, handler, "java/lang/UnsupportedOperationException");
                 softenDiscoveryLog(method,
-                        "CraftTweaker skipped an API class after a discovery or binding failure");
+                        "CraftTweaker skipped an API class after an isolated discovery or registration failure");
                 return;
             }
         }
@@ -120,9 +116,10 @@ public final class CraftTweakerSidecar1122 {
                     || !method.desc.endsWith("ASMDataTable$ASMData;)V")) continue;
             for (var handler : method.tryCatchBlocks) {
                 if (!"java/lang/ClassNotFoundException".equals(handler.type)) continue;
+                if (!widenHandlerFrame(method, handler.handler, "java/lang/Throwable")) return;
                 addCatchType(method, handler, "java/lang/UnsupportedOperationException");
                 softenDiscoveryLog(method,
-                        "ZenUtils skipped a sided API class after a discovery or binding failure");
+                        "ZenUtils skipped a sided API class after an isolated discovery or registration failure");
                 return;
             }
         }
@@ -135,6 +132,25 @@ public final class CraftTweakerSidecar1122 {
                         && candidate.handler == handler.handler);
         if (!alreadyCovered) method.tryCatchBlocks.add(new org.objectweb.asm.tree.TryCatchBlockNode(
                 handler.start, handler.end, handler.handler, type));
+    }
+
+    /** The verifier frame must accept every exception type routed to this shared handler. */
+    private static boolean widenHandlerFrame(org.objectweb.asm.tree.MethodNode method,
+            org.objectweb.asm.tree.LabelNode handler, String frameType) {
+        for (var instruction = handler.getNext(); instruction != null; instruction = instruction.getNext()) {
+            if (!(instruction instanceof org.objectweb.asm.tree.FrameNode frame)) continue;
+            if (frame.type == Opcodes.F_SAME1 && frame.stack != null && frame.stack.size() == 1) {
+                frame.stack.set(0, frameType);
+                return true;
+            }
+            if ((frame.type == Opcodes.F_FULL || frame.type == Opcodes.F_NEW)
+                    && frame.stack != null && !frame.stack.isEmpty()) {
+                frame.stack.set(0, frameType);
+                return true;
+            }
+            return false;
+        }
+        return false;
     }
 
     private static void softenDiscoveryLog(org.objectweb.asm.tree.MethodNode method, String message) {

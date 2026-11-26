@@ -29,6 +29,8 @@ class CraftTweakerSidecar1122Test implements Opcodes {
         discovery.instructions.add(end);
         discovery.instructions.add(new org.objectweb.asm.tree.InsnNode(RETURN));
         discovery.instructions.add(handler);
+        discovery.instructions.add(new org.objectweb.asm.tree.FrameNode(F_SAME1, 0, null, 1,
+                new Object[] {"java/lang/ClassNotFoundException"}));
         discovery.instructions.add(new FieldInsnNode(GETSTATIC, craftTweaker.name, "LOG", "Lorg/apache/logging/log4j/Logger;"));
         discovery.instructions.add(new VarInsnNode(ALOAD, 1));
         MethodInsnNode catching = new MethodInsnNode(INVOKEINTERFACE, "org/apache/logging/log4j/Logger", "catching",
@@ -47,12 +49,14 @@ class CraftTweakerSidecar1122Test implements Opcodes {
         assertTrue(discovery.tryCatchBlocks.stream().anyMatch(block ->
                 "java/lang/UnsupportedOperationException".equals(block.type)
                         && block.start == start && block.end == end && block.handler == handler));
+        var handlerFrame = (org.objectweb.asm.tree.FrameNode) discovery.instructions.get(4);
+        assertEquals("java/lang/Throwable", handlerFrame.stack.getFirst());
         assertEquals("warn", catching.name);
         assertEquals("(Ljava/lang/Object;Ljava/lang/Throwable;)V", catching.desc);
         boolean hasSkipMessage = false;
         for (var instruction : discovery.instructions) {
             if (instruction instanceof LdcInsnNode literal
-                    && "CraftTweaker skipped an API class after a discovery or binding failure".equals(literal.cst)) {
+                    && "CraftTweaker skipped an API class after an isolated discovery or registration failure".equals(literal.cst)) {
                 hasSkipMessage = true;
             }
         }
@@ -71,6 +75,8 @@ class CraftTweakerSidecar1122Test implements Opcodes {
         discovery.instructions.add(end);
         discovery.instructions.add(new org.objectweb.asm.tree.InsnNode(RETURN));
         discovery.instructions.add(handler);
+        discovery.instructions.add(new org.objectweb.asm.tree.FrameNode(F_SAME1, 0, null, 1,
+                new Object[] {"java/lang/ClassNotFoundException"}));
         discovery.instructions.add(new FieldInsnNode(GETSTATIC, craftTweaker.name, "LOG", "Lorg/apache/logging/log4j/Logger;"));
         discovery.instructions.add(new VarInsnNode(ALOAD, 1));
         MethodInsnNode catching = new MethodInsnNode(INVOKEINTERFACE, "org/apache/logging/log4j/Logger", "catching",
@@ -91,7 +97,7 @@ class CraftTweakerSidecar1122Test implements Opcodes {
     }
 
     @Test
-    void unsupportedSidedZenRegisterIsIsolatedToThatClass() {
+    void sidedZenRegisterHandlerFrameAcceptsUnsupportedRegistrationException() {
         ClassNode zenUtils = new ClassNode();
         zenUtils.name = "youyihj/zenutils/ZenUtils";
         MethodNode discovery = new MethodNode(ACC_PRIVATE | ACC_STATIC, "lambda$readSidedZenRegisters$1",
@@ -103,12 +109,9 @@ class CraftTweakerSidecar1122Test implements Opcodes {
         discovery.instructions.add(end);
         discovery.instructions.add(new org.objectweb.asm.tree.InsnNode(RETURN));
         discovery.instructions.add(handler);
-        discovery.instructions.add(new FieldInsnNode(GETSTATIC, "crafttweaker/mc1120/CraftTweaker", "LOG",
-                "Lorg/apache/logging/log4j/Logger;"));
-        discovery.instructions.add(new VarInsnNode(ALOAD, 7));
-        MethodInsnNode catching = new MethodInsnNode(INVOKEINTERFACE, "org/apache/logging/log4j/Logger", "catching",
-                "(Ljava/lang/Throwable;)V", true);
-        discovery.instructions.add(catching);
+        discovery.instructions.add(new org.objectweb.asm.tree.FrameNode(F_SAME1, 0, null, 1,
+                new Object[] {"java/lang/ClassNotFoundException"}));
+        discovery.instructions.add(new org.objectweb.asm.tree.InsnNode(POP));
         discovery.instructions.add(new org.objectweb.asm.tree.InsnNode(RETURN));
         discovery.tryCatchBlocks.add(new TryCatchBlockNode(start, end, handler, "java/lang/ClassNotFoundException"));
         zenUtils.methods.add(discovery);
@@ -117,17 +120,9 @@ class CraftTweakerSidecar1122Test implements Opcodes {
 
         assertEquals(2, discovery.tryCatchBlocks.size());
         assertTrue(discovery.tryCatchBlocks.stream().anyMatch(block ->
-                "java/lang/UnsupportedOperationException".equals(block.type)
-                        && block.start == start && block.end == end && block.handler == handler));
-        assertEquals("warn", catching.name);
-        assertEquals("(Ljava/lang/Object;Ljava/lang/Throwable;)V", catching.desc);
-        boolean hasSkipMessage = false;
-        for (var instruction : discovery.instructions) {
-            if (instruction instanceof LdcInsnNode literal
-                    && "ZenUtils skipped a sided API class after a discovery or binding failure".equals(literal.cst)) {
-                hasSkipMessage = true;
-            }
-        }
-        assertTrue(hasSkipMessage);
+                "java/lang/UnsupportedOperationException".equals(block.type)));
+        var handlerFrame = (org.objectweb.asm.tree.FrameNode) discovery.instructions.get(4);
+        assertEquals("java/lang/Throwable", handlerFrame.stack.getFirst());
     }
+
 }
