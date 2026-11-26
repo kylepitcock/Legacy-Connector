@@ -16,6 +16,13 @@ class UniDictIeIntegrationCompatTest {
     }
 
     @Test
+    void skipsOnlyTheMissingLegacyIeVillagerReflectionBranch() {
+        assertTrue(UniDictIeIntegrationCompat.shouldTreatLegacyIeAsUnavailable("immersiveengineering", true));
+        assertFalse(UniDictIeIntegrationCompat.shouldTreatLegacyIeAsUnavailable("immersiveengineering", false));
+        assertFalse(UniDictIeIntegrationCompat.shouldTreatLegacyIeAsUnavailable("railcraft", true));
+    }
+
+    @Test
     void preservesOtherUniDictModuleRegistrations() {
         var manager = new Manager();
         assertTrue(UniDictIeIntegrationCompat.addIntegration(manager, OtherIntegration.class, true));

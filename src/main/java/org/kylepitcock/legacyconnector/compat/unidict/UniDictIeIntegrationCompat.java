@@ -17,12 +17,18 @@ public final class UniDictIeIntegrationCompat {
         return nativeIeWithoutLegacyApi && IE_INTEGRATION.equals(integrationClassName);
     }
 
+    /** The legacy IE villager-trade reflection is optional; don't suppress the rest of UniDict's villager handling. */
+    public static boolean shouldTreatLegacyIeAsUnavailable(String modId, boolean nativeIeWithoutLegacyApi) {
+        return nativeIeWithoutLegacyApi && "immersiveengineering".equals(modId);
+    }
+
     /** Replaces UniDict's Manager.add call, retaining every integration except the unsupported legacy IE recipe-list adapter. */
     public static boolean addIntegration(Object manager, Class<?> integrationClass, boolean nativeIeWithoutLegacyApi) {
         if (shouldSkip(integrationClass.getName(), nativeIeWithoutLegacyApi)) {
             if (REPORTED.compareAndSet(false, true)) {
-                LOGGER.warn("Skipping UniDict's legacy Immersive Engineering recipe-list integration: native IE uses data-pack recipes; "
-                        + "other UniDict integrations remain enabled, and native IE recipes are not unified by UniDict");
+                LOGGER.warn("Skipping UniDict's legacy Immersive Engineering recipe-list integration and legacy IE villager-trade reflection: "
+                        + "native IE uses data-pack recipes and does not expose the 1.12 trade classes; other UniDict integrations remain enabled, "
+                        + "and native IE recipes/trades are not unified by UniDict");
             }
             return false;
         }

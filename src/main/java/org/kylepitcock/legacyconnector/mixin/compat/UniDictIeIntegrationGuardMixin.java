@@ -21,4 +21,19 @@ public abstract class UniDictIeIntegrationGuardMixin {
         return UniDictIeIntegrationCompat.addIntegration(manager, integrationClass,
                 LegacyMods.sharedWithModernMod("immersiveengineering"));
     }
+
+    @Redirect(
+            method = "prepareReflectionFromMods()V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Llegacyconnector/v1_12_2/net/minecraftforge/fml/common/Loader;isModLoaded(Ljava/lang/String;)Z"),
+            require = 0,
+            remap = false)
+    private boolean legacyconnector$skipUnavailableNativeIeTradeClasses(String modId) {
+        if (UniDictIeIntegrationCompat.shouldTreatLegacyIeAsUnavailable(
+                modId, LegacyMods.sharedWithModernMod("immersiveengineering"))) {
+            return false;
+        }
+        return legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader.isModLoaded(modId);
+    }
 }
