@@ -32,7 +32,23 @@ class ACIIntegrationBindingTest {
 
         assertEquals(List.of("addCrystallization", "addSingleCrystallization",
                 "removeCrystallizationInput", "removeCrystallizationOutput"),
-                legacyconnector_relocated.sbs_1_12_2.com.shinoow.acintegration.integrations.minetweaker.Crystallizer.TASKS);
+                com.shinoow.acintegration.integrations.minetweaker.Crystallizer.TASKS);
+    }
+
+    @Test
+    void resolvesRelocatedAciWhenTheOriginalPackageIsUnavailable() throws Exception {
+        ClassLoader hideOriginalAci = new ClassLoader(getClass().getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if (name.startsWith("com.shinoow.acintegration.integrations.minetweaker.")) {
+                    throw new ClassNotFoundException(name);
+                }
+                return super.loadClass(name, resolve);
+            }
+        };
+
+        assertEquals(legacyconnector_relocated.sbs_1_12_2.com.shinoow.acintegration.integrations.minetweaker.Crystallizer.class,
+                ACIIntegrationBridge.loadApi("Crystallizer", hideOriginalAci));
     }
 
     private static void assertBinding(Class<?> type, String zenName, String... methodNames) {

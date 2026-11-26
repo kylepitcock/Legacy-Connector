@@ -8,7 +8,8 @@ import legacyconnector.v1_12_2.crafttweaker.api.minecraft.CraftTweakerMC;
 
 /** Converts CT 21 values and invokes ACI's original CT 4 methods, preserving its deferred actions. */
 final class ACIIntegrationBridge {
-    private static final String PREFIX = "legacyconnector_relocated.sbs_1_12_2.com.shinoow.acintegration.integrations.minetweaker.";
+    private static final String ORIGINAL_PREFIX = "com.shinoow.acintegration.integrations.minetweaker.";
+    private static final String SIDE_BY_SIDE_PREFIX = "legacyconnector_relocated.sbs_1_12_2." + ORIGINAL_PREFIX;
     private static final Class<?> LEGACY_ITEM_STACK = legacyconnector.v1_12_2.crafttweaker.api.item.IItemStack.class;
     private static final Class<?> LEGACY_INGREDIENT = legacyconnector.v1_12_2.crafttweaker.api.item.IIngredient.class;
     private static final Class<?> LEGACY_INGREDIENT_ARRAY = java.lang.reflect.Array.newInstance(LEGACY_INGREDIENT, 0).getClass();
@@ -73,7 +74,7 @@ final class ACIIntegrationBridge {
     private static void invoke(String api, String methodName, Class<?>[] signature, Object... args) {
         try {
             ClassLoader loader = Thread.currentThread().getContextClassLoader();
-            Class<?> type = Class.forName(PREFIX + api, true, loader);
+            Class<?> type = loadApi(api, loader);
             Method method = type.getMethod(methodName, signature);
             method.invoke(null, args);
         } catch (InvocationTargetException ex) {
@@ -83,6 +84,21 @@ final class ACIIntegrationBridge {
             throw new IllegalStateException("ACI " + api + "." + methodName + " failed", cause);
         } catch (ReflectiveOperationException | LinkageError ex) {
             throw new IllegalStateException("Could not invoke original ACI " + api + "." + methodName, ex);
+        }
+    }
+
+    static Class<?> loadApi(String api, ClassLoader loader) throws ClassNotFoundException {
+        try {
+            // ACI itself is loaded as a legacy mod in the current pack, so its own classes keep
+            // their package. Side-by-side copies use the connector's relocation prefix.
+            return Class.forName(ORIGINAL_PREFIX + api, true, loader);
+        } catch (ClassNotFoundException originalMissing) {
+            try {
+                return Class.forName(SIDE_BY_SIDE_PREFIX + api, true, loader);
+            } catch (ClassNotFoundException sideBySideMissing) {
+                originalMissing.addSuppressed(sideBySideMissing);
+                throw originalMissing;
+            }
         }
     }
 
