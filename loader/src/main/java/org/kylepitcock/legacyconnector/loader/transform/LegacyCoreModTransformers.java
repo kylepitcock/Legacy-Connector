@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
+import java.util.function.BiConsumer;
 import org.kylepitcock.legacyconnector.loader.LegacyJar;
 import org.kylepitcock.legacyconnector.loader.LegacyVersion;
 import org.objectweb.asm.ClassReader;
@@ -49,6 +50,10 @@ public final class LegacyCoreModTransformers {
     private final Set<String> exclusions;
     private final Method transform;
     private final Map<String, Integer> failures = new HashMap<>();
+    private List<StagedMixinRegistrations.Request> mixinRequests = List.of();
+
+    /** Requests captured in the isolated staging loader; the host must apply them. */
+    public List<StagedMixinRegistrations.Request> mixinRequests() { return mixinRequests; }
 
     private LegacyCoreModTransformers(List<Transformer> transformers, Set<String> exclusions, Method transform) {
         this.transformers.addAll(transformers);
@@ -95,6 +100,14 @@ public final class LegacyCoreModTransformers {
      * there are none or loading failed. Each flavour has its own isolated class loader.
      */
     public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api) {
+        return load(jars, cacheDir, gameDir, side, runtimeJar, api, null, false);
+    }
+
+    /** The optional adapter receives actual plugin instances before sorting. Capturing requests is opt-in:
+     * the caller must arrange host-side registration of every returned request. */
+    public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api,
+            BiConsumer<List<Object>, ClassLoader> earlyHook, boolean captureMixinRequests) {
+        List<StagedMixinRegistrations.Request> requests = new ArrayList<>();
         List<LegacyJar> legacy = jars.stream().filter(j -> supports(j.version) && apiFor(j.version) == api).toList();
         List<LegacyJar> coremods = legacy.stream().filter(j -> j.coreModClass != null && !j.coreModClass.isBlank()).toList();
         if (coremods.isEmpty()) return empty();
@@ -127,7 +140,10 @@ public final class LegacyCoreModTransformers {
             }
             Class<?> lclClass = apiLoader.loadClass("net.minecraft.launchwrapper.LaunchClassLoader");
             LegacyVersion renameVersion = api == LegacyVersion.V1_6_4 ? coremods.get(0).version : null;
-            lclClass.getField("mcc$definer").set(null, (UnaryOperator<byte[]>) b -> forwardRenames(modernizeApi(b), renameVersion));
+            lclClass.getField("mcc$definer").set(null, (UnaryOperator<byte[]>) b -> {
+                byte[] transformed = forwardRenames(modernizeApi(b), renameVersion);
+                return captureMixinRequests ? StagedMixinRegistrations.redirect(transformed) : transformed;
+            });
             Class<?> lclImpl = api == LegacyVersion.V1_6_4 ? apiLoader.loadClass("cpw.mods.fml.relauncher.RelaunchClassLoader") : lclClass;
             URLClassLoader lcl = (URLClassLoader) lclImpl.getConstructor(URL[].class, ClassLoader.class)
                     .newInstance(urls.toArray(URL[]::new), fml);
@@ -177,12 +193,22 @@ public final class LegacyCoreModTransformers {
                 // A plugin may add other plugins to FML's CoreModManager.loadPlugins while it is constructed (CodeChickenCore's deobfuscation plugin): they join the set
                 if (p != null) drainInjectedPlugins(apiLoader, fmlPkg, jar, plugins, pluginType);
             }
+            if (earlyHook != null) {
+                try {
+                    earlyHook.accept(plugins.stream().map(Plugin::instance).toList(), lcl);
+                } catch (Throwable e) {
+                    LOG.warn("Legacy Connector: coremod early staging hook failed: {}", rootChain(e));
+                }
+            }
             plugins.sort(Comparator.comparingInt(Plugin::index));
             record Loaded(String jar, List<Transformer> transformers) {}
             List<Loaded> loaded = new ArrayList<>();
             for (Plugin p : plugins) {
                 LegacyJar jar = p.jar();
+                List<StagedMixinRegistrations.Request> pluginRequests = new ArrayList<>();
                 Loaded l = timed(jar.coreModClass.trim(), jar, lcl, () -> {
+                    if (captureMixinRequests) StagedMixinRegistrations.begin(jar.path, pluginRequests);
+                    try {
                     String[] names = (String[]) pluginType.getMethod("getASMTransformerClass").invoke(p.instance());
                     List<Transformer> created = new ArrayList<>();
                     if (names != null) for (String name : names) {
@@ -212,8 +238,11 @@ public final class LegacyCoreModTransformers {
                         LOG.warn("Legacy Connector: mod container of {} could not be created: {}", jar.fileName(), cause(e).toString());
                     }
                     return new Loaded(jar.fileName(), created);
+                    } finally {
+                        if (captureMixinRequests) StagedMixinRegistrations.end();
+                    }
                 });
-                if (l != null) loaded.add(l);
+                if (l != null) { loaded.add(l); requests.addAll(pluginRequests); }
             }
             Ae2CoremodConfig.prepare(lcl, gameDir);
             List<Transformer> out = new ArrayList<>();
@@ -259,7 +288,9 @@ public final class LegacyCoreModTransformers {
                 LOG.warn("Legacy Connector: transformers registered by mod classes could not be collected: {}", rootChain(e));
             }
             if (!out.isEmpty()) LOG.info("Legacy Connector: applying {} legacy coremod class transformer(s): {}", out.size(), owners);
-            return new LegacyCoreModTransformers(out, exclusions, transform);
+            LegacyCoreModTransformers result = new LegacyCoreModTransformers(out, exclusions, transform);
+            result.mixinRequests = List.copyOf(requests);
+            return result;
         } catch (Throwable e) {
             LOG.warn("Legacy Connector: legacy coremod transformers are not applied", e);
             return empty();
