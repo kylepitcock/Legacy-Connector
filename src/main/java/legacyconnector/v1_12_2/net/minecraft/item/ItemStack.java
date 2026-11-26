@@ -589,8 +589,9 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     public ItemStack copy() {
         if (isEmpty()) return EMPTY;
         mcc$refreshTag();
-        getItemDamage();
-        ItemStack copy = new ItemStack(item, stackSize, itemDamage);
+        // Copy the stored metadata, not the item's potentially computed damage. Item.getDamage
+        // may itself copy the stack (for example to inspect a fluid capability).
+        ItemStack copy = new ItemStack(item, stackSize, mcc$rawDamage());
         if (stackTagCompound != null) copy.stackTagCompound = (NBTTagCompound) stackTagCompound.copy();
         NBTTagCompound caps = mcc$capsToNbt();
         if (caps != null) copy.mcc$capNbt = (NBTTagCompound) caps.copy();
