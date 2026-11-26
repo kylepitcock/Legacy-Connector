@@ -44,6 +44,11 @@ tasks.named('jar') {
         include 'thaumcraft/common/entities/monster/boss/EntityEldritchWarden*.class'
         include 'thaumcraft/common/entities/monster/boss/EntityThaumcraftBoss*.class'
         include 'thaumcraft/common/entities/monster/tainted/EntityTaintacle*.class'
+        // Thaumcraft Fix's entity hooks and golem renderer reference these exact TC6 runtime types.
+        include 'thaumcraft/common/entities/monster/boss/EntityEldritchGolem.class'
+        include 'thaumcraft/common/entities/monster/EntitySpellBat.class'
+        include 'thaumcraft/common/golems/client/PartModelClaws.class'
+        include 'thaumcraft/common/items/ItemTCBase.class'
         include 'thaumcraft/common/blocks/basic/BlockBannerTCItem*.class'
         include 'thaumcraft/common/blocks/basic/BlockPillar*.class'
         include 'thaumcraft/common/golems/GolemProperties*.class'
