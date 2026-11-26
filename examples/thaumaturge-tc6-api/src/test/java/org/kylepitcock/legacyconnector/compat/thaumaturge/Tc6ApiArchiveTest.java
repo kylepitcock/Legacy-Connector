@@ -39,7 +39,17 @@ class Tc6ApiArchiveTest {
             "thaumcraft/common/world/aura/AuraHandler.class",
             "thaumcraft/common/world/aura/AuraThread.class",
             "thaumcraft/common/world/aura/AuraWorld.class",
-            "thaumcraft/client/lib/events/RenderEventHandler.class"
+            "thaumcraft/client/lib/events/RenderEventHandler.class",
+            "thaumcraft/client/lib/events/HudHandler.class",
+            "thaumcraft/client/lib/events/HudHandler$KnowledgeGainTracker.class",
+            "thaumcraft/client/lib/events/WandRenderingHandler.class",
+            "thaumcraft/client/lib/events/ShaderHandler.class",
+            "thaumcraft/client/lib/obj/AdvancedModelLoader.class",
+            "thaumcraft/common/lib/network/fx/PacketFXFocusPartImpact.class",
+            "thaumcraft/common/lib/network/fx/PacketFXFocusPartImpact$1.class",
+            "thaumcraft/common/golems/client/PartModelBreakers.class",
+            "thaumcraft/common/blocks/BlockTC.class",
+            "thaumcraft/common/items/IThaumcraftItems.class"
     );
 
     @Test
@@ -56,6 +66,8 @@ class Tc6ApiArchiveTest {
         try (var jar = new JarFile(System.getProperty("tc6ApiJar"))) {
             assertNull(jar.getEntry("thaumcraft/Thaumcraft.class"));
             assertNull(jar.getEntry("thaumcraft/common/config/ConfigEntities.class"));
+            assertNull(jar.getEntry("thaumcraft/common/lib/network/PacketHandler.class"),
+                    "Do not install TC6's full packet channel registrations beside Thaumaturge");
         }
     }
 }

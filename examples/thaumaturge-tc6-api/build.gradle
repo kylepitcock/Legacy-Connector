@@ -68,6 +68,19 @@ tasks.named('jar') {
         include 'thaumcraft/common/entities/monster/tainted/EntityTaintSeedPrime.class'
         // Thaumcraft Fix's client tick subscription reflects this exact TC6 event helper.
         include 'thaumcraft/client/lib/events/RenderEventHandler.class'
+        // RenderEventHandler eagerly constructs these exact TC6 client handlers. Their static setup only
+        // creates client helper state/resource locations; retain the original implementations and their
+        // nested helper rather than leaving the subscribed client tick path half-linkable.
+        include 'thaumcraft/client/lib/events/HudHandler*.class'
+        include 'thaumcraft/client/lib/events/WandRenderingHandler*.class'
+        include 'thaumcraft/client/lib/events/ShaderHandler*.class'
+        // Thaumic Augmentation and Thaumcraft Fix reference these exact runtime classes from their
+        // registration/model/event paths. None declares a mod entrypoint or performs registry setup.
+        include 'thaumcraft/client/lib/obj/AdvancedModelLoader.class'
+        include 'thaumcraft/common/lib/network/fx/PacketFXFocusPartImpact*.class'
+        include 'thaumcraft/common/golems/client/PartModelBreakers.class'
+        include 'thaumcraft/common/blocks/BlockTC.class'
+        include 'thaumcraft/common/items/IThaumcraftItems.class'
         include 'thaumcraft/common/blocks/basic/BlockBannerTCItem*.class'
         include 'thaumcraft/common/blocks/basic/BlockPillar*.class'
         include 'thaumcraft/common/golems/GolemProperties*.class'
