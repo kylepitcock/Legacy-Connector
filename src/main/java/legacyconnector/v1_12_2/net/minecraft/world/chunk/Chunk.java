@@ -92,8 +92,9 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     public int getHeightValue(int bx, int bz) {
-        if (access == null && unloadedStandIn && world != null && world.mcc$level() instanceof net.minecraft.server.level.ServerLevel sl
-                && sl.getServer().isSameThread() && legacyconnector.v1_12_2.net.minecraft.world.World.mcc$notGenerating()) {
+        if (access == null && unloadedStandIn && world != null
+                && legacyconnector.v1_12_2.net.minecraft.world.World.mcc$notGenerating()
+                && world.mcc$access() instanceof net.minecraft.server.level.ServerLevel sl && sl.getServer().isSameThread()) {
             // 1.12 provided (loaded and generated) any chunk: answer with the real height (Midnight rifts place their far end with it)
             // A loaded chunk answers for free; generating one synchronously is budgeted per tick: SRParasites' spawner asks about random
             // chunks around every player on every world tick, which generated hundreds of chunks (seconds per tick, thousands of
