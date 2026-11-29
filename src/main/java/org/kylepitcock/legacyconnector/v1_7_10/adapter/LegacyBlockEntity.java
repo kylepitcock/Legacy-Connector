@@ -513,14 +513,26 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
 
     private static final java.util.concurrent.atomic.AtomicInteger DELIVERY_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** Chunk-load update tags arrive before the client world can find this block entity by coordinates (the chunk is stored after its tags are handled). */
-    private void deliverWhenFindable(CompoundTag tag, int tries) {
-        if (level == null || !level.isClientSide || tries > 400 || isRemoved()) return;
-        if (level.getBlockEntity(worldPosition) == this) {
-            deliver(tag, true);
-            return;
-        }
-        net.minecraft.client.Minecraft.getInstance().tell(() -> deliverWhenFindable(tag, tries + 1));
+    private CompoundTag pendingDescription;
+    private static boolean listeningForDescriptions;
+
+    /** Chunk tags precede publication of a new client chunk. Deliver them as soon as it is published, before the next network packet. */
+    private static void listenForDescriptions() {
+        if (listeningForDescriptions) return;
+        listeningForDescriptions = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load event) -> {
+            if (!event.getLevel().isClientSide() || !(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)) return;
+            for (BlockEntity be : new java.util.ArrayList<>(chunk.getBlockEntities().values())) {
+                if (be instanceof LegacyBlockEntity host) host.deliverPendingDescription();
+            }
+        });
+    }
+
+    private void deliverPendingDescription() {
+        if (pendingDescription == null || level == null || isRemoved() || level.getBlockEntity(worldPosition) != this) return;
+        CompoundTag tag = pendingDescription;
+        pendingDescription = null;
+        deliver(tag);
     }
 
     private long lastRemesh = Long.MIN_VALUE;
@@ -539,12 +551,10 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
     }
 
     private void deliver(CompoundTag tag) {
-        deliver(tag, false);
-    }
-
-    private void deliver(CompoundTag tag, boolean found) {
-        if (!found && (tag.contains("mcc$fml") || tag.contains("mcc$wire")) && level != null && level.isClientSide && level.getBlockEntity(worldPosition) != this) {
-            deliverWhenFindable(tag, 0);
+        if ((tag.contains("mcc$fml") || tag.contains("mcc$wire")) && level != null && level.isClientSide && level.getBlockEntity(worldPosition) != this) {
+            // An executor task can run after newer custom-channel updates and overwrite them with this older chunk snapshot.
+            pendingDescription = tag.copy();
+            listenForDescriptions();
             return;
         }
         if (tag.contains("mcc$fml")) {

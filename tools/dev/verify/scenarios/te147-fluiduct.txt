@@ -1,0 +1,30 @@
+# #248: initial custom description must precede later updates, including when both packets are already queued.
+mods: 1.4.7 ThermalExpansion-2.2.2.2
+mods: 1.4.7 CoFHCore-1.4.7.3
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/te147-fluiduct.js").normalize().toAbsolutePath())); "loaded"
+cmd /fill -4 148 -4 39 148 6 minecraft:stone
+expect placed :: fluiductPlace()
+wait 40
+expect filled :: fluiductFill()
+wait 40
+cmd /tp @s 11.5 149 12.5 160 -18
+expect 48 matching fluids :: fluiductCheck()
+shot fluiduct-filled
+expect queued :: fluiductQueueInitialThenUpdate()
+wait 20
+expect 48 matching fluids :: fluiductCheck()
+shot fluiduct-packet-order
+reload
+wait 40
+expect 48 matching fluids :: fluiductCheck()
+shot fluiduct-world-reload
+cmd /tp @s 512 150 512
+wait 100
+cmd /tp @s 11.5 149 12.5 160 -18
+wait 100
+expect 48 matching fluids :: fluiductCheck()
+shot fluiduct-chunk-reload
+expect queued :: fluiductQueueInitialThenUpdate()
+wait 20
+expect 48 matching fluids :: fluiductCheck()
+logabsent failed to handle a packet|failed to handle its description packet|Legacy renderer .* failed
