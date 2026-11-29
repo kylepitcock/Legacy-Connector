@@ -1355,6 +1355,18 @@
    "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
    "date": "2026-11-26",
    "open": true
+  },
+  {
+   "issue": 372,
+   "mod": "EnderIOAddons 2.3.0.427_beta-0.10.13.56-beta",
+   "mc": "1.7.10",
+   "status": "crashes",
+   "details": "Haven't been able to launch the game with the mod installed.",
+   "lc": "33f60dc26ddd409a1a41edd90246bf1d65679b6c",
+   "neoforge": "21.1.258",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/ender-io-addons/files/2408180",
+   "date": "2026-11-29",
+   "open": true
   }
  ]
 }
