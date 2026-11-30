@@ -77,7 +77,16 @@ public final class ConfigManager {
             Config c = cls.getAnnotation(Config.class);
             String name = c.name().isEmpty() ? modid : c.name();
             Configuration cfg = FILES.get(modid + "/" + name);
-            if (cfg != null && cfg.hasCategory(c.category())) out.add(cfg.getCategory(c.category()));
+            if (cfg == null) continue;
+            if (c.category().isEmpty()) {
+                for (String categoryName : cfg.getCategoryNames()) {
+                    ConfigCategory category = cfg.getCategory(categoryName);
+                    if (!category.isChild() && !out.contains(category)) out.add(category);
+                }
+            } else if (cfg.hasCategory(c.category())) {
+                ConfigCategory category = cfg.getCategory(c.category());
+                if (!out.contains(category)) out.add(category);
+            }
         }
         return out;
     }
@@ -91,16 +100,26 @@ public final class ConfigManager {
         return n != null ? n.value() : f.getName();
     }
 
+    private static boolean isCategoryObject(Class<?> type) {
+        return !type.isPrimitive() && !type.isArray() && !Map.class.isAssignableFrom(type) && !type.getName().startsWith("java.");
+    }
+
+    private static String childCategory(String parent, String child) {
+        return parent == null || parent.isEmpty() ? child : parent + "." + child;
+    }
+
     private static void sync(Configuration cfg, Class<?> cls, String category) {
         for (Field f : cls.getDeclaredFields()) {
             int mod = f.getModifiers();
-            if (!Modifier.isPublic(mod) || !Modifier.isStatic(mod) || Modifier.isFinal(mod) || f.isAnnotationPresent(Config.Ignore.class)) continue;
+            if (!Modifier.isPublic(mod) || !Modifier.isStatic(mod) || f.isAnnotationPresent(Config.Ignore.class)) continue;
             try {
                 f.setAccessible(true);
                 Config.Comment comment = f.getAnnotation(Config.Comment.class);
                 String text = comment == null ? null : String.join("\n", comment.value());
                 String key = nameOf(f);
                 Class<?> t = f.getType();
+                boolean categoryObject = isCategoryObject(t);
+                if (Modifier.isFinal(mod) && !categoryObject) continue;
                 if (t == int.class) {
                     Config.RangeInt r = f.getAnnotation(Config.RangeInt.class);
                     int min = r == null ? Integer.MIN_VALUE : r.min();
@@ -136,10 +155,10 @@ public final class ConfigManager {
                     Object cur = f.get(null);
                     String s = cfg.get(category, key, cur == null ? t.getEnumConstants()[0].toString() : cur.toString(), text).getString();
                     for (Object constant : t.getEnumConstants()) if (constant.toString().equalsIgnoreCase(s)) f.set(null, constant);
-                } else if (!t.isPrimitive() && !t.isArray() && t != Map.class) {
+                } else if (categoryObject) {
                     // a category object: its own public fields (static nested classes hold static fields, an instance keeps its fields)
                     Object holder = f.get(null);
-                    if (holder != null) syncInstance(cfg, holder, category + "." + key);
+                    if (holder != null) syncInstance(cfg, holder, childCategory(category, key));
                 }
             } catch (ReflectiveOperationException | RuntimeException e) {
                 LOG.warn("Could not sync the config field {}: {}", f, e.toString());
@@ -148,7 +167,7 @@ public final class ConfigManager {
         for (Class<?> nested : cls.getDeclaredClasses()) {
             if (!Modifier.isStatic(nested.getModifiers())) continue;
             Config.Name n = nested.getAnnotation(Config.Name.class);
-            sync(cfg, nested, category + "." + (n != null ? n.value() : nested.getSimpleName()));
+            sync(cfg, nested, childCategory(category, n != null ? n.value() : nested.getSimpleName()));
         }
     }
 
@@ -156,10 +175,12 @@ public final class ConfigManager {
         cfg.getCategory(category); // the category exists even when it only holds sub-objects (EpicFight's custom_weaponry)
         for (Field f : holder.getClass().getDeclaredFields()) {
             int mod = f.getModifiers();
-            if (!Modifier.isPublic(mod) || Modifier.isStatic(mod) || Modifier.isFinal(mod) || f.isAnnotationPresent(Config.Ignore.class)) continue;
+            if (!Modifier.isPublic(mod) || Modifier.isStatic(mod) || f.isAnnotationPresent(Config.Ignore.class)) continue;
             f.setAccessible(true);
             Class<?> t = f.getType();
             String key = nameOf(f);
+            boolean categoryObject = isCategoryObject(t);
+            if (Modifier.isFinal(mod) && !categoryObject) continue;
             if (t == int.class) f.setInt(holder, cfg.get(category, key, f.getInt(holder)).getInt());
             else if (t == boolean.class) f.setBoolean(holder, cfg.get(category, key, f.getBoolean(holder)).getBoolean());
             else if (t == double.class) f.setDouble(holder, cfg.get(category, key, f.getDouble(holder)).getDouble());
@@ -173,9 +194,9 @@ public final class ConfigManager {
                 Object cur = f.get(holder);
                 String v = cfg.get(category, key, cur == null ? t.getEnumConstants()[0].toString() : cur.toString()).getString();
                 for (Object constant : t.getEnumConstants()) if (constant.toString().equalsIgnoreCase(v)) f.set(holder, constant);
-            } else if (!t.isPrimitive() && !t.isArray() && !Map.class.isAssignableFrom(t) && !t.getName().startsWith("java.")) {
+            } else if (categoryObject) {
                 Object child = f.get(holder);
-                if (child != null) syncInstance(cfg, child, category + "." + key);
+                if (child != null) syncInstance(cfg, child, childCategory(category, key));
             }
         }
     }

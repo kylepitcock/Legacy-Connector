@@ -43,6 +43,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
 public final class ClientEvents1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/ClientEvents");
     private static final Map<String, Integer> FAILURES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final float LEGACY_OVERLAY_Z = 400.0F;
     private static final Map<ResourceLocation, ElementType> LAYERS = Map.ofEntries(
             Map.entry(VanillaGuiLayers.CROSSHAIR, ElementType.CROSSHAIRS),
             Map.entry(VanillaGuiLayers.HOTBAR, ElementType.HOTBAR),
@@ -66,7 +67,7 @@ public final class ClientEvents1122 {
     public static void register() {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(ClientEvents1122::onHudPre);
-        bus.addListener(ClientEvents1122::onHudPost);
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ClientEvents1122::onHudPost);
         bus.addListener(ClientEvents1122::onLayerPre);
         bus.addListener(ClientEvents1122::onLayerPost);
         bus.addListener(ClientEvents1122::onDebugText);
@@ -196,27 +197,34 @@ public final class ClientEvents1122 {
     }
 
     private static void onHudPost(net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) {
-        float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         GuiGraphics graphics = e.getGuiGraphics();
-        // 1.12 posted the HUD text every frame and drew what handlers added (on top of the debug screen's lines when it was open)
-        if (wants(RenderGameOverlayEvent.Text.class) && !Minecraft.getInstance().getDebugOverlay().showDebugScreen()) {
-            ArrayList<String> left = new ArrayList<>();
-            ArrayList<String> right = new ArrayList<>();
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(0, 0, LEGACY_OVERLAY_Z);
+        try {
+            float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false);
+            // 1.12 posted the HUD text every frame and drew what handlers added (on top of the debug screen's lines when it was open)
+            if (wants(RenderGameOverlayEvent.Text.class) && !Minecraft.getInstance().getDebugOverlay().showDebugScreen()) {
+                ArrayList<String> left = new ArrayList<>();
+                ArrayList<String> right = new ArrayList<>();
+                RenderContext.beginGui(graphics);
+                boolean cancelled;
+                try {
+                    cancelled = post(new RenderGameOverlayEvent.Text(root(partial), left, right), "HUD text");
+                } finally {
+                    RenderContext.end();
+                }
+                if (!cancelled) drawText(graphics, left, right);
+            }
+            if (!wantsHud()) return;
             RenderContext.beginGui(graphics);
-            boolean cancelled;
             try {
-                cancelled = post(new RenderGameOverlayEvent.Text(root(partial), left, right), "HUD text");
+                post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
             } finally {
                 RenderContext.end();
             }
-            if (!cancelled) drawText(graphics, left, right);
-        }
-        if (!wantsHud()) return;
-        RenderContext.beginGui(graphics);
-        try {
-            post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
         } finally {
-            RenderContext.end();
+            pose.popPose();
         }
     }
 
