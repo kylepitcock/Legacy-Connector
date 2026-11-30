@@ -1403,6 +1403,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/extraplanets",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 376,
+   "mod": "Tetra 6.17.0",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "It crashes after translating the mod.",
+   "lc": "0.5.3 nigtly release latest",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/tetra",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
