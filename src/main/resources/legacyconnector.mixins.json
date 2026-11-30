@@ -129,6 +129,7 @@
     "Am2PlayerModelMixin",
     "ClientLevelSkyColorMixin",
     "ClientLevelHorizonB173Mixin",
+    "ModelDataManagerAccess",
     "MinecraftAttackMixin",
     "GameRendererPickHookMixin",
     "ArmorLayerHiddenHookMixin",
