@@ -67,6 +67,19 @@ public class FMLJavaModLoadingContext {
         return ModLoadingContext.get().getActiveContainer();
     }
 
+    /** Forge 1.20.1 also registered configs and extension points through the loading context; NeoForge has them on the container. */
+    public void registerConfig(net.neoforged.fml.config.ModConfig.Type type, net.neoforged.fml.config.IConfigSpec spec) {
+        getContainer().registerConfig(type, spec);
+    }
+
+    public void registerConfig(net.neoforged.fml.config.ModConfig.Type type, net.neoforged.fml.config.IConfigSpec spec, String fileName) {
+        getContainer().registerConfig(type, spec, fileName);
+    }
+
+    public <T extends net.neoforged.fml.IExtensionPoint> void registerExtensionPoint(Class<T> extension, java.util.function.Supplier<T> factory) {
+        getContainer().registerExtensionPoint(extension, factory);
+    }
+
     private static void flushEarly() {
         if (EARLY.isEmpty() || ModList.get() == null) return;
         for (String owner : new ArrayList<>(EARLY.keySet())) {

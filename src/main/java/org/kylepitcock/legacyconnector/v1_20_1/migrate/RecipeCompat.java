@@ -54,6 +54,53 @@ public final class RecipeCompat {
         return found.stream().map(RecipeHolder::value).toList();
     }
 
+    /** {@code getRecipes()}: 1.20.1 listed the recipes, 1.21.1 lists {@code RecipeHolder}s (same erased type: the cast fails in the mod). */
+    public static java.util.Collection<Recipe<?>> getRecipes(RecipeManager manager) {
+        return manager.getRecipes().stream().<Recipe<?>>map(RecipeHolder::value).toList();
+    }
+
+    /** {@code byKey(id)}: the recipe, not its holder. */
+    public static Optional<Recipe<?>> byKey(RecipeManager manager, net.minecraft.resources.ResourceLocation id) {
+        return manager.byKey(id).map(RecipeHolder::value);
+    }
+
+    /**
+     * {@code replaceRecipes(recipes)}: a mod that filters or reorders the manager's recipes hands back recipes; each keeps the id of its existing holder,
+     * a new one is asked for its own legacy {@code getId()}.
+     */
+    public static void replaceRecipes(RecipeManager manager, Iterable<Recipe<?>> recipes) {
+        var existing = new java.util.IdentityHashMap<Recipe<?>, RecipeHolder<?>>();
+        for (RecipeHolder<?> holder : manager.getRecipes()) existing.put(holder.value(), holder);
+        var replacement = new java.util.ArrayList<RecipeHolder<?>>();
+        for (Recipe<?> recipe : recipes) {
+            RecipeHolder<?> holder = existing.get(recipe);
+            if (holder == null) {
+                net.minecraft.resources.ResourceLocation id = ownId(recipe);
+                if (id == null) throw new IllegalArgumentException("Cannot replace recipes with an unregistered recipe without an id: " + recipe);
+                holder = new RecipeHolder<>(id, recipe);
+            }
+            replacement.add(holder);
+        }
+        manager.replaceRecipes(replacement);
+    }
+
+    /** The id a 1.20.1 recipe class reports itself (its own {@code getId()} method, which 1.21.1's {@code Recipe} no longer declares). */
+    private static net.minecraft.resources.ResourceLocation ownId(Recipe<?> recipe) {
+        for (Class<?> c = recipe.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Method m = c.getDeclaredMethod("getId");
+                if (!net.minecraft.resources.ResourceLocation.class.isAssignableFrom(m.getReturnType())) return null;
+                m.setAccessible(true);
+                return (net.minecraft.resources.ResourceLocation) m.invoke(recipe);
+            } catch (NoSuchMethodException e) {
+                // look in the superclass
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     public static boolean contains(net.minecraft.stats.ServerRecipeBook book, Recipe recipe) {
         if (book == null || recipe == null) return false;
         net.minecraft.resources.ResourceLocation id = getId(recipe);
