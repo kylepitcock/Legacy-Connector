@@ -1439,6 +1439,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/animania",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 379,
+   "mod": "Better Animals Plus 9.0.1",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "Nearly works perfectly, but I found some minor issues. - Mobs sometimes render strangely/look semi-transparent - Maybe I just got unlucky but I noticed none of the mobs from this mod were naturally spawning",
+   "lc": "0.5.3",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/betteranimalsplus/download/2933382",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
