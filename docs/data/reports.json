@@ -1463,6 +1463,18 @@
    "link": "https://github.com/HbmMods/Hbm-s-Nuclear-Tech-GIT/releases",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 381,
+   "mod": "Cavern II v2.3.1",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "1.) The Cavern Bow is extremely bugged, I noticed that it often cycles through it's different modes way to fast causing you to do shoot in a mode you weren't intending, I find it also creates glitched entities in certain firemodes that resemble a white block which never despawns and plays the sound and physics of an arrow constantly (it's fairly loud), with the entity name 'entity.legacyconnector…",
+   "lc": "0.5.3",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/cavern2/download/2984351",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
