@@ -118,6 +118,8 @@ final class Mixin1201 {
             fixAll(f.visibleAnnotations, ctx);
         }
         for (MethodNode m : node.methods) defineSynchedDataHandler(m);
+        // chat injections whose 1.21.1 target dropped or added parameters keep their original handler behind an adapter (ChatMixin1201)
+        if (targets.size() == 1) st.stringsMoved += ChatMixin1201.apply(node, targets.get(0));
         if (targets.size() == 1) {
             boolean stoodIn = false;
             for (MethodNode m : node.methods) stoodIn |= standInRemovedStaticMember(m, targets.get(0), node.name, st);

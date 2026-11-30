@@ -19,6 +19,24 @@ import net.minecraft.resources.ResourceLocation;
  * helpers never link client classes.
  */
 public final class MiddleClientCompat {
+
+    /**
+     * Forge's {@code ModelDataManager.getAt(ChunkPos)} returned one map per chunk; NeoForge keys its cache by section, so the chunk's sections
+     * are collected (Paojiao134, paojiao-connector).
+     */
+    public static java.util.Map<net.minecraft.core.BlockPos, net.neoforged.neoforge.client.model.data.ModelData> getChunkModelData(
+            net.neoforged.neoforge.client.model.data.ModelDataManager manager, net.minecraft.world.level.ChunkPos chunk) {
+        net.minecraft.world.level.Level level = ((org.kylepitcock.legacyconnector.mixin.ModelDataManagerAccess) manager).legacyconnector$level();
+        if (!level.isClientSide()) throw new IllegalArgumentException("Cannot request model data for server level");
+        java.util.Map<net.minecraft.core.BlockPos, net.neoforged.neoforge.client.model.data.ModelData> data = null;
+        for (int y = level.getMinSection(), max = level.getMaxSection(); y < max; y++) {
+            var section = manager.getAt(net.minecraft.core.SectionPos.of(chunk.x, y, chunk.z));
+            if (section.isEmpty()) continue;
+            if (data == null) data = new java.util.HashMap<>(section.size());
+            for (var entry : section.long2ObjectEntrySet()) data.put(net.minecraft.core.BlockPos.of(entry.getLongKey()), entry.getValue());
+        }
+        return data == null ? java.util.Map.of() : data;
+    }
     private MiddleClientCompat() {}
 
     // ------------------------------------------------------------------ player skins (PlayerSkin record)

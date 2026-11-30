@@ -148,6 +148,7 @@ public final class ForgeApi1201 {
         } catch (IllegalArgumentException e) {
             String message = e.getCause() != null && e.getCause().getMessage() != null ? e.getCause().getMessage() : e.getMessage();
             if (message != null && message.contains("IModBusEvent events are not allowed")) {
+                bus.unregister(target); // register may have attached earlier methods before it reached the mod bus event
                 registerSplit(bus, target);
                 return;
             }
@@ -303,6 +304,9 @@ public final class ForgeApi1201 {
             boolean isStatic = java.lang.reflect.Modifier.isStatic(method.getModifiers());
             if (!isStatic && isClass) continue;
             Class<? extends net.neoforged.bus.api.Event> eventType = (Class<? extends net.neoforged.bus.api.Event>) method.getParameterTypes()[0];
+            // Forge posted the overlay registration on the mod bus only, so a handler of it on a game bus object never ran; mods that also
+            // register the same object on the mod bus would get their overlays twice (Paojiao134, paojiao-connector).
+            if (eventType.getName().equals("legacyconnector.v1_20_1.net.minecraftforge.client.event.RegisterGuiOverlaysEvent")) continue;
             method.setAccessible(true);
             net.neoforged.bus.api.IEventBus where = net.neoforged.fml.event.IModBusEvent.class.isAssignableFrom(eventType) && modBus != null ? modBus : bus;
             where.addListener(sub.priority(), sub.receiveCanceled(), (Class) eventType, (java.util.function.Consumer) event -> {
