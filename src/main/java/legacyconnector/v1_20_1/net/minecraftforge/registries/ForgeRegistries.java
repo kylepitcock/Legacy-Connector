@@ -128,8 +128,16 @@ public final class ForgeRegistries {
         net.minecraft.core.MappedRegistry<net.minecraft.world.item.ItemDisplayContext> registry =
                 new net.minecraft.core.MappedRegistry<>(key, com.mojang.serialization.Lifecycle.stable());
         for (net.minecraft.world.item.ItemDisplayContext context : net.minecraft.world.item.ItemDisplayContext.values()) {
-            registry.register(net.minecraft.resources.ResourceKey.create(key, net.minecraft.resources.ResourceLocation.withDefaultNamespace(context.getSerializedName())),
-                    context, net.minecraft.core.RegistrationInfo.BUILT_IN);
+            // modded constants (NeoForge's extensible enum) already carry a namespace in their serialized name ("sophisticatedbackpacks:worn")
+            String name = context.getSerializedName();
+            net.minecraft.resources.ResourceLocation id = name.indexOf(':') >= 0 ? net.minecraft.resources.ResourceLocation.tryParse(name) : null;
+            if (id == null) {
+                id = net.minecraft.resources.ResourceLocation.tryBuild("minecraft", name);
+            }
+            if (id == null || registry.containsKey(id)) {
+                continue;
+            }
+            registry.register(net.minecraft.resources.ResourceKey.create(key, id), context, net.minecraft.core.RegistrationInfo.BUILT_IN);
         }
         registry.freeze();
         return registry;

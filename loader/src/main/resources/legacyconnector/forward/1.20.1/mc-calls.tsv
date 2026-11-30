@@ -1229,3 +1229,4 @@ net/minecraft/world/entity/vehicle/AbstractMinecartContainer	getLootTable	()Lnet
 net/minecraft/world/level/block/SuspiciousEffectHolder	getSuspiciousEffect	()Lnet/minecraft/world/effect/MobEffect;	Round16Compat	suspiciousEffect
 net/minecraft/world/level/block/SuspiciousEffectHolder	getEffectDuration	()I	Round16Compat	suspiciousEffectDuration
 net/minecraft/network/protocol/game/ClientboundRemoveMobEffectPacket	<init>	(ILnet/minecraft/world/effect/MobEffect;)V	Round16Compat	removeMobEffectPacket
+net/minecraft/client/renderer/MultiBufferSource$BufferSource	getBuffer	(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;	SharedBufferCompat	getBuffer	-
