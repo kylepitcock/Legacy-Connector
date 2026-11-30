@@ -1499,6 +1499,18 @@
    "link": "",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 384,
+   "mod": "AnimalBikes_1.12.2(13Jan19)",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "The mod almost works flawlessly with two minor issues. 1.) The bat bike looks completely broken. I believe this is because of the new bat model, and the bat bike model is trying to load the new textures. Ideally this should either load the old bat model texture or update the bike model to use the new bat model. <img width=\"1360\" height=\"768\" alt=\"Screenshot_20261130_142324\" src=\"https://github.co…",
+   "lc": "0.5.3",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/animal-bikes/download/2659790",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
