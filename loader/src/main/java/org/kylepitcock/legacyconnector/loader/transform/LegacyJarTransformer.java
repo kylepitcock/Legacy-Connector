@@ -497,6 +497,8 @@ public final class LegacyJarTransformer {
         result.notes.addAll(contents.notes);
         int platformCopies = dropPlatformLibraries(classes, other);
         if (platformCopies > 0) result.notes.add("Dropped " + platformCopies + " bundled Mixin class(es) and launcher service file(s) (NeoForge provides Mixin)");
+        int movedServices = relocateInvalidServices(other, remapper::redirectResource);
+        if (movedServices > 0) result.notes.add("Moved " + movedServices + " service file(s) with comma-separated entries (XmlPull style) out of META-INF/services; the JDK's module scanner rejects them");
         notchLocals(classes, remapper, peers);
         result.droppedShimDuplicates = relocateBundled(jar, classes, remapper);
         // another jar's default-package classes (ModLoader mods share a base mod: mod_bspkrsCore) moved into a package of theirs: this jar names them by the old name
@@ -757,6 +759,31 @@ public final class LegacyJarTransformer {
      * classes and cannot apply here) and the service registrations that would load them as launcher or Mixin services.
      * References to the dropped classes link to NeoForge's Mixin.
      */
+    /**
+     * A service file whose entries are not one valid class name per line (xpp3's {@code META-INF/services/org.xmlpull.v1.XmlPullParserFactory} holds
+     * {@code org.xmlpull.mxp1.MXParser,org.xmlpull...}, read by the library itself, not by ServiceLoader) stops the module layer with
+     * "Invalid service provider name". It moves to {@code META-INF/legacy-services/} and string literals naming the old path follow.
+     */
+    static int relocateInvalidServices(Map<String, byte[]> other, java.util.function.BiConsumer<String, String> redirect) {
+        int moved = 0;
+        for (var name : new ArrayList<>(other.keySet())) {
+            if (!name.startsWith("META-INF/services/") || name.length() == "META-INF/services/".length()) continue;
+            String text = new String(other.get(name), java.nio.charset.StandardCharsets.UTF_8);
+            boolean bad = false;
+            for (String line : text.split("\\R")) {
+                int hash = line.indexOf('#');
+                String l = (hash >= 0 ? line.substring(0, hash) : line).trim();
+                if (!l.isEmpty() && !l.matches("[\\p{L}\\p{N}_$.]+")) { bad = true; break; }
+            }
+            if (!bad) continue;
+            String to = "META-INF/legacy-services/" + name.substring("META-INF/services/".length());
+            other.put(to, other.remove(name));
+            redirect.accept(name, to);
+            moved++;
+        }
+        return moved;
+    }
+
     static int dropPlatformLibraries(Map<String, byte[]> classes, Map<String, byte[]> other) {
         int dropped = 0;
         for (var it = classes.keySet().iterator(); it.hasNext(); ) {

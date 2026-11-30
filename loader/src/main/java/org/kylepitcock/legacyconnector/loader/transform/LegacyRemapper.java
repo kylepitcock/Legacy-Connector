@@ -578,9 +578,24 @@ public final class LegacyRemapper extends Remapper {
         return super.mapValue(value);
     }
 
+    private final java.util.Map<String, String> resourceRedirects = new java.util.HashMap<>();
+
+    /** A resource the jar moved (service files the JDK would reject): string literals naming it, with or without a leading slash, follow it. */
+    public void redirectResource(String from, String to) {
+        resourceRedirects.put(from, to);
+    }
+
     /** Rewrites string literals used for reflection: class names (dotted or slashed) and SRG ids. */
     public String mapString(String s) {
         if (s.isEmpty() || s.length() > 512) return s;
+        if (!resourceRedirects.isEmpty()) {
+            String moved = resourceRedirects.get(s);
+            if (moved != null) return moved;
+            if (s.charAt(0) == '/') {
+                moved = resourceRedirects.get(s.substring(1));
+                if (moved != null) return "/" + moved;
+            }
+        }
         if (s.startsWith("field_")) recordReflectedField(s);
         String member = mcp.anyMember(s);
         if (member != s) return member;
