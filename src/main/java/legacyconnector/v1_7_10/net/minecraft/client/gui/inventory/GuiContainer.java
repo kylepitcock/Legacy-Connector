@@ -142,6 +142,11 @@ public abstract class GuiContainer extends GuiScreen {
         mcm.gameMode.handleInventoryMouseClick(inventorySlots.windowId, slotId, button, types[Math.max(0, Math.min(mode, types.length - 1))], mcm.player);
     }
 
+    /** The hosting screen's entry to a GUI's own {@link #handleMouseClick} override (Applied Energistics' terminals send their own packet for a click on a network slot). */
+    public final void mcc$handleMouseClick(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot, int slotId, int button, int mode) {
+        handleMouseClick(slot, slotId, button, mode);
+    }
+
     /** NEI's public entry to {@link #handleMouseClick} (it clicks slots for its recipe overlay and item delete). */
     public void sendMouseClick(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot, int slotId, int button, int mode) {
         handleMouseClick(slot, slotId, button, mode);

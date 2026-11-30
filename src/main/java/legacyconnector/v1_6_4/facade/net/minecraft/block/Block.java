@@ -160,6 +160,14 @@ public final class Block {
         return id > 0 && mcc$fromId(id) == self;
     }
 
+    /**
+     * {@code super.getBlockTextureFromSide(side)} of an override (1.4.7): the one tile the block was constructed with, as Block did. Without this the call
+     * was stubbed to 0, so a mod sapling built as {@code super.getBlockTextureFromSide(side) + meta} (ExtrabiomesXL) drew tile 0 + meta of its sheet (#357).
+     */
+    public static int mcc$super$getBlockTextureFromSide(legacyconnector.v1_7_10.net.minecraft.block.Block self, int side) {
+        return Math.max(self.blockIndexInTexture, 0);
+    }
+
     /** {@code super.getAmbientOcclusionLightValue(world, x, y, z)} of an override: the same default (the override of this shape is a different method in 1.7.10, so no recursion). */
     public static float mcc$super$getAmbientOcclusionLightValue(legacyconnector.v1_7_10.net.minecraft.block.Block self,
             legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {

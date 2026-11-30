@@ -16,10 +16,14 @@ import org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu;
 public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     private final GuiContainer legacy;
     private final boolean customKeys;
+    /** The legacy GUI overrides handleMouseClick: every slot click goes through it (it may send its own packet or rewrite the click). */
+    private final boolean customSlotClick;
 
     public LegacyContainerScreen(LegacyMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.legacy = (GuiContainer) menu.clientGui();
+        this.customSlotClick = legacy != null && ClientGui.overrides(legacy, "handleMouseClick",
+                legacyconnector.v1_7_10.net.minecraft.inventory.Slot.class, int.class, int.class, int.class);
         this.customKeys = legacy != null && (ClientGui.overrides(legacy, "keyTyped", char.class, int.class) || ClientGui.overrides(legacy, "handleKeyboardInput"));
     }
 
@@ -139,6 +143,20 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
             if (onButton[0]) return true;
         }
         return super.mouseClicked(x, y, button);
+    }
+
+    /**
+     * Modern slot clicks never reached a legacy GUI's handleMouseClick override, so a GUI that turns a click into its own packet (Applied Energistics'
+     * terminals: taking an item out of the network) only ever got the plain container click (#359). Plain clicks (not drags) go through the override.
+     */
+    @Override
+    protected void slotClicked(net.minecraft.world.inventory.Slot slot, int slotId, int button, net.minecraft.world.inventory.ClickType type) {
+        if (customSlotClick && !failed && type.ordinal() <= net.minecraft.world.inventory.ClickType.THROW.ordinal()) {
+            var legacySlot = slot instanceof org.kylepitcock.legacyconnector.v1_7_10.gui.LegacySlot ls ? ls.legacy() : null;
+            failed = !ScreenGuard.run(this, () -> legacy.mcc$handleMouseClick(legacySlot, slotId, button, type.ordinal()));
+            if (!failed) return;
+        }
+        super.slotClicked(slot, slotId, button, type);
     }
 
     @Override

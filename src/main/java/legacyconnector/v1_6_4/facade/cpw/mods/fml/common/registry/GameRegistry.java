@@ -52,7 +52,7 @@ public final class GameRegistry {
         String n = block.getUnlocalizedName();
         if (n != null && n.startsWith("tile.")) n = n.substring(5);
         if (n == null || n.isEmpty() || n.equals("null")) n = "block" + legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block);
-        registerBlock(block, itemClass, n);
+        registerBlock(block, itemClass, org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.uniqueDerivedName(block, n));
     }
 
     /** {@code registerBlock(block)}: the name is the unlocalized name without the {@code tile.} prefix. */
@@ -60,7 +60,7 @@ public final class GameRegistry {
         String n = block.getUnlocalizedName();
         if (n == null) n = "block" + legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block);
         if (n.startsWith("tile.")) n = n.substring(5);
-        registerBlock(block, n);
+        registerBlock(block, org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.uniqueDerivedName(block, n));
     }
 
     /** {@code addSmelting(itemId, output, xp)}: any damage of the item smelts. */

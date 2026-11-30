@@ -46,6 +46,11 @@ public final class SpriteSheets147 {
     public static IIcon mcc$icon(Object owner, int index) {
         String sheet;
         boolean block = !(owner instanceof Item);
+        // an ItemBlock's getIconFromDamage answers a tile of its BLOCK's sheet (ExtrabiomesXL's MultiItemBlock: block.getBlockTextureFromSideAndMetadata(0, damage)),
+        // not of /gui/items.png: saplings and plants drew helmets and ingots in the inventory (#357)
+        if (owner instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib && ib.mcc$block() != null) {
+            return icon(ib.mcc$block().getTextureFile(), index, true);
+        }
         if (owner instanceof Block b) sheet = b.getTextureFile();
         else if (owner instanceof Item i) sheet = i.getTextureFile();
         else sheet = TERRAIN;
