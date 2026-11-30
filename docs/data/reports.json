@@ -1367,6 +1367,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/ender-io-addons/files/2408180",
    "date": "2026-11-29",
    "open": true
+  },
+  {
+   "issue": 373,
+   "mod": "The Mists of RioV v2.5.2",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "- Not sure if it was always like this or just how it functions in modern minecraft, but this mod spawns its plants everywhere in world gen.",
+   "lc": "0.5.3",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/the-mists-of-riov/download/2389797",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
