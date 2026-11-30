@@ -60,6 +60,66 @@ public class ASMDataTable {
                 byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(data);
             }
         }
+        scanLibraryJars(seen);
+    }
+
+    /**
+     * FML scanned every jar of the mods folder, also those without a mod of their own: an addon jar (Animania's farm/extra/pets) is only
+     * found through the base mod's {@code ASMDataTable.getAll(annotation)}. The game's scan data holds the mods only, so the translated
+     * 1.12.2 jars that were made game libraries (no {@code @Mod}) are read here.
+     */
+    private void scanLibraryJars(java.util.Set<String> seen) {
+        ModuleLayer own = ASMDataTable.class.getModule().getLayer();
+        if (own == null) return;
+        java.util.Set<ModuleLayer> layers = new java.util.LinkedHashSet<>();
+        java.util.ArrayDeque<ModuleLayer> todo = new java.util.ArrayDeque<>(java.util.List.of(own));
+        while (!todo.isEmpty()) {
+            ModuleLayer l = todo.poll();
+            if (l != ModuleLayer.boot() && layers.add(l)) todo.addAll(l.parents());
+        }
+        for (ModuleLayer layer : layers) for (Module module : layer.modules()) {
+            java.util.Optional<java.net.URI> location = module.getDescriptor() == null ? java.util.Optional.empty() : layer.configuration().findModule(module.getName()).flatMap(r -> r.reference().location());
+            if (location.isEmpty()) continue;
+            File file;
+            try {
+                // a module's location is "file:/x.jar" or the union file system's "union:/x.jar%23151!/"
+                java.net.URI uri = location.get();
+                String path = "file".equals(uri.getScheme()) ? uri.getPath() : java.net.URLDecoder.decode(uri.getRawPath().replaceAll("%23\\d+!.*$", ""), java.nio.charset.StandardCharsets.UTF_8);
+                file = new File(path);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (!file.isFile()) continue;
+            try (java.util.jar.JarFile jar = new java.util.jar.JarFile(file)) {
+                java.util.jar.Manifest manifest = jar.getManifest();
+                if (manifest == null || !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))
+                        || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))) continue;
+                ModCandidate candidate = new ModCandidate(file);
+                var entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                    var entry = entries.nextElement();
+                    String n = entry.getName();
+                    if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                    candidate.mcc$addClass(n.substring(0, n.length() - ".class".length()));
+                    try (java.io.InputStream in = jar.getInputStream(entry)) {
+                        var parser = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.asm.ASMModParser(in);
+                        var scratch = new ASMDataTable();
+                        parser.sendToTable(scratch, candidate);
+                        for (var set : scratch.byAnnotation.values()) {
+                            for (ASMData d : set) {
+                                if (!seen.add(d.getAnnotationName() + "|" + d.getClassName() + "|" + d.getObjectName())) continue;
+                                byAnnotation.computeIfAbsent(d.getAnnotationName(), k -> new LinkedHashSet<>()).add(d);
+                            }
+                        }
+                    } catch (java.io.IOException | RuntimeException e) {
+                        // an unreadable class: skip it
+                    }
+                }
+                for (String pkg : candidate.getContainedPackages()) byPackage.computeIfAbsent(pkg, k -> new LinkedHashSet<>()).add(candidate);
+            } catch (java.io.IOException | RuntimeException e) {
+                // not a readable jar: skip it
+            }
+        }
     }
 
     /** NeoForge's scan data holds its own enum holders; legacy code casts them to FML's. */

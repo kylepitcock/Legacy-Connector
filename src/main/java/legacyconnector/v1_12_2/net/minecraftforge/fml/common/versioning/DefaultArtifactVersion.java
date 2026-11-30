@@ -62,7 +62,7 @@ public class DefaultArtifactVersion implements ArtifactVersion {
     @Override
     public boolean containsVersion(ArtifactVersion source) {
         if (source == null) return false;
-        if (label != null && source.getLabel() != null && !source.getLabel().equals(label)) return false;
+        if (label != null && source.getLabel() != null && !source.getLabel().equalsIgnoreCase(label)) return false; // ids are matched in any case (the container of the game is "Minecraft", dependency strings say "minecraft")
         if (unbounded) return true;
         if (range != null) return range.containsVersion(source);
         return comparableVersion != null && compareTo(source) == 0;
