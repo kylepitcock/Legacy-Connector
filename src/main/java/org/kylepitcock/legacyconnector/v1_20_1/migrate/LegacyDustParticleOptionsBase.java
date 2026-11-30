@@ -9,9 +9,10 @@ import org.joml.Vector3f;
 
 /**
  * Stands in for {@code DustParticleOptionsBase} (1.20.1; 1.21.1 has no common base of DustParticleOptions and DustColorTransitionOptions): the colour and
- * scale holder with the command/network helpers that mods' own dust-like particle options extend. The write methods stay plain methods the mod overrides.
+ * scale holder with the command/network helpers that mods' own dust-like particle options extend. It extends 1.21.1's {@code ScalableParticleOptionsBase}, the bound of
+ * {@code DustParticleBase<T>}, so a mod's {@code DustParticleBase} subclass (super constructor taking the options) links to the real 1.21.1 constructor. The write methods stay plain methods the mod overrides.
  */
-public abstract class LegacyDustParticleOptionsBase implements ParticleOptions {
+public abstract class LegacyDustParticleOptionsBase extends net.minecraft.core.particles.ScalableParticleOptionsBase {
     public static final float MIN_SCALE = 0.01f;
     public static final float MAX_SCALE = 4.0f;
 
@@ -19,6 +20,7 @@ public abstract class LegacyDustParticleOptionsBase implements ParticleOptions {
     protected final float scale;
 
     public LegacyDustParticleOptionsBase(Vector3f color, float scale) {
+        super(scale);
         this.color = color;
         this.scale = net.minecraft.util.Mth.clamp(scale, MIN_SCALE, MAX_SCALE);
     }
@@ -53,6 +55,7 @@ public abstract class LegacyDustParticleOptionsBase implements ParticleOptions {
         return color;
     }
 
+    @Override
     public float getScale() {
         return scale;
     }
