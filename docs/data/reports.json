@@ -1511,6 +1511,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/animal-bikes/download/2659790",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 388,
+   "mod": "SunsSonMod_v2.0",
+   "mc": "1.5.2 (planned)",
+   "status": "partial",
+   "details": "Most mechanics in this mod work great, even defeating the boss generates the return portal, drops the Sun's Son Saber and everything. This mod seems to work surprisingly well all things considered, however here are the issues which I have noticed: * Note I didn't test the natural spawning of the sun mobs while the portal is active, I just spawned them in with creative. Except the Sun's Son boss s…",
+   "lc": "0.5.3",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/suns-son-mod/download/714460",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
