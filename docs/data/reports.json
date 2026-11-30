@@ -1451,6 +1451,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/betteranimalsplus/download/2933382",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 380,
+   "mod": "HBM-NTM-.1.0.27_X5894",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "Bedrock ore doesnt spawn at all. I blew up like 30 depth rock deposits and there is none, while on 1.7.10 i found it after third deposit. Tried out with and without any generation altering mods, results are same. By bedrock ore i mean this thing <img width=\"610\" height=\"373\" alt=\"image\" src=\"https://github.com/user-attachments/assets/db205c5d-6586-40a7-8ed5-5abe2c03d356\" />",
+   "lc": "0.5.3",
+   "neoforge": "21.1.265",
+   "link": "https://github.com/HbmMods/Hbm-s-Nuclear-Tech-GIT/releases",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
