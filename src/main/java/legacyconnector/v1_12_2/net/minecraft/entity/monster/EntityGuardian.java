@@ -69,6 +69,12 @@ public class EntityGuardian extends EntityMob {
         return m != null ? m.getSpikesAnimation(partialTicks) : 0.0F;
     }
 
+    /** 1.12: how far the laser charge has progressed (0..1); a guardian model reads it to move the eye and spikes. */
+    public float getAttackAnimationScale(float partialTicks) {
+        var m = mcc$self();
+        return m != null ? m.getAttackAnimationScale(partialTicks) : 0.0F;
+    }
+
     public int getAttackDuration() {
         return 80;
     }
