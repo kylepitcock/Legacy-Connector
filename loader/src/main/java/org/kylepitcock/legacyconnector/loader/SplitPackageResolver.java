@@ -92,6 +92,41 @@ final class SplitPackageResolver {
 
     record Outcome(List<Path> jars, Path sharedLibrary, Set<String> sharedPackages) {}
 
+    record PackageConflicts(List<Path> jars, Set<String> packages) {}
+
+    /** Packages with class files in a jar, excluding multi-release entries and the default package. */
+    static Set<String> classPackages(Path jar) throws IOException {
+        Set<String> packages = new TreeSet<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/")) continue;
+                int slash = name.lastIndexOf('/');
+                if (slash > 0) packages.add(name.substring(0, slash));
+            }
+        }
+        return packages;
+    }
+
+    /** Mod jars whose class packages overlap the runtime jar, plus the package names that overlap. */
+    static PackageConflicts findConflicts(Path runtimeJar, List<Path> candidates) throws IOException {
+        Set<String> runtimePackages = classPackages(runtimeJar);
+        List<Path> conflictingJars = new ArrayList<>();
+        Set<String> conflictingPackages = new TreeSet<>();
+        Set<Path> visited = new HashSet<>();
+        for (Path candidate : candidates) {
+            if (candidate.equals(runtimeJar) || !visited.add(candidate)) continue;
+            Set<String> overlap = new TreeSet<>(runtimePackages);
+            overlap.retainAll(classPackages(candidate));
+            if (!overlap.isEmpty()) {
+                conflictingJars.add(candidate);
+                conflictingPackages.addAll(overlap);
+            }
+        }
+        return new PackageConflicts(List.copyOf(conflictingJars), Set.copyOf(conflictingPackages));
+    }
+
     static Outcome resolve(List<Path> jars, Path cacheDir) throws IOException {
         return resolve(jars, cacheDir, Set.of());
     }
@@ -101,6 +136,13 @@ final class SplitPackageResolver {
      *     package all of whose copies are in such jars stays in the jar of the mod that owns its root, which also receives the classes only the other copies had
      */
     static Outcome resolve(List<Path> jars, Path cacheDir, Set<Path> ownerKeeping) throws IOException {
+        return resolve(jars, cacheDir, ownerKeeping, Set.of());
+    }
+
+    /**
+     * @param contentHashed jars whose cached stripped copy must be invalidated whenever any source byte changes (native mod jars and the runtime jar)
+     */
+    static Outcome resolve(List<Path> jars, Path cacheDir, Set<Path> ownerKeeping, Set<Path> contentHashed) throws IOException {
         Map<String, List<Path>> owners = new TreeMap<>();
         Map<Path, Map<String, Integer>> packageSizes = new HashMap<>();
         Map<Path, Map<String, Set<String>>> classNames = new HashMap<>();
@@ -153,7 +195,10 @@ final class SplitPackageResolver {
         // Content-address everything so repeated launches reuse the same files.
         MessageDigest digest = sha256();
         digest.update("services-v1".getBytes()); // stripped jars drop service providers that moved (format change)
-        for (Path jar : jars) digest.update(jar.getFileName().toString().getBytes());
+        for (Path jar : jars) {
+            digest.update(jar.getFileName().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (contentHashed.contains(jar)) updateDigest(digest, jar);
+        }
         for (String pkg : shared) digest.update(pkg.getBytes());
         for (var e : keptBy.entrySet()) digest.update((e.getKey() + "@" + e.getValue().getFileName()).getBytes());
         String key = HexFormat.of().formatHex(digest.digest()).substring(0, 16);
@@ -239,6 +284,15 @@ final class SplitPackageResolver {
             writeJar(sharedJar, m, sharedClasses);
         }
         return new Outcome(out, sharedLibrary, sharedOnly);
+    }
+
+    private static void updateDigest(MessageDigest digest, Path path) throws IOException {
+        digest.update(Long.toString(Files.size(path)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try (InputStream input = Files.newInputStream(path)) {
+            byte[] buffer = new byte[1 << 16];
+            int count;
+            while ((count = input.read(buffer)) > 0) digest.update(buffer, 0, count);
+        }
     }
 
     /** Adds the class entries of the donor jars to the jar (a copy made by {@link #copyWithout}). */

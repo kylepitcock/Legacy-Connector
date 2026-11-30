@@ -191,6 +191,35 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         return null;
     }
 
+    private static boolean nativeModArchive(Path archive) {
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            return zip.getEntry("META-INF/neoforge.mods.toml") != null
+                    || zip.getEntry("META-INF/mods.toml") != null
+                    || zip.getEntry("fabric.mod.json") != null;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static void submitSplitPackages(
+            SplitPackageResolver.Outcome split,
+            List<Path> nativeModArchives,
+            ILaunchContext context,
+            IDiscoveryPipeline pipeline,
+            Set<Path> keep) {
+        for (Path archive : nativeModArchives) context.addLocated(archive);
+        if (split.sharedLibrary() != null) {
+            LOG.info("Legacy Connector: {} packages shared by multiple mod jars were merged into {}",
+                    split.sharedPackages().size(), split.sharedLibrary().getFileName());
+            if (keep != null) keep.add(split.sharedLibrary());
+            pipeline.addPath(split.sharedLibrary(), ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+        }
+        for (Path path : split.jars()) {
+            if (keep != null) keep.add(path);
+            pipeline.addPath(path, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+        }
+    }
+
     /**
      * A zip whose whole content sits in one top-level folder ("Advanced Survival/mymod/Main.class", "Advanced Survival/assets/...", often next to a
      * __MACOSX folder): Forge's zip reader took classes by their package, but assets and mcmod.info under the folder were never found. Repacked here with
@@ -273,9 +302,6 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             loadDigestStore(gameDir.resolve(".legacyconnector").resolve("jar-digests.txt"));
             currentSide = side();
             Path runtimeJar = extractRuntime(cacheDir);
-            if (runtimeJar != null) {
-                pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
-            }
 
             LOG.info("Legacy Connector {} (loader) starting", Provenance.translatorVersion());
             Mc125Jars.configure(LibraryBridges.readConfig(modsDir));
@@ -292,6 +318,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             unreadableNotes.clear();
             notSupportedNotes.clear();
             List<LegacyJar> legacy = new ArrayList<>();
+            List<Path> nativeModArchives = new ArrayList<>();
             java.util.Set<String> seenNames = new java.util.HashSet<>();
             // FML also loaded mods/<minecraft version>/ (where dependency downloaders such as CodeChickenCore's put
             // CodeChickenLib); a jar present in both places is taken from mods/. These folders are also where jars that ship
@@ -345,6 +372,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                                 notSupportedNotes.add(Mc125Jars.reportLine(p.getFileName().toString(), unsupported));
                                 continue;
                             }
+                            if (jar == null && packaged == null && nativeModArchive(p)) nativeModArchives.add(p);
                             if (jar == null && LegacyJarInspector.takeDerivative(p)) {
                                 // a translated jar taken out of a cache: only Legacy Connector itself loads those, from its own cache
                                 context.addLocated(p);
@@ -388,7 +416,32 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     }
                 }
             }
-            if (legacy.isEmpty()) return;
+            SplitPackageResolver.PackageConflicts moduleConflicts = new SplitPackageResolver.PackageConflicts(List.of(), Set.of());
+            if (runtimeJar != null && !nativeModArchives.isEmpty()) {
+                try {
+                    moduleConflicts = SplitPackageResolver.findConflicts(runtimeJar, nativeModArchives);
+                } catch (IOException e) {
+                    LOG.debug("Legacy Connector: could not inspect native mod packages for module conflicts", e);
+                }
+            }
+            if (legacy.isEmpty()) {
+                if (runtimeJar == null) return;
+                if (moduleConflicts.jars().isEmpty()) {
+                    pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+                    return;
+                }
+                List<Path> moduleJars = new ArrayList<>();
+                moduleJars.add(runtimeJar);
+                moduleJars.addAll(moduleConflicts.jars());
+                try {
+                    SplitPackageResolver.Outcome split = SplitPackageResolver.resolve(moduleJars, cacheDir, Set.of(), Set.copyOf(moduleJars));
+                    submitSplitPackages(split, moduleConflicts.jars(), context, pipeline, null);
+                } catch (IOException e) {
+                    LOG.error("Legacy Connector could not resolve packages shared with native mods", e);
+                    pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+                }
+                return;
+            }
             List<SideBySide.Unit> crossVersionUnits = dropDuplicateMods(legacy, SideBySide.enabled(LibraryBridges.readConfig(modsDir)));
 
             List<LibraryBridges.Bridge> bridges = LibraryBridges.active(modsDir);
@@ -708,17 +761,28 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 pipeline.addPath(synthJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
             }
 
-            SplitPackageResolver.Outcome split = SplitPackageResolver.resolve(translated, cacheDir, ownerKeeping);
-            if (split.sharedLibrary() != null) {
-                LOG.info("Legacy Connector: {} packages shipped by several legacy jars were merged into {}",
-                        split.sharedPackages().size(), split.sharedLibrary().getFileName());
-                keep.add(split.sharedLibrary());
-                pipeline.addPath(split.sharedLibrary(), ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+            SplitPackageResolver.Outcome split;
+            boolean splitSubmitted = false;
+            if (moduleConflicts.jars().isEmpty() || runtimeJar == null) {
+                if (runtimeJar != null) pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+                split = SplitPackageResolver.resolve(translated, cacheDir, ownerKeeping);
+            } else {
+                List<Path> moduleJars = new ArrayList<>();
+                moduleJars.add(runtimeJar);
+                moduleJars.addAll(moduleConflicts.jars());
+                moduleJars.addAll(translated);
+                Set<Path> contentHashed = new HashSet<>(moduleJars.subList(0, 1 + moduleConflicts.jars().size()));
+                try {
+                    split = SplitPackageResolver.resolve(moduleJars, cacheDir, ownerKeeping, contentHashed);
+                    submitSplitPackages(split, moduleConflicts.jars(), context, pipeline, keep);
+                    splitSubmitted = true;
+                } catch (IOException e) {
+                    LOG.error("Legacy Connector could not resolve packages shared with native mods", e);
+                    pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+                    split = SplitPackageResolver.resolve(translated, cacheDir, ownerKeeping);
+                }
             }
-            for (Path p : split.jars()) {
-                keep.add(p);
-                pipeline.addPath(p, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
-            }
+            if (!splitSubmitted) submitSplitPackages(split, List.of(), context, pipeline, keep);
             writeReport(gameDir, outcomes, split);
             warnRiskyMods(pipeline, gameDir, modsDir, risky);
             pruneCache(cacheDir, keep);
