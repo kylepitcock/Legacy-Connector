@@ -1415,6 +1415,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/tetra",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 377,
+   "mod": "NTM-Extended 1.9.5",
+   "mc": "1.12.2",
+   "status": "crashes",
+   "details": "crashes a few minutes later after launch in loading neoforge",
+   "lc": "0.5.3 latest nightly version",
+   "neoforge": "21.1.262",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/hbms-nuclear-tech-mod-extended-edition",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
