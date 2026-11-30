@@ -100,6 +100,9 @@ public final class LegacyResourceConverter {
         }
         if (modern.matches("assets/[^/]+/sounds\\.json")) {
             data = convertSounds(data, modern.substring("assets/".length(), modern.indexOf('/', "assets/".length())));
+        } else if (modern.matches("assets/[^/]+/shaders/program/[^/]+\\.(vsh|fsh)")) {
+            // GLSL 1.20 post-processing programs in the subset the core profile accepts become #version 150 (else PostShaders1122 skips their chain)
+            data = LegacyShaderConverter.toCoreProfile(modern, data);
         } else if (modern.endsWith(".mcmeta")) {
             data = sanitizeMcmeta(data);
         } else if (modern.endsWith(".json") && modern.contains("/models/") && !isVanillaShapedModel(data)) {

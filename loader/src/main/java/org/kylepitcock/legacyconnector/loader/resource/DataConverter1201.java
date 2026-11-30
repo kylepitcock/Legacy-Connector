@@ -242,6 +242,18 @@ public final class DataConverter1201 {
         String np = mapPath(path);
         boolean dataJson = path.startsWith("data/") && path.endsWith(".json");
         boolean model = path.startsWith("assets/") && path.endsWith(".json") && path.contains("/models/");
+        int namespaceEnd = path.startsWith("assets/") ? path.indexOf('/', "assets/".length()) : -1;
+        if (namespaceEnd > "assets/".length() && path.startsWith("/shaders/", namespaceEnd) && (path.endsWith(".vsh") || path.endsWith(".fsh"))) {
+            // GLSL 150 shaders that still call texture2D (removed from the core profile); core shaders calling the 1.20.1 fog_distance(mat4, vec3, int)
+            byte[] shader = LegacyShaderConverter.replaceRemovedTexture2D(data);
+            if (shader != data) stats.add("shader_texture2d");
+            if (path.startsWith("/shaders/core/", namespaceEnd)) {
+                byte[] withFog = LegacyShaderConverter.restoreLegacyFog(shader);
+                if (withFog != shader) stats.add("shader_fog");
+                shader = withFog;
+            }
+            return List.of(new Out(np, shader));
+        }
         if (path.startsWith("assets/") && path.endsWith(".json") && path.contains("/animations/")) {
             byte[] fixed = GeckoAnimations1201.fix(data);
             if (fixed != null) stats.add("geckolib_easing_vector");
