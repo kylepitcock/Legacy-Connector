@@ -1475,6 +1475,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/cavern2/download/2984351",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 382,
+   "mod": "Forestry for Minecraft",
+   "mc": "1.4.7 (planned)",
+   "status": "partial",
+   "details": "Worldgen works Ores are generating though no Deepslate textures <img width=\"1920\" height=\"1009\" alt=\"2026-11-30_18 19 20\" src=\"https://github.com/user-attachments/assets/161b692a-4c9f-49a2-a00a-176b5c1410af\" /> <img width=\"1920\" height=\"1009\" alt=\"2026-11-30_18 19 26\" src=\"https://github.com/user-attachments/assets/e6cdeaf5-eda4-4b29-b6e8-4735eabb6c28\" /> <img width=\"1920\" height=\"1009\" alt=\"2026…",
+   "lc": "0.5.3-nightly.170.4cabcc9",
+   "neoforge": "21.1.265",
+   "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
