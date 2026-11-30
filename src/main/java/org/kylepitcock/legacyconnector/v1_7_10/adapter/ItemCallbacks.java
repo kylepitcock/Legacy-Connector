@@ -206,7 +206,18 @@ public final class ItemCallbacks {
 
     static boolean correctTool(Item legacy, net.minecraft.world.item.ItemStack stack, BlockState state) {
         ItemStack view = ItemStack.mcc$wrap(stack);
-        return view != null && legacy.canHarvestBlock(BlockBridge.legacyBlock(state), view);
+        if (view == null) return false;
+        var block = BlockBridge.legacyBlock(state);
+        if (legacy.canHarvestBlock(block, view)) return true;
+        // Forge's tool classes: a block whose metadata names a tool class (setBlockHarvestLevel(block, meta, "scoop", 0)) is harvested by an item that has
+        // the class at that level (setToolClass(item, "scoop", 3)); a custom class has no modern tool tag, so Forestry's scoop broke hives and dropped nothing (#382)
+        if (block != null) {
+            int meta = BlockBridge.legacyMeta(state);
+            String toolClass = block.getHarvestTool(meta);
+            int need = block.getHarvestLevel(meta);
+            return toolClass != null && need >= 0 && legacy.getHarvestLevel(view, toolClass) >= need;
+        }
+        return false;
     }
 
     static net.minecraft.world.item.ItemStack remainder(Item legacy, net.minecraft.world.item.ItemStack stack) {

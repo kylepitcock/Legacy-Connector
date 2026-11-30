@@ -261,6 +261,20 @@ public final class BlockBridge {
 
     // ------------------------------------------------------------------ mod registration
 
+    private static final java.util.Set<String> DERIVED_NAMES = new java.util.HashSet<>();
+
+    /**
+     * The registry name of a block a 1.4.7/1.5.2 mod registered without one: its unlocalized name, which the numeric-id versions never needed to be unique
+     * (ExtrabiomesXL's four quarter logs are four blocks all named extrabiomes.log.quarter; the duplicates were dropped, so 2x2 trees were built of one block's
+     * bark corner on every side, #357). A later block with a taken name gets its id appended.
+     */
+    public static synchronized String uniqueDerivedName(Block block, String name) {
+        LegacyModContainer1710 owner = LegacyModContainer1710.active();
+        if (DERIVED_NAMES.add((owner == null ? "" : owner.getModId()) + ":" + name)) return name;
+        int legacyId = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block);
+        return name + "." + (legacyId >= 0 ? legacyId : nextId);
+    }
+
     public static synchronized void register(Block block, Class<? extends ItemBlock> itemClass, String name, String modId, Object[] itemArgs) {
         if (NAMES.containsKey(block)) {
             LOG.warn("Legacy block {} registered twice (as {})", block, name);
