@@ -1427,6 +1427,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/hbms-nuclear-tech-mod-extended-edition",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 378,
+   "mod": "Animania 2.0.3.28",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "doesn't existing Blocks/items/GUIs from animania except animania Random Animal Egg nothing blocks items guide animania and guide animania gui",
+   "lc": "0.5.3 nightly latest build",
+   "neoforge": "21.1.262",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/animania",
+   "date": "2026-11-30",
+   "open": true
   }
  ]
 }
