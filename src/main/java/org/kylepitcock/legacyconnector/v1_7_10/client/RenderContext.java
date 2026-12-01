@@ -984,7 +984,8 @@ public final class RenderContext {
     public static void setDepthWrite(boolean on) {
         State s = st();
         if (on == s.depthWrite) return;
-        if (gui(s) != null) flushBatch(s);
+        Frame frame = s.frames.peek();
+        if (gui(s) != null || frame != null && frame.exactDepthState) flushBatch(s);
         s.depthWrite = on;
     }
 

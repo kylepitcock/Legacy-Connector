@@ -63,7 +63,11 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
 
     @Override
     public boolean shouldRender(Entity entity, net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ) {
-        if (CULLING_MODS && entity instanceof Host1122) entity.noCulling = true;
+        if (entity instanceof Host1122 host) {
+            if (CULLING_MODS) entity.noCulling = true;
+            var legacy = host.mcc$legacy();
+            if (legacy != null && org.kylepitcock.legacyconnector.v1_12_2.compat.OrbBoomPasses1122.needed(RenderManager.mcc$instance().getEntityRenderObject(legacy))) return true;
+        }
         return super.shouldRender(entity, frustum, camX, camY, camZ);
     }
 
@@ -94,7 +98,7 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
                 double y = Mth.lerp(partialTicks, entity.yOld, entity.getY()) - cam.y;
                 double z = Mth.lerp(partialTicks, entity.zOld, entity.getZ()) - cam.z;
                 int overlay = entity instanceof LivingEntity l ? LivingEntityRenderer.getOverlayCoords(l, 0.0F) : OverlayTexture.NO_OVERLAY;
-                RenderContext.beginWorld(pose, buffers, light, overlay);
+                RenderContext.beginWorld(pose, buffers, light, overlay, RenderContext.KIND_WORLD, org.kylepitcock.legacyconnector.v1_12_2.compat.OrbBoomPasses1122.needed(renderer));
                 pose.pushPose();
                 try {
                     legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator.mcc$reset();
