@@ -1523,6 +1523,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/suns-son-mod/download/714460",
    "date": "2026-11-30",
    "open": true
+  },
+  {
+   "issue": 391,
+   "mod": "megaloot-1.12.2-0.2.40",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "The mod functions better than expected which is honestly really impressive. However due to the nature of the mod being randomly generated loot, I figured it would probably have a lot of compatibility issues I could report on and it seems like I am correct. Here are some of the issues I noticed: 1.) The loot from this mod has different textures depending on the random stats / name of the weapon, h…",
+   "lc": "0.5.4",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/megaloot/download/2742465",
+   "date": "2026-12-01",
+   "open": true
   }
  ]
 }
