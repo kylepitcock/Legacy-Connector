@@ -394,8 +394,9 @@ public final class BlockBridge {
     }
 
     private static boolean registerImplicitOne(Block block, int id) {
-        if (block.getClass().getName().startsWith("legacyconnector.")) return false;
-        org.kylepitcock.legacyconnector.core.LegacyModRecord owner = ownerOf(block.getClass());
+        // an instance of a shim class itself (new Block(id, material)): owned by the mod whose phase constructed it, if any
+        org.kylepitcock.legacyconnector.core.LegacyModRecord owner = block.getClass().getName().startsWith("legacyconnector.")
+                ? legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedBy(block) : ownerOf(block.getClass());
         if (owner == null) return false;
         String name = block.getUnlocalizedName();
         name = name != null && !name.isEmpty() && !name.equals("tile.null") ? name.replaceFirst("^tile\\.", "") : "block" + id;
