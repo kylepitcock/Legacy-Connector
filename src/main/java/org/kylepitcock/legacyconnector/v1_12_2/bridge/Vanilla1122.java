@@ -882,5 +882,57 @@ public final class Vanilla1122 {
         VanillaItemBlock(Block block) {
             super(block);
         }
+
+        /**
+         * A vanilla block item used by legacy code (an arrow placing a torch where it hits, a mod's builder) places the way the modern item
+         * does, which knows the vanilla block's placement states (wall torches, ladders, signs, slabs); the legacy wrapper block only has its
+         * default state, so a torch stood upright on a wall. 1.12 placed against the face the code names, whatever the player looks at, so
+         * the placement context puts that face first where the modern block asks for the looking direction.
+         */
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult onItemUse(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
+                legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
+                legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing, float hitX, float hitY,
+                float hitZ) {
+            var p = player == null ? null : player.mcc$player();
+            var level = world == null ? null : world.mcc$level();
+            if (p == null || level == null || pos == null) return super.onItemUse(player, world, pos, hand, facing, hitX, hitY, hitZ);
+            var mh = hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND ? net.minecraft.world.InteractionHand.OFF_HAND
+                    : net.minecraft.world.InteractionHand.MAIN_HAND;
+            var stack = p.getItemInHand(mh);
+            if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)) return super.onItemUse(player, world, pos, hand, facing, hitX, hitY, hitZ);
+            var mp = pos.mcc$modern();
+            var dir = facing == null ? net.minecraft.core.Direction.UP : facing.mcc$modern();
+            // hit offsets inside the block (some callers pass the absolute hit vector)
+            var hit = new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(mp.getX() + within(hitX, mp.getX()),
+                    mp.getY() + within(hitY, mp.getY()), mp.getZ() + within(hitZ, mp.getZ())), dir, mp, false);
+            var r = blockItem.place(new FacePlaceContext(level, p, mh, stack, hit));
+            if (r.consumesAction()) return legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.SUCCESS;
+            return r == net.minecraft.world.InteractionResult.FAIL ? legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.FAIL
+                    : legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.PASS;
+        }
+
+        private static double within(float hit, int block) {
+            return hit >= 0.0F && hit <= 1.0F ? hit : Math.min(1.0, Math.max(0.0, hit - block));
+        }
+    }
+
+    /** A placement against a named face: the direction into that face comes first among the "looking" directions the modern block asks. */
+    static final class FacePlaceContext extends net.minecraft.world.item.context.BlockPlaceContext {
+        FacePlaceContext(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
+                net.minecraft.world.item.ItemStack stack, net.minecraft.world.phys.BlockHitResult hit) {
+            super(level, player, hand, stack, hit);
+        }
+
+        @Override
+        public net.minecraft.core.Direction[] getNearestLookingDirections() {
+            net.minecraft.core.Direction into = getClickedFace().getOpposite();
+            net.minecraft.core.Direction[] looking = super.getNearestLookingDirections();
+            net.minecraft.core.Direction[] out = new net.minecraft.core.Direction[looking.length];
+            out[0] = into;
+            int i = 1;
+            for (var d : looking) if (d != into && i < out.length) out[i++] = d;
+            return out;
+        }
     }
 }
