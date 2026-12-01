@@ -49,6 +49,47 @@ public class BlockStairs extends Block {
         // icons come from the model block
     }
 
+    /**
+     * Vanilla 1.7.10: the stairs face away from the placing entity (metadata bits 0-1 from its yaw, keeping the upside-down bit that
+     * {@link #onBlockPlaced} set). Without it every mod's stairs kept metadata 0 and faced east whichever way they were placed.
+     */
+    @Override
+    public void onBlockPlacedBy(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase placer, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        if (placer == null) return;
+        int facing = legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_double(
+                legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$rotationYaw(placer) * 4.0F / 360.0F + 0.5D) & 3;
+        int upside = world.getBlockMetadata(x, y, z) & 4;
+        int dir = switch (facing) {
+            case 0 -> 2;
+            case 1 -> 1;
+            case 2 -> 3;
+            default -> 0;
+        };
+        world.setBlockMetadataWithNotify(x, y, z, dir | upside, 2);
+    }
+
+    /** Vanilla 1.7.10: placed against a ceiling, or on the upper half of a side, the stairs are upside down (bit 2). */
+    @Override
+    public int onBlockPlaced(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
+        return side != 0 && (side == 1 || hitY <= 0.5D) ? meta : meta | 4;
+    }
+
+    /**
+     * Vanilla 1.7.10: the collision is the slab half plus the step (and the quarter of an inner corner), so entities walk up the stairs; the
+     * inherited full cube had to be jumped onto.
+     */
+    @Override
+    public void addCollisionBoxesToList(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB mask, java.util.List list, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
+        setBaseBounds(world, x, y, z);
+        super.addCollisionBoxesToList(world, x, y, z, mask, list, entity);
+        boolean full = func_150145_f(world, x, y, z);
+        super.addCollisionBoxesToList(world, x, y, z, mask, list, entity);
+        if (full && func_150144_g(world, x, y, z)) super.addCollisionBoxesToList(world, x, y, z, mask, list, entity);
+        setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
+    }
+
     public static boolean isBlockStairs(Block block) {
         return block instanceof BlockStairs;
     }
