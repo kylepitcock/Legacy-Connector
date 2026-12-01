@@ -1070,12 +1070,26 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
 
     @Override
     public net.minecraft.world.item.ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        return cloneItemStack(level, pos, state, null, null);
+    }
+
+    /** Forge's pick-block with the player and the hit, which mods read (IC2 Classic's cables check whether the player sneaks). */
+    @Override
+    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level,
+            BlockPos pos, Player player) {
+        return cloneItemStack(level, pos, state, target, player);
+    }
+
+    private net.minecraft.world.item.ItemStack cloneItemStack(LevelReader level, BlockPos pos, BlockState state, net.minecraft.world.phys.HitResult target,
+            Player player) {
         if (pickBlock && level instanceof Level l) {
             try {
+                var at = target != null ? target.getLocation() : net.minecraft.world.phys.Vec3.atCenterOf(pos);
+                var side = target instanceof net.minecraft.world.phys.BlockHitResult b ? legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.mcc$of(b.getDirection())
+                        : legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP;
                 var hit = new legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult(
-                        new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5),
-                        legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP, pos(pos));
-                var s = legacy.getPickBlock(state(state), hit, world(l), pos(pos), null);
+                        new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(at.x, at.y, at.z), side, pos(pos));
+                var s = legacy.getPickBlock(state(state), hit, world(l), pos(pos), player == null ? null : player(player));
                 if (s != null && !s.isEmpty()) return Stacks1122.toModern(s);
             } catch (RuntimeException | LinkageError e) {
                 LegacyCall.failed("getPickBlock", legacy, e, null);
