@@ -28,6 +28,9 @@ public interface LivingHost1122 extends Host1122 {
     /** Vanilla damage reduction by armour (LivingEntity.getDamageAfterArmorAbsorb). */
     float mcc$superArmorAbsorb(DamageSource source, float amount);
 
+    /** Vanilla armour value, the armour attribute (LivingEntity.getArmorValue); what the legacy base getTotalArmorValue returns. */
+    int mcc$superArmorValue();
+
     /** Vanilla air loss under water (LivingEntity.decreaseAirSupply). */
     int mcc$superDecreaseAirSupply(int air);
 

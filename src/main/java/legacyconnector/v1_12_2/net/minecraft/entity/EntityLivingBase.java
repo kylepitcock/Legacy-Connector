@@ -823,6 +823,8 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public int getTotalArmorValue() {
+        var h = mcc$livingHost();
+        if (h != null) return h.mcc$superArmorValue();
         var l = mcc$living();
         return l != null ? l.getArmorValue() : 0;
     }
