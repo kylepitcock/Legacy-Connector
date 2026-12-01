@@ -149,6 +149,14 @@ public final class ItemCallbacks {
         for (Object o : lines) if (o != name) out.add(LegacyText.literal(String.valueOf(o)));
     }
 
+    /**
+     * 1.7.10's ItemRenderer lowered and raised the held item when the slot or the item changed, or its damage; a new stack of the same item
+     * and damage (NBT written every tick: IC2's active nano saber, energy tools) just replaced the rendered one.
+     */
+    static boolean reequip(net.minecraft.world.item.ItemStack oldStack, net.minecraft.world.item.ItemStack newStack, boolean slotChanged) {
+        return slotChanged || oldStack.getItem() != newStack.getItem() || oldStack.getDamageValue() != newStack.getDamageValue();
+    }
+
     /** The legacy {@code display.Name} in a stack's NBT, or null. */
     public static String mcc$legacyDisplayName(net.minecraft.world.item.ItemStack stack) {
         return legacyDisplayName(stack);

@@ -126,6 +126,12 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
         ItemCallbacks.tooltip(legacy, stack, tooltip, flag);
     }
 
+    /** 1.7.10 re-equipped the held item only for another item or damage value; a stack whose NBT changes while held (a charged sword) stays up. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return ItemCallbacks.reequip(oldStack, newStack, slotChanged);
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         return ItemCallbacks.name(legacy, stack, customName);
