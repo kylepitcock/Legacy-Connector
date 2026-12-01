@@ -451,8 +451,9 @@ public final class ItemBridge {
         for (int id = 256; id < list.length; id++) {
             Item item = list[id];
             if (item == null || item instanceof ItemBlock || NAMES.containsKey(item) || !item.mcc$variants.isEmpty()) continue;
-            if (item.getClass().getName().startsWith("legacyconnector.")) continue;
-            var owner = BlockBridge.ownerOf(item.getClass());
+            // an instance of a shim class itself (new Item(id), new ItemFood(...)): owned by the mod whose phase constructed it, if any
+            var owner = item.getClass().getName().startsWith("legacyconnector.") ? legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedBy(item)
+                    : BlockBridge.ownerOf(item.getClass());
             if (owner == null) continue;
             String name = null;
             try {
