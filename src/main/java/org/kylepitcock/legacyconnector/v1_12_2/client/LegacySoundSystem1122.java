@@ -159,4 +159,28 @@ public final class LegacySoundSystem1122 {
         Source src = name == null ? null : SOURCES.get(name);
         if (src != null) src.pitch = pitch;
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger QUICK = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** paulscode's quickPlay: a temporary source that plays at once; its name. */
+    public static String quickPlay(URL url, String identifier, boolean loop, float x, float y, float z, int attModel, float distOrRoll) {
+        if (url == null) return null;
+        // earlier temporary sources that finished are dropped (paulscode's removeTemporarySources)
+        SOURCES.entrySet().removeIf(e -> e.getKey().startsWith("Source_") && e.getValue().playing != null
+                && !Minecraft.getInstance().getSoundManager().isActive(e.getValue().playing));
+        String name = "Source_" + QUICK.getAndIncrement();
+        newSource(false, name, url, identifier, loop, x, y, z, attModel, distOrRoll);
+        play(name);
+        return name;
+    }
+
+    public static float getVolume(String name) {
+        Source src = name == null ? null : SOURCES.get(name);
+        return src == null ? 0.0F : src.volume;
+    }
+
+    public static float getPitch(String name) {
+        Source src = name == null ? null : SOURCES.get(name);
+        return src == null ? 1.0F : src.pitch;
+    }
 }
