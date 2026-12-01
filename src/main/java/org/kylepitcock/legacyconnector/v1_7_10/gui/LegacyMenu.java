@@ -219,11 +219,21 @@ public class LegacyMenu extends AbstractContainerMenu {
             // a container that registered the player itself (fake-player GUIs call addCraftingToCrafters) must not be added twice: "Listener already listening"
             if (!legacy.mcc$hasCrafter(listener)) legacy.addCraftingToCrafters(listener);
         }
-        super.broadcastChanges();
+        LegacySlot.syncing(super::broadcastChanges);
         // A container whose mod registers the player itself (IC2's launchGui: openContainer = c, then addCraftingToCrafters) is hosted
         // before that call: change detection with no listener cached the first values (a BatBox's energy) without sending them, and the
         // mod sends a value again only when it changes, so the client showed 0 for a full, idle machine.
         if (legacy.mcc$hasCrafters()) legacy.detectAndSendChanges();
+    }
+
+    @Override
+    public void broadcastFullState() {
+        LegacySlot.syncing(super::broadcastFullState);
+    }
+
+    @Override
+    public void sendAllDataToRemote() {
+        LegacySlot.syncing(super::sendAllDataToRemote);
     }
 
     @Override

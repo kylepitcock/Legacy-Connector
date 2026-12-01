@@ -1033,7 +1033,8 @@ public final class ItemBridge {
         nbt.setShort("id", (short) numeric);
         nbt.setByte("Count", (byte) stack.mcc$count());
         nbt.setShort("Damage", (short) stack.getItemDamage());
-        nbt.setString("mcc:item", BuiltInRegistries.ITEM.getKey(stack.mcc$modern().getItem()).toString());
+        // a stack of size 0 keeps its item (its modern stack is empty and names air: read back, the stack was air)
+        nbt.setString("mcc:item", BuiltInRegistries.ITEM.getKey(stack.mcc$displayStack().getItem()).toString());
         String legacyName = nameOf(stack.getItem());
         if (legacyName != null) nbt.setString("mcc:legacy", legacyName);
         if (stack.hasTagCompound()) nbt.setTag("tag", stack.getTagCompound().copy());
@@ -1042,7 +1043,8 @@ public final class ItemBridge {
     public static ItemStack readLegacyNBT(NBTTagCompound nbt) {
         Item item = null;
         if (nbt.hasKey("mcc:legacy")) item = byName(nbt.getString("mcc:legacy"));
-        if (item == null && nbt.hasKey("mcc:item")) {
+        // "minecraft:air": a stack of size 0 written before its item was kept (see writeLegacyNBT); the numeric id still names it
+        if (item == null && nbt.hasKey("mcc:item") && !"minecraft:air".equals(nbt.getString("mcc:item"))) {
             ResourceLocation rl = ResourceLocation.tryParse(nbt.getString("mcc:item"));
             if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) item = legacyOfModern(org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, rl));
         }
