@@ -101,8 +101,11 @@ public final class RenderContext {
         String sheet;
         /** 1.4.7: the sheet of the block being captured, which Forge had bound before its renderer ran (see {@link #setDefaultSheet}). */
         String defaultSheet;
-        /** Whether an atlas icon's UVs were read since the last captured quad: that quad's UVs are atlas UVs, not positions in {@link #defaultSheet}. */
-        boolean atlasUv;
+        /**
+         * Vertices still to be tagged as carrying atlas UVs after an atlas icon's UVs were read (see {@link #noteAtlasUv}). Tagged per vertex, not per
+         * captured quad: the Tessellator emits a block's quads only at draw(), after all its faces read their icons.
+         */
+        int atlasUvLeft;
         /** glBegin/glEnd geometry (GL11's immediate mode). */
         final LegacyVertices immediate = new LegacyVertices();
         /** {@code glPolygonMode(..., GL_LINE)}: filled primitives are drawn as their edges (CustomOreGen's wireframes). */
@@ -396,7 +399,7 @@ public final class RenderContext {
         s.capture = c;
         s.sheet = null;
         s.defaultSheet = null;
-        s.atlasUv = false;
+        s.atlasUvLeft = 0;
         return c;
     }
 
@@ -413,11 +416,28 @@ public final class RenderContext {
         st().defaultSheet = sheet;
     }
 
-    /** An atlas icon's UVs were read (TextureAtlasSprite): the next captured quad uses atlas UVs. */
+    /** An atlas icon's UVs were read (TextureAtlasSprite): the next vertices (one quad) carry atlas UVs. */
     public static void noteAtlasUv() {
         if (!defaultSheets) return;
         State s = st();
-        if (s.capture != null) s.atlasUv = true;
+        if (s.capture != null) s.atlasUvLeft = 4;
+    }
+
+    /**
+     * Whether the vertex being added carries atlas UVs (an atlas icon's UVs were read for it), as {@link LegacyVertices} tags it: a block's
+     * quads reach {@link #quad} only when its draw ends, so a per-quad flag read there would see only the last face's reads (Forestry's leaves
+     * kept their texture on the bottom face only, the other faces' atlas UVs were taken as positions in the block's sheet).
+     */
+    static boolean takeAtlasUv() {
+        if (!defaultSheets) return false;
+        State s = st();
+        if (s.atlasUvLeft <= 0) return false;
+        s.atlasUvLeft--;
+        return true;
+    }
+
+    private static boolean atlasUv(double[] v) {
+        return v.length > LegacyVertices.ATLAS_UV && v[LegacyVertices.ATLAS_UV] != 0.0D;
     }
 
     public static void endCapture() {
@@ -1086,8 +1106,10 @@ public final class RenderContext {
             org.joml.Matrix4f m = p.last().pose();
             int q = capture.add();
             capture.textures[q] = s.texture;
-            capture.sheets[q] = s.sheet != null ? s.sheet : s.atlasUv ? null : s.defaultSheet;
-            s.atlasUv = false;
+            // a quad whose UVs came from an atlas icon is drawn against the atlas whatever sheet is bound by name: mapping its UVs as positions in the
+            // sheet lands on a wrong tile (leaves drawn by renderStandardBlock next to a fruit overlay drawn by tile index of the block's sheet)
+            boolean atlas = defaultSheets && (atlasUv(v0) || atlasUv(v1) || atlasUv(v2) || atlasUv(v3));
+            capture.sheets[q] = atlas ? null : s.sheet != null ? s.sheet : s.defaultSheet;
             // In double: captured positions are absolute block coordinates, made block-relative only when baked. Through a
             // float they were snapped to a float's step, 2 blocks at a Sable / Create Aeronautics plot (~20 million blocks
             // out): ChromatiCraft's crystals came out as skewed triangles and Thaumcraft's jar glass vanished on ships.
