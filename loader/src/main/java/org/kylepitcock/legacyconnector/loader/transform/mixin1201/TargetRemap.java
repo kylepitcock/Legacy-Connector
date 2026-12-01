@@ -32,11 +32,29 @@ import org.objectweb.asm.tree.VarInsnNode;
  * </pre>
  * argmap: one token per old parameter, comma separated: an index into the new parameters, {@code Class.method@N} (static helper of the migrate package taking
  * new parameter N and answering the old parameter) or {@code Class.method@} (static helper with no argument). The callback parameter of the handler follows
- * unchanged.
+ * unchanged. Optional 7th column: the old return type (the new target returns void). Optional 8th column, comma separated flags:
+ * {@code instance} (the old target was static, the new one is an instance method: the wrapper is an instance method calling the static handler) and
+ * {@code cancel=Class.method@N} (after the handler, a static helper taking the callback and new parameter N; it undoes what the caller of the new target
+ * still does when the handler cancelled, such as adding the projectile a cancelled {@code shootProjectile} was handed).
  */
 public final class TargetRemap {
     /** A method target: its new descriptor and the old parameters' sources. */
-    public record Entry(String newDesc, List<String> argMap, String oldReturn) {
+    public record Entry(String newDesc, List<String> argMap, String oldReturn, List<String> flags) {
+        public Entry(String newDesc, List<String> argMap, String oldReturn) {
+            this(newDesc, argMap, oldReturn, List.of());
+        }
+
+        /** The old target was static and the new one is not. */
+        public boolean instance() {
+            return flags.contains("instance");
+        }
+
+        /** The {@code cancel=} helper token ({@code Class.method@N}), or null. */
+        public String cancelHook() {
+            for (String f : flags) if (f.startsWith("cancel=")) return f.substring(7);
+            return null;
+        }
+
         /** True when the old target returned a value and the new one returns void: the handler's {@code CallbackInfoReturnable} is rebuilt from the {@code CallbackInfo}. */
         public boolean returnConverted() {
             return !oldReturn.isEmpty();
@@ -62,7 +80,8 @@ public final class TargetRemap {
                 if (line.isBlank() || line.startsWith("#")) continue;
                 String[] f = line.split("\t", -1);
                 if (f.length < 6) continue;
-                if (f[0].equals("M")) METHODS.put(f[1] + "." + f[2] + f[3], new Entry(f[4], List.of(f[5].split(",")), f.length > 6 ? f[6].trim() : ""));
+                if (f[0].equals("M")) METHODS.put(f[1] + "." + f[2] + f[3], new Entry(f[4], List.of(f[5].split(",")), f.length > 6 ? f[6].trim() : "",
+                        f.length > 7 && !f[7].isBlank() ? List.of(f[7].trim().split(",")) : List.of()));
                 else if (f[0].equals("A")) AT.put(f[1] + "." + f[2] + f[3], new String[] {f[4], f[5]});
             }
         } catch (IOException e) {
@@ -116,6 +135,8 @@ public final class TargetRemap {
         if (cb < 0 || cb != ha.length - 1 || cb > e.argMap().size()) return false;
         Type[] newArgs = Type.getArgumentTypes(e.newDesc());
         boolean isStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
+        // the new target is an instance method where the old one was static: Mixin wants an instance handler, which calls the mod's static one
+        boolean wrapperStatic = isStatic && !e.instance();
         boolean convert = e.returnConverted();
         List<Type> wrapperArgs = new ArrayList<>(List.of(newArgs));
         wrapperArgs.add(convert ? Type.getObjectType(CALLBACK_INFO) : ha[cb]);
@@ -124,7 +145,7 @@ public final class TargetRemap {
         for (MethodNode m : node.methods) if (m.name.equals(name) && m.desc.equals(desc)) return false;
         InsnList il = new InsnList();
         int[] slots = new int[newArgs.length + 1];
-        int slot = isStatic ? 0 : 1;
+        int slot = wrapperStatic ? 0 : 1;
         for (int i = 0; i < newArgs.length; i++) {
             slots[i] = slot;
             slot += newArgs[i].getSize();
@@ -170,8 +191,20 @@ public final class TargetRemap {
             il.add(new VarInsnNode(Opcodes.ALOAD, slots[newArgs.length]));
             il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER_PACKAGE + "MixinTargetCompat", "propagate", "(L" + CALLBACK_INFO_RETURNABLE + ";L" + CALLBACK_INFO + ";)V", false));
         }
+        String cancel = e.cancelHook();
+        if (cancel != null) {
+            int at = cancel.indexOf('@');
+            int dot = at < 0 ? -1 : cancel.lastIndexOf('.', at);
+            if (dot < 0) return false;
+            String cls = cancel.substring(0, dot);
+            if (!cls.contains("/")) cls = HELPER_PACKAGE + cls;
+            int i = Integer.parseInt(cancel.substring(at + 1));
+            il.add(new VarInsnNode(Opcodes.ALOAD, slots[newArgs.length]));
+            il.add(new VarInsnNode(newArgs[i].getOpcode(Opcodes.ILOAD), slots[i]));
+            il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, cls, cancel.substring(dot + 1, at), "(L" + CALLBACK_INFO + ";" + newArgs[i].getDescriptor() + ")V", false));
+        }
         il.add(new InsnNode(Opcodes.RETURN));
-        MethodNode w = new MethodNode(handler.access, name, desc, null, null);
+        MethodNode w = new MethodNode(wrapperStatic ? handler.access : handler.access & ~Opcodes.ACC_STATIC, name, desc, null, null);
         w.instructions = il;
         w.maxLocals = slot + 2;
         // helper results (a long takes two slots) and the receiver: generous

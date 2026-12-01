@@ -169,6 +169,28 @@ class Mixin1201TargetRemapTest implements Opcodes {
     }
 
     @Test
+    void staticTargetBecameInstanceWithCancelHook_crossbowShootProjectile() {
+        // #367: 1.20.1's static per-ammo CrossbowItem.shootProjectile; 1.21.1's is an instance method handed the projectile already built
+        ClassNode n = mixin("m/CrossbowMixin", "net/minecraft/world/item/CrossbowItem");
+        String old = "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;"
+                + "Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;FZFFF)V";
+        MethodNode h = handler(n, "shootNuke", old.substring(0, old.length() - 2) + CI + ")V", "Lnet/minecraft/world/item/CrossbowItem;shootProjectile" + old);
+        h.access = ACC_PRIVATE | ACC_STATIC;
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "shootNuke$mcc1201");
+        assertNotNull(w);
+        assertEquals("(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/projectile/Projectile;IFFFLnet/minecraft/world/entity/LivingEntity;" + CI + ")V", w.desc);
+        assertEquals(0, w.access & ACC_STATIC, "the injection target is an instance method now: the wrapper is one too");
+        assertEquals(1, calls(w, "ammoOf"));
+        assertEquals(1, calls(w, "discardIfCancelled"), "a cancelled shot does not leave the built projectile in the level");
+        boolean callsStatic = false;
+        for (AbstractInsnNode i : w.instructions) if (i instanceof MethodInsnNode mi && mi.name.equals("shootNuke") && mi.getOpcode() == INVOKESTATIC) callsStatic = true;
+        assertTrue(callsStatic, "the mod's static handler is called statically");
+        assertEquals(1, st.repair.repaired);
+        assertEquals(0, st.repair.dropped);
+    }
+
+    @Test
     void handlerThatDoesNotMatchTheOldShapeIsNotWrapped() {
         ClassNode n = mixin("m/BadMixin", "net/minecraft/client/renderer/GameRenderer");
         // captures (long) where the old target has (float): not a prefix of the old signature
