@@ -238,7 +238,17 @@ public final class Registries1122 {
         }
 
         @Override
-        public synchronized int getID(V value) {
+        public int getID(V value) {
+            int id = numberOf(value);
+            // a stand-in for a modern-only item (kelp, smooth stone, a modern mod's item) joins the registry the first time its number is
+            // asked: otherwise it read -1 until a later name lookup registered it, and hash keys built from the old number (CoFH's
+            // ComparableItemStack, Item id << 16) stopped matching (a Thermal furnace lost its recipes after a world reload). Outside this
+            // registry's lock: adopting takes Vanilla1122's lock, which registration paths hold before this one.
+            if (id < 0 && type == Item.class && value instanceof Item item && Vanilla1122.adoptStandIn(item)) id = numberOf(value);
+            return id;
+        }
+
+        private synchronized int numberOf(V value) {
             numbering();
             Integer id = idOf.get(value);
             return id == null ? -1 : id;
