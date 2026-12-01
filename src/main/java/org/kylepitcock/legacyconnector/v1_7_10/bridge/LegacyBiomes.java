@@ -107,7 +107,10 @@ public final class LegacyBiomes {
                 String loc = ref.location().get().toString();
                 int end = loc.indexOf(".jar%23");
                 if (!loc.startsWith("union:/") || end < 0) continue;
-                String path = java.net.URLDecoder.decode(loc.substring("union:/".length(), end + 4), java.nio.charset.StandardCharsets.UTF_8);
+                // "union:/C:/x.jar" on Windows, "union:/home/x.jar" elsewhere: only a drive letter loses the leading slash (it was stripped on
+                // every system, so on Linux and macOS the path was relative and no mod's biome classes were scanned)
+                String path = java.net.URLDecoder.decode(loc.substring("union:".length(), end + 4), java.nio.charset.StandardCharsets.UTF_8);
+                if (path.matches("^/[A-Za-z]:[/\\\\].*")) path = path.substring(1);
                 try (var zip = new java.util.zip.ZipFile(path)) {
                     var entries = zip.entries();
                     while (entries.hasMoreElements()) {
