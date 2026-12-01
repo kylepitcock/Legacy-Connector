@@ -99,6 +99,10 @@ public final class RenderContext {
         final Deque<float[]> itemBrightness = new ArrayDeque<>();
         /** The 1.4.7 sprite sheet path last bound by string (null when a texture was bound by location). */
         String sheet;
+        /** 1.4.7: the sheet of the block being captured, which Forge had bound before its renderer ran (see {@link #setDefaultSheet}). */
+        String defaultSheet;
+        /** Whether an atlas icon's UVs were read since the last captured quad: that quad's UVs are atlas UVs, not positions in {@link #defaultSheet}. */
+        boolean atlasUv;
         /** glBegin/glEnd geometry (GL11's immediate mode). */
         final LegacyVertices immediate = new LegacyVertices();
         /** {@code glPolygonMode(..., GL_LINE)}: filled primitives are drawn as their edges (CustomOreGen's wireframes). */
@@ -391,10 +395,33 @@ public final class RenderContext {
         Capture c = new Capture();
         s.capture = c;
         s.sheet = null;
+        s.defaultSheet = null;
+        s.atlasUv = false;
         return c;
     }
 
+    /** Set once any capture had a default sheet: until then {@link #noteAtlasUv} costs nothing. */
+    private static volatile boolean defaultSheets;
+
+    /**
+     * Minecraft 1.4.7: the block's own sprite sheet, which Forge bound before the chunk renderer called the block's renderer. A renderer that draws
+     * raw sheet UVs with the Tessellator and binds nothing (Forestry's saplings: the tile of the tree's germling on /gfx/forestry/items/germlings.png)
+     * has its quads mapped onto that sheet's cut tiles; quads whose UVs came from an atlas icon (the shim's RenderBlocks faces) are left alone.
+     */
+    public static void setDefaultSheet(String sheet) {
+        if (sheet != null) defaultSheets = true;
+        st().defaultSheet = sheet;
+    }
+
+    /** An atlas icon's UVs were read (TextureAtlasSprite): the next captured quad uses atlas UVs. */
+    public static void noteAtlasUv() {
+        if (!defaultSheets) return;
+        State s = st();
+        if (s.capture != null) s.atlasUv = true;
+    }
+
     public static void endCapture() {
+        st().defaultSheet = null;
         st().capture = null;
         end();
     }
@@ -1059,7 +1086,8 @@ public final class RenderContext {
             org.joml.Matrix4f m = p.last().pose();
             int q = capture.add();
             capture.textures[q] = s.texture;
-            capture.sheets[q] = s.sheet;
+            capture.sheets[q] = s.sheet != null ? s.sheet : s.atlasUv ? null : s.defaultSheet;
+            s.atlasUv = false;
             // In double: captured positions are absolute block coordinates, made block-relative only when baked. Through a
             // float they were snapped to a float's step, 2 blocks at a Sable / Create Aeronautics plot (~20 million blocks
             // out): ChromatiCraft's crystals came out as skewed triangles and Thaumcraft's jar glass vanished on ships.

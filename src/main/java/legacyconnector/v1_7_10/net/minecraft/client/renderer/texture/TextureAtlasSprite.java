@@ -226,6 +226,7 @@ public class TextureAtlasSprite implements IIcon {
 
     @Override
     public float getMinU() {
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.noteAtlasUv();
         float[] uv = uv();
         return uv == null ? 0 : uv[0];
     }
@@ -243,6 +244,7 @@ public class TextureAtlasSprite implements IIcon {
 
     @Override
     public float getMinV() {
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.noteAtlasUv();
         float[] uv = uv();
         return uv == null ? 0 : uv[2];
     }
