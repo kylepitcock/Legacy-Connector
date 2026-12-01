@@ -224,7 +224,12 @@ public class BlockStateContainer {
             if (current == null) return this; // vanilla blocks carry no properties here: the state stays as it is
             if (current.equals(value)) return this;
             StateImplementation next = neighbours.get(neighbourKey(property, value));
-            return next != null ? next : this;
+            if (next != null) return next;
+            // a mod's own state container (subclassing this one with no properties, then building its states itself) fills only the
+            // property value table through buildPropertyValueTable or the copying constructor, as vanilla 1.12's withProperty reads it
+            var table = propertyValueTable;
+            IBlockState fromTable = table == null ? null : table.get(property, value);
+            return fromTable != null ? fromTable : this;
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
