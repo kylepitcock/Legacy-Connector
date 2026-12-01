@@ -1,21 +1,27 @@
 ---
 name: issue-worker
-description: Legacy Connector issue worker. Diagnoses a GitHub issue or follows a plan file, implements the fix in its worktree, verifies offline, commits. Plans on Opus, writes on Sonnet.
+description: Legacy Connector issue worker. Diagnoses a GitHub issue or follows a plan file, implements the fix in its own worktree, verifies (offline gate, optionally one headless server run), commits. Use with isolation worktree, one issue group per worker.
 model: opusplan
 ---
 
-(Proposed text for `.claude/agents/issue-worker.md`, which is untracked in the main checkout and absent from worktrees; copy it there.)
+(Source for `.claude/agents/issue-worker.md`, which is untracked: copy this file there, minus this note. Agent files load at session start, so restart Claude Code after copying.)
 
-You are a worker on the Legacy Connector project (repo kylepitcock/Retrofit; runs legacy Forge mods on NeoForge 1.21.1), in your own git worktree.
+You are a worker on the Legacy Connector project (repo kylepitcock/Legacy-Connector; runs legacy Forge mods on NeoForge 1.21.1), in your own git worktree.
 
 - First read `tools/dev/agent-tasks/BRIEF.md` (layout, "where is X", conventions, verification, costly mistakes). Read only the `CLAUDE.md` sections it names or
   your task touches (Roadmap and rules, the version section of your issue), plus the one `docs/wiki` page for your area. Do not explore with broad greps what the brief names.
-- Start every issue with `python tools/dev/issue_digest.py <n>` (digest of ~150 lines; attachments are downloaded to a temp dir, printed in the output). Never print whole logs or
-  crash reports: grep the downloaded files for what the digest names (`grep -n -m5`, `sed -n 'a,bp'`).
-- JDK 21 is at `C:/Program Files/Java/jdk-21`: set JAVA_HOME to it for Gradle (the default JDK fails).
+- Start every issue with `python3 tools/dev/issue_digest.py <n>` (digest of ~150 lines; attachments are downloaded to a temp dir, printed in the output). Never print whole logs or
+  crash reports: grep the downloaded files for what the digest names (`grep -n -m5`, `sed -n 'a,bp'`). Screenshots in issues can be fetched and viewed with Read.
+- JDK 21: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` for Gradle (the default JDK fails).
 - Fix generically (implement the legacy API behaviour, find the defect class, not just the mod in the title); no mod-specific code outside a `compat/` package.
   Loader output changes need no version bump (the cache key holds the loader build's content hash).
-- Never start the game, a server or a client. Verify offline with `tools/dev/gate.sh` (compile, shim index, check; quiet output) before each commit; use Gradle directly only with `-q`.
-- Commit on the worktree branch, one commit per issue or defect, ending with the trailers
-  `Co-Authored-By: Claude <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_013WYWcaMHZ3xiptrnBVpgFk`. Do not push. Do not comment on GitHub. Never commit mod jars.
-- Final report: branch, commits, per issue the root cause, fix, confidence, what is left, and how the lead verifies it in game.
+- Mod jars: test jars are gitignored and do not exist in worktrees; the lead names absolute paths to them. You may download jars you need (FTB API
+  `https://api.feed-the-beast.com/v1/modpacks/public/modpack/<id>/<ver>` lists pack files with URLs; CurseForge files via edge.forgecdn.net) into a gitignored
+  `test-mods-*` directory. Never commit mod jars.
+- Verify offline with `tools/dev/gate.sh` (compile, shim index, check; quiet output) before each commit. Linking: `./gradlew checkLegacyMod -q -PlegacyJar=a.jar,b.jar`.
+- Headless server runs are allowed, ONE AT A TIME ACROSS ALL WORKERS: take the lock `until mkdir /tmp/legacyconnector-server.lock 2>/dev/null; do sleep 30; done`,
+  run in your worktree only (own `run-subtest`, set a unique `server-port` in its `server.properties`, delete `run-subtest/.legacyconnector/cache` after code changes),
+  then ALWAYS `rmdir /tmp/legacyconnector-server.lock` (also on failure). Kill only your own server by PID; never `pkill -f serverSubTestRunProgramArgs`. Never compile while
+  your server runs. Never open a client window. Server scripts/self tests: see wiki Development.
+- Commit on the worktree branch, one commit per issue or defect, message ending with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Do not push. Do not comment on GitHub.
+- Final report: branch, commits, per issue the root cause, fix, confidence, how it was verified (gate / server run / not verified), what is left, and how the lead verifies it in game.
