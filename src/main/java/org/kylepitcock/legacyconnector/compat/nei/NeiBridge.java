@@ -27,8 +27,59 @@ public final class NeiBridge {
     private static final List<ItemStack> HIDDEN = new ArrayList<>();
     private static boolean configsLoaded;
 
-    /** A slot of a legacy recipe: position in the handler's area and the modern stacks it cycles through. */
-    public record Slot(int x, int y, List<net.minecraft.world.item.ItemStack> stacks) {}
+    /**
+     * A slot of a legacy recipe: position in the handler's area and the modern stacks it cycles through. A fluid slot (NEI had none; the
+     * layer's own handlers of fluid machines add them through {@link FluidSlots}) holds fluids and no stacks.
+     */
+    public record Slot(int x, int y, List<net.minecraft.world.item.ItemStack> stacks, List<net.neoforged.neoforge.fluids.FluidStack> fluids) {
+        public Slot(int x, int y, List<net.minecraft.world.item.ItemStack> stacks) {
+            this(x, y, stacks, List.of());
+        }
+    }
+
+    /**
+     * A cached recipe that also takes or gives fluids (a refinery, a squeezer). NEI drew fluids itself and had no fluid slots; JEI indexes
+     * fluid ingredients, so "uses" and "recipes" of a fluid find these recipes.
+     */
+    public interface FluidSlots {
+        List<Slot> fluidInputs();
+
+        List<Slot> fluidOutputs();
+    }
+
+    /**
+     * A fluid slot from a legacy liquid: a 1.7.10 {@code FluidStack} or a 1.4.7-1.5.2 {@code LiquidStack}; null when the liquid has no
+     * fluid on the modern side.
+     */
+    public static Slot fluidSlot(Object legacy, int x, int y) {
+        net.neoforged.neoforge.fluids.FluidStack modern = modernFluid(legacy);
+        return modern.isEmpty() ? null : new Slot(x, y, List.of(), List.of(modern));
+    }
+
+    public static net.neoforged.neoforge.fluids.FluidStack modernFluid(Object legacy) {
+        try {
+            legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack fluid = null;
+            if (legacy instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack f) fluid = f;
+            else if (legacy instanceof legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack l) fluid = org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(l);
+            return fluid == null ? net.neoforged.neoforge.fluids.FluidStack.EMPTY : org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.toModern(fluid);
+        } catch (RuntimeException | LinkageError e) {
+            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+        }
+    }
+
+    /** Recipe {@code i} of a handler that has loaded its recipes, as plain data (item slots, plus the fluid slots of {@link FluidSlots} recipes). */
+    private static Recipe recipeOf(TemplateRecipeHandler h, int i) {
+        PositionedStack result = h.getResultStack(i);
+        List<Slot> inputs = slots(h.getIngredientStacks(i));
+        List<Slot> outputs = slots(result == null ? List.of() : List.of(result));
+        if (i < h.arecipes.size() && h.arecipes.get(i) instanceof FluidSlots f) {
+            inputs = new ArrayList<>(inputs);
+            outputs = new ArrayList<>(outputs);
+            for (Slot s : f.fluidInputs()) if (s != null) inputs.add(s);
+            for (Slot s : f.fluidOutputs()) if (s != null) outputs.add(s);
+        }
+        return new Recipe(inputs, outputs, slots(h.getOtherStacks(i)), h, i);
+    }
 
     /**
      * One recipe: its slots, plus the handler instance that loaded it and its index there, so the JEI category can run the
@@ -124,8 +175,47 @@ public final class NeiBridge {
             }
         }
         org.kylepitcock.legacyconnector.compat.mods.buildcraft.AssemblyTableNei.register();
+        org.kylepitcock.legacyconnector.compat.mods.buildcraft.RefineryNei.register();
         org.kylepitcock.legacyconnector.compat.mods.railcraft.RailcraftNei.register();
         LOG.info("Ran {} NEI plugin(s): {} recipe handler(s), {} hidden item(s)", n, CRAFTING.size(), HIDDEN.size());
+    }
+
+    /**
+     * Logs what JEI would get (server self test with {@code -Dlegacyconnector.neiDump}): per handler its recipe count, how many take or give
+     * fluids and its first recipe, plus the legacy crafting stations (catalysts of the crafting category).
+     */
+    public static void dump() {
+        try {
+            loadConfigs();
+            for (TemplateRecipeHandler h : templateHandlers()) {
+                List<Recipe> all = recipes(h);
+                int fluids = 0;
+                for (Recipe r : all) {
+                    boolean f = false;
+                    for (Slot s : r.inputs()) f |= !s.fluids().isEmpty();
+                    for (Slot s : r.outputs()) f |= !s.fluids().isEmpty();
+                    if (f) fluids++;
+                }
+                String first = all.isEmpty() ? "-" : describe(all.get(0).inputs()) + " -> " + describe(all.get(0).outputs());
+                List<String> catalysts = new ArrayList<>();
+                for (ItemStack s : CATALYSTS.getOrDefault(handlerId(h), List.of())) catalysts.add(String.valueOf(s.mcc$modern()));
+                LOG.info("NEI DUMP {} ({}): {} recipe(s), {} with fluids, catalysts {}, first {}", h.getRecipeName(), h.getClass().getSimpleName(),
+                        all.size(), fluids, catalysts, first);
+            }
+            LOG.info("NEI DUMP crafting stations: {}", org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations.find(
+                    legacyconnector.v1_7_10.codechicken.nei.ItemList.items));
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("NEI DUMP failed", e);
+        }
+    }
+
+    private static String describe(List<Slot> slots) {
+        List<String> out = new ArrayList<>();
+        for (Slot s : slots) {
+            if (!s.stacks().isEmpty()) out.add(String.valueOf(s.stacks().get(0)));
+            else if (!s.fluids().isEmpty()) out.add(net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(s.fluids().get(0).getFluid()) + " " + s.fluids().get(0).getAmount() + "mB");
+        }
+        return out.toString();
     }
 
     /** NEI's {@code ItemList.items}: a stack per registered item and subtype (handlers look for fuels and ingredients in it). */
@@ -194,8 +284,7 @@ public final class NeiBridge {
                 h.loadCraftingRecipes(id.getKey(), id.getValue());
                 for (int i = 0; i < h.numRecipes(); i++) {
                     try {
-                        PositionedStack result = h.getResultStack(i);
-                        out.add(promote(handler, new Recipe(slots(h.getIngredientStacks(i)), slots(result == null ? List.of() : List.of(result)), slots(h.getOtherStacks(i)), h, i)).identifiedBy(recipeIds));
+                        out.add(promote(handler, recipeOf(h, i)).identifiedBy(recipeIds));
                     } catch (RuntimeException | LinkageError e) {
                         // skip a broken recipe
                     }
@@ -291,6 +380,9 @@ public final class NeiBridge {
     }
 
     private static String slotKey(Slot s) {
+        if (s.stacks().isEmpty()) {
+            return s.fluids().isEmpty() ? "-" : net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(s.fluids().get(0).getFluid()) + "x" + s.fluids().get(0).getAmount();
+        }
         var first = s.stacks().get(0);
         return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(first.getItem()) + "@" + first.getOrDefault(org.kylepitcock.legacyconnector.core.data.CompatComponents.legacyMeta(), 0) + "x" + first.getCount();
     }
@@ -307,6 +399,10 @@ public final class NeiBridge {
         List<Slot> others = new ArrayList<>();
         for (Slot s : r.others()) {
             boolean ingredient = false;
+            if (s.stacks().isEmpty()) {
+                others.add(s);
+                continue;
+            }
             try {
                 for (Recipe u : rawUsage(handler, s.stacks().get(0))) {
                     if (!u.inputs().isEmpty() && signature(u).equals(signature)) {
@@ -344,8 +440,7 @@ public final class NeiBridge {
             NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
             for (int i = 0; i < h.numRecipes(); i++) {
                 try {
-                    PositionedStack result = h.getResultStack(i);
-                    out.add(promote(handler, new Recipe(slots(h.getIngredientStacks(i)), slots(result == null ? List.of() : List.of(result)), slots(h.getOtherStacks(i)), h, i)).identifiedBy(recipeIds));
+                    out.add(promote(handler, recipeOf(h, i)).identifiedBy(recipeIds));
                 } catch (RuntimeException | LinkageError e) {
                     // skip a broken recipe
                 }
@@ -379,8 +474,7 @@ public final class NeiBridge {
                 NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
                 for (int i = 0; i < h.numRecipes(); i++) {
                     try {
-                        PositionedStack result = h.getResultStack(i);
-                        out.add(promote(handler, new Recipe(slots(h.getIngredientStacks(i)), slots(result == null ? List.of() : List.of(result)), slots(h.getOtherStacks(i)), h, i)).identifiedBy(recipeIds));
+                        out.add(promote(handler, recipeOf(h, i)).identifiedBy(recipeIds));
                     } catch (RuntimeException | LinkageError e) {
                         // skip a broken recipe
                     }
