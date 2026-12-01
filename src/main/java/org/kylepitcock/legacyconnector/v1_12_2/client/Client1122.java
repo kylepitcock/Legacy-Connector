@@ -256,5 +256,7 @@ public final class Client1122 {
             var t = (net.minecraft.world.entity.EntityType<net.minecraft.world.entity.Entity>) type;
             event.registerEntityRenderer(t, LegacyEntityRenderer1122::new);
         }
+        // vanilla mobs whose renderer a 1.12.2 mod replaced (RenderingRegistry for a vanilla class)
+        VanillaOverrideRenderer1122.register(event);
     }
 }

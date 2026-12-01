@@ -65,10 +65,19 @@ public final class ReflectiveEventBus {
                 if (t instanceof Class<?> c) return c;
                 if (t instanceof java.lang.reflect.ParameterizedType pt && pt.getRawType() instanceof Class<?> c) return c;
             }
+        } catch (TypeNotPresentException e) {
+            // the type argument's class is absent (Register<PlanterRecipe> of an optional mod that is not installed): no registry of that
+            // type exists, so the handler matches no generic event (it ran on every Register event and threw NoClassDefFoundError)
+            return AbsentType.class;
         } catch (RuntimeException | LinkageError e) {
             // a synthesized event class has no type parameters, so its generic signature does not parse
         }
         return null;
+    }
+
+    /** Generic filter of a handler whose type argument's class is missing: equal to no event's generic type. */
+    private static final class AbsentType {
+        private AbsentType() {}
     }
 
     private final String name;
