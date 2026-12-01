@@ -22,11 +22,9 @@ public final class Forward152Calls {
         return stack == null ? 1 : itemDamageVsEntity(stack.getItem(), target);
     }
 
-    /** {@code sword/axe/pickaxe.getDamageVsEntity(target)}: the item's base attack damage (an int in 1.5.2, a float in 1.7.10). */
+    /** {@code item.getDamageVsEntity(target)}: the item's attack damage (an int in 1.5.2), a mod's override included. */
     public static int itemDamageVsEntity(Item item, Entity target) {
-        if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSword sword) return (int) sword.field_150934_a;
-        if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemTool tool) return (int) tool.damageVsEntity;
-        return 1;
+        return item == null ? 1 : item.getDamageVsEntity(target);
     }
 
     /** {@code FurnaceRecipes.getExperience(itemId)}: the experience of smelting that item. */

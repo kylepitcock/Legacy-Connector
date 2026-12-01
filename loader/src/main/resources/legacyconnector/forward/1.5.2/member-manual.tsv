@@ -46,10 +46,6 @@ M	net/minecraft/tileentity/TileEntitySkull	getExtraType	()Ljava/lang/String;	fun
 R	net/minecraft/tileentity/TileEntityMobSpawner	getMobID	()Ljava/lang/String;	chain	=	getSpawnerBaseLogic	()Lnet/minecraft/tileentity/MobSpawnerBaseLogic;	net/minecraft/tileentity/MobSpawnerBaseLogic	getEntityNameToSpawn	()Ljava/lang/String;
 # Stub pass 2 2026-11-07 (1.5.2): real forwards for calls that linked to empty members
 R	net/minecraft/item/ItemStack	getDamageVsEntity	(Lnet/minecraft/entity/Entity;)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	damageVsEntity	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/Entity;)I
-R	net/minecraft/item/Item	getDamageVsEntity	(Lnet/minecraft/entity/Entity;)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	itemDamageVsEntity	(Lnet/minecraft/item/Item;Lnet/minecraft/entity/Entity;)I
-R	net/minecraft/item/ItemSword	getDamageVsEntity	(Lnet/minecraft/entity/Entity;)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	itemDamageVsEntity	(Lnet/minecraft/item/Item;Lnet/minecraft/entity/Entity;)I
-R	net/minecraft/item/ItemAxe	getDamageVsEntity	(Lnet/minecraft/entity/Entity;)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	itemDamageVsEntity	(Lnet/minecraft/item/Item;Lnet/minecraft/entity/Entity;)I
-R	net/minecraft/item/ItemPickaxe	getDamageVsEntity	(Lnet/minecraft/entity/Entity;)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	itemDamageVsEntity	(Lnet/minecraft/item/Item;Lnet/minecraft/entity/Entity;)I
 R	net/minecraft/item/crafting/FurnaceRecipes	getExperience	(I)F	static	legacyconnector/v1_6_4/forward/Forward152Calls	smeltingExperience	(Lnet/minecraft/item/crafting/FurnaceRecipes;I)F
 M	net/minecraft/entity/Entity	interact	(Lnet/minecraft/entity/player/EntityPlayer;)Z	interactFirst
 M	net/minecraft/world/World	updateTileEntityChunkAndDoNothing	(IIILnet/minecraft/tileentity/TileEntity;)V	markTileEntityChunkModified

@@ -117,6 +117,75 @@ public final class ItemCallbacks {
         return legacy.hitEntity(ItemStack.mcc$wrap(stack), (EntityLivingBase) EntityBridge.wrap(target), (EntityLivingBase) EntityBridge.wrap(attacker));
     }
 
+    /** Which legacy per-target damage method a mod's item class overrides: 0 none, 1 the 1.4.7/1.5.2 int form, 2 Forge 1.6.4's float form. */
+    private static final ClassValue<Integer> DAMAGE_OVERRIDE = new ClassValue<>() {
+        @Override
+        protected Integer computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+                if (c.getName().startsWith("legacyconnector.")) return 0; // shim classes are not mod overrides
+                try {
+                    if (c.getDeclaredMethod("getDamageVsEntity", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class).getReturnType() == int.class) return 1;
+                } catch (NoSuchMethodException | LinkageError ignored) {
+                    // the other form, then the superclass
+                }
+                try {
+                    if (c.getDeclaredMethod("getDamageVsEntity", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class, ItemStack.class).getReturnType() == float.class) return 2;
+                } catch (NoSuchMethodException | LinkageError ignored) {
+                    // look further up
+                }
+            }
+            return 0;
+        }
+    };
+
+    private static final java.util.Set<Class<?>> DAMAGE_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Melee damage the legacy item decides per hit, on top of the attack damage fixed at registration: 1.5.2 asked
+     * {@code item.getDamageVsEntity(target)} on every attack (Forge 1.6.4 tools and swords {@code getDamageVsEntity(target, stack)}), and
+     * mods answer by target or by a mode they switch at run time (a weapon that "slays everything" in one mode). The registered
+     * modifier was that method's answer at registration, so the bonus is the difference to the answer now.
+     */
+    static float attackDamageBonus(Item legacy, Entity target, net.minecraft.world.damagesource.DamageSource source) {
+        int form = DAMAGE_OVERRIDE.get(legacy.getClass());
+        if (form == 0) return 0.0F;
+        try {
+            var legacyTarget = EntityBridge.wrap(target);
+            float now;
+            if (form == 1) {
+                now = legacy.getDamageVsEntity(legacyTarget);
+            } else {
+                net.minecraft.world.item.ItemStack weapon = source == null ? null : source.getWeaponItem();
+                ItemStack view = weapon == null || weapon.isEmpty() ? null : ItemStack.mcc$wrap(weapon);
+                if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSword sword) now = sword.getDamageVsEntity(legacyTarget, view);
+                else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemTool tool) now = tool.getDamageVsEntity(legacyTarget, view);
+                else return 0.0F;
+            }
+            return now - registeredAttackDamage(source);
+        } catch (RuntimeException | LinkageError e) {
+            if (DAMAGE_FAILED.add(legacy.getClass())) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("{}.getDamageVsEntity failed; its registered damage is used: {}", legacy.getClass().getName(), e.toString());
+            }
+            return 0.0F;
+        }
+    }
+
+    /** The attack damage modifier the weapon was registered with (ItemBridge: the legacy damage at registration), 0 without one. */
+    private static float registeredAttackDamage(net.minecraft.world.damagesource.DamageSource source) {
+        net.minecraft.world.item.ItemStack weapon = source == null ? null : source.getWeaponItem();
+        if (weapon == null || weapon.isEmpty()) return 0.0F;
+        double sum = 0;
+        for (var entry : weapon.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
+                net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).modifiers()) {
+            if (entry.attribute().is(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                    && entry.modifier().id().equals(net.minecraft.world.item.Item.BASE_ATTACK_DAMAGE_ID)
+                    && entry.modifier().operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) {
+                sum += entry.modifier().amount();
+            }
+        }
+        return (float) sum;
+    }
+
     static boolean mineBlock(Item legacy, net.minecraft.world.item.ItemStack stack, Level level, BlockState state, BlockPos pos, LivingEntity miner) {
         return legacy.onBlockDestroyed(ItemStack.mcc$wrap(stack), World.mcc$wrap(level), BlockBridge.legacyBlock(state), pos.getX(), pos.getY(), pos.getZ(),
                 (EntityLivingBase) EntityBridge.wrap(miner));

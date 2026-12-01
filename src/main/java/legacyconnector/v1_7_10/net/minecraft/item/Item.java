@@ -472,6 +472,14 @@ public class Item {
         return 0.0F;
     }
 
+    /**
+     * 1.4.7/1.5.2 {@code getDamageVsEntity(target)}: the melee damage of the item against that entity (1 for a plain item). Mods override it on
+     * their own items and change it at run time (a weapon whose mode sets its damage); the attack asks it per hit (see the item adapters).
+     */
+    public int getDamageVsEntity(legacyconnector.v1_7_10.net.minecraft.entity.Entity target) {
+        return 1;
+    }
+
     // ------------------------------------------------------------------ rendering (client)
 
     public IIcon getIconFromDamage(int damage) {
