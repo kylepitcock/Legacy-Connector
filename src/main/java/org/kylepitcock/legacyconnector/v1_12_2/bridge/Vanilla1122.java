@@ -199,6 +199,10 @@ public final class Vanilla1122 {
             };
             return new VanillaArmor(m, slot);
         }
+        // bows cast their ammunition to ItemArrow, falling back to Items.ARROW (Cavern's bow: "ammo instanceof ItemArrow ? ammo : Items.ARROW");
+        // the plain and tipped arrows are ItemArrow itself (Forge's isInfinite tests the exact class), the spectral one its subclass
+        if (modern instanceof net.minecraft.world.item.SpectralArrowItem) return new VanillaSpectralArrow();
+        if (modern instanceof net.minecraft.world.item.ArrowItem) return new legacyconnector.v1_12_2.net.minecraft.item.ItemArrow();
         var food = modern == null ? null : modern.components().get(net.minecraft.core.component.DataComponents.FOOD);
         if (food != null) {
             // mods cast vanilla food to ItemFood (Project Vibrant Journeys); 1.12 kept the modifier, 1.21 the absolute saturation
@@ -867,6 +871,15 @@ public final class Vanilla1122 {
     public static final class VanillaArmor extends legacyconnector.v1_12_2.net.minecraft.item.ItemArmor {
         VanillaArmor(legacyconnector.v1_12_2.net.minecraft.item.ItemArmor.ArmorMaterial m, legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot slot) {
             super(m, m == legacyconnector.v1_12_2.net.minecraft.item.ItemArmor.ArmorMaterial.LEATHER ? 0 : 1, slot);
+        }
+    }
+
+    /** 1.12's ItemSpectralArrow: shoots a spectral arrow. */
+    public static final class VanillaSpectralArrow extends legacyconnector.v1_12_2.net.minecraft.item.ItemArrow {
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityArrow createArrow(legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase shooter) {
+            return new legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntitySpectralArrow(worldIn, shooter);
         }
     }
 
