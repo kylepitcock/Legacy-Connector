@@ -1,9 +1,11 @@
 package org.kylepitcock.legacyconnector.v1_12_2.client;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
+import legacyconnector.v1_12_2.net.minecraft.item.IItemPropertyGetter;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ClampedItemPropertyFunction;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122;
@@ -59,6 +61,20 @@ final class ItemProperties1122 {
             }
         }
         if (count > 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Models1122").info("{} 1.12.2 item model properties registered", count);
+    }
+
+    static void registerProperty(legacyconnector.v1_12_2.net.minecraft.item.Item legacy,
+                                 net.minecraft.world.item.Item modern, ResourceLocation key, IItemPropertyGetter getter) {
+        // 1.12.2 override thresholds compare the raw value, including negatives and values above one.
+        ItemProperties.register(modern, key, (stack, level, entity, seed) -> {
+            try {
+                EntityLivingBase living = entity != null && EntityBridge1122.wrap(entity) instanceof EntityLivingBase l ? l : null;
+                return getter.apply(Stacks1122.fromModern(stack), level == null ? null : WorldBridge1122.wrap(level), living);
+            } catch (RuntimeException | LinkageError e) {
+                RenderErrors1122.report("an item model property of " + legacy.getClass().getName(), e);
+                return 0.0F;
+            }
+        });
     }
 
     /**
