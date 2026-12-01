@@ -456,11 +456,14 @@ final class ItemCallbacks1122 {
     void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
             java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
         try {
+            // 1.12's getTooltip put the name line first, and mods insert at index 1 (below the name): the list starts with it here too
             java.util.List<String> out = new java.util.ArrayList<>();
+            String name = new String(lines.isEmpty() ? stack.getHoverName().getString() : lines.get(0).getString());
+            out.add(name);
             Level level = context == null ? null : context.level();
             legacy.addInformation(Stacks1122.fromModern(stack), level == null ? null : world(level), out,
                     legacyconnector.v1_12_2.net.minecraft.client.util.ITooltipFlag.mcc$of(flag != null && flag.isAdvanced()));
-            for (String s : out) if (s != null) lines.add(net.minecraft.network.chat.Component.literal(s));
+            for (String s : out) if (s != null && s != name) lines.add(net.minecraft.network.chat.Component.literal(s));
         } catch (RuntimeException | LinkageError e) {
             failure("addInformation", e);
         }

@@ -133,7 +133,10 @@ public final class ItemCallbacks {
     static void tooltip(Item legacy, net.minecraft.world.item.ItemStack stack, List<Component> out, TooltipFlag flag) {
         ItemStack view = ItemStack.mcc$wrap(stack);
         if (view == null) return;
+        // 1.7's getTooltip put the name line first, and mods insert at index 1 (below the name): the list starts with it here too
         List lines = new ArrayList();
+        String name = new String(out.isEmpty() ? stack.getHoverName().getString() : out.get(0).getString());
+        lines.add(name);
         try {
             legacy.addInformation(view, ClientPlayer.get(), lines, flag.isAdvanced());
         } catch (RuntimeException | LinkageError e) {
@@ -143,7 +146,7 @@ public final class ItemCallbacks {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Tooltip of {} failed: {}", legacy, e.toString());
             }
         }
-        for (Object o : lines) out.add(LegacyText.literal(String.valueOf(o)));
+        for (Object o : lines) if (o != name) out.add(LegacyText.literal(String.valueOf(o)));
     }
 
     /** The legacy {@code display.Name} in a stack's NBT, or null. */
