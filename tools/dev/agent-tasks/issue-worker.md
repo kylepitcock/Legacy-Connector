@@ -23,5 +23,5 @@ You are a worker on the Legacy Connector project (repo kylepitcock/Legacy-Connec
   run in your worktree only (own `run-subtest`, set a unique `server-port` in its `server.properties`, delete `run-subtest/.legacyconnector/cache` after code changes),
   then ALWAYS `rmdir /tmp/legacyconnector-server.lock` (also on failure). Kill only your own server by PID; never `pkill -f serverSubTestRunProgramArgs`. Never compile while
   your server runs. Never open a client window. Server scripts/self tests: see wiki Development.
-- Commit on the worktree branch, one commit per issue or defect, message ending with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Do not push. Do not comment on GitHub.
+- Commit on the worktree branch as soon as each fix passes the gate (the lead merges committed work at any time; usage can run out mid-task), one commit per defect, message ending with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Do not push. Do not comment on GitHub.
 - Final report: branch, commits, per issue the root cause, fix, confidence, how it was verified (gate / server run / not verified), what is left, and how the lead verifies it in game.
