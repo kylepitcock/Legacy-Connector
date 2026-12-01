@@ -115,7 +115,8 @@ public final class Vanilla1122 {
 
     /**
      * A legacy stand-in for a modern item 1.12.2 never had (copper ingot, a modern mod's item): an unregistered legacy {@code Item} named like
-     * the modern one, mapping back to it. Used by the addon API only; the legacy registries and {@code ITEM_REVERSE} stay untouched.
+     * the modern one, mapping back to it (stack conversions, the addon API). It joins the legacy item registry, as the wrapper, the first time
+     * its numeric id is asked ({@link #adoptStandIn}).
      */
     public static synchronized Item standIn(net.minecraft.world.item.Item modern) {
         Item existing = STAND_INS.get(modern);
@@ -134,6 +135,16 @@ public final class Vanilla1122 {
         return i;
     }
 
+    /**
+     * Registers a stand-in made by {@link #standIn} as the item's legacy wrapper (same object), so it gets a numeric id that never changes
+     * afterwards. Returns false for anything that is not a stand-in.
+     */
+    public static synchronized boolean adoptStandIn(Item item) {
+        Object modern = item.mcc$vanillaModern;
+        if (!(modern instanceof net.minecraft.world.item.Item m) || STAND_INS.get(m) != item) return false;
+        return itemForModern(m) == item;
+    }
+
     /** The legacy wrapper of a modern vanilla item (made on first use). */
     public static synchronized Item itemForModern(net.minecraft.world.item.Item modern) {
         Item existing = ITEM_REVERSE.get(modern);
@@ -141,7 +152,7 @@ public final class Vanilla1122 {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
         Item stand = STAND_INS.get(modern);
         Item i = stand != null ? stand : wrap(modern);
-        i.setRegistryName(id.getNamespace(), id.getPath());
+        if (i.getRegistryName() == null) i.setRegistryName(id.getNamespace(), id.getPath()); // a stand-in is named already
         i.mcc$modern = modern;
         i.mcc$vanillaModern = modern;
         ITEM_REVERSE.put(modern, i);
