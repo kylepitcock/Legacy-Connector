@@ -673,12 +673,27 @@ public final class ItemBridge {
         }
     }
 
+    /** Whether a constructor of the item's own (mod) class is still running: the item registers itself before it is fully built. */
+    private static boolean inOwnConstructor(Item item) {
+        Class<?> type = item.getClass();
+        try {
+            return STACK.walk(frames -> frames.anyMatch(f -> f.getMethodName().equals("<init>") && f.getDeclaringClass() != Object.class
+                    && !f.getDeclaringClass().getName().startsWith("legacyconnector.") && f.getDeclaringClass().isAssignableFrom(type)));
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
     private static List<Integer> discoverMetas(Item item) {
         TreeSet<Integer> metas = new TreeSet<>();
         metas.add(0);
-        if (item.getHasSubtypes() && deferring && !retrying) {
+        if (item.getHasSubtypes() && !retrying && (deferring || inOwnConstructor(item))) {
             // Forge asked for subtypes when the creative tabs were filled, long after the mod's content existed;
-            // some mods' getSubItems read content their preInit has not created yet.
+            // some mods' getSubItems read content their preInit has not created yet. An item registered by its own constructor
+            // lists its subtypes from fields the rest of the constructor fills (Applied Energistics 1.4.7's materials: every
+            // subtype was the first one, so the ingotQuartz tag held the Conversion Matrix, #359).
             discoveryFailed = true;
         } else if (item.getHasSubtypes()) {
             List<Object> list = new ArrayList<>();
