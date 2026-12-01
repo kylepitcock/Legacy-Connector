@@ -343,6 +343,8 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             }
             boolean stairs = b.getRenderType() == 10;
             boolean torch = b.getRenderType() == 2;
+            // a mod slab's box depends on the metadata (upper half: bit 8), which the block's bounds alone do not show
+            if (b instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockSlab slab) slab.mcc$modelBounds(meta);
             JsonObject model = stairs ? stairsModel(faces) : torch ? torchModel(faces[0], (meta & 7) >= 1 && (meta & 7) <= 4)
                     : b.getRenderType() == 20 ? vineModel(b, faces[0], meta) : model(b, faces);
             String path = "block/" + id.getPath() + "_m" + meta;
@@ -372,6 +374,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             }
             variants.add("meta=" + meta, v);
         }
+        if (b instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockSlab slab) slab.mcc$modelBounds(0);
         JsonObject state = new JsonObject();
         state.add("variants", variants);
         put(out, "assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json", state);
@@ -645,6 +648,10 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             model.addProperty("parent", "minecraft:block/crop");
             tex.addProperty("crop", faces[0]);
             model.addProperty("render_type", "minecraft:cutout");
+        } else if (rt == 32) {
+            // Wall: the world shape is drawn by VanillaBlockRenderers (it depends on the neighbours); this model is the item's and the particles'
+            model.addProperty("parent", "minecraft:block/wall_inventory");
+            tex.addProperty("wall", faces[2]);
         } else if (rt == 27) {
             // Dragon egg shape (RenderBlocks.renderBlockDragonEgg): Witchery's infinity egg is a recoloured one.
             model.addProperty("parent", "minecraft:block/dragon_egg");

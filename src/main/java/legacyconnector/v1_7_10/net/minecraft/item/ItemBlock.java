@@ -46,6 +46,11 @@ public class ItemBlock extends Item {
 
     @Override
     public IIcon getIconFromDamage(int damage) {
+        // 1.4.7: Item.getIconFromDamage answered iconIndex, which an ItemBlock of a mod's sheet block got from the block's side 2 tile or set itself
+        // (ExtrabiomesXL's cattail: setIconIndex(95), its 2D item tile of the block sheet); asking the block gave the flower its block's icon (#357)
+        if (blockInstance != null && iconIndex >= 0 && mcc$vanilla == null && blockInstance.blockIndexInTexture >= 0 && blockInstance.mcc$vanilla == null) {
+            return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex);
+        }
         return blockInstance == null ? super.getIconFromDamage(damage) : blockInstance.getIcon(1, damage);
     }
 

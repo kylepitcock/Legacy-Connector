@@ -14,6 +14,29 @@ public class ItemSlab extends ItemBlock {
         this.field_150949_c = single;
         this.field_150947_d = full;
         this.field_150948_b = isFull;
+        // 1.7.10 (and 1.4.7): one item per slab kind, the damage is the kind; without subtypes every kind became the first one
+        // (ExtrabiomesXL's fir and acacia slabs were redwood ones, #357)
+        setMaxDamage(0);
+        setHasSubtypes(true);
+    }
+
+    /** The damage is the slab kind the item places. */
+    @Override
+    public int getMetadata(int damage) {
+        return field_150949_c == null ? super.getMetadata(damage) : damage;
+    }
+
+    /** As 1.7.10: the slab's side icon of the kind. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIconFromDamage(int damage) {
+        if (field_150949_c == null) return super.getIconFromDamage(damage);
+        return blockInstance == null ? super.getIconFromDamage(damage) : blockInstance.getIcon(2, damage);
+    }
+
+    /** As 1.7.10: the name of the slab kind ({@code func_150002_b}, a mod's {@code getFullSlabName}). */
+    @Override
+    public String getUnlocalizedName(ItemStack stack) {
+        return field_150949_c == null ? super.getUnlocalizedName(stack) : field_150949_c.func_150002_b(stack.getItemDamage());
     }
 
     @Override

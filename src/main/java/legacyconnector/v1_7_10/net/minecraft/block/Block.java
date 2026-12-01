@@ -778,6 +778,16 @@ public class Block {
         return this.blockIcon;
     }
 
+    /**
+     * Minecraft 1.4.7: the tile {@code offset} past the block's own index on its sprite sheet, for a mod block built with a tile index; null for every
+     * other block. The getIcon overrides of the vanilla classes such mods extend answer it first: their 1.7.10 icons (BlockFlower's dandelion) are not
+     * what the 1.4.7 class drew (its own tile, #357).
+     */
+    protected final IIcon mcc$sheetTile(int offset) {
+        if (blockIndexInTexture < 0 || mcc$vanilla != null) return null;
+        return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, blockIndexInTexture + offset);
+    }
+
     /** Minecraft 1.4.7: the sprite sheet index of a side for a metadata value. */
     public int getBlockTextureFromSideAndMetadata(int side, int meta) {
         if (blockIndexInTexture < 0 && mcc$vanilla != null) {
