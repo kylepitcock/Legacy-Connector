@@ -24,6 +24,19 @@ public class BlockSlab extends legacyconnector.v1_7_10.net.minecraft.block.Block
         // Block's constructor read isOpaqueCube() before the flag was set (1.7.10's BlockSlab refreshes these the same way)
         this.opaque = p0;
         this.lightOpacity = p0 ? 255 : 0;
+        // 1.7.10's constructor: the half slab's box is the lower half (its block model and item are built from these bounds)
+        if (!p0) setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 1.0F);
+    }
+
+    /**
+     * The box of a metadata value without a world, for the block model of that value: the whole block for the double slab, else the lower or
+     * (metadata bit 8) upper half. Mod slabs only; vanilla wrappers keep their bounds. Mod slabs were drawn as full cubes before (#357).
+     */
+    public void mcc$modelBounds(int meta) {
+        if (!mcc$slab) return;
+        if (isFullBlock) setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
+        else if ((meta & 8) != 0) setBlockBounds(0.0F, 0.5F, 0.0F, 1.0F, 1.0F, 1.0F);
+        else setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 1.0F);
     }
 
     /** 1.7.10 {@code func_150002_b}: the name of the slab variant for a metadata value (plain slabs: the block's own name). */

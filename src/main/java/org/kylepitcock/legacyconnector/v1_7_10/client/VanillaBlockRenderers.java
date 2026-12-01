@@ -202,6 +202,41 @@ public final class VanillaBlockRenderers {
         }
     };
 
+    /**
+     * Walls (render type 32, RenderBlocks.renderBlockWall): a post with arms towards the neighbours canConnectWallTo accepts, a plain low wall
+     * between two of them. A mod's BlockWall (ExtrabiomesXL's red cobblestone wall, #357) was a full cube. The item is the static
+     * wall_inventory model (Assets1710.model).
+     */
+    private static final ISimpleBlockRenderingHandler WALL = new ISimpleBlockRenderingHandler() {
+        @Override
+        public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
+        }
+
+        @Override
+        public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
+            if (!(block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockWall wall)) return renderer.renderStandardBlock(block, x, y, z);
+            Tessellator t = Tessellator.mcc$get$instance();
+            long saved = t.mcc$colorState();
+            t.mcc$setColorState(-1L);
+            try {
+                return renderer.renderBlockWall(wall, x, y, z);
+            } finally {
+                renderer.setRenderBounds(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+                t.mcc$setColorState(saved);
+            }
+        }
+
+        @Override
+        public boolean shouldRender3DInInventory(int modelId) {
+            return false;
+        }
+
+        @Override
+        public int getRenderId() {
+            return 32;
+        }
+    };
+
     private static boolean connects(Block block, IBlockAccess world, int x, int y, int z, ForgeDirection direction) {
         try {
             if (block instanceof BlockPane pane) return pane.canPaneConnectTo(world, x, y, z, direction);
@@ -230,6 +265,6 @@ public final class VanillaBlockRenderers {
         }
     }
 
-    /** Render type to built-in handler: doors (7), panes and stained glass panes (18, 41). Port a new type by adding it here. */
-    private static final java.util.Map<Integer, ISimpleBlockRenderingHandler> HANDLERS = java.util.Map.of(7, DOOR, 18, PANE, 41, PANE);
+    /** Render type to built-in handler: doors (7), panes and stained glass panes (18, 41), walls (32). Port a new type by adding it here. */
+    private static final java.util.Map<Integer, ISimpleBlockRenderingHandler> HANDLERS = java.util.Map.of(7, DOOR, 18, PANE, 41, PANE, 32, WALL);
 }

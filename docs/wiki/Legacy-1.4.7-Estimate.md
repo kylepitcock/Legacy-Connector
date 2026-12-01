@@ -101,6 +101,7 @@ Verified in a real client (Sodium, Iris, Complementary shaders; RedPower 2 all m
 - **What blocks "supported":** animations, a survival session of the RedPower flagship (wire, gate, machine chains; ore generation), GUIs of AE, (the BuildCraft block sheets are cut now and draw). Rating: RedPower works, Entity Detector works, BuildCraft works, AE partial, ComputerCraft partial, CCTV and MiscPeripherals loads.
 - **Better Than Wolves 4.65b** (old-only, a modified-game jar mod): the loader translates it (475 classes, 253 synthesized API classes for the vanilla classes it replaces, 3 unresolved references) and discovers `mod_FCBetterThanWolves`, but construction fails with `ClassNotFoundException: mod_FCBetterThanWolves`. It replaces vanilla classes (mobs, blocks, world generation) rather than adding to them, which the shim cannot express; it would need the vanilla-class-replacement semantics of a patched `minecraft.jar` (the replaced classes loaded in place of the game's) or a rewrite of its changes as hooks. Not near working; no time spent beyond this check.
 
+
 ## Status 2026-11-07 (night: animations, survival)
 
 - **Texture animations work.** `TextureFX`, `FMLTextureFX`, `ITextureFX` and `TextureFXManager` are now real shim classes (v1_6_4 layer, the forward names of the flat 1.4.7 classes) instead of synthesized stubs; `ModLoader.addAnimation`, `TextureFXManager.addAnimation` and `RenderEngine.registerTextureFX` register into `Animations147`. Each client tick it calls the mod's `onTick()`, finds the sheet by letting `bindImage` run against the shim's engine (it records the path of `bindTexture`/`getTexture`), maps (sheet, `iconIndex`) to the cut sprite through `SpriteSheets147` and uploads `imageData` (RGBA, any tile size, with box-filtered mip levels) into the sprite's place in the block atlas. Needed on the loader side: a jar that has a `TextureFX` subclass also gets its blank sheet tiles cut (the animation draws into tiles that are empty in the sheet). Verified in the client: RedPower's two `TextureAnimFX` tiles and BuildCraft's oil/fuel effects upload every tick without errors. Not verified visually: which RedPower block shows the animation, and BuildCraft's oil blocks (they render as a hole; their fluid rendering is a separate gap; still and flowing oil name the same tile because the block never sets `blockIndexInTexture`, which the layer reads as 0).
@@ -172,3 +173,21 @@ again through the re-entry guarded `Redirects147`, `WorldGenerator.setBlock(worl
 `LanguageRegistry.addStringLocalization(Properties)`, and real shim classes for `ILiquid`, `LiquidEvent`, `ServerList` (reads/writes `servers.dat`) and
 `ClientBrandRetriever`. Still open: `Texture`/`TextureAtlasSprite` (1.5.2 sheet textures), `GuiConnecting`, NEI `GuiContainerManager`/`API.addKeyBind`, `ItemData`, `SoundPool.addSound`,
 `TextureFXManager.getTextureDimensions`, `IClassTransformer.transform`, map rendering, capes.
+
+## Status 2026-12-01 (sheet tiles of vanilla subclasses, slabs, walls; #357, #382)
+
+- **Tile index of a vanilla subclass:** every 1.4.7 block constructor `(id, int, ...)` took the tile index second. When the 1.7.10 shim class has an `int`
+  constructor of its own (`BlockFlower(int type)`), the index went into it and was never claimed, so ExtrabiomesXL's saplings (`super(id, 16)`) drew
+  tiles 0 to 6. `IdConstructors` now claims the index for any such constructor. The `getIcon` overrides of `BlockFlower` and `BlockCrops` answer the
+  block's own sheet tile first (`Block.mcc$sheetTile`): 1.7.10's dandelion was drawn for the cattail.
+- **Item icons:** a plain `ItemBlock` of a sheet block draws `iconIndex` from the block's sheet. As in 1.4.7, `mcc$claimItemTexture` gives it the block's
+  side 2 tile, and `setIconIndex` overrides that tile.
+- **Slabs:** `ItemSlab` has subtypes and passes the damage on as metadata, as in 1.7.10. Without that, every slab kind placed kind 0. The half slab's
+  bounds are the lower half, and the block models take the bounds per metadata (upper half for bit 8), so mod slabs (all versions) are no longer full
+  cubes.
+- **Walls:** render type 32 has a built-in handler (`VanillaBlockRenderers.WALL`, `RenderBlocks.renderBlockWall`). The item and particle model is
+  `minecraft:block/wall_inventory`.
+- **Tessellator renderers without a bound sheet:** Forge 1.4.7 bound the block's own texture file before calling its renderer. A captured quad drawn
+  with raw sheet UVs, whose UVs did not come from an atlas icon, is now mapped onto that sheet's tiles (`RenderContext.setDefaultSheet`). Forestry's
+  saplings draw this way.
+- **Open:** trees generated on top of other trees (ExtrabiomesXL), Forestry ores without deepslate textures.
