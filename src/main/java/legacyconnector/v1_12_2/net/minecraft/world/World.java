@@ -231,8 +231,12 @@ public class World implements IBlockAccess {
         int[] s = SHIFT.get();
         if (s[0] == 0 && s[1] == 0) return false;
         if (!(acc() instanceof net.minecraft.server.level.WorldGenRegion region)) return false;
-        boolean ore = state != null && !state.isAir() && region.getBlockState(p).is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+        BlockState current = region.getBlockState(p);
+        boolean ore = state != null && !state.isAir() && current.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
                 && !state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD);
+        // a bedrock ore (bedrock replaced by a solid block) belongs to the floor only the shifted pass reaches (#380)
+        if (state != null && !state.isAir() && current.is(net.minecraft.world.level.block.Blocks.BEDROCK)
+                && !state.is(net.minecraft.world.level.block.Blocks.BEDROCK)) ore = true;
         return s[0] != 0 ? !ore : ore;
     }
 

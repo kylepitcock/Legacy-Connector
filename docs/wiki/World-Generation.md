@@ -89,7 +89,8 @@ modern feature:
 ores runs the normal pass (as the mod expects, legacy y = modern y) and ONE extra full-height pass with legacy y=0 at the world
 bottom (-64), the same run with the same random seed moved down by the difference of the world bottoms. The extra pass keeps only
 the ore writes (natural overworld stone, deepslate counted as stone, replaced by another block); the normal pass refuses exactly
-those writes and keeps everything else (surface plants, trees, structures, lakes), so every ore comes from the shifted pass, whole
+those writes and keeps everything else (surface plants, trees, structures, lakes); a write that replaces bedrock with a solid block (a
+bedrock ore, HBM's ore with its depth rock cap, #380) is an ore write of the deep pass in both modes, so it lands on the real floor; every ore comes from the shifted pass, whole
 veins are never cut at y=0 (nothing is chosen per cell), a generator keyed to bedrock-relative heights fills the real bottom, and the
 ore count per chunk is the mod's own. The cost: ore heights are the mod's numbers + (-64), so an ore meant for y 0-63 lands in
 -64..-1 and ore meant above 64 sits 64 lower; surface-relative ores follow the same shift (use `deepLayer.splitMods` for a mod
