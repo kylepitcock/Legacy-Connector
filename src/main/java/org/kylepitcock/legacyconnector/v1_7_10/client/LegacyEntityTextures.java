@@ -54,6 +54,68 @@ public final class LegacyEntityTextures {
         return location;
     }
 
+    private static final ResourceLocation BAT = ResourceLocation.withDefaultNamespace("textures/entity/bat.png");
+    /** The composed legacy bat sheet (64x64, the layout of 1.7.10's and 1.12's ModelBat). */
+    public static final ResourceLocation BAT_LEGACY = ResourceLocation.withDefaultNamespace("textures/entity/legacy/bat_64.png");
+    private static boolean doneBat;
+
+    /**
+     * The legacy bat sheet. 1.20.5 replaced the bat's model (6x6x6 head, 6x12x6 body, 10x16 and 8x12 wings on a 64x64 sheet) by a small one on a
+     * 32x32 sheet, so legacy ModelBat renderers (vanilla's own in the shims, mods' bat-shaped models such as Animal Bikes' bat bike) drew scraps of
+     * the new texture. The old sheet is composed once from the modern one: each face of an old box gets the matching face of the new box, scaled
+     * (head, ears, body; wings and the tail membrane from the wing tip membrane). Thin edges of the planes stay transparent.
+     */
+    public static ResourceLocation bat() {
+        if (doneBat || !RenderSystem.isOnRenderThread()) return BAT_LEGACY;
+        doneBat = true;
+        var resource = Minecraft.getInstance().getResourceManager().getResource(BAT);
+        if (resource.isEmpty()) return BAT_LEGACY;
+        try (InputStream in = resource.get().open(); NativeImage bat = NativeImage.read(in)) {
+            int s = Math.max(1, bat.getWidth() / 32);
+            NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 64 * s, 64 * s, true);
+            // head: modern 4x3x2 at (0, 7), legacy 6x6x6 at (0, 0)
+            box(bat, 0, 7, 4, 3, 2, sheet, 0, 0, 6, 6, 6, s);
+            // body: modern 3x5x2 at (0, 0), legacy 6x12x6 at (0, 16)
+            box(bat, 0, 0, 3, 5, 2, sheet, 0, 16, 6, 12, 6, s);
+            // ears: modern planes 3x5 (front (1, 15), back (4, 15)), legacy 3x4x1 at (24, 0): front (25, 1), back (29, 1)
+            scale(bat, 1, 15, 3, 5, sheet, 25, 1, 3, 4, s);
+            scale(bat, 4, 15, 3, 5, sheet, 29, 1, 3, 4, s);
+            // inner wing: modern wing tip plane 6x8 (front (16, 0), back (22, 0)), legacy 10x16x1 at (42, 0): front (43, 1), back (54, 1)
+            scale(bat, 16, 0, 6, 8, sheet, 43, 1, 10, 16, s);
+            scale(bat, 22, 0, 6, 8, sheet, 54, 1, 10, 16, s);
+            // outer wing: legacy 8x12x1 at (24, 16): front (25, 17), back (34, 17)
+            scale(bat, 16, 0, 6, 8, sheet, 25, 17, 8, 12, s);
+            scale(bat, 22, 0, 6, 8, sheet, 34, 17, 8, 12, s);
+            // tail membrane between the feet: legacy 10x6x1 at (0, 34): front (1, 35), back (12, 35); the wing tip's lower half
+            scale(bat, 16, 4, 6, 4, sheet, 1, 35, 10, 6, s);
+            scale(bat, 22, 4, 6, 4, sheet, 12, 35, 10, 6, s);
+            Minecraft.getInstance().getTextureManager().register(BAT_LEGACY, new DynamicTexture(sheet));
+        } catch (java.io.IOException | RuntimeException e) {
+            LoggerFactory.getLogger("LegacyConnector/Textures").warn("Could not compose the legacy bat texture: {}", e.toString());
+        }
+        return BAT_LEGACY;
+    }
+
+    /** Maps the six faces of a model box (vanilla box UV layout) of one sheet onto the faces of a box of other dimensions on another, scaled. */
+    private static void box(NativeImage from, int fu, int fv, int fw, int fh, int fd, NativeImage to, int tu, int tv, int tw, int th, int td, int s) {
+        scale(from, fu + fd, fv, fw, fd, to, tu + td, tv, tw, td, s);                       // top
+        scale(from, fu + fd + fw, fv, fw, fd, to, tu + td + tw, tv, tw, td, s);             // bottom
+        scale(from, fu, fv + fd, fd, fh, to, tu, tv + td, td, th, s);                       // right
+        scale(from, fu + fd, fv + fd, fw, fh, to, tu + td, tv + td, tw, th, s);             // front
+        scale(from, fu + fd + fw, fv + fd, fd, fh, to, tu + td + tw, tv + td, td, th, s);   // left
+        scale(from, fu + 2 * fd + fw, fv + fd, fw, fh, to, tu + 2 * td + tw, tv + td, tw, th, s); // back
+    }
+
+    /** Nearest-neighbour copy of a rectangle (in 1x texture pixels, times the scale s) into a rectangle of another size. */
+    private static void scale(NativeImage from, int fx, int fy, int fw, int fh, NativeImage to, int tx, int ty, int tw, int th, int s) {
+        for (int y = 0; y < th * s; y++) {
+            for (int x = 0; x < tw * s; x++) {
+                int sx = fx * s + x * fw / tw, sy = fy * s + y * fh / th, dx = tx * s + x, dy = ty * s + y;
+                if (sx < from.getWidth() && sy < from.getHeight() && dx < to.getWidth() && dy < to.getHeight()) to.setPixelRGBA(dx, dy, from.getPixelRGBA(sx, sy));
+            }
+        }
+    }
+
     private static void copy(NativeImage from, NativeImage to, int fx, int fy, int tx, int ty, int w, int h, int s) {
         for (int y = 0; y < h * s; y++) {
             for (int x = 0; x < w * s; x++) {
