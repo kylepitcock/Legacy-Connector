@@ -330,6 +330,11 @@ public class TextureManager implements ITickable {
 
     private synchronized void mcc$flush() {
         if (mcc$pending.isEmpty()) return;
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            // the modern texture manager is render-thread only (its map is not synchronized): register there
+            com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(this::mcc$flush);
+            return;
+        }
         var manager = net.minecraft.client.Minecraft.getInstance().getTextureManager();
         if (manager == null) return;
         mcc$pending.forEach((id, texture) -> manager.register(id, texture.mcc$modern()));

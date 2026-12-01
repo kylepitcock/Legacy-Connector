@@ -54,8 +54,21 @@ public class DynamicTexture implements ITextureObject {
                 image.setPixelRGBA(x, y, abgr);
             }
         }
-        mcc$modern().upload();
+        if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            mcc$modern().upload();
+        } else if (!uploadQueued) {
+            // made while mods load (LOTR's connected-texture icons in registerBlockIcons): no GL context on this thread, a native call
+            // aborts the JVM (#370). The pixels are in the image already; the upload runs on the render thread, once per batch of updates.
+            uploadQueued = true;
+            com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
+                uploadQueued = false;
+                var m = mcc$modern();
+                if (m.getPixels() != null) m.upload();
+            });
+        }
     }
+
+    private volatile boolean uploadQueued;
 
     @Override
     public void loadTexture(IResourceManager manager) throws IOException {
@@ -63,6 +76,8 @@ public class DynamicTexture implements ITextureObject {
 
     @Override
     public int getGlTextureId() {
+        // a GL id needs the render thread (same convention as AbstractTexture); the texture gets its id when first used there
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return 0;
         return mcc$modern().getId();
     }
 
