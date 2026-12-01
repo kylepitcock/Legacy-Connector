@@ -165,6 +165,11 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     }
 
     @Override
+    public boolean displayFireAnimation() {
+        return legacy != null ? legacy.canRenderOnFire() : super.displayFireAnimation();
+    }
+
+    @Override
     public boolean canBeCollidedWith() {
         if (legacy != null && Hosts1122.overrides(legacy.getClass(), "getCollisionBoundingBox")) return legacy.getCollisionBoundingBox() != null;
         return super.canBeCollidedWith();
