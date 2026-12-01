@@ -33,6 +33,8 @@ import org.objectweb.asm.tree.VarInsnNode;
  *   <li>{@code iload y; sipush 256; if_icmp* L} becomes {@code iload y; aload world; invokestatic BuildHeight.top; if_icmp* L}, and
  *       {@code sipush 255} likewise {@code BuildHeight.lastY} (top - 1).</li>
  * </ul>
+ * <p>Two more y sources: a tile entity's local derived from {@code yCoord} ({@link #tileLocals}), and the {@code double y} of an
+ * instance method {@code (double x, double y, double z, ...)} of a class holding one world field (rays, {@link #doubleY}).</p>
  * <p>{@code y == 0} tests and comparisons against other constants are left alone. Every rewrite keeps the stack empty at the
  * branch, so the existing stack map frames stay valid; the method's max stack grows by one. The runtime answers 0..256 for
  * generation views and dimensions that are that high, so world generation keeps 1.7.10's range (see the shim World's
@@ -50,6 +52,7 @@ public final class BuildHeightRewriter {
         String access = version.linkPrefix() + "net/minecraft/world/IBlockAccess";
         String helperArg = "(L" + access + ";)I";
         Map<String, Boolean> worldLike = new HashMap<>();
+        String worldField = null;
         int rewritten = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
@@ -58,6 +61,8 @@ public final class BuildHeightRewriter {
             int[] slots = slots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
             if (slots == null) {
                 rewritten += tileLocals(m, world, helperArg);
+                if (worldField == null) worldField = worldField(node, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
+                if (!worldField.isEmpty()) rewritten += doubleY(node, m, worldField, helperArg);
                 continue;
             }
             int worldSlot = slots[0], ySlot = slots[1];
@@ -149,6 +154,53 @@ public final class BuildHeightRewriter {
             }
         }
         if (n > 0) m.maxStack += 1;
+        return n;
+    }
+
+    /** The descriptor of the class's only world field (declared in the class itself, not static), or "" when it has none or several. */
+    private static String worldField(ClassNode node, java.util.function.Predicate<String> isWorld) {
+        String found = "";
+        for (var f : node.fields) {
+            if ((f.access & Opcodes.ACC_STATIC) != 0 || !f.desc.startsWith("L") || !isWorld.test(f.desc.substring(1, f.desc.length() - 1))) continue;
+            if (!found.isEmpty()) return "";
+            found = f.name + " " + f.desc;
+        }
+        return found;
+    }
+
+    /**
+     * Ray and scan methods of an object holding a world ({@code this.worldObj}) that start from {@code (double x, double y, double z)}:
+     * IC2's {@code ExplosionIC2.shootRay} steps along a ray {@code while (y > 0.0 && y < mapHeight)}, so an explosion below y=0 of a
+     * modern world (deepslate, superflat) stopped every ray at once and broke nothing. A zero test of that y
+     * ({@code dload y; dconst_0; dcmpl|dcmpg; if*}) compares with the bottom of the build range of the object's world instead.
+     */
+    private static int doubleY(ClassNode node, MethodNode m, String worldField, String helperArg) {
+        if ((m.access & Opcodes.ACC_STATIC) != 0) return 0;
+        Type[] args = Type.getArgumentTypes(m.desc);
+        if (args.length < 3 || args[0] != Type.DOUBLE_TYPE || args[1] != Type.DOUBLE_TYPE || args[2] != Type.DOUBLE_TYPE) return 0;
+        int ySlot = 3; // this, x (2 slots), y
+        String[] field = worldField.split(" ");
+        int n = 0;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DLOAD || ((VarInsnNode) insn).var != ySlot) continue;
+            AbstractInsnNode zero = insn.getNext();
+            if (zero == null || zero.getOpcode() != Opcodes.DCONST_0) continue;
+            AbstractInsnNode cmp = zero.getNext();
+            if (cmp == null || (cmp.getOpcode() != Opcodes.DCMPL && cmp.getOpcode() != Opcodes.DCMPG)) continue;
+            AbstractInsnNode jump = cmp.getNext();
+            if (jump == null || jump.getOpcode() < Opcodes.IFEQ || jump.getOpcode() > Opcodes.IFLE
+                    || jump.getOpcode() == Opcodes.IFEQ || jump.getOpcode() == Opcodes.IFNE) continue;
+            InsnList l = new InsnList();
+            l.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            l.add(new FieldInsnNode(Opcodes.GETFIELD, node.name, field[0], field[1]));
+            l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "bottom", helperArg, false));
+            l.add(new org.objectweb.asm.tree.InsnNode(Opcodes.I2D));
+            m.instructions.insert(insn, l);
+            m.instructions.remove(zero);
+            insn = jump;
+            n++;
+        }
+        if (n > 0) m.maxStack += 2;
         return n;
     }
 

@@ -255,4 +255,41 @@ class BuildHeightRewriterTest implements Opcodes {
         assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
         assertEquals(String.valueOf(IF_ICMPLT), ops(m).get(ops(m).size() - 3));
     }
+
+    /** {@code dload y; dconst_0; dcmpl; ifle L} in {@code shootRay(double x, double y, double z, ...)} of a class with a world field. */
+    private static MethodNode rayLoop(ClassNode n, String desc) {
+        MethodNode m = method(n, ACC_PUBLIC, desc);
+        m.name = "shootRay";
+        Label l = new Label();
+        m.visitVarInsn(DLOAD, 3);
+        m.visitInsn(DCONST_0);
+        m.visitInsn(DCMPL);
+        m.visitJumpInsn(IFLE, l);
+        m.visitInsn(RETURN);
+        m.visitLabel(l);
+        m.visitInsn(RETURN);
+        return m;
+    }
+
+    @Test
+    void doubleYOfARayInAClassHoldingAWorldAsksTheWorldsBottom() {
+        ClassNode n = node();
+        n.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "worldObj", "L" + WORLD + ";", null, null));
+        MethodNode m = rayLoop(n, "(DDDDDDZ)V");
+        assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        List<String> ops = ops(m);
+        assertEquals(List.of(DLOAD + " 3", String.valueOf(ALOAD) + " 0", String.valueOf(GETFIELD), INVOKESTATIC + " bottom(L" + ACCESS + ";)I",
+                String.valueOf(I2D), String.valueOf(DCMPL), String.valueOf(IFLE)), ops.subList(0, 7));
+    }
+
+    @Test
+    void doubleYIsLeftAloneWithoutAWorldFieldOrXyzParameters() {
+        ClassNode n = node();
+        rayLoop(n, "(DDDDDDZ)V");
+        assertEquals(0, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10), "no world field");
+        ClassNode o = node();
+        o.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "worldObj", "L" + WORLD + ";", null, null));
+        rayLoop(o, "(IDDD)V");
+        assertEquals(0, BuildHeightRewriter.apply(o, hierarchy(), LegacyVersion.V1_7_10), "x, y, z are not the first parameters");
+    }
 }
