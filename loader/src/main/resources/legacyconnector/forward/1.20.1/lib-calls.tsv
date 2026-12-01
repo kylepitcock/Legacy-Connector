@@ -11,6 +11,7 @@ top/theillusivec4/curios/api/type/util/ICuriosHelper	getEquippedCurios	(Lnet/min
 top/theillusivec4/curios/api/type/util/ICuriosHelper	addSlotModifier	(Lcom/google/common/collect/Multimap;Ljava/lang/String;Ljava/util/UUID;DLnet/minecraft/world/entity/ai/attributes/AttributeModifier$Operation;)V	CuriosCompat	addSlotModifier	-
 top/theillusivec4/curios/api/type/capability/ICuriosItemHandler	getLootingLevel	(Lnet/minecraft/world/damagesource/DamageSource;Lnet/minecraft/world/entity/LivingEntity;I)I	CuriosCompat	lootingLevel	-
 top/theillusivec4/curios/api/type/capability/ICurioItem	playRightClickEquipSound	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)V	CuriosCompat	playRightClickEquipSound	-
+top/theillusivec4/curios/api/client/ICurioRenderer	renderModel	(Lnet/minecraft/client/model/Model;Lnet/minecraft/resources/ResourceLocation;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/RenderType;)V	CuriosClientCompat	renderModel	-
 # Patchouli 85 (1.20.1) to 93 (1.21.1): the variable API takes the registries
 vazkii/patchouli/api/IVariable	from	(Ljava/lang/Object;)Lvazkii/patchouli/api/IVariable;	PatchouliCompat	from	-
 vazkii/patchouli/api/IVariable	wrap	(Lcom/google/gson/JsonElement;)Lvazkii/patchouli/api/IVariable;	PatchouliCompat	wrap	-

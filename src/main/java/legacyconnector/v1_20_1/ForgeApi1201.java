@@ -121,7 +121,34 @@ public final class ForgeApi1201 {
         field.set(target, value);
     }
 
-    private static final java.util.Set<String> SKIPPED_REGISTERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * {@code Class.getConstructor} in mod code: a Minecraft constructor that 1.20.1 had public and 1.21.1 made private ({@code ResourceLocation(String,
+     * String)}, replaced by factories) is still handed out to reflective callers, made accessible, instead of a NoSuchMethodException.
+     */
+    public static java.lang.reflect.Constructor<?> classGetConstructor(Class<?> owner, Class<?>... types) throws NoSuchMethodException {
+        try {
+            return owner.getConstructor(types);
+        } catch (NoSuchMethodException e) {
+            if (owner.getName().startsWith("net.minecraft.")) {
+                try {
+                    java.lang.reflect.Constructor<?> declared = owner.getDeclaredConstructor(types);
+                    declared.setAccessible(true);
+                    return declared;
+                } catch (NoSuchMethodException | RuntimeException ignored) {
+                    // the constructor is gone, not hidden: the mod gets the failure for what it asked
+                }
+            }
+            throw e;
+        }
+    }
+
+    /** {@code Proxy.newProxyInstance} in mod code: the handler is wrapped (see {@link org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyProxyHandler}). */
+    public static Object proxyNewProxyInstance(ClassLoader loader, Class<?>[] interfaces, java.lang.reflect.InvocationHandler handler) {
+        return java.lang.reflect.Proxy.newProxyInstance(loader, interfaces,
+                handler == null ? null : new org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyProxyHandler(handler));
+    }
+
+    private static final java.util.Set<String> SKIPPED_REGISTERS =java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
      * {@code DeferredRegister.register(bus)} of a library that runs next to its native 1.21.1 build ("side-by-side"): both copies register the library's own

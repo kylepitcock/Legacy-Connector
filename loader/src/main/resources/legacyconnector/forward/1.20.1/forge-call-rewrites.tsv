@@ -157,6 +157,9 @@ net/neoforged/bus/api/IEventBus.addListener(Lnet/neoforged/bus/api/EventPriority
 net/neoforged/bus/api/IEventBus.addListener(Lnet/neoforged/bus/api/EventPriority;ZLjava/lang/Class;Ljava/util/function/Consumer;)V	addListenerSafe
 java/lang/reflect/Field.get(Ljava/lang/Object;)Ljava/lang/Object;	fieldGet
 java/lang/reflect/Field.set(Ljava/lang/Object;Ljava/lang/Object;)V	fieldSet
+# reflection-only mods: a Minecraft constructor 1.21.1 made private; proxies of library interfaces (undeclared failures, attribute map keys)
+java/lang/Class.getConstructor([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;	classGetConstructor
+java/lang/reflect/Proxy.newProxyInstance(Ljava/lang/ClassLoader;[Ljava/lang/Class;Ljava/lang/reflect/InvocationHandler;)Ljava/lang/Object;	proxyNewProxyInstance
 net/neoforged/fml/config/IConfigSpec.self()Lnet/neoforged/fml/config/IConfigSpec;	configSelf
 # 2026-11-13 ATM 9 gap round: Forge's ForgeEventFactory item pickup, sleeping and sapling growth hooks
 net/neoforged/neoforge/event/EventHooks.onItemPickup(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/world/entity/player/Player;)I	Tail.onItemPickup
