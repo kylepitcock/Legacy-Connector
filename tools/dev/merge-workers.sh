@@ -14,7 +14,7 @@ git checkout -q -b "$scratch" || { echo "merge-workers: FAILED (scratch branch)"
 merged=()
 for b in "$@"; do
   if [ -z "$(git log --oneline HEAD.."$b" 2>/dev/null)" ]; then continue; fi
-  if git merge --no-edit -q "$b" >/dev/null 2>&1; then merged+=("$b"); echo "merged $b ($(git log --oneline "$start".."$b" | wc -l | tr -d ' ') commits)"
+  if git merge --no-edit -q -m "Merge branch '$b'" "$b" >/dev/null 2>&1; then merged+=("$b"); echo "merged $b ($(git log --oneline "$start".."$b" | wc -l | tr -d ' ') commits)"
   else git merge --abort; echo "skipped $b (conflict)"; fi
 done
 finish() { git checkout -q master; git branch -q -D "$scratch"; }
