@@ -1535,6 +1535,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/megaloot/download/2742465",
    "date": "2026-12-01",
    "open": true
+  },
+  {
+   "issue": 392,
+   "mod": "EngineersWorkshopReborn-1.12.2-1.0.9.40",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "Works nearly flawlessly, at least from everything I tested. Only issue I encountered was that I was unable to insert global upgrades into the upgrade slot. <img width=\"636\" height=\"571\" alt=\"Screenshot_20261201_170303\" src=\"https://github.com/user-attachments/assets/f0b55fbb-3483-4fcb-bf09-980355745b1f\" />",
+   "lc": "0.5.4",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/engineers-workshop-reborn/download/2641884",
+   "date": "2026-12-01",
+   "open": true
   }
  ]
 }
