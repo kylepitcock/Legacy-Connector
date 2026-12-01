@@ -88,4 +88,15 @@ class Forward152GapsTest {
         assertEquals(List.of("0", "1", "3", "2", "4"), List.of(rule).subList(5, rule.length));
         assertNotNull(H17.get("net/minecraft/world/World"));
     }
+
+    /** Forge 1.4.7's WorldGenMinable(id, meta, count) is not 1.5's (id, count, targetId): only 1.4.7 gets the stone target appended. */
+    @Test
+    void worldGenMinableMetaConstructorOf147() {
+        String key = "net/minecraft/world/gen/feature/WorldGenMinable.<init>(III)V";
+        String[] rule = ForwardMembers.forVersion(LegacyVersion.V1_4_7).constructorRules().get(key);
+        assertNotNull(rule);
+        assertEquals("(IIII)V", rule[3]);
+        assertEquals(List.of("0", "1", "2", "-1:legacyconnector/v1_6_4/forward/Forward152#stoneId#()I"), List.of(rule).subList(5, rule.length));
+        assertEquals(null, ForwardMembers.forVersion(LegacyVersion.V1_5_2).constructorRules().get(key));
+    }
 }

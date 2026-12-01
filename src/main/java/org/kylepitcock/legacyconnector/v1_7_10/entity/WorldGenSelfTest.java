@@ -36,6 +36,8 @@ public final class WorldGenSelfTest {
         Map<String, Integer> floating = new TreeMap<>();
         Map<String, Integer> rubber = new TreeMap<>();
         Map<String, Integer> byId = new java.util.HashMap<>();
+        // mod blocks further down (ores of IWorldGenerators): the surface scan never sees them
+        Map<String, Integer> underground = new java.util.HashMap<>();
         int before = LegacyBiomes.DECORATED.get();
         for (int x = cx - RADIUS; x <= cx + RADIUS; x++) {
             for (int z = cz - RADIUS; z <= cz + RADIUS; z++) {
@@ -48,6 +50,10 @@ public final class WorldGenSelfTest {
                         if (dx % 8 == 0 && dz % 8 == 0) {
                             String b = level.getBiome(pos.set(wx, top, wz)).unwrapKey().map(k -> k.location().toString()).orElse("?");
                             biomes.merge(b, 1, Integer::sum);
+                        }
+                        for (int y = level.getMinBuildHeight(); y < top - 6; y++) {
+                            var id = BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(pos.set(wx, y, wz)).getBlock());
+                            if (!id.getNamespace().equals("minecraft")) underground.merge(id.toString(), 1, Integer::sum);
                         }
                         for (int y = top - 6; y <= top + 1; y++) {
                             var id = BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(pos.set(wx, y, wz)).getBlock());
@@ -74,6 +80,9 @@ public final class WorldGenSelfTest {
         StringBuilder top = new StringBuilder();
         byId.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40).forEach(e -> top.append("\n  ").append(e.getKey()).append(" ").append(e.getValue()));
         LoggerFactory.getLogger("LegacyConnector/WorldGenTest").info("WORLDGEN most common mod blocks near the surface:{}", top);
+        StringBuilder below = new StringBuilder();
+        underground.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40).forEach(e -> below.append("\n  ").append(e.getKey()).append(" ").append(e.getValue()));
+        LoggerFactory.getLogger("LegacyConnector/WorldGenTest").info("WORLDGEN most common mod blocks below the surface:{}", below);
         if (!rubber.isEmpty()) LoggerFactory.getLogger("LegacyConnector/WorldGenTest").info("WORLDGEN rubber blocks near the surface in {} chunks: {}", chunks, rubber);
     }
 }
