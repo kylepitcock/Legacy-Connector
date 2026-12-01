@@ -108,6 +108,8 @@ import org.objectweb.asm.tree.MethodNode;
  */
 public final class Forge1201Transformer {
     private static final Pattern SRG = Pattern.compile("^[mf]_\\d+_$");
+    /** A dotted binary class name ({@code net.minecraftforge.registries.ForgeRegistries}, {@code a.b.Outer$Inner}) as reflective code passes it to Class.forName. */
+    static final Pattern DOTTED_CLASS = Pattern.compile("^[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)+\\.[A-Z][A-Za-z0-9_]*(\\$[A-Za-z0-9_]+)*$");
     // KubeJS 7 moved ConsoleJS from the KubeJS 6 util package into script.
     // Palladium 4.5.x was compiled against the old owner; its ConsoleJS method
     // names and descriptors remain compatible after this owner/type relocation.
@@ -400,6 +402,7 @@ public final class Forge1201Transformer {
         Mapper mapper = new Mapper();
         Map<String, byte[]> outClasses = new LinkedHashMap<>();
         int stringsMapped = 0;
+        int classStringsMapped = 0;
         int rewrites = 0;
         List<ClassNode> nodes = new ArrayList<>();
         Mc1201Hierarchy hierarchy = new Mc1201Hierarchy().peers(peers);
@@ -508,6 +511,7 @@ public final class Forge1201Transformer {
                 continue;
             }
             stringsMapped += mapSrgStrings(node);
+            classStringsMapped += mapClassNameStrings(node, mapper::map);
             int viaCalls = CallRewrites1201.apply(node, compoundSubclasses);
             int palladiumGeckoAnimationChange = PalladiumGeckoRenderLayer1201.apply(node);
             palladiumGeckoAnimationChanges += palladiumGeckoAnimationChange;
@@ -926,6 +930,7 @@ public final class Forge1201Transformer {
         result.notes.addAll(mixinStats.repair.notes);
         if (rewrites > 0) result.notes.add(rewrites + " call site(s) rewritten for changed 1.21.1 signatures (ResourceLocation factories, event bus post, PalladiumCore renderer lookup, inventory entity preview)");
         if (stringsMapped > 0) result.notes.add(stringsMapped + " reflection string(s) with SRG names now use Mojang names");
+        if (classStringsMapped > 0) result.notes.add(classStringsMapped + " class name string(s) (Class.forName) now name the 1.21.1 class or the layer's facade");
 
         Map<String, byte[]> outResources = new LinkedHashMap<>();
         Map<String, String> cfgRename = new HashMap<>();
@@ -1322,6 +1327,27 @@ public final class Forge1201Transformer {
     }
 
     /** Reflection by SRG name ({@code ObfuscationReflectionHelper.findField(Foo.class, "f_1_")}): the runtime has Mojang names. */
+    /**
+     * Class names in string constants follow the class renames: a mod that reaches Forge or a library only through reflection
+     * ({@code Class.forName("net.minecraftforge.registries.ForgeRegistries")}, a Curios 5 interface 9.x dropped) gets the class the same reference in
+     * bytecode would link to (the facade, the renamed library class). Names the renames leave alone are not touched.
+     */
+    static int mapClassNameStrings(ClassNode node, java.util.function.UnaryOperator<String> map) {
+        int n = 0;
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) continue;
+            for (AbstractInsnNode in : m.instructions) {
+                if (!(in instanceof LdcInsnNode l) || !(l.cst instanceof String s) || s.length() < 5 || !DOTTED_CLASS.matcher(s).matches()) continue;
+                String internal = s.replace('.', '/');
+                String mapped = map.apply(internal);
+                if (mapped == null || mapped.equals(internal)) continue;
+                l.cst = mapped.replace('/', '.');
+                n++;
+            }
+        }
+        return n;
+    }
+
     private int mapSrgStrings(ClassNode node) {
         int n = 0;
         for (MethodNode m : node.methods) {
