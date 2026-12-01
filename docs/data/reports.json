@@ -1547,6 +1547,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/engineers-workshop-reborn/download/2641884",
    "date": "2026-12-01",
    "open": true
+  },
+  {
+   "issue": 393,
+   "mod": "Skyfactory 4 uhh theres no file name",
+   "mc": "1.12.2",
+   "status": "crashes",
+   "details": "it loads then crashes",
+   "lc": "0.3.10",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/modpacks/skyfactory-4",
+   "date": "2026-12-01",
+   "open": true
   }
  ]
 }
