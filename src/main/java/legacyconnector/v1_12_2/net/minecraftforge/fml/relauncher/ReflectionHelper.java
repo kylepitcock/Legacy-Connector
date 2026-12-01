@@ -177,7 +177,7 @@ public class ReflectionHelper {
         try {
             Field f = indexed(classToAccess, fieldIndex);
             if (f.getDeclaringClass() == Dummy.class) return null;
-            return (T) f.get(instance);
+            return (T) read(f, instance);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new UnableToAccessFieldException(new String[] {"#" + fieldIndex}, e instanceof Exception ex ? ex : null);
         }
@@ -188,19 +188,26 @@ public class ReflectionHelper {
         try {
             Field f = findField(classToAccess, fieldNames);
             if (f.getDeclaringClass() == Dummy.class) return null;
-            if (ours(f.getDeclaringClass()) && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
-                // a field the shim only mimics (GuiNewChat.drawnChatLines over the modern chat) is read through its accessor
-                try {
-                    Method get = f.getDeclaringClass().getMethod("mcc$get$" + f.getName(), f.getDeclaringClass());
-                    return (T) get.invoke(null, instance);
-                } catch (NoSuchMethodException | java.lang.reflect.InvocationTargetException e) {
-                    // a plain field
-                }
-            }
-            return (T) f.get(instance);
+            return (T) read(f, instance);
         } catch (IllegalAccessException e) {
             throw new UnableToAccessFieldException(fieldNames, e);
         }
+    }
+
+    /**
+     * A field's value; a field the shim only mimics (GuiNewChat.drawnChatLines over the modern chat, SoundHandler.sndManager) is read through
+     * its accessor, by name or by number alike.
+     */
+    private static Object read(Field f, Object instance) throws IllegalAccessException {
+        if (ours(f.getDeclaringClass()) && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+            try {
+                Method get = f.getDeclaringClass().getMethod("mcc$get$" + f.getName(), f.getDeclaringClass());
+                return get.invoke(null, instance);
+            } catch (NoSuchMethodException | java.lang.reflect.InvocationTargetException e) {
+                // a plain field
+            }
+        }
+        return f.get(instance);
     }
 
     public static <T, E> void setPrivateValue(Class<? super T> classToAccess, T instance, E value, int fieldIndex) {

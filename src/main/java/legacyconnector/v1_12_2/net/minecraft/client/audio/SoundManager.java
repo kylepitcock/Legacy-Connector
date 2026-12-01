@@ -59,56 +59,7 @@ public class SoundManager {
         sndHandler.setSoundLevel(category, volume);
     }
 
-    /**
-     * 1.12's paulscode sound system: sources by name, made from a URL (Ogg Vorbis data plays; other codecs stay silent). Calls are
-     * ignored off the client.
-     */
-    public static class SoundSystemStarterThread {
-        private static boolean client() {
-            return net.neoforged.fml.loading.FMLEnvironment.dist.isClient();
-        }
-
-        public void newSource(boolean priority, String sourcename, java.net.URL url, String identifier, boolean toLoop, float x, float y, float z,
-                int attModel, float distOrRoll) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.newSource(priority, sourcename, url, identifier, toLoop, x, y, z, attModel, distOrRoll);
-        }
-
-        /** A streamed source (music); played as {@link #newSource} does, which streams too. */
-        public void newStreamingSource(boolean priority, String sourcename, java.net.URL url, String identifier, boolean toLoop, float x, float y, float z,
-                int attModel, float distOrRoll) {
-            newSource(priority, sourcename, url, identifier, toLoop, x, y, z, attModel, distOrRoll);
-        }
-
-        /** Re-enables a culled source; sources are never culled here. */
-        public void activate(String sourcename) {
-        }
-
-        public void play(String sourcename) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.play(sourcename);
-        }
-
-        public boolean playing(String sourcename) {
-            return client() && org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.playing(sourcename);
-        }
-
-        public void stop(String sourcename) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.stop(sourcename);
-        }
-
-        public void removeSource(String sourcename) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.removeSource(sourcename);
-        }
-
-        public void setPosition(String sourcename, float x, float y, float z) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.setPosition(sourcename, x, y, z);
-        }
-
-        public void setVolume(String sourcename, float value) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.setVolume(sourcename, value);
-        }
-
-        public void setPitch(String sourcename, float value) {
-            if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122.setPitch(sourcename, value);
-        }
+    /** 1.12's paulscode sound system (it extends paulscode's {@code SoundSystem}, which mods cast {@code sndSystem} to): sources by name. */
+    public static class SoundSystemStarterThread extends legacyconnector.v1_12_2.paulscode.sound.SoundSystem {
     }
 }
