@@ -75,7 +75,14 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
 
     @Override
     public void render(Entity entity, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
-        var legacy = entity instanceof Host1122 h ? h.mcc$legacy() : null;
+        drawLegacy(entity instanceof Host1122 h ? h.mcc$legacy() : null, entity, partialTicks, pose, buffers, light);
+        super.render(entity, yaw, partialTicks, pose, buffers, light);
+    }
+
+    /** Runs the legacy renderer of {@code legacy} (the view of {@code entity}); false when there is none or it failed (or is disabled). */
+    protected boolean drawLegacy(legacyconnector.v1_12_2.net.minecraft.entity.Entity legacy, Entity entity, float partialTicks, PoseStack pose,
+            MultiBufferSource buffers, int light) {
+        boolean drawn = false;
         if (legacy != null) {
             RenderManager manager = RenderManager.mcc$instance();
             Render<legacyconnector.v1_12_2.net.minecraft.entity.Entity> renderer = manager.getEntityRenderObject(legacy);
@@ -95,6 +102,7 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
                     renderer.setRenderOutlines(false);
                     renderer.doRender(legacy, x, y, z, Mth.lerp(partialTicks, entity.yRotO, entity.getYRot()), partialTicks);
                     FAILURES.remove(renderer.getClass());
+                    drawn = true;
                 } catch (RuntimeException | LinkageError e) {
                     int n = FAILURES.merge(renderer.getClass(), 1, Integer::sum);
                     RenderErrors1122.report("running the entity renderer " + renderer.getClass().getName(), e);
@@ -106,7 +114,7 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
                 }
             }
         }
-        super.render(entity, yaw, partialTicks, pose, buffers, light);
+        return drawn;
     }
 
     /** RenderManager's view of the frame (1.12 cached it in cacheActiveRenderInfo): camera, angles, viewer, pointed entity, world. */

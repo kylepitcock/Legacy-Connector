@@ -158,6 +158,12 @@ public class RenderManager {
         return vanilla;
     }
 
+    /** Whether a mod registered a renderer for exactly this class (a vanilla class's renderer replaced by a mod). */
+    public boolean mcc$hasRegistered(Class<?> entityClass) {
+        mcc$loadFactories();
+        return entityClass != null && ((RenderMap) entityRenderMap).raw(entityClass) != null;
+    }
+
     /** The registered renderer of a class or its closest superclass (mods' renderers; vanilla ports are not looked at). */
     @SuppressWarnings("unchecked")
     private <T extends Entity> Render<T> mcc$registered(Class<? extends Entity> entityClass) {
