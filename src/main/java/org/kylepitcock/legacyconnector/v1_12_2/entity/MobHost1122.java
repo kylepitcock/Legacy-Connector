@@ -507,6 +507,19 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
         return super.getDamageAfterArmorAbsorb(source, amount);
     }
 
+    /** A legacy getTotalArmorValue override (a fixed armour value instead of the ARMOR attribute) is the armour the damage formula and the HUD read. */
+    @Override
+    public int getArmorValue() {
+        EntityLivingBase l = living();
+        if (l != null && Hosts1122.overrides(legacy.getClass(), "getTotalArmorValue")) return l.getTotalArmorValue();
+        return super.getArmorValue();
+    }
+
+    @Override
+    public int mcc$superArmorValue() {
+        return super.getArmorValue();
+    }
+
     @Override
     protected int decreaseAirSupply(int air) {
         EntityLivingBase l = living();

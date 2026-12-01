@@ -9,8 +9,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
 
 /**
- * 1.7.10's bat renderer: the bat model at 0.35 scale, bobbing while flying. Note that the modern bat texture has the
- * 1.20.3 layout, so the legacy model only matches mod textures.
+ * 1.7.10's bat renderer: the bat model at 0.35 scale, bobbing while flying. The modern bat texture has 1.20.5's layout; binding
+ * {@code textures/entity/bat.png} gives the legacy-layout sheet composed from it ({@code LegacyEntityTextures.bat}).
  */
 public class RenderBat extends RenderLiving {
     private static final ResourceLocation batTextures = new ResourceLocation("textures/entity/bat.png");
