@@ -135,7 +135,9 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         this.ownRaycast = overrides(legacy, "collisionRayTrace", World.class, int.class, int.class, int.class,
                 legacyconnector.v1_7_10.net.minecraft.util.Vec3.class, legacyconnector.v1_7_10.net.minecraft.util.Vec3.class);
         this.collisionList = overrides(legacy, "addCollisionBoxesToList", World.class, int.class, int.class, int.class, AxisAlignedBB.class,
-                java.util.List.class, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class);
+                java.util.List.class, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class)
+                // a mod's stairs inherit the shim BlockStairs' slab-and-step boxes (overrides() does not look into shim classes)
+                || legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockStairs;
         this.ladder = overrides(legacy, "isLadder", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class, int.class,
                 EntityLivingBase.class);
         this.pickBlock = overrides(legacy, "getPickBlock", legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition.class, World.class, int.class, int.class, int.class)

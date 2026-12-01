@@ -15,8 +15,11 @@ public final class LegacyVertices {
     public static final int GL_POINTS = 0, GL_LINES = 1, GL_LINE_LOOP = 2, GL_LINE_STRIP = 3, GL_TRIANGLES = 4,
             GL_TRIANGLE_STRIP = 5, GL_TRIANGLE_FAN = 6, GL_QUADS = 7, GL_QUAD_STRIP = 8, GL_POLYGON = 9;
     /** Doubles per vertex: x, y, z, u, v, argb, light, own colour, own light (set by setBrightness, not the context's), normal
-     * current when the vertex was added (three signed bytes like 1.7.10's Tessellator, bit 24 set; 0 = none). */
-    public static final int STRIDE = 10;
+     * current when the vertex was added (three signed bytes like 1.7.10's Tessellator, bit 24 set; 0 = none), atlas UV (1 when its UVs came
+     * from an atlas icon while a block was captured, see {@link RenderContext#takeAtlasUv}). */
+    public static final int STRIDE = 11;
+    /** Index of the atlas-UV tag in a vertex array. */
+    public static final int ATLAS_UV = 10;
     /** Vertex arrays kept for reuse at most (a huge draw must not keep its memory for good). */
     private static final int MAX_SPARE = 16384;
 
@@ -175,6 +178,7 @@ public final class LegacyVertices {
         a[7] = hasColor ? 1.0D : 0.0D;
         a[8] = light >= 0 ? 1.0D : 0.0D;
         a[9] = hasNormal ? packedNormal : 0;
+        a[ATLAS_UV] = RenderContext.takeAtlasUv() ? 1.0D : 0.0D;
         vertices.add(a);
     }
 

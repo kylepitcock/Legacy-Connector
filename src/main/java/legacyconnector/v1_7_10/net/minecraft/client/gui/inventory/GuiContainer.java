@@ -159,7 +159,16 @@ public abstract class GuiContainer extends GuiScreen {
 
     /** 1.7.10's (SRG) name of the slot drawing. */
     protected void func_146977_a(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot) {
-        drawSlot(slot);
+        mcc$drawSlotBase(slot);
+    }
+
+    /**
+     * Not a legacy name of the slot drawing (1.7.10 has only {@code func_146977_a}): kept for callers, but the layer never calls it, because mods
+     * declare their own unrelated {@code drawSlot(Slot)} (Xycraft's GuiGeneric draws a slot's background frame with it; called as the slot
+     * drawing, every item and fluid of its GUIs vanished).
+     */
+    protected void drawSlot(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot) {
+        mcc$drawSlotBase(slot);
     }
 
     /**
@@ -168,7 +177,7 @@ public abstract class GuiContainer extends GuiScreen {
      * overlay writes "Craft" on the craftable entries of a terminal, and tints invalid slots). A stack the modern slot drawing can show
      * as is goes back to the host ({@link #mcc$modernSlotDrawer}), which also draws empty slots' background icons and drag previews.
      */
-    protected void drawSlot(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot) {
+    private void mcc$drawSlotBase(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot) {
         if (slot == null) return;
         legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack = slot.getStack();
         boolean ownRenderer = itemRender != null && itemRender.getClass() != legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItem.class;
@@ -192,7 +201,7 @@ public abstract class GuiContainer extends GuiScreen {
     /** Set by the hosting screen: draws a legacy slot the modern way (the matching modern slot's own rendering). */
     public java.util.function.Consumer<legacyconnector.v1_7_10.net.minecraft.inventory.Slot> mcc$modernSlotDrawer;
 
-    /** The hosting screen's entry to the legacy slot drawing (a GUI's {@code drawSlotInventory} / {@code drawSlot} override). */
+    /** The hosting screen's entry to the legacy slot drawing (a GUI's {@code drawSlotInventory} / {@code func_146977_a} override). */
     public final void mcc$drawSlot(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot) {
         drawSlotInventory(slot);
     }

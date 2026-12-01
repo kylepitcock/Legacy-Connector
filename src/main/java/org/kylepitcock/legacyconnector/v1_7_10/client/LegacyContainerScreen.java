@@ -18,7 +18,7 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     private final boolean customKeys;
     /** The legacy GUI overrides handleMouseClick: every slot click goes through it (it may send its own packet or rewrite the click). */
     private final boolean customSlotClick;
-    /** The legacy GUI overrides the slot drawing (drawSlotInventory / func_146977_a / drawSlot): slots are drawn through it. */
+    /** The legacy GUI overrides the slot drawing (drawSlotInventory / func_146977_a; not a method that is merely named drawSlot): slots are drawn through it. */
     private final boolean customSlotDraw;
 
     public LegacyContainerScreen(LegacyMenu menu, Inventory inventory, Component title) {
@@ -28,7 +28,7 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
                 legacyconnector.v1_7_10.net.minecraft.inventory.Slot.class, int.class, int.class, int.class);
         Class<?> slotType = legacyconnector.v1_7_10.net.minecraft.inventory.Slot.class;
         this.customSlotDraw = legacy != null && (ClientGui.overrides(legacy, "drawSlotInventory", slotType)
-                || ClientGui.overrides(legacy, "func_146977_a", slotType) || ClientGui.overrides(legacy, "drawSlot", slotType));
+                || ClientGui.overrides(legacy, "func_146977_a", slotType));
         this.customKeys = legacy != null && (ClientGui.overrides(legacy, "keyTyped", char.class, int.class) || ClientGui.overrides(legacy, "handleKeyboardInput"));
     }
 
