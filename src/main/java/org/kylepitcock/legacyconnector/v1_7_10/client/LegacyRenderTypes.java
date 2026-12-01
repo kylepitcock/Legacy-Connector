@@ -104,6 +104,22 @@ public final class LegacyRenderTypes extends RenderType {
      * (texels below 0.1 alpha dropped), and such textures keep white RGB in their transparent texels; the eyes type adds ONE, ONE and
      * ignores alpha, so the whole model turned white. This type drops the transparent texels (the cutout shader) and adds the rest.
      */
+    /**
+     * Fog toward black while drawn. The cutout shader mixes distant fragments toward the fog colour; added (GL_ONE, GL_ONE) on top of the
+     * model, the fog colour covered the whole silhouette of a mob's glow layer (an eyes texture is opaque black but for the eyes), so mobs
+     * looked washed out and see-through at a distance. 1.12's eye layers asked for black fog for that reason (setupFogColor(true)), and
+     * black fog is what additive light gets in fixed-function GL too: it fades to nothing.
+     */
+    private static final float[] SAVED_FOG = new float[4];
+    private static final LayeringStateShard BLACK_FOG = new LayeringStateShard("legacyconnector_black_fog", () -> {
+        float[] fog = com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();
+        SAVED_FOG[0] = fog[0];
+        SAVED_FOG[1] = fog[1];
+        SAVED_FOG[2] = fog[2];
+        SAVED_FOG[3] = fog[3];
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogColor(0.0F, 0.0F, 0.0F, fog[3]);
+    }, () -> com.mojang.blaze3d.systems.RenderSystem.setShaderFogColor(SAVED_FOG[0], SAVED_FOG[1], SAVED_FOG[2], SAVED_FOG[3]));
+
     private static final Function<ResourceLocation, RenderType> ADDITIVE_CUTOUT = Util.memoize(texture -> create(
             "legacyconnector_additive_cutout", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, true,
             CompositeState.builder()
@@ -114,6 +130,7 @@ public final class LegacyRenderTypes extends RenderType {
                     .setLightmapState(LIGHTMAP)
                     .setOverlayState(OVERLAY)
                     .setWriteMaskState(COLOR_WRITE)
+                    .setLayeringState(BLACK_FOG)
                     .createCompositeState(false)));
 
     public static RenderType additiveCutout(ResourceLocation texture) {
