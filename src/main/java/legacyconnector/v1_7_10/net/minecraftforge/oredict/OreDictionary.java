@@ -17,6 +17,9 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.OreDictBridge;
  * items carrying the equivalent tag once tags are loaded, so legacy machines accept modern copper.
  */
 public class OreDictionary {
+    /** Registrations of stacks whose block had no item yet (see {@link #drainPending}). */
+    private static final List<Object[]> PENDING = new ArrayList<>();
+
     public static final int WILDCARD_VALUE = Short.MAX_VALUE;
     private static final List<String> idToName = new ArrayList<>();
     private static final Map<String, Integer> nameToId = new HashMap<>();
@@ -73,6 +76,7 @@ public class OreDictionary {
 
     /** All stacks registered under {@code name}, plus modern items in the equivalent tag. */
     public static ArrayList<ItemStack> getOres(String name) {
+        drainPending();
         ArrayList<ItemStack> backing = idToStack.get(getOreID(name));
         ArrayList<ItemStack> out = new UnmodifiableArrayList<>(backing);
         for (ItemStack modern : OreDictBridge.modernItemsFor(name)) {
@@ -153,7 +157,30 @@ public class OreDictionary {
         registerOre(getOreName(id), ore);
     }
 
+    /**
+     * 1.4.7 mods write a block's item straight into {@code Item.itemsList} and register the ore names of its subtypes at once, before the block is
+     * registered (Forestry's ores): the stack has no item yet. Such registrations wait until the block has one, then count (they were dropped, so
+     * oreCopper, oreTin and oreApatite never reached the ore tags, #382).
+     */
+    private static synchronized void drainPending() {
+        if (PENDING.isEmpty()) return;
+        for (var it = new ArrayList<>(PENDING).iterator(); it.hasNext();) {
+            Object[] e = it.next();
+            ItemStack stack = (ItemStack) e[1];
+            if (stack.getItem() == null) continue;
+            PENDING.remove(e);
+            registerOre((String) e[0], stack);
+        }
+    }
+
     public static void registerOre(String name, ItemStack ore) {
+        if (name != null && !name.isEmpty() && ore != null && ore.getItem() == null && ore.mcc$pendingBlock() != null) {
+            synchronized (OreDictionary.class) {
+                PENDING.add(new Object[] {name, ore});
+            }
+            return;
+        }
+        drainPending();
         if (name == null || name.isEmpty() || ore == null || ore.getItem() == null) return;
         int id = getOreID(name);
         ItemStack copy = ore.copy();
@@ -168,6 +195,7 @@ public class OreDictionary {
 
     /** Snapshot of every legacy registration, for tag generation. */
     public static Map<String, List<ItemStack>> mcc$registrations() {
+        drainPending();
         Map<String, List<ItemStack>> out = new HashMap<>();
         for (int i = 0; i < idToName.size(); i++) if (!idToStack.get(i).isEmpty()) out.put(idToName.get(i), idToStack.get(i));
         return out;
