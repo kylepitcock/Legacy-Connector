@@ -292,6 +292,32 @@ public final class LegacyHosts {
         return i == null ? null : i.legacyClass();
     }
 
+    /**
+     * The class a client builds for an unregistered legacy entity (a fallback type): the class itself, else its closest concrete
+     * superclass with a {@code (World)} constructor, as 1.7.10 and older sent such a subclass of a vanilla entity as that vanilla
+     * entity (an unregistered mod fireball arrived as a vanilla fireball and was drawn as one). Null when there is none (a mod's own
+     * hook entity extending {@code Entity} directly, which was never sent).
+     */
+    static Class<?> clientClass(Class<?> cls) {
+        return CLIENT_CLASS.get(cls).orElse(null);
+    }
+
+    private static final ClassValue<java.util.Optional<Class<?>>> CLIENT_CLASS = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<Class<?>> computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && c != Object.class && Entity.class.isAssignableFrom(c); c = c.getSuperclass()) {
+                if (java.lang.reflect.Modifier.isAbstract(c.getModifiers())) continue;
+                try {
+                    c.getDeclaredConstructor(World.class);
+                    return java.util.Optional.of(c);
+                } catch (NoSuchMethodException | LinkageError e) {
+                    // keep looking up the hierarchy
+                }
+            }
+            return java.util.Optional.empty();
+        }
+    };
+
     static boolean isFallback(EntityType<?> type) {
         return FALLBACK.containsValue(type);
     }

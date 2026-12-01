@@ -130,7 +130,43 @@ public class RenderManager {
     }
 
     public Render getEntityRenderObject(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
-        return entity == null ? null : getEntityClassRenderObject(entity.getClass());
+        if (entity == null) return null;
+        Render r = getEntityClassRenderObject(entity.getClass());
+        // a hosted legacy projectile without a renderer of its own (a mod's subclass, or the vanilla class a client builds for an
+        // unregistered one) draws with its vanilla superclass's 1.7.10 renderer, as 1.7.10's class walk found it; views of modern
+        // entities keep their modern renderer
+        if (r == RenderModernEntity.INSTANCE && entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost) {
+            Render projectile = mcc$projectileRenderer(entity.getClass());
+            if (projectile != null) return projectile;
+        }
+        return r;
+    }
+
+    /** 1.7.10's renderers of the vanilla projectiles, by class (created on first use). */
+    private static final java.util.Map<Class<?>, java.util.function.Supplier<Render>> PROJECTILES = java.util.Map.of(
+            legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityLargeFireball.class, () -> new RenderFireball(2.0F),
+            legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySmallFireball.class, () -> new RenderFireball(0.5F),
+            legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.class, RenderArrow::new,
+            legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySnowball.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.snowball),
+            legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityEgg.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.egg),
+            legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityPotion.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.potionitem, 16384));
+    private static final java.util.Map<Class<?>, java.util.Optional<Render>> PROJECTILE_BY_CLASS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static Render mcc$projectileRenderer(Class<?> cls) {
+        return PROJECTILE_BY_CLASS.computeIfAbsent(cls, k -> {
+            for (Class<?> c = k; c != null && c != Object.class; c = c.getSuperclass()) {
+                java.util.function.Supplier<Render> factory = PROJECTILES.get(c);
+                if (factory != null) {
+                    Render r = factory.get();
+                    r.setRenderManager(instance);
+                    return java.util.Optional.of(r);
+                }
+            }
+            return java.util.Optional.empty();
+        }).orElse(null);
     }
 
     public boolean renderEntityWithPosYaw(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, double x, double y, double z, float yaw, float partialTicks) {
