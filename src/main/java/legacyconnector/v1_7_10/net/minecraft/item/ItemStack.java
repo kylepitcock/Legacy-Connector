@@ -581,6 +581,20 @@ public final class ItemStack {
         return new ItemStack(ItemBridge.upgradeVariant(mcc$item, mcc$stack.copy()), mcc$item);
     }
 
+    /**
+     * The modern stack to draw for this stack. 1.7.10 drew a stack of size 0 like any other (its item and damage), and mods show
+     * entries that way (Applied Energistics' craftable terminal entries); the modern stack of size 0 is empty and draws nothing, so
+     * such a stack draws as a stack of one.
+     */
+    public net.minecraft.world.item.ItemStack mcc$displayStack() {
+        net.minecraft.world.item.ItemStack modern = mcc$modern();
+        if (!modern.isEmpty() || getItem() == null || mcc$count() < 0) return modern;
+        net.minecraft.world.item.ItemStack shown = copy().mcc$stack;
+        if (shown == net.minecraft.world.item.ItemStack.EMPTY) return modern;
+        shown.setCount(1);
+        return shown.isEmpty() ? modern : shown;
+    }
+
     public static ItemStack copyItemStack(ItemStack stack) {
         return stack == null ? null : stack.copy();
     }

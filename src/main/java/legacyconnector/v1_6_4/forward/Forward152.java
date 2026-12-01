@@ -20,6 +20,11 @@ public final class Forward152 {
         return false;
     }
 
+    /** The block id of stone, a constant argument for a constructor rule (1.4.7's WorldGenMinable(id, meta, count) always replaced stone). */
+    public static int stoneId() {
+        return 1;
+    }
+
     /** A constant empty name for a constructor rule. */
     public static String empty() {
         return "";

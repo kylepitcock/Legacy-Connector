@@ -18,12 +18,17 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     private final boolean customKeys;
     /** The legacy GUI overrides handleMouseClick: every slot click goes through it (it may send its own packet or rewrite the click). */
     private final boolean customSlotClick;
+    /** The legacy GUI overrides the slot drawing (drawSlotInventory / func_146977_a / drawSlot): slots are drawn through it. */
+    private final boolean customSlotDraw;
 
     public LegacyContainerScreen(LegacyMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.legacy = (GuiContainer) menu.clientGui();
         this.customSlotClick = legacy != null && ClientGui.overrides(legacy, "handleMouseClick",
                 legacyconnector.v1_7_10.net.minecraft.inventory.Slot.class, int.class, int.class, int.class);
+        Class<?> slotType = legacyconnector.v1_7_10.net.minecraft.inventory.Slot.class;
+        this.customSlotDraw = legacy != null && (ClientGui.overrides(legacy, "drawSlotInventory", slotType)
+                || ClientGui.overrides(legacy, "func_146977_a", slotType) || ClientGui.overrides(legacy, "drawSlot", slotType));
         this.customKeys = legacy != null && (ClientGui.overrides(legacy, "keyTyped", char.class, int.class) || ClientGui.overrides(legacy, "handleKeyboardInput"));
     }
 
@@ -98,6 +103,51 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     }
 
     private boolean deferTooltip;
+
+    /** A slot drawing of the legacy GUI failed: the slots are drawn the modern way from then on (the screen stays open). */
+    private boolean slotDrawFailed;
+    /** The modern slot being drawn through the legacy GUI (its base drawing hands a plain stack back to {@link #renderModernSlot}). */
+    private net.minecraft.world.inventory.Slot drawingSlot;
+    private GuiGraphics drawingGraphics;
+
+    /**
+     * 1.7.10 drew every slot through GuiContainer's slot drawing, which GUIs override to tint slots or swap the item renderer for one with
+     * its own overlay (Applied Energistics: craftable terminal entries are stacks of size 0, drawn with "Craft"; a modern slot reads a
+     * size-0 stack as empty and drew nothing, #359). Such a GUI gets its override called; the rest keep the modern drawing.
+     */
+    @Override
+    protected void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
+        if (!customSlotDraw || slotDrawFailed || failed || !(slot instanceof org.kylepitcock.legacyconnector.v1_7_10.gui.LegacySlot ls)) {
+            super.renderSlot(graphics, slot);
+            return;
+        }
+        drawingSlot = slot;
+        drawingGraphics = graphics;
+        legacy.mcc$modernSlotDrawer = this::renderModernSlot;
+        RenderContext.beginGui(graphics);
+        try {
+            legacy.mcc$drawSlot(ls.legacy());
+        } catch (RuntimeException | LinkageError e) {
+            slotDrawFailed = true;
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("Slot drawing of the legacy GUI {} failed; drawing slots the modern way", legacy.getClass().getName(), e);
+        } finally {
+            RenderContext.end();
+            legacy.mcc$modernSlotDrawer = null;
+            drawingSlot = null;
+            drawingGraphics = null;
+        }
+    }
+
+    /** The modern drawing of a legacy slot (the base slot drawing of a GUI that overrides it, for stacks modern code can show). */
+    private void renderModernSlot(legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacySlot) {
+        net.minecraft.world.inventory.Slot target = drawingSlot instanceof org.kylepitcock.legacyconnector.v1_7_10.gui.LegacySlot ls && ls.legacy() == legacySlot ? drawingSlot : null;
+        if (target == null) {
+            for (var s : menu.slots) {
+                if (s instanceof org.kylepitcock.legacyconnector.v1_7_10.gui.LegacySlot ls && ls.legacy() == legacySlot) target = s;
+            }
+        }
+        if (target != null && drawingGraphics != null) super.renderSlot(drawingGraphics, target);
+    }
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int x, int y) {

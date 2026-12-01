@@ -67,7 +67,7 @@ public class RenderItem extends Render {
         var gui = RenderContext.gui();
         if (gui == null || stack == null) return;
         if (inColor) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
-        gui.renderItem(stack.mcc$modern(), x, y);
+        gui.renderItem(stack.mcc$displayStack(), x, y);
     }
 
     public void renderItemAndEffectIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {

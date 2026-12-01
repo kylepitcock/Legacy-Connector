@@ -17,7 +17,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
  * times are read when the view is made and written back on {@link #markDirty()} (Immersive Engineering's external heater keeps
  * vanilla furnaces burning this way).
  */
-public class TileEntityFurnace extends TileEntity implements ISidedInventory {
+public class TileEntityFurnace extends TileEntity implements ISidedInventory, legacyconnector.v1_6_4.net.minecraftforge.common.ISidedInventory {
     private static final int[] slotsTop = {0};
     private static final int[] slotsBottom = {2, 1};
     private static final int[] slotsSides = {1};
@@ -341,5 +341,22 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory {
     @Override
     public boolean canExtractItem(int slot, ItemStack stack, int side) {
         return side != 0 || slot != 1 || stack.getItem() == legacyconnector.v1_7_10.net.minecraft.init.Items.bucket;
+    }
+
+    /**
+     * Forge 1.4.7's sided furnace (its own {@code net.minecraftforge.common.ISidedInventory}, which mods of that era test for): the bottom reaches
+     * the fuel slot, the top the input, every side the output. The furnace did not answer it, so such mods used every slot from any side
+     * (Applied Energistics' importer pulled the fuel out of a furnace's side, #359). 1.7.10's slot lists above stay what newer code asks.
+     */
+    @Override
+    public int getStartInventorySide(legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection side) {
+        if (side == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.DOWN) return 1;
+        if (side == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.UP) return 0;
+        return 2;
+    }
+
+    @Override
+    public int getSizeInventorySide(legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection side) {
+        return 1;
     }
 }
