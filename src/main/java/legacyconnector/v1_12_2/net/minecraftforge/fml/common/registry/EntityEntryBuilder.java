@@ -40,8 +40,13 @@ public final class EntityEntryBuilder<E extends Entity> {
         return this;
     }
 
+    /**
+     * Forge prefixed a name without a namespace with the active mod's id ({@code GameData.checkPrefix}): "AcidPool" registered by AVP is
+     * "avp:acidpool". Read as a plain ResourceLocation it was "minecraft:acidpool", which the entity bridge leaves to vanilla, so none of
+     * the mod's entities (nor their spawn eggs) existed (#337).
+     */
     public EntityEntryBuilder<E> id(String id, int network) {
-        return id(new ResourceLocation(id), network);
+        return id(legacyconnector.v1_12_2.net.minecraftforge.registries.GameData.checkPrefix(id, false), network);
     }
 
     /** Makes the entities with this function instead of the class's World constructor. */
