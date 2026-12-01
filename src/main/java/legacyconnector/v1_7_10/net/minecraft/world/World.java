@@ -443,6 +443,10 @@ public class World implements IBlockAccess {
         BlockState current = lvl().getBlockState(p);
         boolean ore = !state.isAir() && current.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
                 && !state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD);
+        // A bedrock ore (bedrock replaced by a solid block: HBM's bedrock ore and the depth rock around it, #380) belongs to the floor of
+        // the world, which only the deep pass reaches: it is kept there whole and refused by the normal pass (no cell split). It was
+        // refused by both, and the generator then failed on the missing tile entity of the refused ore, losing the rest of its chunk.
+        if (!state.isAir() && current.is(Blocks.BEDROCK) && !state.is(Blocks.BEDROCK)) return !deep;
         // shifted mode: the shifted pass keeps the ore writes only, the normal pass everything but them (no cell cut through a vein)
         if (shifted) return deep ? !ore : ore;
         // The deep pass above modern 0 (the crossing band) shares the cells of the normal pass there, keyed by modern height.
