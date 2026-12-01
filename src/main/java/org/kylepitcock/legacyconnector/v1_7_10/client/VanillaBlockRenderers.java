@@ -52,10 +52,37 @@ public final class VanillaBlockRenderers {
                 () -> "vanilla render type " + renderType + " has no handler and no mod renderer: drawn as a cube");
     }
 
-    /** The built-in handler for a block: its render type's, or the standard renderer for cubes whose icons depend on the world. */
+    /**
+     * The built-in handler for a block: its render type's, or the standard renderer for cubes whose icons or bounds depend on the world.
+     */
     public static ISimpleBlockRenderingHandler forBlock(Block block, int renderType) {
-        if (renderType == 0 && worldIcons(block)) return STANDARD;
+        if (renderType == 0 && (worldIcons(block) || worldBounds(block))) return STANDARD;
         return forRenderType(renderType);
+    }
+
+    /**
+     * Whether a non-cube block of render type 0 takes its box from {@code setBlockBoundsBasedOnState(world, x, y, z)} (overridden by a mod
+     * class, or a portal: 1.5.2's portal and its mod copies turn the thin slab by the neighbouring portal blocks). 1.7.10 asked it before
+     * drawing every block; one static model of the block's bounds showed a full block instead.
+     */
+    static boolean worldBounds(Block block) {
+        try {
+            if (block.renderAsNormalBlock()) return false;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+        if (block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockPortal) return true;
+        for (Class<?> c = block.getClass(); c != null && c != Block.class; c = c.getSuperclass()) {
+            if (c.getName().startsWith("legacyconnector.")) continue;
+            try {
+                c.getDeclaredMethod("setBlockBoundsBasedOnState", IBlockAccess.class, int.class, int.class, int.class);
+                return true;
+            } catch (NoSuchMethodException ignored) {
+            } catch (LinkageError e) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /**
@@ -84,7 +111,14 @@ public final class VanillaBlockRenderers {
 
         @Override
         public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
-            return renderer.renderStandardBlock(block, x, y, z);
+            // RenderBlocks.renderBlockByRenderType: the block's box at this position first
+            try {
+                block.setBlockBoundsBasedOnState(world, x, y, z);
+                renderer.setRenderBoundsFromBlock(block);
+                return renderer.renderStandardBlock(block, x, y, z);
+            } finally {
+                renderer.setRenderBounds(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+            }
         }
 
         @Override
