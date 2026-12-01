@@ -130,7 +130,8 @@ biome features) keep running their deep pass from the legacy decorator.
 
 Outside world generation, code that hard-codes the old range is rewritten by the loader to ask the world for its real one:
 `y < 0` / `y >= 256` checks on the y parameter of a method taking `(World, x, y, z)` (`BuildHeightRewriter`, RotaryCraft's
-placement bounds), and a tile entity's clamp of a height it picked around itself to the bedrock floor, `if (y < K) y = K`
+placement bounds; also `y > 0.0` on the `double y` of a `(double x, double y, double z, ...)` method of a class holding one world
+field, IC2's explosion rays, which stopped at once below y=0, #324), and a tile entity's clamp of a height it picked around itself to the bedrock floor, `if (y < K) y = K`
 with K 0..8 on a local computed from `yCoord` (`WorldFloorClampRewriter`, Thaumcraft's Arcane Lamp), which then counts K from
 the world's bottom, and a `Math.abs` that is the last operation of the y argument of `Entity.setPosition` (or of a store into `posY`) is dropped
 (`EntityHeightAbsRewriter`: Traincraft's slope code did `setPosition(x, Math.abs(y), z)`, which threw a train below y=0 into the sky, #105).
