@@ -1,0 +1,6 @@
+# BuildCraft 3.4.6 for 1.4.7 (#329): the Refinery's recipes (oil -> fuel, fluid slots) and the workbenches as crafting catalysts reach JEI
+mods: 1.4.7 buildcraft-A-1.4.7-3.4.6
+cmd /tp @s 0.5 150 0.5
+wait 100
+expect refinery=[1-9][0-9]* :: (function(){var N=Java.type("org.kylepitcock.legacyconnector.compat.nei.NeiBridge");N.loadConfigs();var hs=N.templateHandlers();var o=[];for(var i=0;i<hs.size();i++){var h=hs.get(i);o.push(h.getRecipeName()+"="+N.recipes(h).size());}return "handlers "+o.join(",").replace("Refinery","refinery");})()
+expect stations=2 :: (function(){var S=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations");return "stations="+S.find(Java.type("legacyconnector.v1_7_10.codechicken.nei.ItemList").items).size();})()

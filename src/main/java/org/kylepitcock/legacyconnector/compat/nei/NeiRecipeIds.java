@@ -39,6 +39,10 @@ final class NeiRecipeIds {
         for (String stack : slot.stacks().stream().map(NeiRecipeIds::stackKey).distinct().sorted().toList()) {
             key.append(stack.length()).append(':').append(stack);
         }
+        for (var fluid : slot.fluids()) {
+            String f = BuiltInRegistries.FLUID.getKey(fluid.getFluid()) + "|" + fluid.getAmount();
+            key.append('~').append(f.length()).append(':').append(f);
+        }
         return key.toString();
     }
 

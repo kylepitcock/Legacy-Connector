@@ -242,6 +242,21 @@ bind them through DragonAPI's `ReikaTextureHelper` (raw GL ids, see [Rendering](
 manager anyway (`new ResourceLocation("/Reika/...")`) it is read from the mods' class path with its original case and
 registered once as `legacyconnector:classpath/<path>` (a missing file gets the missing texture once, never a lookup per frame).
 
+Fluid slots: NEI had none (handlers drew tanks themselves). A cached recipe of the layer's own handlers can implement
+`NeiBridge.FluidSlots` to add fluid inputs and outputs (legacy `FluidStack` or 1.4.7-1.5.2 `LiquidStack`, via
+`NeiBridge.fluidSlot`); JEI indexes them, so "uses" of a fluid find the recipe.
+
+Mods without an NEI plugin whose machine recipes are plain lists get small handlers under `compat/mods` (keyed by the mod's
+classes, read by reflection, inert without the mod): BuildCraft 1.4.7-1.6.4 Assembly Table and Refinery, Railcraft 1.4.7 Rock
+Crusher and Rolling Machine, Forestry 1.4.7-1.5.2 Carpenter, Squeezer, Centrifuge, Fermenter, Still, Bottler, Moistener and
+Thermionic Fabricator.
+
+Crafting stations: a legacy block whose tile entity looks recipes up in the crafting manager (`CraftingManager.findMatchingRecipe`,
+or `getRecipeList()` plus `IRecipe.matches`, in the tile class, its superclasses or nested classes) is a catalyst of JEI's crafting
+category, so its "uses" list every crafting recipe (BuildCraft's Autocrafting Table and Advanced Crafting Table). Found from the
+bytecode, then confirmed per subtype by creating that subtype's tile entity (`v1_7_10/bridge/CraftingStations`).
+`-PneiDump` on `runServerSubTest` logs each handler's recipe count, fluid recipes, catalysts and the crafting stations ("NEI DUMP").
+
 ## Creative listing of 1.4.7 to 1.6.4 mods
 
 A 1.4.7 to 1.6.4 block or item has a creative tab only when the mod called `setCreativeTab`. RedPower 2's world blocks (ores, rubber

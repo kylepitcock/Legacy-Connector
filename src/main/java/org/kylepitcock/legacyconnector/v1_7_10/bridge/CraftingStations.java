@@ -1,0 +1,176 @@
+package org.kylepitcock.legacyconnector.v1_7_10.bridge;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import legacyconnector.v1_7_10.net.minecraft.block.Block;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+
+/**
+ * Legacy blocks that craft vanilla crafting-table recipes (an automatic or advanced workbench): their tile entity looks recipes up in the
+ * crafting manager ({@code CraftingManager.findMatchingRecipe}, or walks {@code getRecipeList()} testing {@code IRecipe.matches}). JEI lists
+ * such blocks as catalysts of the crafting category, so a station's "uses" show every crafting recipe, as a crafting table's do. Found from
+ * the bytecode (block -> the tile classes it creates -> their crafting lookups), then confirmed per subtype by creating the subtype's tile
+ * entity (a block holding several machines creates a different tile per metadata).
+ */
+public final class CraftingStations {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/CraftingStations");
+    private static final Map<String, Boolean> CRAFTS = new HashMap<>();
+    private static List<net.minecraft.world.item.ItemStack> stations;
+
+    private CraftingStations() {}
+
+    /** The modern stacks of the legacy crafting stations among the given legacy stacks (NEI's item list: every item and subtype). */
+    public static synchronized List<net.minecraft.world.item.ItemStack> find(List<ItemStack> items) {
+        if (stations != null) return stations;
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        Map<Class<?>, Set<String>> createdByBlock = new HashMap<>();
+        if (items != null) {
+            for (ItemStack s : items) {
+                try {
+                    if (s == null || !(s.getItem() instanceof ItemBlock ib)) continue;
+                    Block block = ib.mcc$block();
+                    if (block == null) continue;
+                    Set<String> created = createdByBlock.computeIfAbsent(block.getClass(), CraftingStations::createdClasses);
+                    boolean candidate = false;
+                    for (String c : created) {
+                        if (crafts(c, block.getClass().getClassLoader())) {
+                            candidate = true;
+                            break;
+                        }
+                    }
+                    if (!candidate) continue;
+                    int meta = ib.getMetadata(s.getItemDamage());
+                    if (!block.hasTileEntity(meta)) continue;
+                    TileEntity te = block.createTileEntity(null, meta);
+                    if (te == null || !crafts(te.getClass().getName(), te.getClass().getClassLoader())) continue;
+                    net.minecraft.world.item.ItemStack modern = s.mcc$modern();
+                    if (!modern.isEmpty()) out.add(modern.copyWithCount(1));
+                } catch (RuntimeException | LinkageError e) {
+                    // a block whose tile entity cannot be created without a world is no station we can tell
+                }
+            }
+        }
+        if (!out.isEmpty()) LOG.info("{} legacy crafting station(s) are catalysts of the crafting recipes: {}", out.size(), out);
+        stations = out;
+        return out;
+    }
+
+    /** The classes a block's class (and its superclasses below the shim) instantiate: its tile entities among them. */
+    private static Set<String> createdClasses(Class<?> type) {
+        Set<String> out = new LinkedHashSet<>();
+        for (Class<?> c = type; c != null && !isShim(c.getName()); c = c.getSuperclass()) {
+            byte[] bytes = bytes(c.getName(), c.getClassLoader());
+            if (bytes == null) continue;
+            new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitTypeInsn(int opcode, String t) {
+                            if (opcode == Opcodes.NEW) out.add(t.replace('/', '.'));
+                        }
+                    };
+                }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        return out;
+    }
+
+    /** Whether a tile entity class (with its superclasses below the shim and its nested classes) looks recipes up in the crafting manager. */
+    static synchronized boolean crafts(String name, ClassLoader loader) {
+        Boolean known = CRAFTS.get(name);
+        if (known != null) return known;
+        CRAFTS.put(name, false); // cycles (nested <-> outer) end here
+        boolean result = false;
+        String current = name;
+        for (int depth = 0; current != null && !isShim(current) && depth < 12 && !result; depth++) {
+            byte[] bytes = bytes(current, loader);
+            if (bytes == null) break;
+            Scan scan = scan(bytes);
+            result = scan.crafts();
+            for (String nested : scan.nested) {
+                if (result) break;
+                if (nested.startsWith(current + "$")) result = crafts(nested, loader);
+            }
+            current = scan.superName;
+        }
+        CRAFTS.put(name, result);
+        return result;
+    }
+
+    private static boolean isShim(String name) {
+        return name.startsWith("legacyconnector.") || name.startsWith("java.") || name.startsWith("net.minecraft.") || name.startsWith("org.kylepitcock.");
+    }
+
+    private static final class Scan {
+        boolean findMatching;
+        boolean recipeList;
+        boolean matches;
+        String superName;
+        final List<String> nested = new ArrayList<>();
+
+        boolean crafts() {
+            return findMatching || recipeList && matches;
+        }
+    }
+
+    static Scan scan(byte[] bytes) {
+        Scan scan = new Scan();
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
+                scan.superName = superName == null ? null : superName.replace('/', '.');
+            }
+
+            @Override
+            public void visitInnerClass(String name, String outerName, String innerName, int access) {
+                scan.nested.add(name.replace('/', '.'));
+            }
+
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
+                        if (owner.endsWith("/item/crafting/CraftingManager")) {
+                            if (method.equals("findMatchingRecipe")) scan.findMatching = true;
+                            else if (method.equals("getRecipeList")) scan.recipeList = true;
+                        } else if (owner.endsWith("/item/crafting/IRecipe") && method.equals("matches")) {
+                            scan.matches = true;
+                        }
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return scan;
+    }
+
+    private static byte[] bytes(String name, ClassLoader loader) {
+        String path = name.replace('.', '/') + ".class";
+        try {
+            Class<?> type = Class.forName(name, false, loader);
+            try (InputStream in = type.getModule().getResourceAsStream(path)) {
+                if (in != null) return in.readAllBytes();
+            }
+        } catch (Exception | LinkageError e) {
+            // try the loader
+        }
+        if (loader == null) return null;
+        try (InputStream in = loader.getResourceAsStream(path)) {
+            return in == null ? null : in.readAllBytes();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

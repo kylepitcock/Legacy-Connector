@@ -1,0 +1,5 @@
+# Forestry for 1.4.7 (#382): each machine's recipe list is a JEI category (carpenter, squeezer, centrifuge, fermenter, still, bottler, moistener, fabricator)
+mods: 1.4.7 forestry CodeChickenCore
+cmd /tp @s 0.5 150 0.5
+wait 100
+expect Carpenter=[1-9].*Squeezer=[1-9].*Centrifuge=[1-9].*Fermenter=[1-9].*Still=[1-9].*Bottler=[1-9].*Moistener=[1-9] :: (function(){var N=Java.type("org.kylepitcock.legacyconnector.compat.nei.NeiBridge");N.loadConfigs();var hs=N.templateHandlers();var o=[];for(var i=0;i<hs.size();i++){var h=hs.get(i);o.push(h.getRecipeName()+"="+N.recipes(h).size());}return o.join(",");})()

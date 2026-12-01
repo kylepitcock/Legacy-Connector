@@ -313,6 +313,7 @@ public final class BlockSelfTest {
                     tilesWriteThrew.putIfAbsent(name, describe(ex));
                 }
             }
+            pickCheck(level, player, pos, state, name);
             try {
                 player.setPos(pos.getX() + 0.5, pos.getY() + 2, pos.getZ() + 0.5);
                 var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
@@ -339,6 +340,8 @@ public final class BlockSelfTest {
                 }
             }
         }
+        LOG.info("PICK SELF TEST: {} placed mod block(s) pick a vanilla item instead of their own: {}", PICK_FOREIGN.size(), PICK_FOREIGN);
+        if (Flags.NEI_DUMP.on()) org.kylepitcock.legacyconnector.compat.nei.NeiBridge.dump();
         LOG.info("Tile entities that wrote their NBT: {}; whose write threw: {}", tilesWritten, tilesWriteThrew);
         LOG.info("Blocks gone after 60 ticks, per mod: {}", vanished);
         LOG.info("Blocks gone after 60 ticks: {}", goneNames);
@@ -351,6 +354,22 @@ public final class BlockSelfTest {
         itemProblems.forEach((k, v) -> ib.append("\n  ").append(k).append(": ").append(v));
         LOG.info("ITEM SELF TEST: {} items with problems{}", itemProblems.size(), ib);
         LOG.info("TAB SELF TEST:{}", org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge.mcc$selfTest());
+    }
+
+    /** Placed blocks whose middle-click stack is a vanilla item (a mod's leaves picking stone): name -> picked item. */
+    private static final Map<String, String> PICK_FOREIGN = new java.util.TreeMap<>();
+
+    /** Middle click on a mod block must give the mod's item (or nothing), never a vanilla block's: an id or item lookup that fell back. */
+    private static void pickCheck(ServerLevel level, net.minecraft.world.entity.player.Player player, BlockPos pos, BlockState state, String name) {
+        try {
+            var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+            net.minecraft.world.item.ItemStack pick = state.getCloneItemStack(hit, level, pos, player);
+            if (pick == null || pick.isEmpty()) return;
+            var key = BuiltInRegistries.ITEM.getKey(pick.getItem());
+            if (key.getNamespace().equals("minecraft") && !name.startsWith("minecraft:")) PICK_FOREIGN.put(name, key.toString());
+        } catch (RuntimeException | LinkageError ex) {
+            PICK_FOREIGN.put(name, "threw " + describe(ex));
+        }
     }
 
     /** Names, tooltips and right clicks (in the air and on the ground) of every legacy item. */

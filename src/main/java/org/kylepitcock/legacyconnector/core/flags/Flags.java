@@ -31,6 +31,8 @@ public enum Flags implements Switch {
     JOIN_SIZE_TEST("legacyconnector.joinSizeTest", Type.FLAG, "false", Category.TEST, "Logs the size of the join payload (also part of the entity self test)."),
     /** Radius in chunks of the dimension self test scan. */
     DIM_TEST_RADIUS("legacyconnector.dimTestRadius", Type.INT, "2", Category.TEST, "Radius in chunks of the dimension self test scan."),
+    /** Logs each NEI -> JEI handler's recipe count (fluids, catalysts) and the legacy crafting stations after the block self test. */
+    NEI_DUMP("legacyconnector.neiDump", Type.FLAG, "false", Category.TEST, "Logs each NEI -> JEI handler's recipe count (fluids, catalysts) and the legacy crafting stations after the block self test."),
     /** place: tile entities with an inventory get a stack and are listed; check: a second run over the same world verifies them. */
     TILE_ROUND_TRIP("legacyconnector.tileRoundTrip", Type.STRING, "", Category.TEST, "place: tile entities with an inventory get a stack and are listed; check: a second run over the same world verifies them."),
     /** Any value: the 1.12.2 placement self test adds the legacy checks to every failure line. */

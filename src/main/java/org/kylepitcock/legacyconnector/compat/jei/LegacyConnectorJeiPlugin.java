@@ -78,7 +78,8 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             NeiBridge.Presentation shown = NeiBridge.present(handler, recipes);
             RecipeType<NeiBridge.Recipe> type = RecipeType.create(shown.namespace(), path, NeiBridge.Recipe.class);
             net.minecraft.world.item.ItemStack iconStack = !shown.catalysts().isEmpty() ? shown.catalysts().get(0)
-                    : !recipes.isEmpty() && !recipes.get(0).outputs().isEmpty() ? recipes.get(0).outputs().get(0).stacks().get(0)
+                    : !recipes.isEmpty() && !recipes.get(0).outputs().isEmpty() && !recipes.get(0).outputs().get(0).stacks().isEmpty()
+                    ? recipes.get(0).outputs().get(0).stacks().get(0)
                     : new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE);
             IDrawable icon = gui.createDrawableItemStack(iconStack);
             categories.add(new Category(type, Component.literal(shown.title()), height(handler), icon, recipes, handler, shown.catalysts()));
@@ -105,6 +106,15 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                     LOG.debug("JEI refused catalyst {} of {}: {}", catalyst, c.type.getUid(), e.toString());
                 }
             }
+        }
+        // legacy workbenches (automatic, advanced) craft the crafting-table recipes: their uses list them, as a crafting table's do
+        try {
+            for (net.minecraft.world.item.ItemStack station : org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations.find(
+                    legacyconnector.v1_7_10.codechicken.nei.ItemList.items)) {
+                registration.addRecipeCatalyst(station, mezz.jei.api.constants.RecipeTypes.CRAFTING);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Could not list the legacy crafting stations: {}", e.toString());
         }
     }
 
@@ -200,9 +210,18 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, NeiBridge.Recipe recipe, IFocusGroup focuses) {
-            for (NeiBridge.Slot s : recipe.inputs()) builder.addSlot(RecipeIngredientRole.INPUT, s.x(), s.y()).addItemStacks(s.stacks());
-            for (NeiBridge.Slot s : recipe.outputs()) builder.addSlot(RecipeIngredientRole.OUTPUT, s.x(), s.y()).addItemStacks(s.stacks());
-            for (NeiBridge.Slot s : recipe.others()) builder.addSlot(RecipeIngredientRole.CATALYST, s.x(), s.y()).addItemStacks(s.stacks());
+            for (NeiBridge.Slot s : recipe.inputs()) slot(builder, RecipeIngredientRole.INPUT, s);
+            for (NeiBridge.Slot s : recipe.outputs()) slot(builder, RecipeIngredientRole.OUTPUT, s);
+            for (NeiBridge.Slot s : recipe.others()) slot(builder, RecipeIngredientRole.CATALYST, s);
+        }
+
+        private static void slot(IRecipeLayoutBuilder builder, RecipeIngredientRole role, NeiBridge.Slot s) {
+            var slot = builder.addSlot(role, s.x(), s.y());
+            if (!s.stacks().isEmpty()) slot.addItemStacks(s.stacks());
+            if (!s.fluids().isEmpty()) {
+                slot.addIngredients(mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK, s.fluids());
+                slot.setFluidRenderer(Math.max(1000, s.fluids().get(0).getAmount()), false, 16, 16);
+            }
         }
 
         /**
