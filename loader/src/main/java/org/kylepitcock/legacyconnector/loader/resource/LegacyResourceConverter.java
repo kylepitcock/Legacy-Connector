@@ -219,6 +219,53 @@ public final class LegacyResourceConverter {
         }
     }
 
+    /**
+     * An animated texture whose strip height is not a multiple of its width: 1.7.10 and 1.12 made {@code height / width} square frames and
+     * ignored the rest; 1.21 rejects the sprite ("not multiple of frame size") and the block shows the missing texture (ApocalypseCraft's
+     * 28x3648 TV screen, #339). The strip is cut to the whole frames. Only strips with an animation .mcmeta and no explicit frame size.
+     */
+    static void cropAnimationStrips(Map<String, byte[]> output) {
+        for (var e : new java.util.ArrayList<>(output.entrySet())) {
+            String meta = e.getKey();
+            if (!meta.endsWith(".png.mcmeta") || !meta.contains("/textures/")) continue;
+            String png = meta.substring(0, meta.length() - ".mcmeta".length());
+            byte[] image = output.get(png);
+            if (image == null) continue;
+            try {
+                if (!(JsonParser.parseString(new String(e.getValue(), StandardCharsets.UTF_8)) instanceof JsonObject obj)
+                        || !(obj.get("animation") instanceof JsonObject anim) || anim.has("width") || anim.has("height")) continue;
+                byte[] cropped = cropToSquareFrames(image);
+                if (cropped != null) {
+                    output.put(png, cropped);
+                    LOG.debug("{}: animation strip height is not a multiple of its width; cut to whole frames as 1.12 read it", png);
+                }
+            } catch (RuntimeException ex) {
+                // malformed metadata or image: left as it is
+            }
+        }
+    }
+
+    /** The image cut to a multiple of its width in height, or null when it already is one (or is not a readable PNG). */
+    static byte[] cropToSquareFrames(byte[] png) {
+        // IHDR: width and height at bytes 16..23 of a PNG
+        if (png.length < 24 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return null;
+        int w = java.nio.ByteBuffer.wrap(png, 16, 4).getInt();
+        int h = java.nio.ByteBuffer.wrap(png, 20, 4).getInt();
+        if (w <= 0 || h <= w || h % w == 0) return null;
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            if (img == null) return null;
+            java.awt.image.BufferedImage sub = img.getSubimage(0, 0, w, h / w * w);
+            java.awt.image.BufferedImage copy = new java.awt.image.BufferedImage(sub.getWidth(), sub.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            copy.getGraphics().drawImage(sub, 0, 0, null);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(copy, "png", out);
+            return out.toByteArray();
+        } catch (java.io.IOException | RuntimeException ex) {
+            return null;
+        }
+    }
+
     /** Called once all entries are seen; returns every resource to write into the transformed jar. */
     public Map<String, byte[]> finish() {
         addVanillaModelShims();
@@ -251,6 +298,7 @@ public final class LegacyResourceConverter {
             output.put(path, GSON.toJson(root).getBytes(StandardCharsets.UTF_8));
         }
         breakOverrideCycles(output);
+        cropAnimationStrips(output);
         ctm.apply(output);
         if (sawTextures) {
             output.putIfAbsent("assets/minecraft/atlases/blocks.json", BLOCK_ATLAS.getBytes(StandardCharsets.UTF_8));
