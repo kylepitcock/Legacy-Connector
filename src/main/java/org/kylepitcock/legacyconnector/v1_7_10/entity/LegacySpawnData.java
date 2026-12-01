@@ -16,7 +16,11 @@ final class LegacySpawnData {
     static void write(LegacyHost host, Entity legacy, RegistryFriendlyByteBuf buf) {
         boolean fallback = LegacyHosts.isFallback(host.mcc$self().getType());
         buf.writeBoolean(fallback);
-        if (fallback) buf.writeUtf(legacy == null ? "" : legacy.getClass().getName());
+        if (fallback) {
+            // the class the client can build: the entity's own, or the vanilla superclass 1.7.10 sent an unregistered subclass as
+            Class<?> client = legacy == null ? null : LegacyHosts.clientClass(legacy.getClass());
+            buf.writeUtf(client == null ? "" : client.getName());
+        }
         IEntityAdditionalSpawnData data = LegacySpawnExtras.of(legacy);
         if (data != null) {
             var payload = org.kylepitcock.legacyconnector.core.network.LegacyBuffers.buffer();

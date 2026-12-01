@@ -199,11 +199,13 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
     /**
      * A legacy entity class the client cannot construct (no {@code (World)} constructor, as the mod's own update and render hook entities have) was
      * never tracked in 1.4.7 either: only registered mod entities were sent. Sending it made the client fail to build it and log an error per spawn
-     * (Xycraft's multiblock hooks).
+     * (Xycraft's multiblock hooks). An unregistered subclass of a vanilla entity was sent as that vanilla entity (a mod's fireball without a
+     * {@code (World)} constructor), so a fallback type is sent when the client can build the class or such a superclass.
      */
     @Override
     public boolean broadcastToPlayer(net.minecraft.server.level.ServerPlayer player) {
-        return (legacy == null || SPAWNABLE.get(legacy.getClass())) && super.broadcastToPlayer(player);
+        return (legacy == null || (LegacyHosts.isFallback(getType()) ? LegacyHosts.clientClass(legacy.getClass()) != null : SPAWNABLE.get(legacy.getClass())))
+                && super.broadcastToPlayer(player);
     }
 
     private static final ClassValue<Boolean> SPAWNABLE = new ClassValue<>() {
