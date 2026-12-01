@@ -41,6 +41,9 @@ class IdConstructorsTest implements Opcodes {
         b.methods.put("<init>(L" + material + ";)V", ACC_PROTECTED);
         ClassInfo liquid = cls(link + "block/BlockLiquid", block);
         liquid.methods.put("<init>(L" + material + ";)V", ACC_PROTECTED);
+        ClassInfo flower = cls(link + "block/BlockFlower", block);
+        flower.methods.put("<init>(I)V", ACC_PROTECTED); // 1.7.10's BlockFlower(int type)
+        flower.methods.put("<init>(L" + material + ";)V", ACC_PROTECTED);
         ClassInfo i = cls(item, "java/lang/Object");
         i.methods.put("<init>()V", ACC_PUBLIC);
         ClassInfo odd = cls(link + "item/ItemOdd", item);
@@ -51,7 +54,7 @@ class IdConstructorsTest implements Opcodes {
         ClassInfo plain = cls(link + "world/Plain", "java/lang/Object");
         plain.methods.put("<init>(Ljava/lang/String;)V", ACC_PUBLIC);
         ClassInfo mat = cls(material, "java/lang/Object");
-        for (ClassInfo c : List.of(obj, b, liquid, i, odd, gen, plain, mat)) shim.put(c.name, c);
+        for (ClassInfo c : List.of(obj, b, liquid, flower, i, odd, gen, plain, mat)) shim.put(c.name, c);
 
         ClassInfo fBlock = cls(facadePrefix + "block/Block", "java/lang/Object");
         fBlock.methods.put("mcc$claimId(L" + block + ";I)V", ACC_PUBLIC | ACC_STATIC);
@@ -189,6 +192,16 @@ class IdConstructorsTest implements Opcodes {
         String f = h.version().shimPrefix() + "facade/net/minecraft/block/Block";
         assertEquals(List.of(block + ".<init>(L" + mat + ";)V", f + ".mcc$claimTexture(L" + block + ";I)V", f + ".mcc$claimId(L" + block + ";I)V"),
                 calls(r.method()));
+    }
+
+    @Test
+    void indexOf147BlockIsClaimedEvenWhenTheShimConstructorTakesAnInt() {
+        // 1.4.7 BlockFlower(int id, int index) lands on 1.7.10's BlockFlower(int type): the index must still become the block's tile (#357)
+        Hierarchy h = hierarchy(LegacyVersion.V1_4_7, true);
+        Run r = run(h, link(h, "block/BlockFlower"), "(II)V");
+        assertNotNull(r.result());
+        String f = h.version().shimPrefix() + "facade/net/minecraft/block/Block";
+        assertTrue(calls(r.method()).contains(f + ".mcc$claimTexture(L" + link(h, "block/Block") + ";I)V"), calls(r.method()).toString());
     }
 
     @Test

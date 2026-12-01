@@ -22,7 +22,20 @@ public final class Item {
 
     /** 1.4.7: {@code Item.iconIndex} started at 0, so an item that never set one draws tile 0 of its sheet (the shim keeps -1 for items that register icons). */
     public static void mcc$claimItemTexture(legacyconnector.v1_7_10.net.minecraft.item.Item self) {
-        if (self.iconIndex < 0) self.iconIndex = 0;
+        if (self.iconIndex >= 0) return;
+        // 1.4.7's ItemBlock constructor set iconIndex to its block's side 2 tile (and drew it from the block's sheet), not tile 0
+        if (self instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib && ib.mcc$block() != null) {
+            var block = ib.mcc$block();
+            int tile;
+            try {
+                tile = org.kylepitcock.legacyconnector.v1_6_4.bridge.Redirects147.blockTextureFromSide(block, 2);
+            } catch (RuntimeException | LinkageError e) {
+                tile = block.blockIndexInTexture;
+            }
+            self.iconIndex = Math.max(tile, 0);
+            return;
+        }
+        self.iconIndex = 0;
     }
 
     private static final ClassValue<java.lang.reflect.Method> ICON_FROM_DAMAGE = new ClassValue<>() {

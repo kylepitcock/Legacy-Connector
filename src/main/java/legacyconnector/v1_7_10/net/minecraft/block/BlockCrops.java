@@ -83,6 +83,9 @@ public class BlockCrops extends BlockBush implements IGrowable {
     public IIcon getIcon(int side, int meta) {
         if (icons == null && mcc$vanilla != null) return mcc$vanillaBlockIcon(side, meta);
         if (meta < 0 || meta > 7) meta = 7;
+        // 1.4.7 BlockCrops: the constructor's tile plus the growth stage
+        IIcon sheet = mcc$sheetTile(meta);
+        if (sheet != null) return sheet;
         return icons == null ? null : icons[meta];
     }
 
