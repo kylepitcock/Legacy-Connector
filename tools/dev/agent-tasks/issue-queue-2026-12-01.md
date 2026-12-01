@@ -5,22 +5,22 @@ runs serialized by `/tmp/legacyconnector-server.lock`). Mark a batch `[running]`
 master, gates, pushes, and comments on the issues (workers do not comment).
 
 ## Running / done
-- [running] A: #357 ExtrabiomesXL 1.4.7 (sapling rows, cattail, slabs/walls) + #382 Forestry sapling/deepslate textures
-- [running] B: #359 Applied Energistics rv9-i 1.4.7 (craftable entries empty, certus ore, textures, importer sides)
+- [done master 1ddb3ab] A: #357 ExtrabiomesXL 1.4.7 (sapling rows, cattail, slabs/walls) + #382 Forestry sapling/deepslate textures
+- [done master 1e75b96; drive/emitter textures open] B: #359 Applied Energistics rv9-i 1.4.7 (craftable entries empty, certus ore, textures, importer sides)
 - [running] C: #329 BuildCraft 1.4.7 (refinery JEI, crafting-table catalysts, tank/landmark) + #382 Forestry JEI machine recipes, pick block on leaves
-- [running] D: #324 IC2 Classic 1.12.2 (textures, meta 0, rubber wood) and 1.7.10 (explosions, fertilizer, re-equip animation)
+- [done master 1f46cbc; charge pad, obscurator, geothermal flicker open] D: #324 IC2 Classic 1.12.2 (textures, meta 0, rubber wood) and 1.7.10 (explosions, fertilizer, re-equip animation)
 - [done master c3dcbfc] #370 LOTR DynamicTexture off-thread upload (lead)
 - [replied] #377 NTM Extended: out-of-memory kill suspected, asked for hs_err
 
 1.4.7 jars from the FTB Direwolf20 1.4.7 pack (FTB API pack 70, version 185) are in the main checkout's gitignored `test-mods-147/`.
 
 ## Queue (priority order)
-1. **1.12.2 mobs**: #379 Better Animals Plus (semi-transparent rendering, no natural spawns); #384 Animal Bikes bat bike (compose a legacy-layout
+1. [running issue-worker] **1.12.2 mobs**: #379 Better Animals Plus (semi-transparent rendering, no natural spawns); #384 Animal Bikes bat bike (compose a legacy-layout
    bat sheet from the 1.20.5 bat texture, like `LegacyEntityTextures.pigman`); #113 Kindred Legacy armor attributes not applied (latest comment);
    #381 Cavern II bow mode cycling too fast, torch-mode orientation.
-2. **Thermal 1.12.2**: #311 (furnace recipes lost after world reload incl. kelp; covers/servo previews inverted; covers in JEI/creative; Fluxbore/
+2. [running issue-worker] **Thermal 1.12.2**: #311 (furnace recipes lost after world reload incl. kelp; covers/servo previews inverted; covers in JEI/creative; Fluxbore/
    Fluxsaw, see latest comment); #293 (1.12.2 furnace manager, machine upgrade recipe path).
-3. **1.7.10 content**: #380 HBM NTM bedrock ore never generates under depth-rock deposits; #337 AVP + MDXLib (many items and spawn eggs missing);
+3. [running issue-worker] **1.7.10 content**: #380 HBM NTM bedrock ore never generates under depth-rock deposits; #337 AVP + MDXLib (many items and spawn eggs missing);
    #339 ApocalypseCraft (logs in the 2026-11-30 comment).
 4. **Older versions / redstone**: #388 Sun's Son 1.5.2 (invisible fireball entities from the saber and the rest of the list); #284 Colored Redstone
    1.12.2 (repeater lock from the side, colour after delay change).
