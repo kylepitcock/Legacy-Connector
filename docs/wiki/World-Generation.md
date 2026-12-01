@@ -76,6 +76,9 @@ modern feature:
   `GameRegistry.generateWorld`, so generation does not depend on the other generators), the generator's mod lock, and a view
   of the generation region; a failure is logged (throttled) and the chunk goes on. The deep-layer pass of 1.7.10 generators
   (below y=0) is a placed feature of its own, see the next section.
+- Blocks a generator writes past the region (the chunk and its eight neighbours; legacy Minecraft generated any chunk a
+  generator touched) are kept and placed when that chunk is loaded (`DeferredGenWrites`), in every dimension and both versions,
+  so a template wider than three chunks (a 1.12.2 city) is placed whole. The shifted deep-layer pass defers nothing.
 - To remove one generator, use a `neoforge:remove_features` biome modifier with its id (or the tag for all) in step
   `top_layer_modification`; to change it, override its configured or placed feature (e.g. add placement modifiers, or point
   it at `minecraft:no_op`). A generator whose placed feature exists in the world is never run by the catch-all, even when a

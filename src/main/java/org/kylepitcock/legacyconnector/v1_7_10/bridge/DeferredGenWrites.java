@@ -53,6 +53,8 @@ public final class DeferredGenWrites {
     private static final Map<String, AtomicInteger> BY_SOURCE = new ConcurrentHashMap<>();
     private static final int PER_SOURCE = MAX / 4;
     private static final java.util.Set<String> warnedSources = ConcurrentHashMap.newKeySet();
+    /** Sources whose first deferred write was logged (once each). */
+    private static final java.util.Set<String> loggedSources = ConcurrentHashMap.newKeySet();
 
     /** Takes the non-durable writes of a queue out of the pending counts (the global one and the one of each source). */
     private static void release(Queue<Write> writes) {
@@ -217,6 +219,10 @@ public final class DeferredGenWrites {
                 }
                 return;
             }
+        }
+        if (write.durable == 0 && loggedSources.add(write.source == null ? "?" : write.source)) {
+            LOG.info("Legacy generator {} writes past its generation region (first at {} in {}); those blocks are placed when their chunk loads",
+                    write.source == null ? "(unknown)" : write.source, write.pos, level.dimension().location());
         }
         listen();
         boolean[] created = {false};

@@ -66,6 +66,12 @@ public final class LegacyResourceConverter {
 
         String modern = normalizePath(path);
         if (modern.contains("/textures/")) sawTextures = true;
+        if (isImagePath(modern)) {
+            // legacy texture loading went through ImageIO, which reads JPEG, GIF and BMP too (AVP binds models/m577apc/apc02.jpg); the modern
+            // NativeImage only reads PNG ("Bad PNG Signature"). Re-encoded as PNG under the same name, so code binding the old path still finds it.
+            byte[] png = toPng(data);
+            if (png != null) data = png;
+        }
 
         if (modern.endsWith(".lang")) {
             // assets/<ns>/lang/en_us.lang -> merged into assets/<ns>/lang/en_us.json
@@ -242,6 +248,29 @@ public final class LegacyResourceConverter {
             } catch (RuntimeException ex) {
                 // malformed metadata or image: left as it is
             }
+        }
+    }
+
+    static boolean isImagePath(String path) {
+        String p = path.toLowerCase(Locale.ROOT);
+        return p.endsWith(".png") || p.endsWith(".jpg") || p.endsWith(".jpeg") || p.endsWith(".gif") || p.endsWith(".bmp");
+    }
+
+    /** A non-PNG image (JPEG, GIF, BMP: anything ImageIO reads) re-encoded as PNG, or null when it already is a PNG or cannot be read. */
+    static byte[] toPng(byte[] data) {
+        if (data.length >= 4 && (data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') return null;
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
+            if (img == null) return null;
+            java.awt.image.BufferedImage argb = new java.awt.image.BufferedImage(img.getWidth(), img.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics g = argb.getGraphics();
+            g.drawImage(img, 0, 0, null);
+            g.dispose();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            if (!javax.imageio.ImageIO.write(argb, "png", out)) return null;
+            return out.toByteArray();
+        } catch (java.io.IOException | RuntimeException ex) {
+            return null;
         }
     }
 
