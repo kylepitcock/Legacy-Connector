@@ -40,6 +40,12 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
         }
     }
 
+    /** 1.7.10 mods set {@code isImmuneToFire = true} on the entity (Witchery's Elle wades into lava); the modern type is fire immune only by its builder. */
+    @Override
+    public boolean fireImmune() {
+        return (legacy != null && legacy.isImmuneToFire) || super.fireImmune();
+    }
+
     @Override
     public Entity mcc$legacy() {
         return legacy;
