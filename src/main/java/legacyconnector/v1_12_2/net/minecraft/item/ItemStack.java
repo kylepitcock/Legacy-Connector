@@ -17,6 +17,11 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
      * org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122#flushViews}).
      */
     private net.minecraft.world.item.ItemStack mcc$backing;
+    /**
+     * The components of the modern stack this one was converted from that the legacy form cannot express (enchantments, a name, ...), or null.
+     * Copies keep them and the conversion back puts them on again ({@code Stacks1122.toModern}).
+     */
+    public net.minecraft.core.component.DataComponentPatch mcc$modernExtra;
     /** The custom data of {@link #mcc$backing} the tag was last read from. */
     private Object mcc$seenData;
     /** The capabilities the item attached to this stack ({@code Item.initCapabilities}), made on first use. */
@@ -584,6 +589,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (stackTagCompound != null) copy.stackTagCompound = (NBTTagCompound) stackTagCompound.copy();
         NBTTagCompound caps = mcc$capsToNbt();
         if (caps != null) copy.mcc$capNbt = (NBTTagCompound) caps.copy();
+        copy.mcc$modernExtra = mcc$backing != null && !mcc$backing.isEmpty()
+                ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.modernOnly(mcc$backing) : mcc$modernExtra;
         return copy;
     }
 

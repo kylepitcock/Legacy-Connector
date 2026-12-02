@@ -70,7 +70,9 @@ public class EnchantmentHelper {
     private static int mcc$modernLevel(Enchantment enchantment, ItemStack stack) {
         var backing = stack.mcc$backing();
         var name = enchantment.getRegistryName();
-        if (backing == null || name == null) return 0;
+        // a stack converted from a modern one without being its view (a slot read through the layer) carries the components along
+        var carried = backing == null ? stack.mcc$modernExtra : null;
+        if (backing == null && carried == null || name == null) return 0;
         String namespace = "minecraft";
         String path;
         if ("minecraft".equals(name.getNamespace())) {
@@ -81,9 +83,11 @@ public class EnchantmentHelper {
             namespace = id.getNamespace();
             path = id.getPath();
         }
-        var enchants = backing.getItem() == net.minecraft.world.item.Items.ENCHANTED_BOOK
-                ? backing.getOrDefault(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)
-                : backing.getEnchantments();
+        var type = isBook(stack) ? net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS : net.minecraft.core.component.DataComponents.ENCHANTMENTS;
+        net.minecraft.world.item.enchantment.ItemEnchantments enchants = null;
+        if (backing != null) enchants = backing.get(type);
+        else if (carried.get(type) != null) enchants = carried.get(type).orElse(null);
+        if (enchants == null) return 0;
         for (var e : enchants.entrySet()) {
             var key = e.getKey().unwrapKey();
             if (key.isPresent() && key.get().location().getNamespace().equals(namespace) && key.get().location().getPath().equals(path)) return e.getIntValue();

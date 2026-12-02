@@ -171,7 +171,9 @@ final class ItemCallbacks1122 {
         try {
             var r = legacy.onItemRightClick(world(level), p, hand(hand));
             if (r == null) return InteractionResultHolder.pass(held);
-            net.minecraft.world.item.ItemStack out = r.getResult() instanceof ItemStack s ? Stacks1122.toModernLive(s) : held;
+            net.minecraft.world.item.ItemStack out = held;
+            // the held stack handed back stays the modern stack in the hand (its changes written to it), not a converted copy of it
+            if (r.getResult() instanceof ItemStack s) out = s == p.getHeldItem(hand(hand)) ? player.getItemInHand(hand) : Stacks1122.toModernLive(s);
             // 1.12 never swung the arm for a successful right click in the air (processRightClick only reset the equip animation); a
             // modern SUCCESS swings it, and the swing called onEntitySwing: items that switch modes on a swing (Cavern's bow) switched on every shot
             return switch (r.getType()) {
