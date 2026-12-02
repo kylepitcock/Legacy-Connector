@@ -268,6 +268,19 @@ public abstract class GuiContainer extends GuiScreen {
         }
     }
 
+    /**
+     * NEI's patched GuiContainer (1.4.7, 1.5.2) added this: a screen overrides it to name what lies under the pointer, and NEI drew the
+     * lines as the tooltip. The hosting screen does that (Xycraft's tank and Fabricator tell a tank's content only here, #327).
+     */
+    public java.util.List handleTooltip(int mouseX, int mouseY, java.util.List currentTip) {
+        return currentTip;
+    }
+
+    /** NEI's other addition: a screen's changes to the tooltip of the stack under the pointer ({@code stack} null over none). */
+    public java.util.List handleItemTooltip(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int mouseX, int mouseY, java.util.List currentTip) {
+        return currentTip;
+    }
+
     /** NEI's {@code containerKeyPress(char, key)}: hands a key to the container screen. */
     public void containerKeyPress(char typed, int key) {
         keyTyped(typed, key);

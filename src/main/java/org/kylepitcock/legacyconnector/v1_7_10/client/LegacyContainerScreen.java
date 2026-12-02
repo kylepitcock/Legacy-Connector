@@ -20,6 +20,8 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     private final boolean customSlotClick;
     /** The legacy GUI overrides the slot drawing (drawSlotInventory / func_146977_a; not a method that is merely named drawSlot): slots are drawn through it. */
     private final boolean customSlotDraw;
+    /** The legacy GUI overrides the tooltip methods NEI added to GuiContainer. */
+    private final boolean customTooltip, customItemTooltip;
 
     public LegacyContainerScreen(LegacyMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -29,6 +31,9 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
         Class<?> slotType = legacyconnector.v1_7_10.net.minecraft.inventory.Slot.class;
         this.customSlotDraw = legacy != null && (ClientGui.overrides(legacy, "drawSlotInventory", slotType)
                 || ClientGui.overrides(legacy, "func_146977_a", slotType));
+        this.customTooltip = legacy != null && ClientGui.overrides(legacy, "handleTooltip", int.class, int.class, java.util.List.class);
+        this.customItemTooltip = legacy != null && ClientGui.overrides(legacy, "handleItemTooltip",
+                legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class, int.class, java.util.List.class);
         this.customKeys = legacy != null && (ClientGui.overrides(legacy, "keyTyped", char.class, int.class) || ClientGui.overrides(legacy, "handleKeyboardInput"));
     }
 
@@ -103,7 +108,33 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
             RenderContext.end();
             graphics.pose().popPose();
         }
+        if (!failed && modTooltip(graphics, mouseX, mouseY)) return;
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    private boolean tooltipFailed;
+
+    /** NEI's tooltip order: the screen's own lines for the pointer, else the stack's tooltip as the screen changes it. True when drawn. */
+    private boolean modTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (tooltipFailed || !(customTooltip || customItemTooltip)) return false;
+        try {
+            java.util.List<?> lines = customTooltip ? legacy.handleTooltip(mouseX, mouseY, new java.util.ArrayList<>()) : null;
+            if ((lines == null || lines.isEmpty()) && customItemTooltip && menu.getCarried().isEmpty() && hoveredSlot != null && hoveredSlot.hasItem()) {
+                var stack = hoveredSlot.getItem();
+                java.util.List<String> plain = getTooltipFromContainerItem(stack).stream().map(Component::getString).toList();
+                java.util.List<?> changed = legacy.handleItemTooltip(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack),
+                        mouseX, mouseY, new java.util.ArrayList<>(plain));
+                // unchanged lines keep the modern tooltip, with its colours and images
+                if (changed != null && !changed.equals(plain)) lines = changed;
+            }
+            if (lines == null || lines.isEmpty()) return false;
+            graphics.renderComponentTooltip(font, lines.stream().<Component>map(line -> Component.literal(String.valueOf(line))).toList(), mouseX, mouseY);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            tooltipFailed = true;
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("The tooltip of the legacy GUI {} failed", legacy.getClass().getName(), e);
+            return false;
+        }
     }
 
     private boolean deferTooltip;
