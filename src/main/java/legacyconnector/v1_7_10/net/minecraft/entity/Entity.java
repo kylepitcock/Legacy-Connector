@@ -203,7 +203,12 @@ public abstract class Entity implements ICommandSender {
 
     /** {@link #mcc$posYShift} for shim code outside the subclasses (renderers, hosts). */
     public double mcc$yShift() {
-        return mcc$posYShift;
+        if (mcc$posYShift != 0) return mcc$posYShift;
+        // 1.7.10: the bounding box starts at posY - yOffset (+ ySize), so a mod's own non-living entity that set yOffset
+        // (primed explosives: height / 2, drawn centred on posY by the original renderer) has posY above its bottom
+        if (yOffset != 0 && mcc$entity != null && !(this instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase)
+                && mcc$hosted()) return yOffset;
+        return 0;
     }
     /** How much less this entity is pushed by collisions (0: fully, 1: not at all). */
     public float entityCollisionReduction;
