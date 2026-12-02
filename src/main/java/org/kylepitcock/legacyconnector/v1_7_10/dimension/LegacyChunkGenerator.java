@@ -106,13 +106,15 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             int cx = chunk.getPos().x, cz = chunk.getPos().z;
             Chunk generated;
             try {
-                synchronized (provider) {
-                    synchronized (biomeLock(provider)) {
-                        Chunk.mcc$beginDetached();
-                        try {
-                            generated = provider.provideChunk(cx, cz);
-                        } finally {
-                            Chunk.mcc$endDetached();
+                synchronized (LegacyGeneration.LOCK) {
+                    synchronized (provider) {
+                        synchronized (biomeLock(provider)) {
+                            Chunk.mcc$beginDetached();
+                            try {
+                                generated = provider.provideChunk(cx, cz);
+                            } finally {
+                                Chunk.mcc$endDetached();
+                            }
                         }
                     }
                 }
@@ -162,10 +164,12 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             boolean intercepted = false;
             if (provider != null) {
                 try {
-                    synchronized (provider) {
-                        synchronized (biomeLock(provider)) {
-                            provider.populate(provider, chunk.getPos().x, chunk.getPos().z);
-                            intercepted = intercept(chunk.getPos().x, chunk.getPos().z, provider);
+                    synchronized (LegacyGeneration.LOCK) {
+                        synchronized (provider) {
+                            synchronized (biomeLock(provider)) {
+                                provider.populate(provider, chunk.getPos().x, chunk.getPos().z);
+                                intercepted = intercept(chunk.getPos().x, chunk.getPos().z, provider);
+                            }
                         }
                     }
                 } catch (RuntimeException | LinkageError e) {
@@ -212,7 +216,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return skip;
     }
 
-    /** Legacy biome layers keep per-call state: every use of them from this dimension shares one monitor. */
+    /** The chunk manager's own monitor, held inside {@link LegacyGeneration#LOCK} (mods synchronize on it too). */
     private Object biomeLock(IChunkProvider provider) {
         var wp = LegacyDimensions.provider(dimension);
         return wp != null && wp.worldChunkMgr != null ? wp.worldChunkMgr : provider;
