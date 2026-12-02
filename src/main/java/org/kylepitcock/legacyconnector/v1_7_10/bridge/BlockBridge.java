@@ -503,15 +503,22 @@ public final class BlockBridge {
         registerDeepVariantUnchecked(ore, adapter, id);
     }
 
-    /** A full rock block registered under an {@code ore...} ore dictionary name: it gets its deepslate twin (the name need not say "ore"). */
-    public static synchronized void oreRegisteredInOreDict(Block block) {
-        if (block == null || !(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
-                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) return;
+    /**
+     * A full rock (or iron) block registered under an {@code ore...} ore dictionary name: it gets its deepslate twin (the name need not say
+     * "ore"). The ore can be one metadata value of a block that also holds machines, so the block may be a {@code BlockContainer} with a
+     * renderer of its own as long as the registered value is a full opaque cube without a tile entity (Applied Energistics' Certus ore, #359).
+     */
+    public static synchronized void oreRegisteredInOreDict(ItemBlock item, int damage) {
+        Block block = item.mcc$block();
+        if (block == null || !(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()) return;
         if (!org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen()) return;
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
         if (id == null || BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
         try {
-            if (block.getMaterial() != Material.rock || block.getRenderType() != 0) return;
+            int meta = damage == legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE ? 0 : item.getMetadata(damage) & 15;
+            if (block.getMaterial() != Material.rock && block.getMaterial() != Material.iron) return;
+            if (block.hasTileEntity(meta)) return;
+            if (block.getRenderType() != 0 && !(block.isOpaqueCube() && block.renderAsNormalBlock())) return;
         } catch (RuntimeException | LinkageError e) {
             return;
         }

@@ -765,9 +765,12 @@ public class World implements IBlockAccess {
         if (!(state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a) || a.isDeepVariant()) return state;
         var twin = a.familyBase().deepVariant(); // a flattened subtype block shares its base's twin
         if (twin == null) return state;
+        int meta = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.metaOf(state);
+        // an ore sharing its block with machines (Applied Energistics' world block): only the values without a tile entity are rock
+        if (a instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter && ((Block) a.legacy()).hasTileEntity(meta)) return state;
         BlockState current = lvl().getBlockState(p);
         boolean deep = current.is(Blocks.DEEPSLATE) || current.getBlock() == twin;
-        return deep ? twin.stateForMeta(org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.metaOf(state)) : state;
+        return deep ? twin.stateForMeta(meta) : state;
 
     }
 

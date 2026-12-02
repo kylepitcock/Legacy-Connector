@@ -192,7 +192,7 @@ public class OreDictionary {
         OreDictBridge.onRegister(name, copy);
         if (name.length() > 3 && name.startsWith("ore") && Character.isUpperCase(name.charAt(3)) && copy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib) {
             // a block registered as an ore generates deep too (deepslate twin); generators that build their WorldGenMinable while generating cannot register one then
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreRegisteredInOreDict(ib.mcc$block());
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreRegisteredInOreDict(ib, copy.getItemDamage());
         }
         MinecraftForge.EVENT_BUS.post(new OreRegisterEvent(name, copy));
     }
