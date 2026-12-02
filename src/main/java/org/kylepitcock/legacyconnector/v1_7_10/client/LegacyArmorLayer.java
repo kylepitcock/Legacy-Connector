@@ -109,7 +109,12 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
      * would draw the non-armor item as a floating 3D item on top of the armor this layer draws.
      */
     public static boolean drawsHead(LivingEntity entity) {
-        return entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof LegacyItemAdapter a && a.legacyItem() instanceof ItemArmor;
+        var item = entity.getItemBySlot(EquipmentSlot.HEAD).getItem();
+        if (item instanceof LegacyItemAdapter a && a.legacyItem() instanceof ItemArmor) return true;
+        // 1.12.2: LayerCustomHead skipped an ItemArmor of the head slot too (Thaumcraft's goggles and crimson hoods floated as items on the head)
+        return item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Item l
+                && l.legacy() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemArmor armor
+                && armor.armorType == legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD;
     }
 
     private static ResourceLocation defaultTexture(ItemArmor armor, int slot) {
