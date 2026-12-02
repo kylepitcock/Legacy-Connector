@@ -42,6 +42,8 @@ Not planned: 1.8 to 1.11.2, and the Alpha/early-Beta jar-mod era. Details per ve
 
 ## Download
 
+> **Notice:** new CurseForge versions are stuck in CurseForge's manual review for now, so the CurseForge file is out of date. The newest builds are only available on GitHub (the [nightly](https://github.com/kylepitcock/Legacy-Connector/releases/tag/nightly) and the [latest release](https://github.com/kylepitcock/Legacy-Connector/releases/latest)) for the time being. Please download from there until the review clears.
+
 - **Releases** (here, and on the other platform and GitHub) are tested and come less often, with more changes in each.
 - **Nightly builds:** every change to the source is also built automatically and published as the [Nightly release on GitHub](https://github.com/kylepitcock/Legacy-Connector/releases/tag/nightly). It is one pre-release, replaced each time; the version is in the jar name. It has the newest fixes but is untested, so back up your world and name the nightly version when you report a problem.
 
