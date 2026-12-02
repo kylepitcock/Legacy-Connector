@@ -318,6 +318,21 @@ public final class LegacyHosts {
         }
     };
 
+    /**
+     * Whether 1.7.10 and older sent an entity of this unregistered class to clients at all: only registered mod entities (and their subclasses), the
+     * vanilla entities and their subclasses, and animals had a tracker entry. A mod's own direct {@code Entity} subclass that nothing registered stayed on
+     * the side that spawned it, and such mods spawn one on each side (BuildCraft's quarry arm and its parts): a copy sent by the server joined the
+     * client's own entities with default fields, took the client arm's place and never moved.
+     */
+    static boolean sentToClients(Class<?> cls) {
+        if (trackingFor(cls) != null || legacyconnector.v1_7_10.net.minecraft.entity.passive.IAnimals.class.isAssignableFrom(cls)) return true;
+        for (Class<?> c = cls; c != null && c != Entity.class; c = c.getSuperclass()) {
+            if (BY_CLASS.containsKey(c) || c.getName().startsWith("legacyconnector.")
+                    || legacyconnector.v1_7_10.net.minecraft.entity.EntityList.classToStringMapping.containsKey(c)) return true;
+        }
+        return false;
+    }
+
     static boolean isFallback(EntityType<?> type) {
         return FALLBACK.containsValue(type);
     }
