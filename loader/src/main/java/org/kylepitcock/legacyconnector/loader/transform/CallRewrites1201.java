@@ -264,6 +264,23 @@ public final class CallRewrites1201 {
         return rewritten;
     }
 
+    /** {@code Enum.valueOf(Class, String)} by name (reflective mods): constants 1.21.1 renamed resolve through the helper. */
+    private static int rewriteEnumValueOf(ClassNode node) {
+        int n = 0;
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) continue;
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESTATIC && "java/lang/Enum".equals(c.owner)
+                        && "valueOf".equals(c.name) && "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;".equals(c.desc)) {
+                    c.owner = HELPERS;
+                    c.name = "enumValueOf";
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
     static int apply(ClassNode node) {
         return apply(node, java.util.Set.of());
     }
@@ -324,7 +341,8 @@ public final class CallRewrites1201 {
                 + rewriteAmethystClusterConstructors(node)
                 + rewritePalladiumCoreRendererLookup(node)
                 + rewriteInventoryEntityPreview(node)
-                + rewriteProjectileImpactResult(node);
+                + rewriteProjectileImpactResult(node)
+                + rewriteEnumValueOf(node);
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             Deque<TypeInsnNode> news = new ArrayDeque<>();
