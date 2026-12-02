@@ -99,6 +99,9 @@ public final class RenderEvents1710 {
         RenderManager.renderPosX = cam.x;
         RenderManager.renderPosY = cam.y;
         RenderManager.renderPosZ = cam.z;
+        // The last block entity's batch is usually still pending here. A handler changes the real GL state first (Thermal Dynamics' cover and
+        // servo previews switch the depth mask off) and its first draw then flushed that batch under it: strongboxes turned see-through (#311)
+        if (e.getMultiBufferSource() instanceof net.minecraft.client.renderer.MultiBufferSource.BufferSource pending) pending.endLastBatch();
         RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         RenderContext.disableLightmap();
         try {
