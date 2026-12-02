@@ -1847,11 +1847,12 @@ public class World implements IBlockAccess {
         return mcc$levelObject() instanceof ServerLevel s ? s.getSeed() : 0L;
     }
 
-    private legacyconnector.v1_7_10.net.minecraft.world.storage.WorldInfo mcc$info;
+    /** 1.7.10's {@code World.worldInfo} ({@code field_72986_A}): mods replace it by reflection (LOTR swaps in its own LOTRWorldInfo). */
+    protected legacyconnector.v1_7_10.net.minecraft.world.storage.WorldInfo worldInfo;
 
     public legacyconnector.v1_7_10.net.minecraft.world.storage.WorldInfo getWorldInfo() {
-        if (mcc$info == null) mcc$info = new legacyconnector.v1_7_10.net.minecraft.world.storage.WorldInfo(this);
-        return mcc$info;
+        if (worldInfo == null) worldInfo = new legacyconnector.v1_7_10.net.minecraft.world.storage.WorldInfo(this);
+        return worldInfo;
     }
 
     public ChunkCoordinates getSpawnPoint() {

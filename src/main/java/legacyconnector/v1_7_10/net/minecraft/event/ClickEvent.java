@@ -9,6 +9,13 @@ public class ClickEvent {
         TWITCH_USER_INFO("twitch_user_info", false),
         SUGGEST_COMMAND("suggest_command", true);
 
+        /** 1.7.10's name -> action table; mods read it by reflection and add the actions they create with EnumHelper (LOTR's chat events). */
+        private static final java.util.Map nameMapping = new java.util.HashMap();
+
+        static {
+            for (Action a : values()) nameMapping.put(a.name, a);
+        }
+
         private final String name;
         private final boolean allowedInChat;
 
@@ -26,8 +33,7 @@ public class ClickEvent {
         }
 
         public static Action getValueByCanonicalName(String name) {
-            for (Action a : values()) if (a.name.equals(name)) return a;
-            return null;
+            return (Action) nameMapping.get(name);
         }
     }
 

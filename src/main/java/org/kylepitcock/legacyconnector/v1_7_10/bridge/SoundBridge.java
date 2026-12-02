@@ -210,6 +210,13 @@ public final class SoundBridge {
     public static SoundSource legacySource(String name, SoundSource fallback) {
         if (name == null || name.isEmpty()) return fallback;
         int colon = name.indexOf(':');
+        // 1.7.10's own sounds.json put the game music in "music" and the jukebox discs in "record": a mod that plays vanilla music through its
+        // own ticker (PositionedSoundRecord.func_147673_a(music.game.end)) must stay under the music slider, not the master one
+        String vanilla = colon < 0 ? name : name.startsWith("minecraft:") ? name.substring(10) : null;
+        if (vanilla != null) {
+            if (vanilla.startsWith("music.")) return SoundSource.MUSIC;
+            if (vanilla.startsWith("records.")) return SoundSource.RECORDS;
+        }
         String ns = colon < 0 ? modSoundOwner(name) : Ids.namespace(name.substring(0, colon));
         if (ns == null) return fallback;
         if (colon >= 0) modSoundOwner(""); // builds the tables

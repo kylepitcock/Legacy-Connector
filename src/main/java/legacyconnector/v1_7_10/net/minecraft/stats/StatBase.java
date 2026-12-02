@@ -64,6 +64,11 @@ public class StatBase {
         return statName.createCopy();
     }
 
+    /** The scoreboard criteria of this stat (1.7.10 made one per stat; the shim's is a plain dummy named after the stat). */
+    public legacyconnector.v1_7_10.net.minecraft.scoreboard.IScoreObjectiveCriteria func_150952_k() {
+        return new legacyconnector.v1_7_10.net.minecraft.scoreboard.ScoreDummyCriteria(statId);
+    }
+
     public StatBase func_150953_b(Class<?> cls) {
         this.field_150956_d = cls;
         return this;
