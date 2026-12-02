@@ -87,7 +87,7 @@ public final class Liquids164 {
         String key = name.toLowerCase(Locale.ROOT);
         if (FluidRegistry.getFluid(key) != null) return;
         try {
-            Fluid fluid = new Fluid(key);
+            Fluid fluid = new DictionaryFluid164(key, name, liquid);
             Block block = Ids.block(liquid.itemID);
             if (block != null && FluidRegistry.lookupFluidForBlock(block) == null) fluid.setBlock(block);
             FluidRegistry.registerFluid(fluid);
