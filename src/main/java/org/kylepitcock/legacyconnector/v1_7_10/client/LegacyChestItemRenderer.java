@@ -42,6 +42,23 @@ public class LegacyChestItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
     }
 
+    /** A chest drawn by legacy code through {@code RenderBlocks.renderBlockAsItem}, in the unit cube of the current legacy matrix. */
+    public static void renderInContext(Block block, int meta, float brightness) {
+        if (TileEntityRendererChestHelper.instance.getClass() != TileEntityRendererChestHelper.class) {
+            TileEntityRendererChestHelper.instance.renderChest(block, meta, brightness);
+            return;
+        }
+        PoseStack pose = RenderContext.pose();
+        if (pose == null) return;
+        pose.pushPose();
+        // the legacy chest without a world faced south; the modern block state's default faces north
+        pose.translate(0.5, 0.5, 0.5);
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F));
+        pose.translate(-0.5, -0.5, -0.5);
+        renderVanillaChest(block, pose, RenderContext.buffers(), RenderContext.light(), RenderContext.overlay());
+        pose.popPose();
+    }
+
     private static void renderVanillaChest(Block block, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var pos = net.minecraft.core.BlockPos.ZERO;
         net.minecraft.world.level.block.entity.BlockEntity be;
