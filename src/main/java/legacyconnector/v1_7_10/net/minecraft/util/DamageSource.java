@@ -195,7 +195,10 @@ public class DamageSource {
             case "wither" -> s.wither();
             case "anvil" -> s.anvil(null);
             case "fallingBlock" -> s.fallingBlock(null);
-            default -> fireDamage ? s.inFire() : mcc$explosion ? s.explosion(direct, attacker) : s.generic();
+            default -> fireDamage ? s.inFire() : mcc$explosion ? s.explosion(direct, attacker)
+                    // modern generic() bypasses armor; a legacy source that never called setDamageBypassesArmor
+                    // (a mod's own electricity/radiation-style type) must be reduced by armor and wear it
+                    : isUnblockable || damageIsAbsolute ? s.generic() : s.cactus();
         };
     }
 
