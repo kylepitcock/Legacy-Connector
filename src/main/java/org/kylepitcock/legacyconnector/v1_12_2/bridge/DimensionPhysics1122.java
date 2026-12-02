@@ -40,6 +40,16 @@ public final class DimensionPhysics1122 {
         // a player changing dimension keeps the entity (no join event): its attribute is set for the new dimension
         gameBus.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> applyGravity(e.getEntity(), e.getEntity().level()));
         gameBus.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) -> applyGravity(e.getEntity(), e.getEntity().level()));
+        // items and falling blocks have no gravity attribute (a fixed 0.04 in Entity.getDefaultGravity): the weaker gravity is given back after their tick
+        gameBus.addListener((net.neoforged.neoforge.event.tick.EntityTickEvent.Post e) -> {
+            var entity = e.getEntity();
+            if (!(entity instanceof net.minecraft.world.entity.item.ItemEntity) && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return;
+            if (entity.onGround() || entity.isNoGravity() || entity.isInWater() || entity.isInLava()) return;
+            Float reduction = reductionCached(entity.level());
+            if (reduction == null || reduction <= 0.0F) return;
+            double give = Math.min(0.04D, reduction * 0.5D);
+            entity.setDeltaMovement(entity.getDeltaMovement().add(0.0D, give, 0.0D));
+        });
         gameBus.addListener((LivingFallEvent e) -> {
             Float modifier = number(e.getEntity().level(), Methods::fall);
             if (modifier != null && modifier >= 0) e.setDamageMultiplier(e.getDamageMultiplier() * modifier);
@@ -55,6 +65,21 @@ public final class DimensionPhysics1122 {
         double wanted = reduction == null ? NORMAL_GRAVITY : Math.max(0.002D, Math.min(0.2D, NORMAL_GRAVITY - reduction));
         if (Math.abs(attribute.getBaseValue() - wanted) > 1.0E-6) attribute.setBaseValue(wanted);
         if (reduction != null && LOGGED.add(level.dimension().location().toString())) LOG.info("Gravity in {} is {} (provider reduction {})", level.dimension().location(), wanted, reduction);
+    }
+
+    private static Level cachedLevel;
+    private static long cachedTick = Long.MIN_VALUE;
+    private static Float cachedReduction;
+
+    /** The provider's gravity reduction of the level, asked once per level and tick (items tick by the hundred). */
+    private static synchronized Float reductionCached(Level level) {
+        long tick = level.getGameTime();
+        if (level != cachedLevel || tick != cachedTick) {
+            cachedLevel = level;
+            cachedTick = tick;
+            cachedReduction = number(level, Methods::gravity);
+        }
+        return cachedReduction;
     }
 
     /** One line for logs: what the dimension's provider says about gravity, fall damage and sound. */
