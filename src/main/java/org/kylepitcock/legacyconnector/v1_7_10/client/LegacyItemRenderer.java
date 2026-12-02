@@ -178,6 +178,9 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         try {
             if (!handler.shouldRender3DInInventory(renderId)) return false;
             RenderContext.bindTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+            // 1.4.7/1.5.2: Forge bound the block's own sprite sheet before an inventory handler ran; one that draws raw sheet UVs itself (Applied
+            // Energistics' Level Emitter torch) needs them mapped onto the cut tiles, as the world path does (#359)
+            RenderContext.setSheet(ownSheet(view));
             pose.translate(0.5, 0.5, 0.5);
             if (context == ItemDisplayContext.GUI) {
                 pose.scale(0.625F, 0.625F, 0.625F);
@@ -200,6 +203,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             logOnce(handler.getClass().getName(), e);
             return true; // a broken legacy renderer must not take the inventory down
         } finally {
+            RenderContext.setSheet(null);
             RenderContext.endItem();
             pose.popPose();
         }
