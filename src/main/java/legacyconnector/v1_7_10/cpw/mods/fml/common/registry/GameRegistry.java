@@ -43,6 +43,7 @@ public class GameRegistry {
             if (worldGenerators.add(generator)) sortedGeneratorList.add(generator);
         }
         WorldGenBridge.register(generator, modGenerationWeight);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.generatorRegistered();
     }
 
     /**
