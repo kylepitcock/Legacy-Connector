@@ -1583,6 +1583,30 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/berezka-library",
    "date": "2026-12-02",
    "open": true
+  },
+  {
+   "issue": 397,
+   "mod": "PortalGun-1.12.2-7.1.0",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "the portal guns show up in the creative tab but they are just a invisible icon they have the name but they are just invisible <img width=\"1427\" height=\"791\" alt=\"Screenshot 2026-12-02 121145\" src=\"https://github.com/user-attachments/assets/cef19a32-7228-4ee0-a054-ab25aa3f2c78\" /> <img width=\"1429\" height=\"795\" alt=\"Screenshot 2026-12-02 121456\" src=\"https://github.com/user-attachments/assets/7854…",
+   "lc": "legacyconnector-0.5.4-nightly.210.7ac1c…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/portal-gun/files/2684033",
+   "date": "2026-12-02",
+   "open": true
+  },
+  {
+   "issue": 398,
+   "mod": "Skewers",
+   "mc": "1.12.2",
+   "status": "works",
+   "details": "- Mod basically works flawlessly (although its a fairly simple mod so that is not a real surprise). However one extremely minor issue I noticed is that due to the 1.13 update replacing 'fish' with cod, and legacy connector accepting any fish type item in the game as 'fish'. It creates a minor recipe conflict in this mod since it has a recipe for making a Salmon Skewer, but salmon can also be used…",
+   "lc": "0.5.4-nightly.196.f2de33d",
+   "neoforge": "21.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/skewers/download/2642244",
+   "date": "2026-12-02",
+   "open": true
   }
  ]
 }
