@@ -77,6 +77,19 @@ public final class LootTables1122 {
         }
     }
 
+    /** A fresh legacy table of the 1.12 JSON a mod's jar holds under {@code mod:path}, or null. */
+    public static legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable parse(String id) {
+        String json = LEGACY.get(id);
+        if (json == null) return null;
+        try {
+            return legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.GSON_INSTANCE.fromJson(json,
+                    legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.class);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Cannot parse the 1.12.2 loot table {}: {}", id, e.toString());
+            return null;
+        }
+    }
+
     /**
      * A replacement table for the load event, carrying the id of the table it replaces. NeoForge sets the id only on the table it parsed;
      * a table handed to {@code setTable} without one makes other mods fail when they copy it ({@code setLootTableId(null)}, issue #226).

@@ -39,9 +39,21 @@ public class LootTableManager {
         return m;
     }
 
+    /** The manager a table load hands its handlers: the world's first data packs load before there is a server. */
+    public static LootTableManager mcc$loading() {
+        LootTableManager m = instance;
+        if (m == null) instance = m = new LootTableManager(null);
+        return m;
+    }
+
     public LootTable getLootTableFromLocation(ResourceLocation location) {
+        if (location == null) return LootTable.EMPTY_LOOT_TABLE;
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server == null || location == null) return LootTable.EMPTY_LOOT_TABLE;
+        if (server == null) {
+            // no registry to ask yet: a mod's own table is read from its jar (Firmalife copies pools of its tables into vanilla ones)
+            LootTable own = org.kylepitcock.legacyconnector.v1_12_2.bridge.LootTables1122.parse(location.toString());
+            return own != null ? own : LootTable.EMPTY_LOOT_TABLE;
+        }
         var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(location.getNamespace(), location.getPath()));
         return LootTable.mcc$view(server.reloadableRegistries().getLootTable(key));
