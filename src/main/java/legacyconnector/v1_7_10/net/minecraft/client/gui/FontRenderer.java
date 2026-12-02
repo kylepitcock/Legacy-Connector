@@ -250,7 +250,7 @@ public class FontRenderer implements IResourceManagerReloadListener {
             var gui = RenderContext.gui();
             // Legacy colors had no alpha; 0 alpha meant opaque.
             int argb = (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
-            if (gui != null) return gui.drawString(font(), text, x, y, argb, shadow);
+            if (gui != null) return RenderContext.mcc$drawString(gui, font(), text, x, y, argb, shadow);
             var pose = RenderContext.pose();
             if (pose == null) return x + getStringWidth(text);
             // text in the world (Thaumcraft's aspect amounts over a jar, labels): drawn with the legacy matrix, as 1.7.10

@@ -31,7 +31,7 @@ public class Gui {
 
     public static void drawRect(int x1, int y1, int x2, int y2, int color) {
         var gui = RenderContext.gui();
-        if (gui != null) mcc$unmodulated(gui, () -> gui.fill(x1, y1, x2, y2, color));
+        if (gui != null) mcc$unmodulated(gui, () -> RenderContext.mcc$fill(gui, x1, y1, x2, y2, color));
     }
 
     /**
@@ -58,7 +58,11 @@ public class Gui {
 
     protected void drawGradientRect(int x1, int y1, int x2, int y2, int colorTop, int colorBottom) {
         var gui = RenderContext.gui();
-        if (gui != null) mcc$unmodulated(gui, () -> gui.fillGradient(x1, y1, x2, y2, colorTop, colorBottom));
+        if (gui == null) return;
+        // 1.7.10 drew the gradient at zLevel (tooltips raise it to 300 to lie over items); a lowered one stays at z 0 as it always did here
+        int z = Math.max(0, (int) zLevel);
+        var type = RenderContext.mcc$guiDepthOff() ? net.minecraft.client.renderer.RenderType.guiOverlay() : net.minecraft.client.renderer.RenderType.gui();
+        mcc$unmodulated(gui, () -> gui.fillGradient(type, x1, y1, x2, y2, colorTop, colorBottom, z));
     }
 
     public void drawCenteredString(FontRenderer font, String text, int x, int y, int color) {
@@ -79,7 +83,7 @@ public class Gui {
         if (!RenderContext.texture2dEnabled()) {
             // glDisable(GL_TEXTURE_2D) makes the quad a flat rectangle in the current colour (Fisk's Heroes' key list draws its
             // translucent black background this way; it came out as a piece of the bound texture, narrower than its text)
-            gui.fill(x, y, x + width, y + height, RenderContext.argb());
+            RenderContext.mcc$fill(gui, x, y, x + width, y + height, RenderContext.argb());
             return;
         }
         if (mcc$blitVanillaSheet(gui, x, y, u, v, width, height)) return;
