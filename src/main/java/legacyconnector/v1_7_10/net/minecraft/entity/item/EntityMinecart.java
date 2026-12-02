@@ -1044,6 +1044,20 @@ public abstract class EntityMinecart extends Entity {
             setDisplayTileOffset(tag.getInteger("DisplayOffset"));
         }
         if (tag.hasKey("CustomName")) setMinecartName(tag.getString("CustomName"));
+        if (minecartType == 2) {
+            pushX = tag.getDouble("PushX");
+            pushZ = tag.getDouble("PushZ");
+            fuel = tag.getShort("Fuel");
+        }
+        // 1.4.7 to 1.6.4: every cart was an inventory and saved its slots (the tunnel bore of Railcraft keeps its bore head and fuel there)
+        if (!(this instanceof EntityMinecartContainer) && tag.hasKey("Items")) {
+            legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList items = tag.getTagList("Items", 10);
+            for (int i = 0; i < items.tagCount(); ++i) {
+                legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound entry = items.getCompoundTagAt(i);
+                int slot = entry.getByte("Slot") & 255;
+                if (slot < getSizeInventory()) setInventorySlotContents(slot, ItemStack.loadItemStackFromNBT(entry));
+            }
+        }
     }
 
     @Override
@@ -1055,5 +1069,22 @@ public abstract class EntityMinecart extends Entity {
             tag.setInteger("DisplayOffset", getDisplayTileOffset());
         }
         if (hasCustomName) tag.setString("CustomName", entityName);
+        if (minecartType == 2) {
+            tag.setDouble("PushX", pushX);
+            tag.setDouble("PushZ", pushZ);
+            tag.setShort("Fuel", (short) fuel);
+        }
+        if (!(this instanceof EntityMinecartContainer)) {
+            legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList items = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList();
+            for (int i = 0; i < getSizeInventory(); ++i) {
+                ItemStack stack = getStackInSlot(i);
+                if (stack == null) continue;
+                legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound entry = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound();
+                entry.setByte("Slot", (byte) i);
+                stack.writeToNBT(entry);
+                items.appendTag(entry);
+            }
+            if (items.tagCount() > 0) tag.setTag("Items", items);
+        }
     }
 }
