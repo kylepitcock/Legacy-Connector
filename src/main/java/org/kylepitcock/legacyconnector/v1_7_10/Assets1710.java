@@ -109,7 +109,11 @@ public final class Assets1710 implements GeneratedPack.Contributor {
     private static void registerAll(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap blocks,
             legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap items, boolean noteLeaves) {
         boolean client = noteLeaves;
-        for (Block b : BlockBridge.modBlocks()) {
+        // Blocks a mod swapped in for a vanilla one register first, as vanilla's own ids came before every mod's in 1.7.10: other
+        // blocks' registerBlockIcons read them (Blocks.stone.getIcon(0, 0).getIconName()) and must not see a null icon.
+        java.util.List<Block> ordered = new java.util.ArrayList<>(BlockBridge.modBlocks());
+        ordered.sort(java.util.Comparator.comparingInt(b -> b.mcc$vanilla != null ? 0 : 1));
+        for (Block b : ordered) {
             // the icons leaf blocks register are candidates for the modern leaf pattern (ModernLeaves)
             boolean leaves = client && org.kylepitcock.legacyconnector.v1_7_10.client.ModernLeaves.isLeafBlock(b);
             int mark = leaves ? org.kylepitcock.legacyconnector.v1_7_10.client.ModernLeaves.mark(blocks) : 0;
