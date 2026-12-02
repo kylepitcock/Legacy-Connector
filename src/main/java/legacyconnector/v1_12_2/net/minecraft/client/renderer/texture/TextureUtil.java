@@ -62,6 +62,11 @@ public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.re
     }
 
     public static void allocateTextureImpl(int glTextureId, int mipmapLevels, int width, int height) {
+        // no GL context off the render thread (mods stitch their own atlas during init: Matter Overdrive's particle map): a native call aborts
+        // the JVM with no crash report (#393). A mod's TextureMap shows the modern block atlas, so nothing needs the upload.
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        var atlas = org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.blockAtlas();
+        if (atlas != null && glTextureId == atlas.getId()) return; // every legacy TextureMap reports the block atlas: never reallocate it
         deleteTexture(glTextureId);
         bindTexture(glTextureId);
         if (mipmapLevels >= 0) {
