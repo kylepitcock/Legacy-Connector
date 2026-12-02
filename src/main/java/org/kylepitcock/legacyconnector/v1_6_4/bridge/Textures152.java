@@ -39,6 +39,7 @@ public final class Textures152 {
             Map.entry("item/enderchest.png", "textures/entity/chest/ender.png"),
             Map.entry("item/arrows.png", "textures/entity/arrow.png"),
             Map.entry("item/sign.png", "textures/entity/sign.png"),
+            Map.entry("item/cart.png", "textures/entity/minecart.png"),
             Map.entry("item/book.png", "textures/entity/enchanting_table_book.png"),
             Map.entry("misc/shadow.png", "textures/misc/shadow.png"),
             Map.entry("misc/mapbg.png", "textures/map/map_background.png"),
