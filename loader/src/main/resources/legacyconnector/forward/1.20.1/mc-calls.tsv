@@ -1237,3 +1237,4 @@ net/minecraft/network/protocol/game/ClientboundRemoveMobEffectPacket	<init>	(ILn
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	getBuffer	(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;	SharedBufferCompat	getBuffer	-
 net/minecraft/client/particle/DustParticleBase	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDustParticleOptionsBase;Lnet/minecraft/client/particle/SpriteSet;)V	=	-	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/core/particles/ScalableParticleOptionsBase;Lnet/minecraft/client/particle/SpriteSet;)V
 net/minecraft/world/entity/Entity	setOnGroundWithKnownMovement	(ZLnet/minecraft/world/phys/Vec3;)V	=	setOnGroundWithMovement
+net/minecraft/world/level/chunk/status/ChunkStatus	getRange	()I	GapCompat	chunkStatusRange

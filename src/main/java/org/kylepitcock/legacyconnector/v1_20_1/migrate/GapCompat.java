@@ -41,6 +41,14 @@ public final class GapCompat {
         return structure == null ? StructureStart.INVALID_START : manager.getStructureWithPieceAt(pos, structure);
     }
 
+    /**
+     * {@code ChunkStatus.getRange()}: how many chunks around the one in work the step to this status reads (8 for the structure references). 1.21.1 keeps
+     * that in the generation pyramid.
+     */
+    public static int chunkStatusRange(net.minecraft.world.level.chunk.status.ChunkStatus status) {
+        return net.minecraft.world.level.chunk.status.ChunkPyramid.GENERATION_PYRAMID.getStepTo(status).directDependencies().getRadius();
+    }
+
     private static ResourceKey<LootTable> table(ResourceLocation id) {
         return ResourceKey.create(Registries.LOOT_TABLE, id);
     }
