@@ -1559,6 +1559,18 @@
    "link": "https://www.curseforge.com/minecraft/modpacks/skyfactory-4",
    "date": "2026-12-01",
    "open": true
+  },
+  {
+   "issue": 394,
+   "mod": "Hardcore Ender Expansion",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "* I don't know if this is caused by the mod or something else, but for some reason in the newest nightly build while running this mod I can hear music even though my music is set to 'off' in the sound settings. I do know that Hardcore Ender Expansion has a custom music system, so maybe this mod over-rides the modern music slider somehow? <img width=\"1182\" height=\"740\" alt=\"Screenshot_20261201_224…",
+   "lc": "0.5.4-nightly.196.f2de33d",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/hardcore-ender-expansion/download/2316923",
+   "date": "2026-12-02",
+   "open": true
   }
  ]
 }
