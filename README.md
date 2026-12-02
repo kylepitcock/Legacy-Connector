@@ -78,6 +78,8 @@ More detail:
 
 ## Download
 
+> **Notice:** new CurseForge versions are stuck in CurseForge's manual review for now, so the CurseForge file is out of date. The newest builds are only available on GitHub (the [nightly](https://github.com/kylepitcock/Legacy-Connector/releases/tag/nightly) and the [latest release](https://github.com/kylepitcock/Legacy-Connector/releases/latest)) for the time being. Please download from there until the review clears.
+
 | Channel | Where | When to use it |
 |---|---|---|
 | **Release** | [Modrinth](https://modrinth.com/mod/legacyconnector) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/legacy-connector) · [GitHub](https://github.com/kylepitcock/Legacy-Connector/releases/latest) | Tested builds. They come less often and collect more changes. |
