@@ -299,6 +299,51 @@ public final class VanillaBlockRenderers {
         }
     }
 
-    /** Render type to built-in handler: doors (7), panes and stained glass panes (18, 41), walls (32). Port a new type by adding it here. */
-    private static final java.util.Map<Integer, ISimpleBlockRenderingHandler> HANDLERS = java.util.Map.of(7, DOOR, 18, PANE, 41, PANE, 32, WALL);
+    /**
+     * A vanilla render type whose shape RenderBlocks.renderBlockByRenderType already draws (torches, ladders, rails, levers, cacti, beds,
+     * vines, stems, fence gates, lily pads, logs): the block's bounds first, then 1.7.10's own dispatcher. A block whose class does not
+     * fit the type it claims is drawn as a cube by the dispatcher itself.
+     */
+    private static final class ByType implements ISimpleBlockRenderingHandler {
+        private final int id;
+
+        ByType(int id) {
+            this.id = id;
+        }
+
+        @Override
+        public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
+        }
+
+        @Override
+        public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
+            Tessellator t = Tessellator.mcc$get$instance();
+            long saved = t.mcc$colorState();
+            t.mcc$setColorState(-1L);
+            try {
+                return renderer.renderBlockByRenderType(block, x, y, z);
+            } finally {
+                renderer.setRenderBounds(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+                t.mcc$setColorState(saved);
+            }
+        }
+
+        @Override
+        public boolean shouldRender3DInInventory(int modelId) {
+            return false;
+        }
+
+        @Override
+        public int getRenderId() {
+            return id;
+        }
+    }
+
+    /** Render type to built-in handler: doors (7), panes and stained glass panes (18, 41), walls (32), and the shapes of {@link ByType}. Port a new type by adding it here. */
+    private static final java.util.Map<Integer, ISimpleBlockRenderingHandler> HANDLERS = java.util.Map.ofEntries(
+            java.util.Map.entry(7, DOOR), java.util.Map.entry(18, PANE), java.util.Map.entry(41, PANE), java.util.Map.entry(32, WALL),
+            java.util.Map.entry(2, new ByType(2)), java.util.Map.entry(8, new ByType(8)), java.util.Map.entry(9, new ByType(9)),
+            java.util.Map.entry(12, new ByType(12)), java.util.Map.entry(13, new ByType(13)), java.util.Map.entry(14, new ByType(14)),
+            java.util.Map.entry(19, new ByType(19)), java.util.Map.entry(20, new ByType(20)), java.util.Map.entry(21, new ByType(21)),
+            java.util.Map.entry(23, new ByType(23)), java.util.Map.entry(31, new ByType(31)));
 }
