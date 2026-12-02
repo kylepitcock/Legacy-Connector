@@ -23,6 +23,7 @@ public final class LegacyEnums {
 
     /** Parameter types inferred from the values (boxed types matched against primitive constructor parameters). */
     public static <T extends Enum<?>> T add(Class<T> enumType, String enumName, Object... paramValues) {
+        if (!Enum.class.isAssignableFrom(enumType)) return addPseudo(enumType, enumName, null, paramValues);
         for (Constructor<?> c : enumType.getDeclaredConstructors()) {
             Class<?>[] p = c.getParameterTypes();
             if (p.length != paramValues.length + 2) continue;
@@ -44,6 +45,7 @@ public final class LegacyEnums {
     /** Adds (or returns the existing) constant {@code enumName}, built by the constructor taking {@code paramTypes}. */
     @SuppressWarnings("unchecked")
     public static synchronized <T extends Enum<?>> T add(Class<T> enumType, String enumName, Class<?>[] paramTypes, Object[] paramValues) {
+        if (!Enum.class.isAssignableFrom(enumType)) return addPseudo(enumType, enumName, paramTypes, paramValues);
         try {
             Field valuesField = valuesField(enumType);
             T[] previous = (T[]) valuesField.get(null);
@@ -72,6 +74,39 @@ public final class LegacyEnums {
             LOG.error("Could not add {} to {}", enumName, enumType.getName(), t);
             return null;
         }
+    }
+
+    /**
+     * A shim class that stands in for a legacy enum with a class holding {@code values()} (e.g. {@code MusicTicker.MusicType}): its
+     * constructor takes (name, params...) and registers the instance itself, so there is no {@code $VALUES} to extend.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> T addPseudo(Class<?> type, String name, Class<?>[] paramTypes, Object[] paramValues) {
+        try {
+            for (Object existing : (Object[]) type.getMethod("values").invoke(null)) {
+                if (String.valueOf(existing).equals(name)) return (T) existing;
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // no values(): just construct
+        }
+        for (Constructor<?> c : type.getDeclaredConstructors()) {
+            Class<?>[] p = c.getParameterTypes();
+            if (p.length != paramValues.length + 1 || p[0] != String.class) continue;
+            Class<?>[] user = java.util.Arrays.copyOfRange(p, 1, p.length);
+            if (paramTypes != null ? !java.util.Arrays.equals(user, paramTypes) : !matches(user, paramValues)) continue;
+            try {
+                c.setAccessible(true);
+                Object[] args = new Object[p.length];
+                args[0] = name;
+                System.arraycopy(paramValues, 0, args, 1, paramValues.length);
+                return (T) c.newInstance(args);
+            } catch (ReflectiveOperationException e) {
+                LOG.error("Could not add {} to {}", name, type.getName(), e);
+                return null;
+            }
+        }
+        LOG.warn("No constructor of {} matches {} for {}", type.getName(), java.util.Arrays.toString(paramValues), name);
+        return null;
     }
 
     /** Writes a field even when it is final (static finals included), as Forge's {@code setFailsafeFieldValue} did. */
