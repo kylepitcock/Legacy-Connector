@@ -799,6 +799,31 @@ public final class RenderContext {
     }
 
     /**
+     * A screen's legacy code switched the depth test off (glDisable(GL_DEPTH_TEST)): what it draws next goes over everything drawn before,
+     * items included. The modern GUI fill and text types depth test whatever the GL state says, so those draws need the no-depth type:
+     * Applied Energistics' terminal counts and Forestry's tooltips lay behind the item icons (#359, #382).
+     */
+    public static boolean mcc$guiDepthOff() {
+        State s = st();
+        return gui(s) != null && !s.depthTest;
+    }
+
+    /** gui.fill, over everything already drawn when the legacy code runs without depth testing. */
+    public static void mcc$fill(GuiGraphics gui, int x1, int y1, int x2, int y2, int color) {
+        if (mcc$guiDepthOff()) gui.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), x1, y1, x2, y2, color);
+        else gui.fill(x1, y1, x2, y2, color);
+    }
+
+    /** gui.drawString (same return value), see-through when the legacy code runs without depth testing. */
+    public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, String text, int x, int y, int argb, boolean shadow) {
+        if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
+        int end = font.drawInBatch(text, x, y, argb, shadow, gui.pose().last().pose(), gui.bufferSource(),
+                net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+        gui.flush();
+        return end;
+    }
+
+    /**
      * The depth state a legacy screen starts with, as 1.7.10's EntityRenderer handed it to drawScreen: a cleared depth buffer (the held
      * item's depth must not keep the backdrop off it) and the depth test on with GL_LEQUAL and depth writes. Screens rely on it: the
      * achievement-style maps (vanilla's, the Thaumonomicon's) draw the backdrop at z=0, their map tiles behind it at z=-200 with GL_GEQUAL
