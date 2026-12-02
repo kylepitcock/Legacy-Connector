@@ -32,7 +32,11 @@ public class OpenGlHelper {
         if (unit == lightmapTexUnit) {
             lastBrightnessX = blockLight;
             lastBrightnessY = skyLight;
-            RenderContext.setForcedLight((int) blockLight & 0xFFFF | ((int) skyLight & 0xFFFF) << 16);
+            // The lightmap texture matrix clamped the coordinates to 0..240 (16 steps of 16): the idiom 61680 (0xF0F0, the spider eyes light)
+            // is block light 15. Packed as it is, the value is a negative short in the vertex's light attribute and the shader's clamp
+            // reads it as the darkest light, so every glow layer written that way drew black (invisible when added).
+            int block = Math.max(0, Math.min(240, (int) blockLight)), sky = Math.max(0, Math.min(240, (int) skyLight));
+            RenderContext.setForcedLight(block | sky << 16);
         }
     }
 
