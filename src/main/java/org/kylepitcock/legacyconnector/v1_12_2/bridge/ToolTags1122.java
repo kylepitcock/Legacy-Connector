@@ -117,6 +117,11 @@ public final class ToolTags1122 {
                 if (slot == null) continue;
                 groups = new String[] {"minecraft:" + slot + "_armor", "minecraft:enchantable/" + slot + "_armor", "minecraft:enchantable/armor",
                         "minecraft:enchantable/equippable", "minecraft:enchantable/durability"};
+            } else if (item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBow) {
+                // Power, Punch, Flame and Infinity: a mod's bow could not be enchanted at all
+                groups = new String[] {"minecraft:enchantable/bow", "minecraft:enchantable/durability"};
+            } else if (item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFishingRod) {
+                groups = new String[] {"minecraft:enchantable/fishing", "minecraft:enchantable/durability"};
             } else {
                 continue;
             }
