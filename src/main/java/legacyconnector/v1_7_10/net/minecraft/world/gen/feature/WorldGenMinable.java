@@ -46,7 +46,8 @@ public class WorldGenMinable extends WorldGenerator {
         try {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreGeneratedInStone(mcc$oreById.get(), mcc$targetById.get());
         } catch (RuntimeException e) {
-            // the block is not constructed yet: no twin for it
+            // the block is not constructed yet: retried after postInit
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreGeneratedInStoneLater(mcc$oreById, mcc$targetById);
         }
     }
 

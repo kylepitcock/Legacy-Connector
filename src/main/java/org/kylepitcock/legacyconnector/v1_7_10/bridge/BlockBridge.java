@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
@@ -499,6 +500,27 @@ public final class BlockBridge {
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
         if (id == null || BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
         registerDeepVariantUnchecked(ore, adapter, id);
+    }
+
+    private static final List<Supplier<Block>[]> PENDING_ORES = new ArrayList<>();
+
+    /** An id-era {@code new WorldGenMinable(id, ...)} whose ore block is not constructed yet: retried by {@link #flushPendingOreTwins}. */
+    @SuppressWarnings("unchecked")
+    public static synchronized void oreGeneratedInStoneLater(Supplier<Block> ore, Supplier<Block> target) {
+        PENDING_ORES.add(new Supplier[] {ore, target});
+    }
+
+    /** After postInit (registration still open): the ores of generators that were built before their block existed get their twin. */
+    public static synchronized void flushPendingOreTwins() {
+        List<Supplier<Block>[]> todo = new ArrayList<>(PENDING_ORES);
+        PENDING_ORES.clear();
+        for (Supplier<Block>[] pair : todo) {
+            try {
+                oreGeneratedInStone(pair[0].get(), pair[1].get());
+            } catch (RuntimeException | LinkageError e) {
+                // no twin for it
+            }
+        }
     }
 
     private static final List<Block> DEEP_VARIANTS = new ArrayList<>();
