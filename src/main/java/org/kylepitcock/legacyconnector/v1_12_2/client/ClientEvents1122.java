@@ -413,6 +413,9 @@ public final class ClientEvents1122 {
         var pose = e.getPoseStack();
         pose.pushPose();
         pose.translate(feet[0], feet[1], feet[2]);
+        // The last block entity's batch is usually still pending here. A handler changes the real GL state first (Thermal Dynamics' cover and
+        // servo previews switch the depth mask off) and its first draw then flushed that batch under it: strongboxes turned see-through (#311)
+        if (e.getMultiBufferSource() instanceof net.minecraft.client.renderer.MultiBufferSource.BufferSource pending) pending.endLastBatch();
         // a handler that reads the render position (staticPlayerX/Y/Z, viewerPos) is in that frame too
         setCamera(new net.minecraft.world.phys.Vec3(cam.x + feet[0], cam.y + feet[1], cam.z + feet[2]));
         RenderContext.beginWorld(pose, e.getMultiBufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);

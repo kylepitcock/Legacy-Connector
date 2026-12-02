@@ -660,7 +660,9 @@ public final class LegacyJarTransformer {
         if (jar.coreModClass != null) {
             // The runtime constructs the coremod's plugin (without applying its transformers), as FML did.
             // second line: the Minecraft version of the plugin's jar (plugins check FMLInjectionData.data()[4])
-            outResources.put(COREMOD_RESOURCE, (jar.coreModClass.trim() + "\n" + version.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            // under the name the class has in the translated jar: a relocated package moves the plugin too (Rival Rebels beside a modern mod, #338)
+            String plugin = remapper.map(jar.coreModClass.trim().replace('.', '/')).replace('/', '.');
+            outResources.put(COREMOD_RESOURCE, (plugin + "\n" + version.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
         if (jar.hasMods()) {
             outResources.put("META-INF/neoforge.mods.toml", ModMetadataGenerator.modsToml(jar));
