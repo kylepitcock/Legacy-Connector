@@ -35,12 +35,15 @@ public final class CraftingStations {
         if (stations != null) return stations;
         List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
         Map<Class<?>, Set<String>> createdByBlock = new HashMap<>();
+        List<String> unconfirmed = new ArrayList<>();
+        int listed = 0;
         if (items != null) {
             for (ItemStack s : items) {
                 try {
                     if (s == null || !(s.getItem() instanceof ItemBlock ib)) continue;
                     Block block = ib.mcc$block();
                     if (block == null) continue;
+                    listed++;
                     Set<String> created = createdByBlock.computeIfAbsent(block.getClass(), CraftingStations::createdClasses);
                     boolean candidate = false;
                     for (String c : created) {
@@ -50,19 +53,33 @@ public final class CraftingStations {
                         }
                     }
                     if (!candidate) continue;
-                    int meta = ib.getMetadata(s.getItemDamage());
-                    if (!block.hasTileEntity(meta)) continue;
-                    TileEntity te = block.createTileEntity(null, meta);
-                    if (te == null || !crafts(te.getClass().getName(), te.getClass().getClassLoader())) continue;
+                    TileEntity te = null;
+                    String why = null;
+                    try {
+                        int meta = ib.getMetadata(s.getItemDamage());
+                        if (block.hasTileEntity(meta)) te = block.createTileEntity(null, meta);
+                        if (te == null) why = "no tile entity for metadata " + meta;
+                    } catch (RuntimeException | LinkageError e) {
+                        why = e.toString();
+                    }
+                    if (te == null) {
+                        // the tile cannot be asked: a block that is one machine (no subtypes) and builds a crafting tile is that station
+                        unconfirmed.add(block.getClass().getName() + ": " + why);
+                        if (s.getItem().getHasSubtypes()) continue;
+                    } else if (!crafts(te.getClass().getName(), te.getClass().getClassLoader())) {
+                        continue;
+                    }
                     net.minecraft.world.item.ItemStack modern = s.mcc$modern();
                     if (!modern.isEmpty()) out.add(modern.copyWithCount(1));
                 } catch (RuntimeException | LinkageError e) {
-                    // a block whose tile entity cannot be created without a world is no station we can tell
+                    unconfirmed.add(s.getItem().getClass().getName() + ": " + e);
                 }
             }
         }
-        if (!out.isEmpty()) LOG.info("{} legacy crafting station(s) are catalysts of the crafting recipes: {}", out.size(), out);
-        stations = out;
+        LOG.info("{} legacy crafting station(s) are catalysts of the crafting recipes ({} block items looked at): {}", out.size(), listed, out);
+        if (!unconfirmed.isEmpty()) LOG.info("Crafting station candidates whose tile entity could not be asked: {}", unconfirmed);
+        // an empty item list is not an answer: ask again once it is filled
+        if (listed > 0) stations = out;
         return out;
     }
 
