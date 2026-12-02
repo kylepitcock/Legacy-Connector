@@ -583,7 +583,8 @@ public final class Models1122 {
         public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext context, com.mojang.blaze3d.vertex.PoseStack pose, boolean leftHand) {
             Pair<? extends IBakedModel, Matrix4f> pair;
             try {
-                pair = legacy.handlePerspective(ItemCameraTransforms.TransformType.mcc$of(context));
+                var type = ItemCameraTransforms.TransformType.mcc$of(context);
+                pair = PerspectiveDraw1122.perspective(legacy, pose, () -> legacy.handlePerspective(type));
             } catch (RuntimeException | LinkageError e) {
                 RenderErrors1122.report("a legacy model's perspective transform", e);
                 return this;
