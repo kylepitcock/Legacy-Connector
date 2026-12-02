@@ -109,6 +109,10 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                     data = new Object[] {renderBlocks, entityItem(view)};
                 }
                 default -> {
+                    if (context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
+                        ThirdPersonPose.apply(pose, stack, view.getItem(), helper(renderer, type, view, ItemRendererHelper.BLOCK_3D),
+                                helper(renderer, type, view, ItemRendererHelper.EQUIPPED_BLOCK));
+                    }
                     if (context == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) {
                         FirstPersonPose.apply(pose, helper(renderer, type, view, ItemRendererHelper.EQUIPPED_BLOCK));
                         legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().entityRenderer.itemRenderer.mcc$setEquipped(FirstPersonPose.equipProgress());
