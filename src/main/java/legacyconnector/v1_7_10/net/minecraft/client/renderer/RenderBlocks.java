@@ -212,7 +212,7 @@ public class RenderBlocks {
     private static final java.util.regex.Pattern OTHER_SHEET_TILE = java.util.regex.Pattern.compile("^legacy147:(?:blocks/)?[a-z0-9_]+/(\\d+)$");
 
     private static IIcon mcc$inSheet(IIcon icon) {
-        if (icon == null || !org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing()) return icon;
+        if (icon == null || !(org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing() || mcc$sheetImageBound())) return icon;
         String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
         if (sheet == null) return icon;
         String name = icon.mcc$modernName();
@@ -243,6 +243,21 @@ public class RenderBlocks {
         } catch (NumberFormatException e) {
             return icon;
         }
+    }
+
+    /**
+     * Outside a block capture a sheet bound by name is the image itself, not the atlas (Railcraft's falling Crushed Obsidian binds its block's
+     * sheet and draws the block's faces): the quads need positions in that image, the cut tile's atlas UVs read a wrong spot of it (#323).
+     */
+    private static boolean mcc$sheetImageBound() {
+        if (org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing()) return false;
+        String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
+        if (sheet == null) return false;
+        var bound = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.texture();
+        if (bound == null || net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS.equals(bound)) return false;
+        String name = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
+        return !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN))
+                && !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS));
     }
 
     /** The icon, or the block atlas's missing-texture sprite for null (1.7.10 drew "missingno" rather than failing). */
@@ -532,7 +547,7 @@ public class RenderBlocks {
             // a sheet the renderer bound by name while the atlas is bound: RenderContext.quad maps UVs that are positions in that sheet onto the tile
             // the pack cut (Thermal Expansion 1.4.7's Machine Frame item), so the tile's sheet-space icon (below) is what it needs; an atlas sprite
             // would be mapped a second time and land on an empty tile (#248)
-            if (sheet != null && !org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheetMapped()) {
+            if (sheet != null && !org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheetMapped() && !mcc$sheetImageBound()) {
                 return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, tile, true);
             }
         } else if (block != null && org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet() == null) {
