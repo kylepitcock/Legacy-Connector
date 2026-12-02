@@ -29,6 +29,7 @@ public class LegacyBiomeSource extends BiomeSource {
     private final HolderSet<Biome> biomes;
     private volatile Map<Integer, Holder<Biome>> byLegacyId;
     private volatile WorldChunkManager manager;
+    private volatile boolean failureLogged;
 
     public LegacyBiomeSource(int dimension, HolderSet<Biome> biomes) {
         this.dimension = dimension;
@@ -91,10 +92,17 @@ public class LegacyBiomeSource extends BiomeSource {
         if (m == null) return fallback;
         BiomeGenBase biome;
         try {
-            synchronized (m) { // legacy layers keep per-call state
-                biome = m.getBiomeGenAt((qx << 2) + 2, (qz << 2) + 2);
+            synchronized (LegacyGeneration.LOCK) { // legacy layers keep per-call state, often static
+                synchronized (m) {
+                    biome = m.getBiomeGenAt((qx << 2) + 2, (qz << 2) + 2);
+                }
             }
         } catch (RuntimeException | LinkageError e) {
+            if (!failureLogged) {
+                failureLogged = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").warn(
+                        "The biome provider of dimension {} threw; plains stand in where it does (logged once)", dimension, e);
+            }
             return fallback; // a broken biome provider must not take the server down
         }
         Holder<Biome> h = biome == null ? null : map.get(biome.biomeID);

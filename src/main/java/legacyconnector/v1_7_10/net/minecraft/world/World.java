@@ -1422,8 +1422,11 @@ public class World implements IBlockAccess {
         var provided = mcc$get$provider(this).worldChunkMgr;
         if (provided != null && !(provided instanceof legacyconnector.v1_7_10.net.minecraft.world.biome.WorldChunkManager.WorldView)) {
             legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase biome;
-            synchronized (provided) {
-                biome = provided.getBiomeGenAt(x, z);
+            // the server's lookups share the generation monitor; a client world's managers must not wait for the server's workers
+            synchronized (isRemote ? provided : org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyGeneration.LOCK) {
+                synchronized (provided) {
+                    biome = provided.getBiomeGenAt(x, z);
+                }
             }
             if (biome != null) return biome;
         }
