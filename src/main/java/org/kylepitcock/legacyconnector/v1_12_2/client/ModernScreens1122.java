@@ -58,6 +58,8 @@ public final class ModernScreens1122 {
     /** What the container stand-ins share: the modern screen's position and size, its slots and hovered slot. */
     private static final class Link implements GuiContainer.Host {
         private final java.lang.ref.WeakReference<AbstractContainerScreen<?>> modern;
+        /** The creative stand-in keeps its own {@code GuiContainerCreative.ContainerCreative} (mods cast {@code inventorySlots} to it and edit {@code itemList}). */
+        boolean keepContainer;
 
         Link(AbstractContainerScreen<?> modern) {
             this.modern = new java.lang.ref.WeakReference<>(modern);
@@ -89,7 +91,7 @@ public final class ModernScreens1122 {
             var s = modern.get();
             if (s == null) return;
             view.setGuiSize(s.width, s.height);
-            view.inventorySlots = ModernContainer1122.of(s.getMenu());
+            if (!keepContainer) view.inventorySlots = ModernContainer1122.of(s.getMenu());
             view.mcc$setSize(s.getXSize(), s.getYSize());
             view.mcc$setOrigin(s.getGuiLeft(), s.getGuiTop());
         }
@@ -297,6 +299,7 @@ public final class ModernScreens1122 {
         CreativeView(CreativeModeInventoryScreen modern) {
             super(player());
             this.link = new Link(modern);
+            this.link.keepContainer = true;
             init(this, modern);
             mcc$attach(link);
             link.sync(this);
