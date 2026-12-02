@@ -71,7 +71,7 @@ public final class NeiBridge {
     private static Recipe recipeOf(TemplateRecipeHandler h, int i) {
         PositionedStack result = h.getResultStack(i);
         List<Slot> inputs = slots(h.getIngredientStacks(i));
-        List<Slot> outputs = slots(result == null ? List.of() : List.of(result));
+        List<Slot> outputs = slots(result == null ? List.of() : List.of(withRenderedItem(result)));
         if (i < h.arecipes.size() && h.arecipes.get(i) instanceof FluidSlots f) {
             inputs = new ArrayList<>(inputs);
             outputs = new ArrayList<>(outputs);
@@ -296,6 +296,17 @@ public final class NeiBridge {
             }
         }
         return out;
+    }
+
+    /**
+     * A handler's getResult() may adjust the stack it shows ({@code PositionedStack.item}, the permutation drawn) without touching
+     * {@code items}, as a recipe whose output depends on its ingredients does (Thermal's machine crafting sets the machine's Level from the frame).
+     * A single-stack result takes the drawn stack, so JEI shows what NEI drew.
+     */
+    private static PositionedStack withRenderedItem(PositionedStack ps) {
+        if (ps == null || ps.item == null || ps.items == null || ps.items.length != 1) return ps;
+        PositionedStack copy = new PositionedStack(new ItemStack[] {ps.item}, ps.relx, ps.rely, false);
+        return copy;
     }
 
     private static List<Slot> slots(List<PositionedStack> stacks) {
