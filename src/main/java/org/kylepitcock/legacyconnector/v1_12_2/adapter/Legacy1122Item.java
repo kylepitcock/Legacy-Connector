@@ -206,8 +206,13 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
                     if (attribute == null || e.getValue() == null) continue;
                     var modifier = e.getValue().mcc$modern();
                     // per slot: one modifier id may be used in several slots (armor uses one UUID per slot, swords one for the hand)
-                    modifier = new net.minecraft.world.entity.ai.attributes.AttributeModifier(
-                            modifier.id().withSuffix("/" + slot.getName()), modifier.amount(), modifier.operation());
+                    // the legacy weapon UUIDs are the player's base attack damage / speed modifiers: use the ids the tooltip
+                    // recognises, so it shows "base + modifier" (1.6 attack speed, not -2.4) like the legacy one did
+                    String raw = modifier.id().getPath();
+                    net.minecraft.resources.ResourceLocation modId = raw.endsWith("cb3f55d3-645c-4f38-a497-9c13a33db5cf") ? BASE_ATTACK_DAMAGE_ID
+                            : raw.endsWith("fa233e1c-4180-4865-b01b-bcce9785aca3") ? BASE_ATTACK_SPEED_ID
+                            : modifier.id().withSuffix("/" + slot.getName());
+                    modifier = new net.minecraft.world.entity.ai.attributes.AttributeModifier(modId, modifier.amount(), modifier.operation());
                     builder.add(attribute, modifier, group);
                     any = true;
                 }
