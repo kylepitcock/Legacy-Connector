@@ -1049,6 +1049,9 @@ public final class RenderContext {
             }
         }
         if (gui && s.additive && s.texture2d) return buffers.getBuffer(stated(s, LegacyRenderTypes.guiAdditive(texture)));
+        if (!gui && s.blend && s.additive && s.texture2d && usesAlphaTestedSrpGlow(texture)) {
+            return buffers.getBuffer(stated(s, RenderType.entityCutoutNoCull(texture)));
+        }
         // a screen drawing with GL lighting off (Thaumcraft's aspect icons): the lit entity shader dimmed it
         // and a flat screen quad without a normal of its own, lighting or not: GUI item lighting left on by drawing items (the
         // Thaumonomicon's frame after its research icons) made the lit shader draw it black
@@ -1078,6 +1081,9 @@ public final class RenderContext {
         if (IrisState.compatShadowPass() && (!s.depthTest || s.additive)) return DISCARD;
         Frame f = s.frames.peek();
         int kind = f == null ? KIND_WORLD : f.kind;
+        if (s.blend && s.texture2d && s.additive && usesAlphaTestedSrpGlow(texture)) {
+            return buffers.getBuffer(stated(s, RenderType.entityCutoutNoCull(texture)));
+        }
         if (kind == KIND_SKY) {
             return buffers.getBuffer(stated(s, s.texture2d ? LegacyRenderTypes.skyTextured(texture, s.blend) : LegacyRenderTypes.skyUntextured()));
         }
@@ -1541,6 +1547,16 @@ public final class RenderContext {
             return buffers.getBuffer(stated(s, RenderType.entityTranslucent(texture)));
         }
         return buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+    }
+
+    /**
+     * SRP's Venkrol glow maps keep green RGB in alpha-zero texels. Legacy entity rendering discarded those texels with its
+     * alpha test before applying GL_ONE, GL_ONE. The modern eyes shader does not, so retain the same mask with a cutout shader.
+     */
+    private static boolean usesAlphaTestedSrpGlow(ResourceLocation texture) {
+        if (!"srparasites".equals(texture.getNamespace())) return false;
+        String path = texture.getPath();
+        return path.matches("textures/entity/monster/venkrol(?:sii|siii|siv)?_glow\\.png");
     }
 
     /**
