@@ -76,6 +76,10 @@ public final class LegacyResourceConverter {
         if (modern.endsWith(".lang")) {
             // assets/<ns>/lang/en_us.lang -> merged into assets/<ns>/lang/en_us.json
             String jsonPath = modern.substring(0, modern.length() - ".lang".length()) + ".json";
+            // FML's LanguageRegistry loaded every .lang file below assets/<ns>/lang/ into the table named by its file name, so a file in a
+            // sub folder (Hardcore Ender Expansion: lang/compendium/en_US.lang) joined the same language
+            java.util.regex.Matcher nestedLang = NESTED_LANG.matcher(jsonPath);
+            if (nestedLang.matches()) jsonPath = nestedLang.group(1) + nestedLang.group(2) + ".json";
             Map<String, String> entries = langs.computeIfAbsent(jsonPath, k -> new LinkedHashMap<>());
             parseLang(new String(data, StandardCharsets.UTF_8), entries);
             // CoFH's mods keep their language files in assets/<ns>/language/ and read them themselves (BaseMod.LangManager through the resource
@@ -334,6 +338,8 @@ public final class LegacyResourceConverter {
         }
         return output;
     }
+
+    private static final java.util.regex.Pattern NESTED_LANG = java.util.regex.Pattern.compile("(assets/[^/]+/lang/)(?:[^/]+/)+([^/]+)\\.json");
 
     private static final java.util.regex.Pattern MODEL_FILE = java.util.regex.Pattern.compile("assets/([^/]+)/models/(.+)\\.json");
 
