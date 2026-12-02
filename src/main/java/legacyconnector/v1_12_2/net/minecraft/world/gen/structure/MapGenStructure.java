@@ -20,10 +20,15 @@ public abstract class MapGenStructure extends MapGenBase {
     public MapGenStructure() {
     }
 
+    {
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.MapGenStructures1122.tracked(this);
+    }
+
     public abstract String getStructureName();
 
     @Override
     protected final synchronized void recursiveGenerate(World worldIn, int chunkX, int chunkZ, int originalX, int originalZ, ChunkPrimer chunkPrimerIn) {
+        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.MapGenStructures1122.modern(this, worldIn, false)) return;
         this.initializeStructureData(worldIn);
         long key = ChunkPos.asLong(chunkX, chunkZ);
         if (!this.structureMap.containsKey(key)) {
@@ -42,6 +47,8 @@ public abstract class MapGenStructure extends MapGenBase {
     }
 
     public synchronized boolean generateStructure(World worldIn, Random randomIn, ChunkPos chunkCoord) {
+        // a modern structure: the game places its pieces in this chunk, now that the mod asked for them
+        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.MapGenStructures1122.modern(this, worldIn, true)) return false;
         this.initializeStructureData(worldIn);
         int i = (chunkCoord.x << 4) + 8;
         int j = (chunkCoord.z << 4) + 8;
@@ -117,6 +124,25 @@ public abstract class MapGenStructure extends MapGenBase {
     protected abstract boolean canSpawnStructureAtCoords(int chunkX, int chunkZ);
 
     protected abstract StructureStart getStructureStart(int chunkX, int chunkZ);
+
+    /**
+     * The start this generator lays out at a chunk, or null: the same seeding and the generator's own
+     * {@link #canSpawnStructureAtCoords} and {@link #getStructureStart} as its chunk-generator pass, for the modern structure.
+     * The caller holds the mod's generation lock.
+     */
+    public StructureStart mcc$startAt(World world, int cx, int cz) {
+        synchronized (this) {
+            this.world = world;
+            long seed = world.getSeed();
+            this.rand.setSeed(seed);
+            long l = this.rand.nextLong();
+            long i1 = this.rand.nextLong();
+            this.rand.setSeed((long) cx * l ^ (long) cz * i1 ^ seed);
+            this.rand.nextInt();
+            if (!this.canSpawnStructureAtCoords(cx, cz)) return null;
+            return this.getStructureStart(cx, cz);
+        }
+    }
 
     /** Vanilla's spiral search for the nearest chunk the generator would start a structure in (spacing/separation grid). */
     protected static BlockPos findNearestStructurePosBySpacing(World worldIn, MapGenStructure gen, BlockPos pos, int distance, int separation, int seed,
