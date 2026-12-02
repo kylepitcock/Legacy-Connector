@@ -1571,6 +1571,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/hardcore-ender-expansion/download/2316923",
    "date": "2026-12-02",
    "open": true
+  },
+  {
+   "issue": 396,
+   "mod": "berezka_api-1.2.9.8-forge-1.20.1",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "The game crashes.",
+   "lc": "legacyconnector-0.5.4-nightly.203.cde84…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/berezka-library",
+   "date": "2026-12-02",
+   "open": true
   }
  ]
 }
