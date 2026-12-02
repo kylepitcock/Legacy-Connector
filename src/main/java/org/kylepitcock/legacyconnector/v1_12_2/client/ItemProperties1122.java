@@ -36,6 +36,12 @@ final class ItemProperties1122 {
                 for (var entry : props.entrySet()) {
                     var getter = entry.getValue();
                     ClampedItemPropertyFunction function = new ClampedItemPropertyFunction() {
+                        /** 1.12 getters are not limited to 0..1 (a model number 1..N compared with {@code >=}); the clamped default call cut them to 1. */
+                        @Override
+                        public float call(net.minecraft.world.item.ItemStack stack, ClientLevel level, LivingEntity entity, int seed) {
+                            return unclampedCall(stack, level, entity, seed);
+                        }
+
                         @Override
                         public float unclampedCall(net.minecraft.world.item.ItemStack stack, ClientLevel level, LivingEntity entity, int seed) {
                             try {
