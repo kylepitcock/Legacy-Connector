@@ -680,6 +680,7 @@ public abstract class EntityMinecart extends Entity {
         posX = x0 + ddx * along;
         posZ = z0 + ddz * along;
         setPosition(posX, posY + yOffset, posZ);
+        updatePushForces();
         moveMinecartOnRail(x, y, z, maxSpeed);
         if (ends[0][1] != 0 && MathHelper.floor_double(mcc$get$posX(this)) - x == ends[0][0] && MathHelper.floor_double(mcc$get$posZ(this)) - z == ends[0][2]) {
             setPosition(mcc$get$posX(this), mcc$get$posY(this) + ends[0][1], mcc$get$posZ(this));
@@ -687,7 +688,7 @@ public abstract class EntityMinecart extends Entity {
                 && MathHelper.floor_double(mcc$get$posZ(this)) - z == ends[1][2]) {
             setPosition(mcc$get$posX(this), mcc$get$posY(this) + ends[1][1], mcc$get$posZ(this));
         }
-        applyDrag();
+        applyDragAndPushForces();
         Vec3 after = func_70489_a(mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this));
         if (after != null && before != null) {
             double gain = (before.yCoord - after.yCoord) * 0.05D;
@@ -733,6 +734,21 @@ public abstract class EntityMinecart extends Entity {
         mx = MathHelper.clamp_double(mx, -maxSpeed, maxSpeed);
         mz = MathHelper.clamp_double(mz, -maxSpeed, maxSpeed);
         moveEntity(mx, 0.0D, mz);
+    }
+
+    /**
+     * Forge 1.4.7 hook, called on a rail before the cart is moved: a powered cart's push direction follows its travel (the furnace cart's
+     * own push is kept by {@code EntityMinecartFurnace}); Railcraft's locomotives override it to switch the push off.
+     */
+    protected void updatePushForces() {
+    }
+
+    /**
+     * Forge 1.4.7 hook, called on a rail after the move: the cart's drag and the push of a powered cart. Railcraft's locomotives replace it
+     * with their own thrust (without it the locomotive and the tunnel bore never moved); the default is this version's {@link #applyDrag}.
+     */
+    protected void applyDragAndPushForces() {
+        applyDrag();
     }
 
     /** Rolling friction for one tick: less with a rider. */
