@@ -818,6 +818,11 @@ public class Block {
         return this;
     }
 
+    /** The sheet {@link #setTextureFile} set (or an override returning one), null for a block that never named one (every 1.5.2+ and 1.7.10 block). */
+    public final boolean mcc$hasTextureFile() {
+        return mcc$textureFile != null;
+    }
+
     public String getTextureFile() {
         return mcc$textureFile != null ? mcc$textureFile : "/terrain.png";
     }

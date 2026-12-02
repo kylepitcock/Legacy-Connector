@@ -290,6 +290,8 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
     private static String ownSheet147(Block block) {
         try {
             String own = block.getTextureFile();
+            // a block that never named a sheet reads the default /terrain.png: 1.7.10 blocks have no sheet, their quads carry atlas UVs
+            if (!block.mcc$hasTextureFile() && "/terrain.png".equals(own)) return null;
             return own != null && org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(own) ? own : null;
         } catch (RuntimeException | LinkageError e) {
             return null;
