@@ -502,6 +502,21 @@ public final class BlockBridge {
         registerDeepVariantUnchecked(ore, adapter, id);
     }
 
+    /** A full rock block registered under an {@code ore...} ore dictionary name: it gets its deepslate twin (the name need not say "ore"). */
+    public static synchronized void oreRegisteredInOreDict(Block block) {
+        if (block == null || !(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
+                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) return;
+        if (!org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen()) return;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
+        if (id == null || BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
+        try {
+            if (block.getMaterial() != Material.rock || block.getRenderType() != 0) return;
+        } catch (RuntimeException | LinkageError e) {
+            return;
+        }
+        registerDeepVariantUnchecked(block, adapter, id);
+    }
+
     private static final List<Supplier<Block>[]> PENDING_ORES = new ArrayList<>();
 
     /** An id-era {@code new WorldGenMinable(id, ...)} whose ore block is not constructed yet: retried by {@link #flushPendingOreTwins}. */
