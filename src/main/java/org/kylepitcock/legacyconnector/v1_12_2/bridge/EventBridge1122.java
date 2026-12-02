@@ -477,6 +477,13 @@ public final class EventBridge1122 {
     // ------------------------------------------------------------------ area F: FML item pickup
 
     private static void registerAreaF(IEventBus bus) {
+        // a player throws an item out: posted before the item entity is spawned, as Forge 1.12 did (mods look for items next to it, e.g. to revive a tamed mob)
+        bus.addListener((net.neoforged.neoforge.event.entity.item.ItemTossEvent e) -> {
+            if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.item.ItemTossEvent.class) || player(e.getPlayer()) == null) return;
+            if (!(EntityBridge1122.wrap(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item)) return;
+            var legacy = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.item.ItemTossEvent(item, player(e.getPlayer()));
+            if (post(legacy)) e.setCanceled(true);
+        });
         bus.addListener((net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Post e) -> {
             if (!wants(PlayerEvent.ItemPickupEvent.class) || player(e.getPlayer()) == null) return;
             var item = EntityBridge1122.wrap(e.getItemEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem i ? i : null;
