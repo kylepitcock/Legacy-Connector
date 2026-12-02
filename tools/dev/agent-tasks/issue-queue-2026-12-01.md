@@ -14,6 +14,9 @@ master, gates, pushes, and comments on the issues (workers do not comment).
 
 1.4.7 jars from the FTB Direwolf20 1.4.7 pack (FTB API pack 70, version 185) are in the main checkout's gitignored `test-mods-147/`.
 
+- [done master aa84f3d] #324 1.7.10 all-block-textures regression (default /terrain.png treated as a 1.4.7 sheet)
+- [running 2026-12-01 late] IC2 1.7.10 leftovers (#324); item 5 (1.7.10 gameplay); item 6 (+#392, #391); item 7 (+#382 GUI text)
+
 ## Queue (priority order)
 1. [running issue-worker] **1.12.2 mobs**: #379 Better Animals Plus (semi-transparent rendering, no natural spawns); #384 Animal Bikes bat bike (compose a legacy-layout
    bat sheet from the 1.20.5 bat texture, like `LegacyEntityTextures.pigman`); #113 Kindred Legacy armor attributes not applied (latest comment);
