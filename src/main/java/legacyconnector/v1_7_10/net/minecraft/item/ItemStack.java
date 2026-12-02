@@ -91,6 +91,12 @@ public final class ItemStack {
         mcc$deferredBlock = null;
         mcc$item = item;
         mcc$stack = ItemBridge.toModern(item, mcc$deferredCount, Math.max(0, mcc$deferredMeta));
+        // a tag set while there was no item yet: Forestry tells its farm blocks of different materials apart by it (#382)
+        NBTTagCompound tag = mcc$looseTag;
+        if (tag != null) {
+            mcc$looseTag = null;
+            setTagCompound(tag);
+        }
     }
 
     public ItemStack(Item item) {
@@ -566,6 +572,7 @@ public final class ItemStack {
                 c.mcc$deferredBlock = mcc$deferredBlock;
                 c.mcc$deferredCount = mcc$deferredCount;
                 c.mcc$deferredMeta = mcc$deferredMeta;
+                if (mcc$looseTag != null) c.mcc$looseTag = (NBTTagCompound) mcc$looseTag.copy();
                 return c;
             }
         }
