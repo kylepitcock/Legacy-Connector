@@ -332,7 +332,8 @@ public final class LegacyJarInspector {
             neo = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?s)'''.*?'''|\"\"\".*?\"\"\"", "\"\"");
         }
         String mc = dependencyRange(neo, "minecraft");
-        if (mc == null || mc.isBlank() || rangeContains(mc, new int[] {1, 21, 1})) return null;
+        if (mc == null || mc.isBlank()) return null;
+        if (rangeContains(mc, new int[] {1, 21, 1})) return inspectMislabelledForgeJar(zip, path, mc);
         if (!rangeContains(mc, new int[] {1, 20, 1}) && !rangeContains(mc, new int[] {1, 20})) return null;
         boolean forgeToml = zip.getEntry("META-INF/mods.toml") != null;
         boolean hasCode = false;
@@ -352,6 +353,42 @@ public final class LegacyJarInspector {
         }
         PINNED_NATIVE.add(path.getFileName() + ": neoforge.mods.toml pins minecraft " + mc + ", which excludes 1.21.1; NeoForge rejects or ignores it");
         return null;
+    }
+
+    private static final java.util.regex.Pattern SRG_MEMBER = java.util.regex.Pattern.compile("[mf]_\\d{4,}_");
+
+    /**
+     * A Forge 1.20.1 build that also carries a {@code neoforge.mods.toml} accepting 1.21.1 (Berezka API's Forge jar ships its NeoForge sibling's file): the
+     * game loads it as a NeoForge mod and its SRG-named mixins and calls find nothing. Taken only on all three signs: {@code mods.toml} asks for 1.20.1
+     * and not 1.21.1, classes name Minecraft members by SRG names, and no class mentions NeoForge (a jar built for both loaders has code for each).
+     */
+    private static LegacyJar inspectMislabelledForgeJar(ZipFile zip, Path path, String neoRange) throws IOException {
+        var entry = zip.getEntry("META-INF/mods.toml");
+        if (entry == null) return null;
+        String forge;
+        try (InputStream in = zip.getInputStream(entry)) {
+            forge = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?s)'''.*?'''|\"\"\".*?\"\"\"", "\"\"");
+        }
+        String mc = dependencyRange(forge, "minecraft");
+        if (mc == null || !rangeContains(mc, new int[] {1, 20, 1}) || rangeContains(mc, new int[] {1, 21, 1})) return null;
+        boolean srg = false;
+        for (var en = zip.entries(); en.hasMoreElements(); ) {
+            ZipEntry e = en.nextElement();
+            if (!e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
+            String bytes;
+            try (InputStream in = zip.getInputStream(e)) {
+                bytes = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+            }
+            if (bytes.contains("net/neoforged/")) return null;
+            srg |= bytes.contains("net/minecraft/") && SRG_MEMBER.matcher(bytes).find();
+        }
+        if (!srg) return null;
+        LegacyJar jar = inspectForge1201(zip, path, "META-INF/mods.toml");
+        if (jar != null) {
+            jar.versionEvidence = "Forge build with SRG names (mods.toml depends on minecraft " + mc + "); its neoforge.mods.toml claiming " + neoRange
+                    + " does not match the code; " + jar.versionEvidence;
+        }
+        return jar;
     }
 
     static LegacyJar inspectForge1201(ZipFile zip, Path path, String tomlEntry) throws IOException {
