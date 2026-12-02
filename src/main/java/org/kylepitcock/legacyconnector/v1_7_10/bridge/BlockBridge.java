@@ -311,6 +311,7 @@ public final class BlockBridge {
         MOD_BLOCKS.add(block);
         VanillaEquivalents.consider(block, legacyName);
         registerDeepVariant(block, adapter, id);
+        if (GENERATOR_MODS.contains(namespace)) considerHiddenOre(block, namespace);
 
         if (itemClass != null) {
             ItemBlock item = instantiateItemBlock(itemClass, block, itemArgs);
@@ -545,25 +546,31 @@ public final class BlockBridge {
      * registered generator while the registries are open.
      */
     public static synchronized void generatorRegistered() {
-        if (!org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen()) return;
         LegacyModContainer1710 owner = LegacyModContainer1710.active();
         if (owner == null) return;
         String ns = owner.record().modernId;
-        for (Block block : new ArrayList<>(MOD_BLOCKS)) {
-            if (!(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
-                    || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) continue;
-            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
-            if (id == null || !id.getNamespace().equals(ns)) continue;
-            try {
-                if (block.hasTileEntity() || block.getMaterial() != Material.rock || block.getRenderType() != 0) continue;
-                float hardness = block.getHardness(0);
-                if (hardness < 2.0F || hardness > 5.0F) continue;
-            } catch (RuntimeException | LinkageError e) {
-                continue;
-            }
-            if (BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) continue;
-            registerDeepVariantUnchecked(block, adapter, id);
+        GENERATOR_MODS.add(ns);
+        if (!org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen()) return;
+        for (Block block : new ArrayList<>(MOD_BLOCKS)) considerHiddenOre(block, ns);
+    }
+
+    /** Namespaces of the mods that registered a world generator. */
+    private static final java.util.Set<String> GENERATOR_MODS = new java.util.HashSet<>();
+
+    private static void considerHiddenOre(Block block, String ns) {
+        if (!(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
+                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) return;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
+        if (id == null || !id.getNamespace().equals(ns)) return;
+        try {
+            if (block.hasTileEntity() || block.getMaterial() != Material.rock || block.getRenderType() != 0) return;
+            float hardness = block.getHardness(0);
+            if (hardness < 2.0F || hardness > 5.0F) return;
+        } catch (RuntimeException | LinkageError e) {
+            return;
         }
+        if (BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
+        registerDeepVariantUnchecked(block, adapter, id);
     }
 
     private static final List<Block> DEEP_VARIANTS = new ArrayList<>();
