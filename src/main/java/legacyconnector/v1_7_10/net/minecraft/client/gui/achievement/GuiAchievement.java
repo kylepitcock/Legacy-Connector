@@ -33,6 +33,10 @@ public class GuiAchievement {
     public void updateAchievementWindow() {
     }
 
+    /** Drops the queued popups; modern toasts are not queued here. */
+    public void clearAchievements() {
+    }
+
     public void func_146256_a(Achievement achievement) {
         displayAchievement(achievement);
     }

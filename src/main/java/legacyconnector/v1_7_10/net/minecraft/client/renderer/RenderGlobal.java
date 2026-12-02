@@ -20,6 +20,9 @@ public class RenderGlobal {
     private final java.util.Map damagedBlocks = new DamagedBlocks();
     /** Tile entities 1.7.10 rendered this frame (its chunk renderers filled it); the modern renderer keeps its own. */
     public java.util.List tileEntities = new java.util.ArrayList();
+
+    /** The jukebox sounds playing, by position (1.7.10's {@code mapSoundPositions}; mods that play records of their own put theirs in). */
+    public java.util.Map mapSoundPositions = new java.util.HashMap();
     /** The block renderer of the world renderer (1.4.7 {@code globalRenderBlocks}): tile entity renderers draw whole blocks with it (Xycraft's iron plate); its world is the tile entity's. */
     public RenderBlocks renderBlocksRg = new RenderBlocks();
     /** 1.7.10's chunk section renderers: the modern renderer has its own, so this is empty. */
