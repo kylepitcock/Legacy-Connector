@@ -123,14 +123,28 @@ public final class RailcraftNei {
         }
 
         final void add(List<PositionedStack> in, ItemStack out) {
-            arecipes.add(new Cached(in, out));
+            arecipes.add(new Cached(in, out, -1.0F));
+        }
+
+        /** An entry whose result drops with a chance (0 to 1), written under the result slot. */
+        final void add(List<PositionedStack> in, ItemStack out, float chance) {
+            arecipes.add(new Cached(in, out, chance));
+        }
+
+        @Override
+        public void drawExtras(int recipe) {
+            if (recipe < 0 || recipe >= arecipes.size() || !(arecipes.get(recipe) instanceof Cached c) || c.chance < 0.0F || c.chance >= 1.0F) return;
+            String text = (c.chance * 100.0F >= 10.0F ? Math.round(c.chance * 100.0F) : Math.round(c.chance * 1000.0F) / 10.0F) + "%";
+            legacyconnector.v1_7_10.codechicken.lib.gui.GuiDraw.drawString(text, 119, 43, 0xFF404040, false);
         }
 
         private final class Cached extends CachedRecipe {
             private final List<PositionedStack> inputs;
             private final PositionedStack output;
+            final float chance;
 
-            Cached(List<PositionedStack> in, ItemStack out) {
+            Cached(List<PositionedStack> in, ItemStack out, float chance) {
+                this.chance = chance;
                 this.inputs = in;
                 this.output = new PositionedStack(out.copy(), 119, 24, false);
             }
@@ -164,7 +178,7 @@ public final class RailcraftNei {
                     for (Map.Entry<?, ?> e : outputs.entrySet()) {
                         if (!(e.getKey() instanceof ItemStack out)) continue;
                         if (focus != null && !usage && !same(out, focus)) continue;
-                        add(List.of(new PositionedStack(in.copy(), 30, 24, false)), out);
+                        add(List.of(new PositionedStack(in.copy(), 30, 24, false)), out, e.getValue() instanceof Number n ? n.floatValue() : -1.0F);
                     }
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     // a recipe of another shape
@@ -195,9 +209,9 @@ public final class RailcraftNei {
                 if (!(o instanceof IRecipe recipe)) continue;
                 try {
                     ItemStack out = recipe.getRecipeOutput();
-                    if (out == null) continue;
+                    if (out == null || out.getItem() == null) continue;
                     List<PositionedStack> in = ingredients(recipe);
-                    if (in == null) continue;
+                    if (in == null || in.isEmpty() || in.contains(null)) continue;
                     boolean match = focus == null;
                     if (!match && !usage) match = same(out, focus);
                     if (!match && usage) {
@@ -250,6 +264,7 @@ public final class RailcraftNei {
             if (ingredient == null) return;
             PositionedStack p = new PositionedStack(ingredient, 25 + x * 18, 6 + y * 18, false);
             if (p.items != null && p.items.length > 0) in.add(p);
+            else in.add(null); // an ingredient nothing provides (an ore name of a mod that is absent): the recipe cannot be made, it is dropped
         }
 
         @Override

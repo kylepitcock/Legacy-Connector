@@ -456,6 +456,7 @@ public class Item {
     public void setHarvestLevel(String toolClass, int level) {
         if (level < 0) mcc$toolClasses.remove(toolClass);
         else mcc$toolClasses.put(toolClass, level);
+        legacyconnector.v1_7_10.net.minecraftforge.common.ForgeHooks.mcc$toolClass(this, toolClass, level);
     }
 
     public int getHarvestLevel(ItemStack stack, String toolClass) {

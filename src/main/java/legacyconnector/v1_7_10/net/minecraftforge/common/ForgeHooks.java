@@ -27,6 +27,37 @@ public class ForgeHooks {
         return player.getTotalArmorValue();
     }
 
+    /**
+     * Forge 1.3 to 1.6's tool tables, read reflectively by id-era mods (IC2's Miner asks them whether its drill may mine a block): item id -> [tool class,
+     * harvest level], and [block id, metadata, tool class] -> harvest level. Kept up to date by {@code Item.setHarvestLevel} / {@code Block.setHarvestLevel}
+     * for the items and blocks that have a numeric id in the caller's id space (none in 1.7.10).
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static java.util.HashMap toolClasses = new java.util.HashMap();
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static java.util.HashMap toolHarvestLevels = new java.util.HashMap();
+
+    /** An item's tool class and level, for the id-era tables. */
+    @SuppressWarnings("unchecked")
+    public static synchronized void mcc$toolClass(legacyconnector.v1_7_10.net.minecraft.item.Item item, String toolClass, int level) {
+        if (legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack() == null) return; // a 1.7.10 mod has no numeric ids
+        int id = legacyconnector.v1_6_4.net.minecraft.util.Ids.claimedItemId(item);
+        if (id < 0) return;
+        if (level < 0) toolClasses.remove(id);
+        else toolClasses.put(id, java.util.Arrays.asList(toolClass, level));
+    }
+
+    /** A block's harvest level for a tool class and metadata, for the id-era tables. */
+    @SuppressWarnings("unchecked")
+    public static synchronized void mcc$blockHarvest(legacyconnector.v1_7_10.net.minecraft.block.Block block, int metadata, String toolClass, int level) {
+        if (legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack() == null) return;
+        int id = legacyconnector.v1_6_4.net.minecraft.util.Ids.claimedBlockId(block);
+        if (id <= 0) return;
+        java.util.List key = java.util.Arrays.asList(id, metadata, toolClass);
+        if (level < 0) toolHarvestLevels.remove(key);
+        else toolHarvestLevels.put(key, level);
+    }
+
     /** Seeds tall grass can drop (mods add their own through {@code MinecraftForge.addGrassSeed}). */
     static final List<SeedEntry> seedList = new ArrayList<>();
 

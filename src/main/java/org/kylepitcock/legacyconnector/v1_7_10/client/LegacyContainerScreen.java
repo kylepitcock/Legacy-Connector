@@ -92,17 +92,22 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
         }
         if (legacy == null || failed) return;
         legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen.mcc$beginFrame();
+        // Items and slot decorations sit at z 150-200 in the modern GUI, legacy GUIs had no depth: what the mod draws now goes in front.
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, FOREGROUND_Z);
         RenderContext.beginGui(graphics);
         try {
             // Runs the mod's own drawScreen override (CoFH draws its tooltips and gauge hovers there); the base draws the buttons.
             failed = !ScreenGuard.run(this, () -> legacy.drawScreen(mouseX, mouseY, partialTick));
         } finally {
             RenderContext.end();
+            graphics.pose().popPose();
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
 
     private boolean deferTooltip;
+    private static final float FOREGROUND_Z = 250.0F;
 
     /** A slot drawing of the legacy GUI failed: the slots are drawn the modern way from then on (the screen stays open). */
     private boolean slotDrawFailed;
@@ -168,11 +173,15 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         if (legacy == null || failed) return;
+        // The foreground layer (text, tooltips such as Forestry's) was drawn over the slots; modern items would hide it at z 0.
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, FOREGROUND_Z);
         RenderContext.beginGui(graphics);
         try {
             failed = !ScreenGuard.run(this, () -> legacy.mcc$drawForeground(mouseX, mouseY));
         } finally {
             RenderContext.end();
+            graphics.pose().popPose();
         }
     }
 
