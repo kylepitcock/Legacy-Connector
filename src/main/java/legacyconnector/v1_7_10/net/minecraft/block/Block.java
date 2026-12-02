@@ -280,6 +280,7 @@ public class Block {
         if (metadata < 0 || metadata > 15) return;
         mcc$harvestTool[metadata] = toolClass;
         mcc$harvestLevel[metadata] = level;
+        legacyconnector.v1_7_10.net.minecraftforge.common.ForgeHooks.mcc$blockHarvest(this, metadata, toolClass, level);
     }
 
     public String getHarvestTool(int metadata) {
