@@ -36,9 +36,14 @@ public final class Data1710 implements GeneratedPack.Contributor {
         for (Block b : BlockBridge.modBlocks()) {
             if (b.mcc$modern == null) continue;
             tagBlock(b, BuiltInRegistries.BLOCK.getKey(b.mcc$modern).toString(), deepId(b), 0, tags);
+            boolean leaves = isLeaves(b);
+            // leaf blocks are in minecraft:leaves, which the heightmap of ground-finding legacy code (getTopSolidOrLiquidBlock) skips:
+            // without it trees of mods were planted on the canopies of other trees (ExtrabiomesXL, #357)
+            if (leaves) tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(b.mcc$modern).toString());
             // flattened subtype blocks (BlockFlattening1710): the harvest tool of their own metadata
             if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a) {
                 for (var member : a.members()) {
+                    if (leaves) tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member).toString());
                     try {
                         tagBlock(b, BuiltInRegistries.BLOCK.getKey(member).toString(), null, member.keyMeta(), tags);
                     } catch (RuntimeException | LinkageError e) {
@@ -86,6 +91,16 @@ public final class Data1710 implements GeneratedPack.Contributor {
                 set.add(id);
                 if (deepId != null) set.add(deepId);
             }
+        }
+    }
+
+    /** A BlockLeaves subclass or a block of the leaves material. */
+    private static boolean isLeaves(Block b) {
+        if (b instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockLeaves) return true;
+        try {
+            return b.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.leaves;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 
