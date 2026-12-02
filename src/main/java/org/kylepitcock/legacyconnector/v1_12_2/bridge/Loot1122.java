@@ -186,7 +186,7 @@ public final class Loot1122 {
             var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$view(e.getTable());
             var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(e.getName().getNamespace(), e.getName().getPath());
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
-                    legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$of(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()));
+                    legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
             try {
                 if (bus.post(event)) {
                     e.setTable(LootTables1122.named(null, e.getName()));
