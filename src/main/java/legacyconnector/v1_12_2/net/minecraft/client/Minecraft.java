@@ -65,7 +65,17 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     private final IReloadableResourceManager resourceManager = new legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager();
 
     public static Minecraft getMinecraft() {
+        // 1.12 had the session from the start: mods read the field by reflection and never call getSession (MDXLib's item renderers)
+        if (CLIENT && INSTANCE.session == null) INSTANCE.mcc$fillSession();
         return INSTANCE;
+    }
+
+    private void mcc$fillSession() {
+        try {
+            if (net.minecraft.client.Minecraft.getInstance() != null) getSession();
+        } catch (RuntimeException | LinkageError e) {
+            // asked again on the next call
+        }
     }
 
     private static net.minecraft.client.Minecraft mc() {
