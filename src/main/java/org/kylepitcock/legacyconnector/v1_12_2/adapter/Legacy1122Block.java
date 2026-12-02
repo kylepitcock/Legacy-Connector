@@ -370,7 +370,26 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
                 failure("breakBlock", e);
             }
         }
+        if (keepsTileEntity(state, level, pos, newState)) return;
         super.onRemove(state, level, pos, newState, moving);
+    }
+
+    /**
+     * Forge's TileEntity.shouldRefresh: a tile entity that says so survives the change to another block and is hosted by it. Recreating it lost
+     * what only the tile entity knew (the colour of a mod's repeater placed next to a power source, at its swap to the powered block).
+     */
+    private boolean keepsTileEntity(BlockState state, Level level, BlockPos pos, BlockState newState) {
+        if (newState.is(this) || !state.hasBlockEntity() || !newState.hasBlockEntity()) return false;
+        if (!(level.getBlockEntity(pos) instanceof Legacy1122BlockEntity host) || !host.getType().isValid(newState)) return false;
+        var tile = host.mcc$legacyIfPresent();
+        if (tile == null) return false;
+        try {
+            return !tile.shouldRefresh(world(level), pos(pos), state(state), state(newState));
+        } catch (RuntimeException | LinkageError e) {
+            LegacyCall.failed("onRemove", legacy, e, null);
+            failure("shouldRefresh", e);
+            return false;
+        }
     }
 
     @Override

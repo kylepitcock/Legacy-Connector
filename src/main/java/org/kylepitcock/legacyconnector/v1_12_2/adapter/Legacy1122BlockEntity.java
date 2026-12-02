@@ -52,6 +52,11 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     private static final java.util.Set<String> MISSING_REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /** The legacy tile entity if it has been created. */
+    public TileEntity mcc$legacyIfPresent() {
+        return legacy;
+    }
+
     /** The legacy tile entity, created on first use (its creation may need the world). */
     public TileEntity legacy() {
         if (legacy == null && !failed && level != null) create(WorldBridge1122.wrap(level));
