@@ -474,7 +474,24 @@ public final class RenderContext {
             case 0x0B46 -> LegacyGlState.FRONT_FACE;
             default -> 0;
         };
-        if (part != 0) s.gl.save(part);
+        if (part == 0) return;
+        if (LegacyGlState.keptByRenderTypes(part)) drawPendingWorldBatch(s);
+        s.gl.save(part);
+    }
+
+    /**
+     * Draws what the world's shared buffer still holds before a real GL state change that render types do not set themselves. A modern
+     * block entity or entity batch stays pending until another render type is asked for; asked for by legacy code (a block highlight's lines
+     * after glDepthMask(false)) it was drawn with that code's state: chests with their own render type lost their depth writes and looked
+     * inside out for as long as a duct attachment was held. Legacy GL drew immediately, so what came before keeps the old state.
+     */
+    private static void drawPendingWorldBatch(State s) {
+        if (!RenderSystem.isOnRenderThread() || gui(s) != null) return;
+        if (s.frames.peek().buffers instanceof MultiBufferSource.BufferSource source) {
+            s.drawBuffer = null;
+            s.lineBuffer = null;
+            source.endLastBatch();
+        }
     }
 
     public static GuiGraphics gui() {

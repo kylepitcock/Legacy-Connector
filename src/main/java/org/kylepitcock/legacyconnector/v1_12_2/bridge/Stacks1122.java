@@ -45,8 +45,48 @@ public final class Stacks1122 {
             int value = stack.getMetadata();
             net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA, out, t -> t.putInt(DAMAGE_VALUE, value));
         }
+        var backing = stack.mcc$backing();
+        addModernOnly(backing != null && !backing.isEmpty() ? modernOnly(backing) : stack.mcc$modernExtra, out);
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
         return out;
+    }
+
+    /** Components the conversion itself carries between the two forms (tag, damage, map id, potion). */
+    private static final java.util.Set<net.minecraft.core.component.DataComponentType<?>> CONVERTED =
+            java.util.Set.of(DataComponents.CUSTOM_DATA, DataComponents.DAMAGE, DataComponents.MAP_ID, DataComponents.POTION_CONTENTS);
+
+    /**
+     * The changed components of a modern stack that its legacy form has no place for. Without carrying them every round trip through legacy
+     * code dropped them: right-clicking an enchanted mod bow, which hands the held stack back as the result, removed its enchantments.
+     * A name and lore that came from the legacy {@code display} tag stay with the tag. Null when there is nothing to carry.
+     */
+    @SuppressWarnings("unchecked")
+    public static net.minecraft.core.component.DataComponentPatch modernOnly(net.minecraft.world.item.ItemStack stack) {
+        var patch = stack.getComponentsPatch();
+        if (patch.isEmpty()) return null;
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        boolean display = data != null && data.contains("display");
+        var out = net.minecraft.core.component.DataComponentPatch.builder();
+        boolean any = false;
+        for (var e : patch.entrySet()) {
+            var type = e.getKey();
+            if (e.getValue().isEmpty() || CONVERTED.contains(type) || display && (type == DataComponents.CUSTOM_NAME || type == DataComponents.LORE)) continue;
+            out.set((net.minecraft.core.component.DataComponentType<Object>) type, (Object) e.getValue().get());
+            any = true;
+        }
+        return any ? out.build() : null;
+    }
+
+    /** Puts carried components on a converted stack, leaving what the conversion set itself. */
+    @SuppressWarnings("unchecked")
+    private static void addModernOnly(net.minecraft.core.component.DataComponentPatch extra, net.minecraft.world.item.ItemStack out) {
+        if (extra == null) return;
+        var set = out.getComponentsPatch();
+        for (var e : extra.entrySet()) {
+            if (e.getValue().isPresent() && set.get(e.getKey()) == null) {
+                out.set((net.minecraft.core.component.DataComponentType<Object>) e.getKey(), (Object) e.getValue().get());
+            }
+        }
     }
 
     /** The data key under which a subtype item keeps a damage value no variant stands for. */
@@ -295,6 +335,7 @@ public final class Stacks1122 {
         var potion = stack.get(DataComponents.POTION_CONTENTS);
         if (potion != null && isPotionItem(stack.getItem())) potionFromModern(potion, out);
         if (standIn) keepComponents(stack, out);
+        else out.mcc$modernExtra = modernOnly(stack);
         out.mcc$capKey(stack);
         for (Hook hook : HOOKS) hook.fromModern(stack, out);
         return out;

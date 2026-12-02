@@ -14,6 +14,15 @@ final class LegacyGlState {
     static final int DEPTH_TEST = 1, BLEND = 2, CULL = 4, DEPTH_MASK = 8, COLOR_MASK = 16, BLEND_FUNC = 32, POLYGON_OFFSET = 64,
             LOGIC_OP = 128, DEPTH_FUNC = 256, SCISSOR = 512, BLEND_EQUATION = 1024, CULL_FACE = 2048, FRONT_FACE = 4096;
 
+    /**
+     * Parts a modern render type leaves as it finds them (depth and colour writes, cull face and winding, polygon offset, logic op,
+     * scissor, blend equation): a change to one also reaches whatever is batched but not drawn yet. Depth test, depth function, blend and
+     * culling on or off are set by the types that depend on them.
+     */
+    static boolean keptByRenderTypes(int part) {
+        return (part & (DEPTH_MASK | COLOR_MASK | CULL_FACE | FRONT_FACE | POLYGON_OFFSET | LOGIC_OP | SCISSOR | BLEND_EQUATION)) != 0;
+    }
+
     private int saved;
     /** Real GL changes legacy code announced so far (a display list that makes some cannot be baked: the changes would only happen once). */
     int changes;

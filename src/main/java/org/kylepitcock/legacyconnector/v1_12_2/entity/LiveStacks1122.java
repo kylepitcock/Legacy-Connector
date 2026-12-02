@@ -104,6 +104,7 @@ public final class LiveStacks1122 {
                         e.legacy.setCount(fresh.getCount());
                         e.legacy.setItemDamage(fresh.getItemDamage());
                         e.legacy.setTagCompound(fresh.getTagCompound());
+                        e.legacy.mcc$modernExtra = fresh.mcc$modernExtra;
                         e.snapshot(now);
                         return e.legacy;
                     }

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.OpenGlHelper;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureManager;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureMap;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntityItemStackRenderer;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
@@ -88,6 +89,9 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
             Tessellator.mcc$reset();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
             var item = view.getItem();
+            // 1.12's RenderItem bound the block atlas before every item model, so renderers that never bind a texture draw on it; without this
+            // they drew on whatever was bound last (Thermal Dynamics' covers in slots sampled a strongbox's purple texture)
+            TextureManager.mcc$instance().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
             if (drawItemRenderer(stack, view, context)) return;
             // 1.12 asked the item for the stack's metadata when it looked the model up, just before drawing it; mods use that call to hand
             // the stack to their renderer (Lycanites' parts keep it in a static there)
