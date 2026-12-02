@@ -360,7 +360,8 @@ public final class LegacyJarInspector {
     /**
      * A Forge 1.20.1 build that also carries a {@code neoforge.mods.toml} accepting 1.21.1 (Berezka API's Forge jar ships its NeoForge sibling's file): the
      * game loads it as a NeoForge mod and its SRG-named mixins and calls find nothing. Taken only on all three signs: {@code mods.toml} asks for 1.20.1
-     * and not 1.21.1, classes name Minecraft members by SRG names, and no class mentions NeoForge (a jar built for both loaders has code for each).
+     * and not 1.21.1, classes name Minecraft members by SRG names, and the {@code @Mod} entry class is Forge's only (a jar built for both loaders has one
+     * for each).
      */
     private static LegacyJar inspectMislabelledForgeJar(ZipFile zip, Path path, String neoRange) throws IOException {
         var entry = zip.getEntry("META-INF/mods.toml");
@@ -371,7 +372,7 @@ public final class LegacyJarInspector {
         }
         String mc = dependencyRange(forge, "minecraft");
         if (mc == null || !rangeContains(mc, new int[] {1, 20, 1}) || rangeContains(mc, new int[] {1, 21, 1})) return null;
-        boolean srg = false;
+        boolean srg = false, forgeEntry = false;
         for (var en = zip.entries(); en.hasMoreElements(); ) {
             ZipEntry e = en.nextElement();
             if (!e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
@@ -379,10 +380,12 @@ public final class LegacyJarInspector {
             try (InputStream in = zip.getInputStream(e)) {
                 bytes = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
             }
-            if (bytes.contains("net/neoforged/")) return null;
+            // a NeoForge entry class means the jar has code for that loader (NeoForge annotations on a few helper classes do not)
+            if (bytes.contains("Lnet/neoforged/fml/common/Mod;")) return null;
+            forgeEntry |= bytes.contains("Lnet/minecraftforge/fml/common/Mod;");
             srg |= bytes.contains("net/minecraft/") && SRG_MEMBER.matcher(bytes).find();
         }
-        if (!srg) return null;
+        if (!srg || !forgeEntry) return null;
         LegacyJar jar = inspectForge1201(zip, path, "META-INF/mods.toml");
         if (jar != null) {
             jar.versionEvidence = "Forge build with SRG names (mods.toml depends on minecraft " + mc + "); its neoforge.mods.toml claiming " + neoRange

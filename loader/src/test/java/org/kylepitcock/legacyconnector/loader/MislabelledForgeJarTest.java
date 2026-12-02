@@ -23,7 +23,7 @@ class MislabelledForgeJarTest {
 
     @Test
     void jarWithCodeForBothLoadersIsLeftToTheGame(@TempDir Path dir) throws Exception {
-        assertNull(LegacyJarInspector.inspect(jar(dir, "b.jar", "m_123341_", "net/neoforged/fml/ModList")));
+        assertNull(LegacyJarInspector.inspect(jar(dir, "b.jar", "m_123341_", "net/neoforged/fml/common/Mod")));
     }
 
     @Test
@@ -31,18 +31,17 @@ class MislabelledForgeJarTest {
         assertNull(LegacyJarInspector.inspect(jar(dir, "c.jar", "getX")));
     }
 
-    private static Path jar(Path dir, String name, String method, String... otherOwners) throws Exception {
+    private static Path jar(Path dir, String name, String method, String... otherMods) throws Exception {
         Path path = dir.resolve(name);
         ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "example/Example", null, "java/lang/Object", null);
+        cw.visitAnnotation("Lnet/minecraftforge/fml/common/Mod;", true).visitEnd();
+        for (String other : otherMods) cw.visitAnnotation("L" + other + ";", true).visitEnd();
         var mv = cw.visitMethod(Opcodes.ACC_STATIC, "x", "(Lnet/minecraft/core/BlockPos;)V", null, null);
         mv.visitCode();
         mv.visitVarInsn(Opcodes.ALOAD, 0);
         mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "net/minecraft/core/BlockPos", method, "()I", false);
         mv.visitInsn(Opcodes.POP);
-        for (String owner : otherOwners) {
-            mv.visitMethodInsn(Opcodes.INVOKESTATIC, owner, "get", "()V", false);
-        }
         mv.visitInsn(Opcodes.RETURN);
         mv.visitMaxs(0, 0);
         mv.visitEnd();
