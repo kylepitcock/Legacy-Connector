@@ -54,6 +54,9 @@ final class ItemCallbacks1122 {
     final boolean entityItemUpdate;
     final boolean sneakBypass;
     final boolean creativeDestroy;
+    final boolean startBreak;
+    final boolean breakReset;
+    final boolean continueUsing;
     private int failures;
 
     ItemCallbacks1122(Item legacy) {
@@ -90,6 +93,9 @@ final class ItemCallbacks1122 {
         entityItemUpdate = o("onEntityItemUpdate", legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class);
         sneakBypass = o("doesSneakBypassUse", S, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class, B, P);
         creativeDestroy = o("canDestroyBlockInCreative", W, B, S, P) || legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemSword;
+        startBreak = o("onBlockStartBreak", S, B, P);
+        breakReset = o("shouldCauseBlockBreakReset", S, S);
+        continueUsing = o("canContinueUsing", S, S);
     }
 
     private boolean o(String name, Class<?>... params) {
@@ -323,6 +329,23 @@ final class ItemCallbacks1122 {
         }
     }
 
+    /**
+     * Forge's {@code Item.onBlockStartBreak(stack, pos, player)}: a player is about to break a block with the item; true cancels the break.
+     * Area tools break their extra blocks here (CoFH hammers and excavators, Thermal's drill and saw).
+     */
+    boolean blockStartBreak(net.minecraft.world.item.ItemStack stack, net.minecraft.core.BlockPos pos, Player player) {
+        EntityPlayer p = player(player);
+        if (p == null) return false;
+        try {
+            return legacy.onBlockStartBreak(Stacks1122.view(stack), new BlockPos(pos.getX(), pos.getY(), pos.getZ()), p);
+        } catch (RuntimeException | LinkageError e) {
+            failure("onBlockStartBreak", e);
+            return false;
+        } finally {
+            Stacks1122.flushViews();
+        }
+    }
+
     /** Forge's {@code Item.onEntitySwing(entity, stack)}: a living entity swings the item (left click in the air, attack); true cancels the swing. */
     boolean entitySwing(net.minecraft.world.item.ItemStack stack, LivingEntity entity) {
         try {
@@ -342,6 +365,24 @@ final class ItemCallbacks1122 {
         } catch (RuntimeException | LinkageError e) {
             failure("shouldCauseReequipAnimation", e);
             return slotChanged || !net.minecraft.world.item.ItemStack.matches(oldStack, newStack);
+        }
+    }
+
+    boolean breakReset(net.minecraft.world.item.ItemStack oldStack, net.minecraft.world.item.ItemStack newStack) {
+        try {
+            return legacy.shouldCauseBlockBreakReset(Stacks1122.fromModern(oldStack), Stacks1122.fromModern(newStack));
+        } catch (RuntimeException | LinkageError e) {
+            failure("shouldCauseBlockBreakReset", e);
+            return !net.minecraft.world.item.ItemStack.isSameItemSameComponents(oldStack, newStack);
+        }
+    }
+
+    boolean continueUsing(net.minecraft.world.item.ItemStack oldStack, net.minecraft.world.item.ItemStack newStack) {
+        try {
+            return legacy.canContinueUsing(Stacks1122.fromModern(oldStack), Stacks1122.fromModern(newStack));
+        } catch (RuntimeException | LinkageError e) {
+            failure("canContinueUsing", e);
+            return net.minecraft.world.item.ItemStack.isSameItem(oldStack, newStack);
         }
     }
 

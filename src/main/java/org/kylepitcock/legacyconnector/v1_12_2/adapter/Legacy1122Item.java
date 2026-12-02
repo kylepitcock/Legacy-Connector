@@ -238,6 +238,11 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         return cb().hit ? cb().hit(stack, target, attacker) : super.hurtEnemy(stack, target, attacker);
     }
 
+    /** Forge's Item.onBlockStartBreak (NeoForge has no such hook; EventBridge1122 calls it from the break event): true cancels the break. */
+    public boolean mcc$blockStartBreak(ItemStack stack, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.player.Player player) {
+        return cb().startBreak && cb().blockStartBreak(stack, pos, player);
+    }
+
     /** Forge's Item.onEntitySwing: NeoForge's swing hook calls it with the swinging entity; true cancels the swing. */
     @Override
     public boolean onEntitySwing(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.InteractionHand hand) {
@@ -248,6 +253,21 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     @Override
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
         return cb().reequip ? cb().reequip(oldStack, newStack, slotChanged) : super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged);
+    }
+
+    /**
+     * Forge's Item.shouldCauseBlockBreakReset: whether a held stack that changed while mining starts the block over. Without it any tag change
+     * did: tools that write their tag on every swing (Thermal's drill and saw mark themselves active) never broke a block.
+     */
+    @Override
+    public boolean shouldCauseBlockBreakReset(ItemStack oldStack, ItemStack newStack) {
+        return cb().breakReset ? cb().breakReset(oldStack, newStack) : super.shouldCauseBlockBreakReset(oldStack, newStack);
+    }
+
+    /** Forge's Item.canContinueUsing: whether a held stack that changed while being used goes on being used. */
+    @Override
+    public boolean canContinueUsing(ItemStack oldStack, ItemStack newStack) {
+        return cb().continueUsing ? cb().continueUsing(oldStack, newStack) : super.canContinueUsing(oldStack, newStack);
     }
 
     @Override
