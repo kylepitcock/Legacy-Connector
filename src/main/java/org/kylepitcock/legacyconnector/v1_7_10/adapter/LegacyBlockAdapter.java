@@ -770,14 +770,58 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
             // the light engine's worker threads: the legacy code reads the chunk being lit, never the level, whose block reads
             // wait for chunks the busy server thread cannot finish (ChromatiCraft's pylon reads its tile entity: the server hung)
             var chunk = l.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4);
-            if (!(chunk instanceof BlockGetter c)) return super.getLightEmission(state, level, pos);
-            view = c;
+            if (!(chunk instanceof BlockGetter)) return super.getLightEmission(state, level, pos);
+            view = new LightingView(l);
         }
         try {
             return Math.min(15, Math.max(0, legacy.getLightValue(BlockAccessView.of(view), pos.getX(), pos.getY(), pos.getZ())));
         } catch (RuntimeException | LinkageError e) {
             LegacyCall.failed("getLightEmission", legacy, e, null);
             return super.getLightEmission(state, level, pos);
+        }
+    }
+
+    /**
+     * What the light engine's worker threads let legacy code read: the loaded chunks only (never the level), each position from its own chunk.
+     * A chunk's own block read wraps a position of a neighbouring chunk back into itself, so a light that follows the power beside it read
+     * the wrong block at a chunk border (Xycraft's lights).
+     */
+    private static final class LightingView implements BlockGetter {
+        private final net.minecraft.world.level.Level level;
+
+        LightingView(net.minecraft.world.level.Level level) {
+            this.level = level;
+        }
+
+        private BlockGetter chunk(BlockPos pos) {
+            return level.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4) instanceof BlockGetter c ? c : null;
+        }
+
+        @Override
+        public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+            BlockGetter c = chunk(pos);
+            return c == null ? null : c.getBlockEntity(pos);
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            BlockGetter c = chunk(pos);
+            return c == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : c.getBlockState(pos);
+        }
+
+        @Override
+        public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public int getHeight() {
+            return level.getHeight();
+        }
+
+        @Override
+        public int getMinBuildHeight() {
+            return level.getMinBuildHeight();
         }
     }
 
