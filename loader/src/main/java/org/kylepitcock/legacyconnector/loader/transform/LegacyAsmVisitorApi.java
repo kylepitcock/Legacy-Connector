@@ -19,8 +19,16 @@ final class LegacyAsmVisitorApi {
     static byte[] upgrade(byte[] bytes) {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
+        if (!upgrade(node)) return bytes;
+        ClassWriter writer = new ClassWriter(0);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
+    /** Also upgrade visitors in translated mod jars, whose transformers may run again at runtime. */
+    static boolean upgrade(ClassNode node) {
         if (node.superName == null || !node.superName.startsWith("org/objectweb/asm/")
-                || !VISITORS.contains(node.superName.substring("org/objectweb/asm/".length()))) return bytes;
+                || !VISITORS.contains(node.superName.substring("org/objectweb/asm/".length()))) return false;
         boolean changed = false;
         for (var method : node.methods) {
             if (!method.name.equals("<init>")) continue;
@@ -41,10 +49,7 @@ final class LegacyAsmVisitorApi {
                 changed = true;
             }
         }
-        if (!changed) return bytes;
-        ClassWriter writer = new ClassWriter(0);
-        node.accept(writer);
-        return writer.toByteArray();
+        return changed;
     }
 
     private static AbstractInsnNode previous(AbstractInsnNode node) {

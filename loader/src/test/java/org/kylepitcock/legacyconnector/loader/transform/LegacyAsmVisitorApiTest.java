@@ -3,6 +3,7 @@ package org.kylepitcock.legacyconnector.loader.transform;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.*;
+import org.objectweb.asm.tree.ClassNode;
 
 class LegacyAsmVisitorApiTest implements Opcodes {
     record Example(int value) {}
@@ -33,6 +34,13 @@ class LegacyAsmVisitorApiTest implements Opcodes {
         byte[] module = moduleWriter.toByteArray();
         assertThrows(UnsupportedOperationException.class, () -> new ClassReader(record).accept(instantiate(visitor()), 0));
         assertThrows(UnsupportedOperationException.class, () -> new ClassReader(module).accept(instantiate(visitor()), 0));
+        ClassNode runtime = new ClassNode();
+        new ClassReader(visitor()).accept(runtime, 0);
+        assertTrue(LegacyAsmVisitorApi.upgrade(runtime));
+        assertFalse(LegacyAsmVisitorApi.upgrade(runtime));
+        ClassWriter runtimeWriter = new ClassWriter(0);
+        runtime.accept(runtimeWriter);
+        assertDoesNotThrow(() -> new ClassReader(record).accept(instantiate(runtimeWriter.toByteArray()), 0));
         byte[] upgraded = LegacyAsmVisitorApi.upgrade(visitor());
         assertDoesNotThrow(() -> new ClassReader(record).accept(instantiate(upgraded), 0));
         assertDoesNotThrow(() -> new ClassReader(module).accept(instantiate(upgraded), 0));
