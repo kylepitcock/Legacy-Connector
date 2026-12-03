@@ -392,6 +392,9 @@ public final class LegacyJarTransformer {
         LegacyRemapper remapper = remapperFor(jar.version, null);
         notchLocals(c.classes, remapper);
         relocateBundled(jar, c.classes, remapper);
+        // A provider's own classes win over optional versioned compatibility shims. Use the same
+        // ownership rule during the peer scan as during translation, or callers see a phantom shim.
+        remapper.localClasses(c.classes.keySet());
         preventCollisions(c.classes, remapper);
         List<ClassInfo> out = new ArrayList<>();
         for (byte[] data : c.classes.values()) {
@@ -512,6 +515,9 @@ public final class LegacyJarTransformer {
 
         java.util.Set<String> ownedClasses = new java.util.HashSet<>(classes.keySet());
         ownedClasses.addAll(peers.keySet());
+        // PeerClasses is indexed by the translated name; the remapper receives original jar names.
+        // Keep both forms, including when a peer was relocated for a package collision.
+        for (ClassInfo peer : peers.values()) if (peer.originalName != null) ownedClasses.add(peer.originalName);
         remapper.localClasses(ownedClasses);
 
         result.notes.addAll(contents.notes);
