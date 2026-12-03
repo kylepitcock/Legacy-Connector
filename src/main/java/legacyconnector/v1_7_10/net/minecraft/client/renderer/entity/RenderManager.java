@@ -142,8 +142,11 @@ public class RenderManager {
         return r;
     }
 
-    /** 1.7.10's renderers of the vanilla projectiles, by class (created on first use). */
+    /** 1.7.10's renderers of the vanilla projectiles and block-like entities, by class (created on first use): what a hosted entity without a renderer of its own is drawn with. */
     private static final java.util.Map<Class<?>, java.util.function.Supplier<Render>> PROJECTILES = java.util.Map.of(
+            legacyconnector.v1_7_10.net.minecraft.entity.item.EntityTNTPrimed.class, RenderTNTPrimed::new,
+            legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal.class, legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderEnderCrystal::new,
+            legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock.class, RenderFallingBlock::new,
             legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityLargeFireball.class, () -> new RenderFireball(2.0F),
             legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySmallFireball.class, () -> new RenderFireball(0.5F),
             legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.class, RenderArrow::new,

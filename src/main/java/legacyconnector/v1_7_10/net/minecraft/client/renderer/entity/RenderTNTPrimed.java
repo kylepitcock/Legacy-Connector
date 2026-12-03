@@ -7,7 +7,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 /** 1.7.10's primed TNT renderer (a mod's explosive extends it and draws its own block): the modern renderer draws vanilla TNT. */
 public class RenderTNTPrimed extends Render {
     public void doRender(EntityTNTPrimed tnt, double x, double y, double z, float yaw, float partialTicks) {
-        RenderModernEntity.INSTANCE.doRender(tnt, x, y, z, yaw, partialTicks);
+        if (HostedVanillaDraw.applies(tnt)) HostedVanillaDraw.primedTnt(tnt.fuse, x, y - tnt.mcc$yShift(), z, partialTicks);
+        else RenderModernEntity.INSTANCE.doRender(tnt, x, y, z, yaw, partialTicks);
     }
 
     @Override
