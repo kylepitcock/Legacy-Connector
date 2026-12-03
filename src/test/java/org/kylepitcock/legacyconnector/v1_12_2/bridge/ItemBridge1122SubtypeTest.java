@@ -17,6 +17,7 @@ class ItemBridge1122SubtypeTest {
         }
         DeferredItem item = new DeferredItem();
         assertFalse(ItemBridge1122.hasSubtypes(item));
+        assertEquals(java.util.List.of(0), ItemBridge1122.metas(item));
         item.ready = true;
         assertTrue(ItemBridge1122.hasSubtypes(item));
     }
