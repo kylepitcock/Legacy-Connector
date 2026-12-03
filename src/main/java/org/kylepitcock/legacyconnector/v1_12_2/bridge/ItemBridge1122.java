@@ -27,6 +27,7 @@ public final class ItemBridge1122 {
     private static final Map<Item, Map<Integer, net.minecraft.world.item.Item>> VARIANTS = new IdentityHashMap<>();
     private static final Map<Block, Item> BLOCK_ITEMS = new IdentityHashMap<>();
     private static final List<Item> MOD_ITEMS = new ArrayList<>();
+    private static final java.util.Set<Item> SUBTYPE_FAILURES = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     private ItemBridge1122() {}
 
@@ -102,7 +103,7 @@ public final class ItemBridge1122 {
             if (itemId.equals(blockId) || !BLOCK_ITEMS.containsKey(ib.getBlock())) BLOCK_ITEMS.put(ib.getBlock(), item);
             // an ItemBlock with subtypes (Candy World's gummy, chocolate and candy cane blocks) is one modern item per metadata, as other items are
             Map<Integer, net.minecraft.world.item.Item> v = new LinkedHashMap<>();
-            List<Integer> metas = item.getHasSubtypes() ? metas(item) : List.of(0);
+            List<Integer> metas = hasSubtypes(item) ? metas(item) : List.of(0);
             for (int meta : metas) {
                 var variant = new Legacy1122BlockItem(item, meta, block, properties(item));
                 ResourceLocation id = v.isEmpty() ? itemId : ResourceLocation.fromNamespaceAndPath(itemId.getNamespace(), itemId.getPath() + "_" + meta);
@@ -139,7 +140,7 @@ public final class ItemBridge1122 {
     public static synchronized void completeSubtypes() {
         int added = 0;
         for (Item item : new ArrayList<>(MOD_ITEMS)) {
-            if (!item.getHasSubtypes()) continue;
+            if (!hasSubtypes(item)) continue;
             Map<Integer, net.minecraft.world.item.Item> variants = VARIANTS.get(item);
             if (variants == null || item.getRegistryName() == null) continue;
             ResourceLocation base = BlockBridge1122.modernId(item.getRegistryName());
@@ -166,12 +167,23 @@ public final class ItemBridge1122 {
         if (added > 0) LOG.info("{} item subtype(s) that depend on mod registries registered after them", added);
     }
 
+    /** Call mod code defensively; retry on the post-init subtype pass when its dependencies may be ready. */
+    static boolean hasSubtypes(Item item) {
+        try {
+            return item.getHasSubtypes();
+        } catch (RuntimeException | LinkageError e) {
+            if (SUBTYPE_FAILURES.add(item)) LOG.warn("Could not inspect subtypes of {} (will retry after initialization): {}", item.getRegistryName(), e.toString());
+            return false;
+        }
+    }
+
     /** The metadata values the creative inventory lists for this item (at least 0). */
-    private static List<Integer> metas(Item item) {
+    static List<Integer> metas(Item item) {
         List<Integer> out = new ArrayList<>();
         // an item that never called setHasSubtypes but lists stacks of several metadata values in the creative inventory is still one item per
         // value in 1.12 (Galacticraft's buggy: 0 to 3 are the storage sizes); an item with durability uses its damage as damage instead
-        if (item.getHasSubtypes() || (item.getMaxDamage() <= 0 && !item.isDamageable())) {
+        boolean subtypes = hasSubtypes(item);
+        if (subtypes || (item.getMaxDamage() <= 0 && !item.isDamageable())) {
             try {
                 NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list = NonNullList.create();
                 item.getSubItems(CreativeTabs.SEARCH, list);
@@ -180,13 +192,13 @@ public final class ItemBridge1122 {
                 if (own != null && own != CreativeTabs.SEARCH) item.getSubItems(own, list);
                 // an item without setHasSubtypes whose listed stacks carry NBT (Forestry's cans: meta 1 plus the fluid in the tag) is one item with data, not subtypes
                 boolean tagged = false;
-                if (!item.getHasSubtypes()) for (var s : list) if (!s.isEmpty() && s.getItem() == item && s.hasTagCompound()) tagged = true;
+                if (!subtypes) for (var s : list) if (!s.isEmpty() && s.getItem() == item && s.hasTagCompound()) tagged = true;
                 if (!tagged) for (var s : list) if (!s.isEmpty() && s.getItem() == item && s.getMetadata() >= 0 && !out.contains(s.getMetadata())) out.add(s.getMetadata());
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("Could not list the subtypes of {}: {}", item.getRegistryName(), e.toString());
             }
         }
-        if (out.isEmpty() || (!item.getHasSubtypes() && !out.contains(0))) out.add(0, 0);
+        if (out.isEmpty() || (!subtypes && !out.contains(0))) out.add(0, 0);
         return out;
     }
 
