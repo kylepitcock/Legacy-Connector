@@ -663,13 +663,22 @@ public class World implements IBlockAccess {
         return chunk == null ? Blocks.AIR.defaultBlockState() : chunk.getBlockState(pos(x, y, z));
     }
 
+    /** A read of a populator more than one chunk from the one it decorates ({@code GenerationFarReads}); null for any other read. */
+    private BlockState mcc$farGenState(int x, int y, int z) {
+        if (!(lvl() instanceof net.minecraft.server.level.WorldGenRegion region)) return null;
+        var center = region.getCenter();
+        if (Math.abs((x >> 4) - center.x) <= 1 && Math.abs((z >> 4) - center.z) <= 1) return null;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.GenerationFarReads.state(region, mcc$readPos(x, y, z));
+    }
+
     @Override
     public Block getBlock(int x, int y, int z) {
         BlockState own = ownState(x, y, z);
         if (own != null) return BlockBridge.legacyBlock(own);
-        if (unloaded(x, z) || mcc$aboveLegacyTop(y)) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
+        BlockState far = mcc$farGenState(x, y, z);
+        if (far == null && unloaded(x, z) || mcc$aboveLegacyTop(y)) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
         if (mcc$aboveDeepLayer(y)) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone;
-        BlockState offThread = mcc$offThreadState(x, y, z);
+        BlockState offThread = far != null ? far : mcc$offThreadState(x, y, z);
         BlockState state = offThread != null ? offThread : lvl().getBlockState(mcc$readPos(x, y, z));
         // Ore generators replace stone; the deep layer is deepslate.
         if (state.is(Blocks.DEEPSLATE) && (inDeepPass() || mcc$oreVeinBelowZero(y))) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone;
@@ -717,8 +726,9 @@ public class World implements IBlockAccess {
     public int getBlockMetadata(int x, int y, int z) {
         BlockState own = ownState(x, y, z);
         if (own != null) return BlockBridge.legacyMeta(own);
-        if (unloaded(x, z) || mcc$aboveDeepLayer(y)) return 0;
-        BlockState offThread = mcc$offThreadState(x, y, z);
+        BlockState far = mcc$farGenState(x, y, z);
+        if (far == null && unloaded(x, z) || mcc$aboveDeepLayer(y)) return 0;
+        BlockState offThread = far != null ? far : mcc$offThreadState(x, y, z);
         return BlockBridge.legacyMeta(offThread != null ? offThread : lvl().getBlockState(mcc$readPos(x, y, z)));
     }
 
@@ -890,7 +900,8 @@ public class World implements IBlockAccess {
     public boolean isAirBlock(int x, int y, int z) {
         if (mcc$aboveLegacyTop(y)) return true;
         if (mcc$aboveDeepLayer(y)) return false;
-        BlockState offThread = mcc$offThreadState(x, y, z);
+        BlockState far = mcc$farGenState(x, y, z);
+        BlockState offThread = far != null ? far : mcc$offThreadState(x, y, z);
         BlockState state = offThread != null ? offThread : lvl().getBlockState(pos(x, y, z));
         return state.isAir() && !mcc$bedrockFloor(x, y, z, state);
     }
