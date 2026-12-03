@@ -162,12 +162,13 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
             listenerAdded = true;
             if (EntityBridge1122.wrap(sp) instanceof IContainerListener l) {
                 if (!legacy.mcc$hasListener(l)) {
-                    legacyconnector.v1_12_2.net.minecraft.inventory.ContainerCallbacks.run(legacy, "addListener", () -> legacy.addListener(l));
+                    legacy.addListener(l);
                 }
             }
         }
         super.broadcastChanges();
-        legacyconnector.v1_12_2.net.minecraft.inventory.ContainerCallbacks.run(legacy, "detectAndSendChanges", legacy::detectAndSendChanges);
+        // The base container isolates each listener. Do not mask failures from slot reads or a container override here.
+        legacy.detectAndSendChanges();
     }
 
     @Override
