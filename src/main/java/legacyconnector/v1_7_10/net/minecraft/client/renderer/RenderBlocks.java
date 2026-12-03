@@ -215,6 +215,11 @@ public class RenderBlocks {
         if (icon == null || !(org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing() || mcc$sheetImageBound())) return icon;
         String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
         if (sheet == null) return icon;
+        // a /terrain.png index drawn while a mod's sheet is bound: the renderer of a block that never named a sheet binds the image its indices are
+        // meant for (Xycraft's formed glass walls: the connected-glass tile of the copied block drew as the vanilla texture of that index, #327)
+        if (icon instanceof org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TerrainTile terrain && mcc$modSheet(sheet)) {
+            return mcc$tile(null, terrain.index);
+        }
         String name = icon.mcc$modernName();
         if (name == null) return icon;
         String slug = "/" + org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.slug(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet)) + "/";
@@ -243,6 +248,14 @@ public class RenderBlocks {
         } catch (NumberFormatException e) {
             return icon;
         }
+    }
+
+    /** Whether the bound sheet is a mod's, whose tiles the pack cut. */
+    private static boolean mcc$modSheet(String sheet) {
+        String name = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
+        return !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN)
+                && !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS)
+                && org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(name);
     }
 
     /**
