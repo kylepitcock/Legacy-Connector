@@ -14,6 +14,6 @@ public class WorldGenMegaPineTree extends WorldGenHugeTrees {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.place(world, field_150542_e ? "mega_spruce" : "mega_pine", random, x, y, z);
+        return ModernFeature.tree(world, field_150542_e ? "mega_spruce" : "mega_pine", random, x, y, z);
     }
 }
