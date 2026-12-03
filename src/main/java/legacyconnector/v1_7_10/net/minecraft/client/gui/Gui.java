@@ -32,6 +32,37 @@ public class Gui {
     public static void drawRect(int x1, int y1, int x2, int y2, int color) {
         var gui = RenderContext.gui();
         if (gui != null) mcc$unmodulated(gui, () -> RenderContext.mcc$fill(gui, x1, y1, x2, y2, color));
+        else if (RenderContext.pose() != null) mcc$flatQuad(x1, y1, x2, y2, color);
+    }
+
+    /** drawRect outside a screen (an item renderer drawing its own charge bar): 1.7.10's untextured quad on the current matrix. */
+    private static void mcc$flatQuad(int x1, int y1, int x2, int y2, int color) {
+        var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDisable(legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f((color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F,
+                (color >>> 24) / 255F);
+        t.startDrawingQuads();
+        t.addVertex(Math.min(x1, x2), Math.max(y1, y2), 0.0D);
+        t.addVertex(Math.max(x1, x2), Math.max(y1, y2), 0.0D);
+        t.addVertex(Math.max(x1, x2), Math.min(y1, y2), 0.0D);
+        t.addVertex(Math.min(x1, x2), Math.min(y1, y2), 0.0D);
+        t.draw();
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glEnable(legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1F, 1F, 1F, 1F);
+    }
+
+    /**
+     * A textured quad on the bound texture at zLevel, as 1.7.10 drew every GUI primitive: item renderers (and tile entity renderers)
+     * call the Gui helpers where there is no modern screen to blit to (IC2's texture copier draws its slot icon this way, #324).
+     */
+    private void mcc$quad(double x, double y, double width, double height, double minU, double minV, double maxU, double maxV) {
+        var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
+        t.startDrawingQuads();
+        t.addVertexWithUV(x, y + height, zLevel, minU, maxV);
+        t.addVertexWithUV(x + width, y + height, zLevel, maxU, maxV);
+        t.addVertexWithUV(x + width, y, zLevel, maxU, minV);
+        t.addVertexWithUV(x, y, zLevel, minU, minV);
+        t.draw();
     }
 
     /**
@@ -76,7 +107,10 @@ public class Gui {
     /** Blits a 256x256-texture region from the bound texture (the classic 1.7.10 behaviour). */
     public void drawTexturedModalRect(int x, int y, int u, int v, int width, int height) {
         var gui = RenderContext.gui();
-        if (gui == null) return;
+        if (gui == null) {
+            if (RenderContext.pose() != null) mcc$quad(x, y, width, height, u / 256.0D, v / 256.0D, (u + width) / 256.0D, (v + height) / 256.0D);
+            return;
+        }
         // blit draws at once while legacy Tessellator geometry waits in the batch: flush it first so the order stays 1.7.10's
         // (Thaumcraft's darkening overlay, batched, covered the Thaumonomicon frame blitted after it)
         RenderContext.mcc$flushGui(gui);
@@ -132,18 +166,12 @@ public class Gui {
 
     public void drawTexturedModelRectFromIcon(int x, int y, IIcon icon, int width, int height) {
         var gui = RenderContext.gui();
-        if (gui == null || icon == null) return;
-        if (!(icon instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureAtlasSprite)
+        if (icon == null || (gui == null && RenderContext.pose() == null)) return;
+        if (gui == null || !(icon instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureAtlasSprite)
                 && !icon.getClass().getName().startsWith("legacyconnector.")) {
             // a mod's own IIcon is a UV rectangle on the texture the mod bound (OpenMods' FakeIcons on the guide book
             // sheet; the left page mirrored, minU > maxU): drawn as 1.7.10 did, a quad on the bound texture
-            var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
-            t.startDrawingQuads();
-            t.addVertexWithUV(x, y + height, zLevel, icon.getMinU(), icon.getMaxV());
-            t.addVertexWithUV(x + width, y + height, zLevel, icon.getMaxU(), icon.getMaxV());
-            t.addVertexWithUV(x + width, y, zLevel, icon.getMaxU(), icon.getMinV());
-            t.addVertexWithUV(x, y, zLevel, icon.getMinU(), icon.getMinV());
-            t.draw();
+            mcc$quad(x, y, width, height, icon.getMinU(), icon.getMinV(), icon.getMaxU(), icon.getMaxV());
             return;
         }
         RenderContext.mcc$flushGui(gui);
