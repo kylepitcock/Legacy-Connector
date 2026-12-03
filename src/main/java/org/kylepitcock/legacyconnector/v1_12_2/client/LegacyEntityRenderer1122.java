@@ -67,6 +67,10 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
             if (CULLING_MODS) entity.noCulling = true;
             var legacy = host.mcc$legacy();
             if (legacy != null && org.kylepitcock.legacyconnector.v1_12_2.compat.OrbBoomPasses1122.needed(RenderManager.mcc$instance().getEntityRenderObject(legacy))) return true;
+            // isInRangeToRender3d is how a 1.12 entity hides itself (an invisible light helper answers false): without the question
+            // its default renderer drew a white box, in front of the camera for one kept at the player's eyes
+            if (legacy != null && org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(legacy.getClass(), "isInRangeToRender3d",
+                    double.class, double.class, double.class) && !legacy.isInRangeToRender3d(camX, camY, camZ)) return false;
         }
         return super.shouldRender(entity, frustum, camX, camY, camZ);
     }

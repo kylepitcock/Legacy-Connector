@@ -122,6 +122,7 @@ public final class Mc1201Migration {
         c.current = null;
         if ((node.access & Opcodes.ACC_INTERFACE) == 0) {
             addBridges(node, h, t, c);
+            addPackLocation(node, h, c);
             addScreenBackgroundGate(node, c);
             addRecipeSerializerCodecs(node, c);
             addTriggerCodec(node, c);
@@ -181,6 +182,28 @@ public final class Mc1201Migration {
         m.instructions.add(new InsnNode(Opcodes.RETURN));
         m.maxStack = 5;
         m.maxLocals = 5;
+        node.methods.add(m);
+        c.bridges++;
+    }
+
+    /**
+     * A class implementing {@code PackResources} the 1.20.1 way names itself with {@code packId()}; 1.21.1 asks every pack for its
+     * {@code location()} (the server calls it for each data pack when a player joins), so one built from the pack id is added.
+     */
+    private static void addPackLocation(ClassNode node, Mc1201Hierarchy h, Counts c) {
+        String pack = "net/minecraft/server/packs/PackResources";
+        if (node.interfaces == null || !node.interfaces.contains(pack)) return;
+        String desc = "()Lnet/minecraft/server/packs/PackLocationInfo;";
+        if (declared(node, "location", desc) != null) return;
+        // a Minecraft pack class above it (PathPackResources) brings its own location
+        if (node.superName != null && !"java/lang/Object".equals(node.superName) && h.isSubclassOf(node.superName, pack)) return;
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "location", desc, null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, Mc1201Tables.HELPER_PACKAGE + "MiscCompat", "packLocation",
+                "(Ljava/lang/Object;)Lnet/minecraft/server/packs/PackLocationInfo;", false));
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        m.maxStack = 1;
+        m.maxLocals = 1;
         node.methods.add(m);
         c.bridges++;
     }

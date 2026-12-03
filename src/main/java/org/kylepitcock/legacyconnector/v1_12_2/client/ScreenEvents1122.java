@@ -56,6 +56,8 @@ public final class ScreenEvents1122 {
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyPressedPost);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyReleased);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTyped);
+        NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onButtonForPolling);
+        NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onFrameEnd);
         InputEvents1122.register();
     }
 
@@ -127,6 +129,24 @@ public final class ScreenEvents1122 {
             InputEvent1122.eventCharacter = oc;
             InputEvent1122.eventKeyState = os;
         }
+    }
+
+    /** Whether {@link #onButtonForPolling} left a button event that the end of the frame clears. */
+    private static boolean polledButton;
+
+    /*
+     * LWJGL 2's getEventButton() kept answering the last event after the game's input loop: code drawing its own button asks it from the render tick
+     * (Galacticraft's Space Race Manager button on the pause screen). The press or release is kept until the frame after it has been drawn.
+     */
+    private static void onButtonForPolling(net.neoforged.neoforge.client.event.InputEvent.MouseButton.Pre e) {
+        legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(e.getButton(), e.getAction() != org.lwjgl.glfw.GLFW.GLFW_RELEASE);
+        polledButton = true;
+    }
+
+    private static void onFrameEnd(net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) {
+        if (!polledButton) return;
+        polledButton = false;
+        legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(-1, false);
     }
 
     private static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre e) {

@@ -135,16 +135,12 @@ public final class LegacySlot1122 extends Slot {
         return legacy.isEnabled();
     }
 
-    /** Forge's background sprite name ({@code modid:items/x}) on the block atlas, with vanilla's renamed folders. */
+    /** Forge's background sprite name ({@code modid:items/x}) on the block atlas: a mod's sprite keeps its name, vanilla's folders were renamed. */
     @Override
     public com.mojang.datafixers.util.Pair<net.minecraft.resources.ResourceLocation, net.minecraft.resources.ResourceLocation> getNoItemIcon() {
         String name = legacy.getSlotTexture();
         if (name == null || name.isEmpty()) return null;
-        net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(name.toLowerCase(java.util.Locale.ROOT));
-        if (rl == null) return null;
-        String path = rl.getPath().startsWith("items/") ? "item/" + rl.getPath().substring(6)
-                : rl.getPath().startsWith("blocks/") ? "block/" + rl.getPath().substring(7) : rl.getPath();
         return com.mojang.datafixers.util.Pair.of(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS,
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), path));
+                org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.modernName(name));
     }
 }
