@@ -62,11 +62,24 @@ public final class SpriteSheets147 {
         IIcon icon = ICONS.get(key);
         if (icon == null) {
             String id = spriteId(sheet, index, block);
-            icon = TextureAtlasSprite.makeAtlasSprite(id);
+            icon = block && index >= 0 && index < 256 && normalize(sheet).equals(TERRAIN) ? new TerrainTile(id, index) : TextureAtlasSprite.makeAtlasSprite(id);
             REVERSE.putIfAbsent(id, index);
             ICONS.put(key, icon);
         }
         return icon;
+    }
+
+    /**
+     * A tile a block named by its {@code /terrain.png} index. It keeps the index: 1.4.7 sampled it in whatever image was bound when the face was drawn,
+     * and the vanilla texture it stands for does not give the index back (several tiles share one texture, unnamed ones share the missing texture).
+     */
+    public static final class TerrainTile extends TextureAtlasSprite {
+        public final int index;
+
+        TerrainTile(String id, int index) {
+            super(id);
+            this.index = index;
+        }
     }
 
     /** Sprite id to sheet index of every tile handed out by {@link #icon}: mods that kept 1.4.7's index API ask for the index behind an icon. */
