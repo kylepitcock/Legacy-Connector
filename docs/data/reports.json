@@ -1607,6 +1607,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/skewers/download/2642244",
    "date": "2026-12-02",
    "open": true
+  },
+  {
+   "issue": 399,
+   "mod": "AdvancedLightsabers-1.7.10-1.2.2",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "Inventory out of order double lightsaber invisible and missing details in creative menu all lightsabers have their colors but the texture is broken scrolling the inventory changes the texture? jedi and sith holocrons are a bit dark in the inventory force stone and dark force stone block sets names are broken light activated forcestone and dark activated force stones inventory model is an item ins…",
+   "lc": "legacyconnector-0.5.4-nightly.221.814c9…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/advanced-lightsabers/files/2839089",
+   "date": "2026-12-03",
+   "open": true
   }
  ]
 }
