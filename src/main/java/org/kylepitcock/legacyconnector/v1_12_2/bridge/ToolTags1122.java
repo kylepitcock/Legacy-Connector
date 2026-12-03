@@ -63,12 +63,12 @@ public final class ToolTags1122 {
             if (tool == null) tool = t;
             if (tool.equals(t)) level = Math.min(level, Math.max(0, b.getHarvestLevel(state)));
         }
+        // 1.12 asked the material: modern shears and hoes ask the leaves tag (mineable/hoe includes it)
+        if (b.getMaterialLegacy() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LEAVES) {
+            tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(id);
+            if (tool == null) return;
+        }
         if (tool == null) {
-            // the modern hoe is also the leaf tool (vanilla's leaves are in mineable/hoe), so leaf blocks of mods are too
-            if (b.getMaterialLegacy() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LEAVES) {
-                tags.computeIfAbsent("minecraft:mineable/hoe", k -> new LinkedHashSet<>()).add(id);
-                return;
-            }
             if (b.getMaterialLegacy() == null || b.getMaterialLegacy().isToolNotRequired()) return;
             tool = "pickaxe";
             level = 0;
