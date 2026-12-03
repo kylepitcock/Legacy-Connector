@@ -197,7 +197,8 @@ public final class ScreenEvents1122 {
         GuiOpenEvent legacy = new GuiOpenEvent(original);
         if (MinecraftForge.EVENT_BUS.post(legacy)) {
             e.setCanceled(true);
-        } else if (legacy.getGui() != original) {
+        } else if (legacy.getGui() != original && !(original instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection
+                && legacy.getGui() instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection)) { // the modern world list stays
             e.setNewScreen(legacy.getGui() == null ? null : ClientGui1122.host(legacy.getGui()));
         }
     }
