@@ -124,7 +124,7 @@ public final class LegacyResourceConverter {
             data = lowercaseResourceRefs(data);
             if (modern.contains("/models/")) {
                 data = qualifySelfParent(data, modern);
-                data = renameForgeModelLoader(data);
+                data = dropForgeModelLoader(data);
                 byte[] readable = dropUnreadableOverrides(data, modern);
                 if (readable != null) {
                     // the mod's own loader reads the original (legacy resource manager: RAW_ROOT first), the modern model loader the cleaned copy
@@ -575,29 +575,22 @@ public final class LegacyResourceConverter {
     }
 
     /**
-     * A model whose bare {@code parent} names the model's own path ({@code assets/mod/models/item/generated.json} with
-     * {@code "parent": "item/generated"}: a mod overriding vanilla's display transforms) means the vanilla model of that path in 1.12. A bare parent
-     * is looked up in the model's own namespace first here, so it would be its own parent: a StackOverflowError in vanilla's parent resolution that
-     * makes the game drop its resource packs and reload in the middle of loading (The Dalek Mod never reached the main menu).
+     * 1.12.2 read a model JSON with vanilla's deserializer, which ignored the {@code "loader"} key later versions gave a meaning: a file with
+     * {@code "loader": "forge:obj"} drew nothing there (Scape and Run: Parasites' relay controller, whose tower its tile renderer draws itself). Loading
+     * it as {@code neoforge:obj} draws a second, wrongly textured model on top (its texture keys never had to match). The keys are dropped, which leaves the
+     * empty model of the old game; the first texture stands in as the particle.
      */
-    /**
-     * Forge 1.12 named its model loaders {@code forge:obj} / {@code forge:bucket}; NeoForge 1.21.1's are {@code neoforge:obj} and
-     * {@code neoforge:fluid_container}. A model file with {@code "loader": "forge:obj"} (Scape and Run: Parasites' relay controller and its tower)
-     * failed to load with "Model loader 'forge:obj' not found".
-     */
-    static byte[] renameForgeModelLoader(byte[] data) {
+    static byte[] dropForgeModelLoader(byte[] data) {
         try {
             JsonElement root = JsonParser.parseString(new String(data, StandardCharsets.UTF_8));
-            if (root instanceof JsonObject obj && obj.get("loader") instanceof JsonPrimitive p && p.isString()) {
-                String mapped = switch (p.getAsString()) {
-                    case "forge:obj" -> "neoforge:obj";
-                    case "forge:bucket" -> "neoforge:fluid_container";
-                    default -> null;
-                };
-                if (mapped != null) {
-                    obj.addProperty("loader", mapped);
-                    return new com.google.gson.Gson().toJson(obj).getBytes(StandardCharsets.UTF_8);
+            if (root instanceof JsonObject obj && obj.get("loader") instanceof JsonPrimitive p && p.isString()
+                    && (p.getAsString().equals("forge:obj") || p.getAsString().equals("forge:bucket"))) {
+                obj.remove("loader");
+                obj.remove("model");
+                if (obj.get("textures") instanceof JsonObject textures && !textures.has("particle") && !textures.entrySet().isEmpty()) {
+                    textures.add("particle", textures.entrySet().iterator().next().getValue());
                 }
+                return new com.google.gson.Gson().toJson(obj).getBytes(StandardCharsets.UTF_8);
             }
         } catch (RuntimeException ignored) {
             // not JSON: left as it is
@@ -605,6 +598,12 @@ public final class LegacyResourceConverter {
         return data;
     }
 
+    /**
+     * A model whose bare {@code parent} names the model's own path ({@code assets/mod/models/item/generated.json} with
+     * {@code "parent": "item/generated"}: a mod overriding vanilla's display transforms) means the vanilla model of that path in 1.12. A bare parent
+     * is looked up in the model's own namespace first here, so it would be its own parent: a StackOverflowError in vanilla's parent resolution that
+     * makes the game drop its resource packs and reload in the middle of loading (The Dalek Mod never reached the main menu).
+     */
     static byte[] qualifySelfParent(byte[] data, String assetPath) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("assets/[^/]+/models/(.+)\\.json").matcher(assetPath);
         if (!m.matches()) return data;
