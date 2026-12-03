@@ -13,6 +13,32 @@ public class EntityWolf extends EntityTameable {
     public EntityWolf(World world) {
         super(world);
         setSize(0.6F, 0.8F);
+        mcc$vanillaTasks();
+    }
+
+    /** The AI of the 1.7.10 constructor: mods' subclasses inherit it (and some look the tasks up to replace them). */
+    private void mcc$vanillaTasks() {
+        tasks.addTask(2, aiSit);
+        tasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAISwimming(this));
+        tasks.addTask(3, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAILeapAtTarget(this, 0.4F));
+        tasks.addTask(4, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this, 1.0D, true));
+        tasks.addTask(5, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIFollowOwner(this, 1.0D, 10.0F, 2.0F));
+        tasks.addTask(6, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIMate(this, 1.0D));
+        tasks.addTask(7, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWander(this, 1.0D));
+        tasks.addTask(8, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIBeg(this, 8.0F));
+        tasks.addTask(9, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWatchClosest(this, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 8.0F));
+        tasks.addTask(9, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAILookIdle(this));
+        targetTasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIOwnerHurtByTarget(this));
+        targetTasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIOwnerHurtTarget(this));
+        targetTasks.addTask(3, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIHurtByTarget(this, true));
+        targetTasks.addTask(4, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAITargetNonTamed(this, EntitySheep.class, 200, false));
+    }
+
+    @Override
+    protected void applyEntityAttributes() {
+        super.applyEntityAttributes();
+        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.maxHealth).setBaseValue(8.0D);
+        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.movementSpeed).setBaseValue(0.30000001192092896D);
     }
 
     @Override

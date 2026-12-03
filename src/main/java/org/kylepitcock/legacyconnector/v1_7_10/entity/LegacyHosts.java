@@ -115,6 +115,35 @@ public final class LegacyHosts {
         return info;
     }
 
+    /** Mod classes put into {@code EntityList} directly, waiting for the end of loading (FML's registrations come with more detail). */
+    private static final Map<Class<?>, String[]> MAPPED = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+
+    /**
+     * A mod called {@code EntityList.addMapping} itself (overhauls that take a vanilla name and id over for their subclass):
+     * 1.7.10 saved and synced such an entity like any registered one.
+     */
+    public static void mapped(Class<?> cls, String name) {
+        var mod = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+        if (mod == null || cls == null || cls.getName().startsWith("legacyconnector.") || !Entity.class.isAssignableFrom(cls)) return;
+        MAPPED.putIfAbsent(cls, new String[] {name, mod.record().modernId});
+    }
+
+    /** Registers the types of {@link #mapped} classes nothing else registered; runs at the end of loading, registries still open. */
+    public static void registerMapped() {
+        Map<Class<?>, String[]> pending;
+        synchronized (MAPPED) {
+            pending = new java.util.LinkedHashMap<>(MAPPED);
+            MAPPED.clear();
+        }
+        for (var e : pending.entrySet()) {
+            Class<?> cls = e.getKey();
+            if (info(cls) != null || java.lang.reflect.Modifier.isAbstract(cls.getModifiers())) continue;
+            if (register(cls, e.getValue()[0], e.getValue()[1], 80, 3, true) != null) {
+                legacyconnector.v1_7_10.net.minecraft.entity.EntityList.mcc$registered(cls);
+            }
+        }
+    }
+
     private static final Map<Class<?>, int[]> TRACKING_OVERRIDES = new ConcurrentHashMap<>();
 
     /** The override of the class itself, else of the first registered class it is an instance of ({@code handleEntityTrackers} used {@code isInstance}). */

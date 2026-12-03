@@ -60,6 +60,23 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         this.worldType = worldType;
     }
 
+    /**
+     * Whether a chunk of a legacy-generated level is in memory with its legacy terrain, full or not. 1.7.10 had no unfinished
+     * chunks: once {@code provideChunk} ran, the chunk existed and was saved with the mods' data (LOTR keeps per-chunk biome
+     * variants it drops for chunks that do not exist).
+     */
+    public static boolean generatedInMemory(net.minecraft.world.level.Level level, int chunkX, int chunkZ) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server) || !isLegacy(server)) return false;
+        var holder = server.getChunkSource().chunkMap.getVisibleChunkIfPresent(net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ));
+        return holder != null && holder.getChunkIfPresentUnchecked(net.minecraft.world.level.chunk.status.ChunkStatus.NOISE) != null;
+    }
+
+    /** Whether a level's terrain comes from a legacy chunk provider. */
+    public static boolean isLegacy(net.minecraft.server.level.ServerLevel level) {
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        return generator instanceof LegacyChunkGenerator || generator instanceof LegacyEndChunkGenerator;
+    }
+
     /** The legacy world type of a world preset whose overworld this generates ("" for a mod dimension). */
     public String mcc$worldType() {
         return worldType;
@@ -97,54 +114,62 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     @Override
     public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random, StructureManager structures, ChunkAccess chunk) {
-        return CompletableFuture.supplyAsync(() -> {
-            IChunkProvider provider = legacy();
-            if (provider == null) {
-                diagnose("has no legacy chunk provider (generator creation failed or the world provider is missing): empty chunks");
-                return chunk;
-            }
-            int cx = chunk.getPos().x, cz = chunk.getPos().z;
-            Chunk generated;
-            try {
-                synchronized (LegacyGeneration.LOCK) {
-                    synchronized (provider) {
-                        synchronized (biomeLock(provider)) {
-                            Chunk.mcc$beginDetached();
-                            try {
-                                generated = provider.provideChunk(cx, cz);
-                            } finally {
-                                Chunk.mcc$endDetached();
-                            }
+        return CompletableFuture.supplyAsync(() -> fill(chunk, false), Util.backgroundExecutor());
+    }
+
+    /**
+     * The legacy {@code provideChunk} of one chunk, copied into the modern chunk. {@code additive}: only into air (the legacy
+     * terrain is added to terrain something else generated, see {@link LegacyEndChunkGenerator}).
+     */
+    ChunkAccess fill(ChunkAccess chunk, boolean additive) {
+        IChunkProvider provider = legacy();
+        if (provider == null) {
+            diagnose("has no legacy chunk provider (generator creation failed or the world provider is missing): empty chunks");
+            return chunk;
+        }
+        int cx = chunk.getPos().x, cz = chunk.getPos().z;
+        Chunk generated;
+        try {
+            synchronized (LegacyGeneration.LOCK) {
+                synchronized (provider) {
+                    synchronized (biomeLock(provider)) {
+                        Chunk.mcc$beginDetached();
+                        try {
+                            generated = provider.provideChunk(cx, cz);
+                        } finally {
+                            Chunk.mcc$endDetached();
                         }
                     }
                 }
-            } catch (RuntimeException | LinkageError e) {
-                LOG.error("Dimension {} failed to generate chunk {},{}", dimension, cx, cz, e);
-                return chunk;
             }
-            if (generated == null || !generated.mcc$hasArrays()) {
-                diagnose(generated == null ? "provideChunk returned null: empty chunks"
-                        : "provideChunk returned a chunk that has no block arrays (built from " + generated.getClass().getName() + "): empty chunks");
-                return chunk;
-            }
-            Block[] blocks = generated.mcc$blocks();
-            byte[] meta = generated.mcc$meta();
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            int height = generated.mcc$arrayHeight();
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    int column = (x * 16 + z) * height;
-                    for (int y = 0; y < height && y < 256; y++) {
-                        Block block = blocks[column | y];
-                        if (block == null) continue;
-                        BlockState state = BlockBridge.toModern(block, meta[column | y] & 15);
-                        if (state.isAir()) continue;
-                        chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), state, false);
-                    }
+        } catch (RuntimeException | LinkageError e) {
+            LOG.error("Dimension {} failed to generate chunk {},{}", dimension, cx, cz, e);
+            return chunk;
+        }
+        if (generated == null || !generated.mcc$hasArrays()) {
+            diagnose(generated == null ? "provideChunk returned null: empty chunks"
+                    : "provideChunk returned a chunk that has no block arrays (built from " + generated.getClass().getName() + "): empty chunks");
+            return chunk;
+        }
+        Block[] blocks = generated.mcc$blocks();
+        byte[] meta = generated.mcc$meta();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int height = generated.mcc$arrayHeight();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                int column = (x * 16 + z) * height;
+                for (int y = 0; y < height && y < 256; y++) {
+                    Block block = blocks[column | y];
+                    if (block == null) continue;
+                    BlockState state = BlockBridge.toModern(block, meta[column | y] & 15);
+                    if (state.isAir()) continue;
+                    pos.set((cx << 4) + x, y, (cz << 4) + z);
+                    if (additive && !chunk.getBlockState(pos).isAir()) continue;
+                    chunk.setBlockState(pos, state, false);
                 }
             }
-            return chunk;
-        }, Util.backgroundExecutor());
+        }
+        return chunk;
     }
 
     private volatile boolean diagnosed;
@@ -158,6 +183,11 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     @Override
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
+        populate(level, chunk, true);
+    }
+
+    /** The legacy {@code populate} of one chunk, then (unless a vanilla feature runs them in this dimension) the mods' world generators. */
+    void populate(WorldGenLevel level, ChunkAccess chunk, boolean worldGenerators) {
         IChunkProvider provider = legacy();
         LevelAccessor previous = World.mcc$enterRegion(level);
         try {
@@ -178,7 +208,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             }
             // Chunk.populateChunk ran the mods' IWorldGenerators right after the provider's populate, in every dimension
             // (Thaumcraft's Outer Lands maze, ores and structures other mods add to a mod's dimension).
-            if (!intercepted) WorldGenBridge.decorateModDimension(level, chunk.getPos().x, chunk.getPos().z, provider);
+            if (!intercepted && worldGenerators) WorldGenBridge.decorateModDimension(level, chunk.getPos().x, chunk.getPos().z, provider);
         } finally {
             World.mcc$leaveRegion(previous);
         }

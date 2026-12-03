@@ -51,8 +51,9 @@ public final class LegacyDimensions {
     public static WorldProvider provider(int dimension) {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return null;
-        // dimension 0: the overworld of a world created with a mod's world type that has its own chunk generator (LegacyWorldPresets)
-        var level = dimension == 0 ? server.overworld() : server.getLevel(levelKey(dimension));
+        // dimension 0: the overworld of a world created with a mod's world type that has its own chunk generator (LegacyWorldPresets);
+        // dimension 1: the End of a mod that replaced its provider (ReplacedEnd)
+        var level = dimension == 0 ? server.overworld() : server.getLevel(dimension == 1 ? Level.END : levelKey(dimension));
         if (level == null) return null;
         if (BROKEN.contains(dimension)) return null;
         try {
@@ -84,8 +85,9 @@ public final class LegacyDimensions {
     /** The provider object of a level: the mod's class for mod dimensions, the shim's plain one otherwise. */
     public static WorldProvider newProvider(Level level) {
         Integer id = idOf(level.dimension().location());
+        if (id == null && level.dimension() == Level.END && ReplacedEnd.provider() != null) id = 1;
         if (id != null) {
-            Class<?> cls = DimensionManager.mcc$modDimensions().get(id);
+            Class<?> cls = id == 1 ? ReplacedEnd.provider() : DimensionManager.mcc$modDimensions().get(id);
             if (cls != null) {
                 try {
                     var ctor = cls.getDeclaredConstructor();
@@ -153,6 +155,7 @@ public final class LegacyDimensions {
     /** Dimension types and dimensions of every mod dimension registered by the end of legacy loading. */
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         RuntimeDimensions.contribute(out);
+        ReplacedEnd.contribute(out);
         warmProviders();
         for (var e : DimensionManager.mcc$modDimensions().entrySet()) {
             int id = e.getKey();

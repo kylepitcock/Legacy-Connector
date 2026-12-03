@@ -102,6 +102,29 @@ public class DimensionManager {
         return out;
     }
 
+    /**
+     * The mod class that took over a vanilla dimension (it unregistered the provider type and registered its own, as the
+     * End overhauls do) and brings its own chunk generator, else null.
+     */
+    public static Class<?> mcc$replacedGeneratorProvider(int id) {
+        Class<?> provider;
+        synchronized (DIMENSIONS) {
+            Integer type = DIMENSIONS.get(id);
+            provider = type == null ? null : providers.get(type);
+        }
+        for (Class<?> c = provider; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+            try {
+                c.getDeclaredMethod("createChunkGenerator");
+                return provider;
+            } catch (NoSuchMethodException e) {
+                // inherited
+            } catch (LinkageError e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     public static void registerDimension(int id, int providerType) {
         if (!providers.containsKey(providerType)) {
             throw new IllegalArgumentException(String.format("Failed to register dimension for id %d, provider type %d does not exist", id, providerType));

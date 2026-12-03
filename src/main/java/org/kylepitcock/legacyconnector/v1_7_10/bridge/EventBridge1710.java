@@ -501,7 +501,8 @@ public final class EventBridge1710 {
         // a modern ChunkDataEvent.Save listener makes C2ME turn off optimizations: only hook it once a 1.7.10 mod listens
         forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save.class, () -> gameBus.addListener((net.neoforged.neoforge.event.level.ChunkDataEvent.Save e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)
-                    || !(e.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk)) return; // a chunk still generating never got its load event
+                    // a chunk still generating never got its load event, but one a legacy provider made is a whole chunk to its mod
+                    || !(e.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk) && !legacyTerrain(level, e.getChunk())) return;
             forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save(
                     new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), e.getChunk()),
                     new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(e.getData())));
@@ -1142,6 +1143,12 @@ public final class EventBridge1710 {
     }
 
     /** Legacy listeners see the blocks and entities the explosion hits; what they remove is spared. */
+    private static boolean legacyTerrain(net.minecraft.world.level.Level level, net.minecraft.world.level.chunk.ChunkAccess chunk) {
+        return level instanceof net.minecraft.server.level.ServerLevel server
+                && org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.isLegacy(server)
+                && chunk.getPersistedStatus().isOrAfter(net.minecraft.world.level.chunk.status.ChunkStatus.NOISE);
+    }
+
     private static void explosionDetonate(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) {
         if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.world.ExplosionEvent.Detonate.class)) return;
         World world = World.mcc$wrap(e.getLevel());

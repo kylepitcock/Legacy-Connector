@@ -10,27 +10,34 @@ import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
  * verification during construction).
  */
 public class EnchantmentProtection extends Enchantment {
-    private static final String[] PROTECTION_NAME = {"all", "fire", "fall", "explosion", "projectile"};
-    private static final int[] BASE_ENCHANTABILITY = {1, 10, 5, 5, 3};
-    private static final int[] LEVEL_ENCHANTABILITY = {11, 8, 6, 8, 6};
-    private static final int[] THRESHOLD_ENCHANTABILITY = {20, 12, 10, 12, 15};
+    /**
+     * Apart from this class: code that uses this class before {@code Enchantment} initialises it first, and Enchantment's
+     * initialiser then builds the vanilla protections while this class has no values yet.
+     */
+    private static final class Tables {
+        static final String[] PROTECTION_NAME = {"all", "fire", "fall", "explosion", "projectile"};
+        static final int[] BASE_ENCHANTABILITY = {1, 10, 5, 5, 3};
+        static final int[] LEVEL_ENCHANTABILITY = {11, 8, 6, 8, 6};
+        static final int[] THRESHOLD_ENCHANTABILITY = {20, 12, 10, 12, 15};
+    }
+
     public final int protectionType;
 
     public EnchantmentProtection(int id, int weight, int protectionType) {
         super(id, weight, EnumEnchantmentType.armor);
         this.protectionType = protectionType;
         if (protectionType == 2) this.type = EnumEnchantmentType.armor_feet;
-        if (protectionType >= 0 && protectionType < PROTECTION_NAME.length) setName("protect." + PROTECTION_NAME[protectionType]);
+        if (protectionType >= 0 && protectionType < Tables.PROTECTION_NAME.length) setName("protect." + Tables.PROTECTION_NAME[protectionType]);
     }
 
     @Override
     public int getMinEnchantability(int level) {
-        return BASE_ENCHANTABILITY[protectionType] + (level - 1) * LEVEL_ENCHANTABILITY[protectionType];
+        return Tables.BASE_ENCHANTABILITY[protectionType] + (level - 1) * Tables.LEVEL_ENCHANTABILITY[protectionType];
     }
 
     @Override
     public int getMaxEnchantability(int level) {
-        return getMinEnchantability(level) + THRESHOLD_ENCHANTABILITY[protectionType];
+        return getMinEnchantability(level) + Tables.THRESHOLD_ENCHANTABILITY[protectionType];
     }
 
     @Override

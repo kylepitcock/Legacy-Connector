@@ -22,7 +22,7 @@ public final class CreativeTabBridge {
     /** Modern id of the legacy mod that created each tab. */
     private static final java.util.Map<CreativeTabs, String> OWNER = new java.util.IdentityHashMap<>();
 
-    /** The modern tab id of each legacy custom tab (filled by {@link #registerTabs}; a label two tabs share maps to the first tab's id). */
+    /** The modern tab id of each legacy custom tab (filled by {@link #registerTabs}; tabs that share a label get numbered ids). */
     private static final java.util.Map<CreativeTabs, ResourceLocation> TAB_IDS = new java.util.IdentityHashMap<>();
 
     private CreativeTabBridge() {}
@@ -50,8 +50,14 @@ public final class CreativeTabBridge {
         for (CreativeTabs tab : CUSTOM) {
             // A mod that failed to load would crash the creative screen through its tab's callbacks.
             if (org.kylepitcock.legacyconnector.core.LegacyLifecycle.isFailed(OWNER.get(tab))) continue;
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_" + Ids.normalizePath(tab.getTabLabel()).replace('/', '_').replace('.', '_'));
-            TAB_IDS.put(tab, id);
+            ResourceLocation id = TAB_IDS.get(tab);
+            if (id == null) {
+                // every CreativeTabs instance was a tab of its own, also when two have one label (HEE's items and charms tabs)
+                String path = "legacy_" + Ids.normalizePath(tab.getTabLabel()).replace('/', '_').replace('.', '_');
+                id = ResourceLocation.fromNamespaceAndPath("legacyconnector", path);
+                for (int n = 2; TAB_IDS.containsValue(id); n++) id = ResourceLocation.fromNamespaceAndPath("legacyconnector", path + "_" + n);
+                TAB_IDS.put(tab, id);
+            }
             if (BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(id)) continue;
             CreativeModeTab modern = CreativeModeTab.builder()
                     .title(tabTitle(tab))
