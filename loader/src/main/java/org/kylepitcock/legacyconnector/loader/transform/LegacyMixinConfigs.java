@@ -124,6 +124,37 @@ final class LegacyMixinConfigs {
         return notes;
     }
 
+    private static final String LOCAL_CAPTURE = "Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;";
+
+    /**
+     * Makes the injectors of a legacy mixin class soft: one that cannot apply to the translated or shim class is skipped. The config's
+     * {@code defaultRequire: 0} does not reach an injector with its own {@code require}, nor a local capture that fails hard; either made
+     * Mixin fail the whole target class (MalisisCore's mixins took CodeChickenLib and every mod after it down, #393). Returns the number
+     * of annotation values changed.
+     */
+    static int relaxInjectors(ClassNode mixin) {
+        if (mixin.invisibleAnnotations == null || mixin.invisibleAnnotations.stream().noneMatch(a -> MIXIN_DESC.equals(a.desc))) return 0;
+        int changed = 0;
+        for (var m : mixin.methods) {
+            for (AnnotationNode a : anns(m.visibleAnnotations, m.invisibleAnnotations)) {
+                if (!a.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/") && !a.desc.startsWith("Lcom/llamalad7/mixinextras/injector/")) continue;
+                if (a.values == null) continue;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    Object key = a.values.get(i), value = a.values.get(i + 1);
+                    if ("require".equals(key) && value instanceof Integer n && n > 0) {
+                        a.values.set(i + 1, 0);
+                        changed++;
+                    } else if ("locals".equals(key) && value instanceof String[] e && e.length == 2 && LOCAL_CAPTURE.equals(e[0])
+                            && !"CAPTURE_FAILSOFT".equals(e[1]) && !"NO_CAPTURE".equals(e[1])) {
+                        a.values.set(i + 1, new String[] {LOCAL_CAPTURE, "CAPTURE_FAILSOFT"});
+                        changed++;
+                    }
+                }
+            }
+        }
+        return changed;
+    }
+
     private static boolean isShimMixin(ClassNode mixin, Hierarchy hierarchy) {
         if (mixin.invisibleAnnotations == null) return false;
         for (AnnotationNode a : mixin.invisibleAnnotations) {
