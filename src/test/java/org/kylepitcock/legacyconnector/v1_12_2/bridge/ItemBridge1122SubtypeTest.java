@@ -21,4 +21,18 @@ class ItemBridge1122SubtypeTest {
         item.ready = true;
         assertTrue(ItemBridge1122.hasSubtypes(item));
     }
+
+    @Test
+    void failedItemPropertyCallbacksUseStoredLegacyDefaults() {
+        Item item = new Item() {
+            @Override public int getMaxDamage() { throw new IllegalStateException("dependency not ready"); }
+            @Override public boolean isDamageable() { throw new IllegalStateException("dependency not ready"); }
+            @Override public int getItemStackLimit() { throw new IllegalStateException("dependency not ready"); }
+        };
+        item.setMaxDamage(37).setMaxStackSize(16);
+        assertEquals(37, ItemBridge1122.maxDamage(item));
+        assertTrue(ItemBridge1122.damageable(item));
+        assertEquals(16, ItemBridge1122.stackLimit(item));
+        assertEquals(java.util.List.of(0), ItemBridge1122.metas(item));
+    }
 }

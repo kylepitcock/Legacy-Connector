@@ -86,6 +86,12 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return this;
     }
 
+    /** Stored defaults for the host if an overridden registration-time callback throws. */
+    public final int mcc$rawMaxDamage() { return maxDamage; }
+    public final int mcc$rawStackLimit() { return maxStackSize; }
+    public final boolean mcc$rawDamageable() { return maxDamage > 0 && !hasSubtypes; }
+    public final boolean mcc$rawHasSubtypes() { return hasSubtypes; }
+
     public int getMaxDamage() {
         return maxDamage;
     }

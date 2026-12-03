@@ -173,8 +173,30 @@ public final class ItemBridge1122 {
             return item.getHasSubtypes();
         } catch (RuntimeException | LinkageError e) {
             if (SUBTYPE_FAILURES.add(item)) LOG.warn("Could not inspect subtypes of {} (will retry after initialization): {}", item.getRegistryName(), e.toString());
-            return false;
+            return item.mcc$rawHasSubtypes();
         }
+    }
+
+    private static final java.util.Set<String> PROPERTY_FAILURES = new java.util.HashSet<>();
+
+    private static void propertyFailure(Item item, String property, Throwable error) {
+        String key = item.getClass().getName() + "." + property;
+        if (PROPERTY_FAILURES.add(key)) LOG.warn("Could not inspect {} of {} (using its stored default): {}", property, item.getRegistryName(), error.toString());
+    }
+
+    static int maxDamage(Item item) {
+        try { return item.getMaxDamage(); }
+        catch (RuntimeException | LinkageError e) { propertyFailure(item, "maxDamage", e); return item.mcc$rawMaxDamage(); }
+    }
+
+    static boolean damageable(Item item) {
+        try { return item.isDamageable(); }
+        catch (RuntimeException | LinkageError e) { propertyFailure(item, "damageable", e); return item.mcc$rawDamageable(); }
+    }
+
+    static int stackLimit(Item item) {
+        try { return item.getItemStackLimit(); }
+        catch (RuntimeException | LinkageError e) { propertyFailure(item, "stackLimit", e); return item.mcc$rawStackLimit(); }
     }
 
     /** The metadata values the creative inventory lists for this item (at least 0). */
@@ -183,7 +205,7 @@ public final class ItemBridge1122 {
         // an item that never called setHasSubtypes but lists stacks of several metadata values in the creative inventory is still one item per
         // value in 1.12 (Galacticraft's buggy: 0 to 3 are the storage sizes); an item with durability uses its damage as damage instead
         boolean subtypes = hasSubtypes(item);
-        if (subtypes || (item.getMaxDamage() <= 0 && !item.isDamageable())) {
+        if (subtypes || (maxDamage(item) <= 0 && !damageable(item))) {
             try {
                 NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list = NonNullList.create();
                 item.getSubItems(CreativeTabs.SEARCH, list);
@@ -204,8 +226,9 @@ public final class ItemBridge1122 {
 
     private static net.minecraft.world.item.Item.Properties properties(Item item) {
         var p = org.kylepitcock.legacyconnector.core.host.HostProperties.item();
-        if (item.isDamageable() && item.getMaxDamage() > 0) p.durability(item.getMaxDamage() + 1); // 1.12 broke at damage > max (max + 1 uses), the modern game at damage >= max
-        else p.stacksTo(Math.max(1, Math.min(99, item.getItemStackLimit())));
+        int maxDamage = maxDamage(item);
+        if (damageable(item) && maxDamage > 0) p.durability(maxDamage + 1); // 1.12 broke at damage > max (max + 1 uses), the modern game at damage >= max
+        else p.stacksTo(Math.max(1, Math.min(99, stackLimit(item))));
         var songKey = Records1122.songKey(item);
         if (songKey != null) p.jukeboxPlayable(songKey);
         if (item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFood food) {
