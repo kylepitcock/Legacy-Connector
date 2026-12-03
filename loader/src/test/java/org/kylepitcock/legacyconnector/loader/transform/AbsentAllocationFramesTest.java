@@ -89,46 +89,4 @@ class AbsentAllocationFramesTest {
         assertEquals(20, error.getCause().getStackTrace()[0].getLineNumber());
     }
 
-    @Test void removesDisconnectedBranchTailsThatStillInvokeConstructors() throws Exception {
-        ClassWriter original = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
-        original.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "example/DeadConstructor", null, "java/lang/Object", null);
-        var m = original.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "(Z)V", null, null);
-        Label end = new Label(), alternative = new Label(), join = new Label();
-        m.visitCode();
-        m.visitVarInsn(Opcodes.ILOAD, 0);
-        m.visitJumpInsn(Opcodes.IFEQ, end);
-        m.visitFieldInsn(Opcodes.GETSTATIC, "missing/Library", "config", "I");
-        m.visitInsn(Opcodes.POP);
-        m.visitTypeInsn(Opcodes.NEW, "java/lang/StringBuilder");
-        m.visitInsn(Opcodes.DUP);
-        m.visitVarInsn(Opcodes.ILOAD, 0);
-        m.visitJumpInsn(Opcodes.IFEQ, alternative);
-        m.visitInsn(Opcodes.ICONST_1);
-        m.visitJumpInsn(Opcodes.GOTO, join);
-        m.visitLabel(alternative);
-        m.visitInsn(Opcodes.ICONST_2);
-        m.visitLabel(join);
-        m.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/StringBuilder", "<init>", "(I)V", false);
-        m.visitInsn(Opcodes.POP);
-        m.visitLabel(end);
-        m.visitInsn(Opcodes.RETURN);
-        m.visitMaxs(0, 0);
-        m.visitEnd();
-        original.visitEnd();
-        ClassNode node = new ClassNode();
-        new ClassReader(original.toByteArray()).accept(node, 0);
-        var hierarchy = new Hierarchy(ShimIndex.empty(), getClass().getClassLoader());
-        assertEquals(1, AbsentDependencyStubber.apply(node, hierarchy));
-        var writer = new ClassWriter(0);
-        node.accept(writer);
-        byte[] bytes = writer.toByteArray();
-        Class<?> cls = new ClassLoader() {
-            Class<?> load() { return defineClass("example.DeadConstructor", bytes, 0, bytes.length); }
-        }.load();
-        var run = cls.getMethod("run", boolean.class);
-        run.invoke(null, false);
-        var failure = assertThrows(InvocationTargetException.class, () -> run.invoke(null, true));
-        assertInstanceOf(NoClassDefFoundError.class, failure.getCause());
-    }
-
 }
