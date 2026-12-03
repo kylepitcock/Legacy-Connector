@@ -768,6 +768,11 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         return false;
     }
 
+    /** Cube (0), stairs (10), pillar (31) and quartz (39): render types whose item is the block's own static model. */
+    private static boolean staticBlockShape(int renderType) {
+        return renderType == 0 || renderType == 10 || renderType == 31 || renderType == 39;
+    }
+
     /** Whether the item's Forge IItemRenderer draws a 3D block in slots (INVENTORY_BLOCK); false without a renderer. */
     private static boolean inventoryBlockRenderer(Item item, int meta) {
         var renderer = legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.mcc$renderer(item);
@@ -796,7 +801,9 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             if (icon != null && item instanceof ItemBlock && placeholder(nameOf(icon))) icon = null;
             // (a cube block whose item class overrides getIcon(stack, pass) is still drawn as the block: Thaumcraft's double slabs were
             // flat sprites several times the size of a block in the hand)
-            boolean cubeItem = item instanceof ItemBlock cb && cb.mcc$block().getRenderType() == 0 && inventory3d(cb.mcc$block());
+            // the same for pillars, quartz and stairs: a mod pillar's side icon changes with the axis bits of the damage, which made its item
+            // look like one with damage-dependent icons and drew it flat (Advanced Lightsabers' activated forcestone)
+            boolean cubeItem = item instanceof ItemBlock cb && staticBlockShape(cb.mcc$block().getRenderType()) && inventory3d(cb.mcc$block());
             if (legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.mcc$hasRenderer(item) || (stackIcons(item) && !cubeItem)) {
                 // Forge IItemRenderer, or icons that depend on the stack's NBT (TConstruct tools, Forestry saplings, BuildCraft
                 // gates: their damage-based icons are empty): LegacyItemRenderer draws it (item/generated transforms).
