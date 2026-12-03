@@ -946,6 +946,11 @@ public final class ItemBridge {
         Integer explicit = stack.get(CompatComponents.legacyMeta());
         if (explicit != null) return explicit;
         if (item == null) return 0;
+        if (stack.getItem() instanceof net.minecraft.world.item.PotionItem && !(stack.getItem() instanceof LegacyItemHolder)) {
+            // a vanilla potion is its 1.7.10 brewing value (a water bottle 0)
+            int value = Brewing1710.valueOf(stack);
+            if (value >= 0) return value;
+        }
         if (stack.getItem() instanceof net.minecraft.world.item.MapItem) {
             var id = stack.get(net.minecraft.core.component.DataComponents.MAP_ID);
             return id == null ? 0 : id.id();
@@ -1004,6 +1009,12 @@ public final class ItemBridge {
     }
 
     public static net.minecraft.world.item.ItemStack withLegacyDamage(Item item, net.minecraft.world.item.ItemStack stack, int damage) {
+        if (item != null && item.mcc$vanilla != null && !stack.isEmpty() && damage != legacyDamage(item, stack)
+                && (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION))) {
+            net.minecraft.world.item.ItemStack potion = Brewing1710.stackOf(damage);
+            potion.setCount(stack.getCount());
+            return potion;
+        }
         if (stack.getItem() instanceof net.minecraft.world.item.MapItem && stack.get(CompatComponents.legacyMeta()) == null) {
             stack.set(net.minecraft.core.component.DataComponents.MAP_ID, new net.minecraft.world.level.saveddata.maps.MapId(Math.max(0, damage)));
             return stack;
