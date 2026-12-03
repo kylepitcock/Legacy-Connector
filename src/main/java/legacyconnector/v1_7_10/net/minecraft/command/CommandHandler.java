@@ -11,6 +11,8 @@ public class CommandHandler implements ICommandManager {
     /** Commands registered before a server exists (mods do it in init); registered when the server starts. */
     private static final List<ICommand> PENDING = new ArrayList<>();
     private final Map<String, ICommand> commands = new LinkedHashMap<>();
+    /** 1.7.10's set of the registered commands (mods that replace a command remove it from both by reflection). */
+    private final java.util.Set<ICommand> commandSet = new java.util.LinkedHashSet<>();
     private final net.minecraft.server.MinecraftServer mcc$server;
 
     public CommandHandler() {
@@ -23,6 +25,7 @@ public class CommandHandler implements ICommandManager {
 
     public ICommand registerCommand(ICommand command) {
         commands.put(command.getCommandName(), command);
+        commandSet.add(command);
         List<?> aliases = command.getCommandAliases();
         if (aliases != null) for (Object alias : aliases) commands.put(String.valueOf(alias), command);
         if (mcc$server != null) CommandBridge1710.register(mcc$server, command);

@@ -16,7 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import net.minecraft.client.sounds.SoundEngine;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -158,10 +157,12 @@ public final class LegacySoundSources {
             });
         }
 
-        /** The gain OpenAL gets: the source's volume, paulscode's master gain and the game's master volume. */
+        /**
+         * The gain OpenAL gets: the source's volume and paulscode's master gain. The game's master volume is not multiplied in:
+         * the engine's listener applies it to every channel already, and a second time made legacy sources quiet (#324).
+         */
         private float gain(float master) {
-            float game = Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.MASTER);
-            return Math.max(0.0F, volume * master * game);
+            return Math.max(0.0F, volume * master);
         }
 
         private void apply(Channel ch, float master) {

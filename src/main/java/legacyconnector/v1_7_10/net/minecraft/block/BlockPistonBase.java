@@ -1,9 +1,8 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
 /**
- * Generated shell of the 1.7.10 class {@code net.minecraft.block.BlockPistonBase}: correct type hierarchy for {@code instanceof} checks and
- * subclassing, legacy constructors, inherited default behaviour. Vanilla-specific logic is not ported yet.
- * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
+ * 1.7.10 {@code BlockPistonBase}: type hierarchy, constructors and the static piston rules mods call; the pistons themselves are
+ * the modern ones.
  */
 public class BlockPistonBase extends legacyconnector.v1_7_10.net.minecraft.block.Block {
     /** Whether this is the sticky piston. */
@@ -33,6 +32,20 @@ public class BlockPistonBase extends legacyconnector.v1_7_10.net.minecraft.block
     }
 
     /** Whether a piston's metadata says it is extended. */
+    /** 1.7.10's private rule for what a piston moves (mods ask it by reflection for their own pushing blocks). */
+    private static boolean canPushBlock(legacyconnector.v1_7_10.net.minecraft.block.Block block,
+            legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, boolean breaking) {
+        if (block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.obsidian) return false;
+        if (block != legacyconnector.v1_7_10.net.minecraft.init.Blocks.piston
+                && block != legacyconnector.v1_7_10.net.minecraft.init.Blocks.sticky_piston) {
+            if (block.getBlockHardness(world, x, y, z) == -1.0F || block.getMobilityFlag() == 2) return false;
+            if (block.getMobilityFlag() == 1) return breaking;
+        } else if (isExtended(world.getBlockMetadata(x, y, z))) {
+            return false;
+        }
+        return !block.hasTileEntity(world.getBlockMetadata(x, y, z));
+    }
+
     public static boolean isExtended(int meta) {
         return (meta & 8) != 0;
     }
