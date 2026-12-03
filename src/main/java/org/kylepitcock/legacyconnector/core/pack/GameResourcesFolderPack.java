@@ -40,7 +40,7 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
     /** Per namespace: lower-cased path (as the modern resource system names it) -> file. */
     private final Map<String, Map<String, Path>> files = new HashMap<>();
 
-    private GameResourcesFolderPack(PackLocationInfo location, Path root) {
+    GameResourcesFolderPack(PackLocationInfo location, Path root) {
         super(location);
         this.root = root;
         index();
@@ -114,7 +114,33 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
 
     private static IoSupplier<InputStream> open(Path file) {
         if (file.toString().endsWith(".lang")) return () -> new ByteArrayInputStream(langToJson(file));
+        if (file.toString().toLowerCase(Locale.ROOT).endsWith(".png.mcmeta")) {
+            return () -> new ByteArrayInputStream(animationMetadata(file));
+        }
         return () -> Files.newInputStream(file);
+    }
+
+    /** 1.12 parsed texture metadata leniently and ignored null animation frames. */
+    private static byte[] animationMetadata(Path file) throws IOException {
+        byte[] source = Files.readAllBytes(file);
+        try {
+            String text = new String(source, StandardCharsets.UTF_8);
+            if (text.startsWith("\uFEFF")) text = text.substring(1);
+            var root = com.google.gson.JsonParser.parseString(text);
+            if (!root.isJsonObject()) return source;
+            var animation = root.getAsJsonObject().get("animation");
+            if (animation != null && animation.isJsonObject()) {
+                var frames = animation.getAsJsonObject().get("frames");
+                if (frames != null && frames.isJsonArray()) {
+                    var array = frames.getAsJsonArray();
+                    for (int i = array.size() - 1; i >= 0; i--) if (array.get(i).isJsonNull()) array.remove(i);
+                }
+            }
+            return root.toString().getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException e) {
+            // Leave genuinely malformed metadata to the game's normal error reporting.
+            return source;
+        }
     }
 
     /** A 1.7.10 {@code key=value} lang file as a 1.13+ JSON lang file. */
