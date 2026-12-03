@@ -20,7 +20,11 @@ public abstract class LootPoolProvenanceMixin {
     @WrapMethod(method = "deserialize")
     private <V> Optional<?> legacyconnector$withLootSource(ResourceLocation id, DynamicOps<V> ops, V raw, Operation<Optional<?>> original) {
         JsonElement json = null;
-        try { if ((Object) this == LootDataType.TABLE) json = ops.convertTo(JsonOps.INSTANCE, raw); } catch (RuntimeException ignored) {}
+        try {
+            if ((Object) this == LootDataType.TABLE) json = ops.convertTo(JsonOps.INSTANCE, raw);
+        } catch (RuntimeException | LinkageError ex) {
+            LootPoolProvenance1122.failed("JSON conversion", ex);
+        }
         LootPoolProvenance1122.enter(json);
         try {
             Optional<?> result = original.call(id, ops, raw);

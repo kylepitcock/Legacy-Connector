@@ -14,8 +14,13 @@ import net.minecraft.world.level.storage.loot.LootTable;
 public final class LootPoolProvenance1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Loot1122");
     private static final java.util.concurrent.atomic.AtomicBoolean MISSING_HOOK_LOGGED = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.Set<String> WARNED_FAILURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final ThreadLocal<ArrayDeque<Frame>> FRAMES = new ThreadLocal<>();
     private LootPoolProvenance1122() {}
+    public static void failed(String phase, Throwable failure) {
+        if (WARNED_FAILURES.add(phase))
+            LOG.warn("Cannot capture loot pool source names during {}; retaining existing pool names: {}", phase, failure.toString());
+    }
     private static final class Frame {
         final JsonElement json;
         LootTable table;
@@ -47,7 +52,7 @@ public final class LootPoolProvenance1122 {
         var frame = stack.peek();
         frame.captured = true;
         try { frame.pools = LootMetadata1122.pools(table); frame.table = table; }
-        catch (RuntimeException ex) { frame.table = null; frame.pools = null; }
+        catch (RuntimeException | LinkageError ex) { frame.table = null; frame.pools = null; failed("pool reflection", ex); }
     }
     /** A proven synthetic alias must not rename the corresponding modern pool. */
     public static boolean isAlias(LootPool pool, String legacyName) {
@@ -71,7 +76,9 @@ public final class LootPoolProvenance1122 {
         JsonObject json = frame.json.getAsJsonObject();
         if (!json.has("pools") || !json.get("pools").isJsonArray()) return null;
         JsonArray raw = json.getAsJsonArray("pools");
-        var current = LootMetadata1122.pools(table);
+        List<LootPool> current;
+        try { current = LootMetadata1122.pools(table); }
+        catch (RuntimeException | LinkageError ex) { failed("pool validation", ex); return null; }
         if (raw.size() != current.size() || current.size() != frame.pools.size()) return null;
         List<String> result = new ArrayList<>();
         int unnamed = 0;
