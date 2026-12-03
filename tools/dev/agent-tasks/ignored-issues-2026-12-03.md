@@ -28,10 +28,16 @@ for the reporter.
 
 #167 #177 #191 #302 #307 #320 #325 #331 #332 #378 #379 #384 #391
 
-## Closed as completed, but with a later problem report (not assigned: closed issues are not worked on; maintainer's call)
+## Closed as completed with a later problem report: reopened on the maintainer's word
 
-#292 (IC2Classic 1.7.10: quantum helmet, cable drops, shocks, explosions, fertilizer), #233 (IC2Classic 1.12.2 fails in preInit), #371 (I Wanna Skate:
-skateboard item render NoSuchMethodError), #248 (Thermal 1.4.7 fluiducts), #165 (new logs for the 1.7.10 version), #8 (HBM screenshots after 0.1.x).
+| Issue | Left over | Worker |
+|---|---|---|
+| #292 IC2Classic 1.7.10 | quantum helmet effects, cable drops and shocks, mod explosions, fertilizer, boat turning, quiet sounds, graphics | W3 |
+| #233 IC2Classic 1.12.2 | fails in preInit (`Block.getTranslationKey()` on a null block) | W2 |
+| #371 I Wanna Skate 1.20.1 | skateboard item render `NoSuchMethodError` renderToBuffer through Citadel's model class | W4 |
+
+Not reopened: #165 (same report is open as #293), #248 (the reporter's last comment confirms the fix; their remaining point, JEI "uses" also listing
+how an item is obtained, goes to W1), #8 (screenshots from 0.0.9; no reply since the 0.1.1 retest request), #148 (tracked in #183), #82 (tracked in #295).
 
 ## Closed as not planned by the reporter before any reply
 
