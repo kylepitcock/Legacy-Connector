@@ -64,6 +64,8 @@ public final class OpaqueNativeLootEntry extends LootEntry {
      * combined with the other entries of that pool.
      */
     @Override public void addLoot(Collection<ItemStack> stacks, Random rand, LootContext context) {
+        if (nativeEntry instanceof Loot1122.LegacyEntry)
+            throw new UnsupportedOperationException("Cannot directly roll a staged legacy loot entry");
         try {
             var params = context == null ? null : context.mcc$params();
             if (params == null) throw new IllegalStateException("Native loot parameters are unavailable");

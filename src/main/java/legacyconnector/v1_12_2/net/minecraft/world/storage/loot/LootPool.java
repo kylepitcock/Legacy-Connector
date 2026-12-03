@@ -65,7 +65,7 @@ public class LootPool {
     /** A complete snapshot or empty if the modern pool cannot be represented without loss. */
     public static java.util.Optional<LootPool> mcc$snapshot(net.minecraft.world.level.storage.loot.LootPool modern, String name, boolean detached) {
         try {
-            var entries = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.entryViews(modern);
+            var entries = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.entryViews(modern, detached);
             var rolls = RandomValueRange.mcc$view(modern.getRolls(), modern);
             var bonus = RandomValueRange.mcc$view(modern.getBonusRolls(), modern);
             if (name == null || entries.isEmpty() || rolls.isEmpty() || bonus.isEmpty()) return java.util.Optional.empty();

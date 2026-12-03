@@ -76,6 +76,18 @@ public class LootTable {
         return table;
     }
 
+    /** A deliberate whole-table replacement must be independent of native source pools. */
+    public boolean mcc$canBuildStandalone() {
+        if (mcc$modern != null) return false;
+        for (LootPool pool : pools) {
+            if (pool.mcc$sourcePool() != null || pool.mcc$conflictingSources()
+                    || !org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.canRebuildEntries(pool.mcc$entries())) return false;
+            for (LootEntry entry : pool.mcc$entries())
+                if (entry instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.OpaqueNativeLootEntry) return false;
+        }
+        return true;
+    }
+
     /** Rejects a partial or edited opaque snapshot instead of silently discarding modern loot data. */
     public boolean mcc$canRebuildFrom(LootTable source) {
         if (source.mcc$modern == null || !source.mcc$snapshotValid) return false;

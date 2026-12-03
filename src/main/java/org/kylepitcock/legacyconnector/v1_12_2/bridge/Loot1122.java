@@ -179,7 +179,7 @@ public final class Loot1122 {
      * explicitly marked snapshot-local names. Duplicate known names are rejected because legacy
      * mutable-pool implementations commonly key entries by name and would otherwise discard one.
      */
-    public static java.util.Optional<List<LootEntry>> entryViews(net.minecraft.world.level.storage.loot.LootPool pool) {
+    public static java.util.Optional<List<LootEntry>> entryViews(net.minecraft.world.level.storage.loot.LootPool pool, boolean detached) {
         try {
             List<LootPoolEntryContainer> containers = entries(pool);
             List<String> names = new ArrayList<>(containers.size());
@@ -193,7 +193,7 @@ public final class Loot1122 {
             List<LootEntry> result = new ArrayList<>(containers.size());
             for (int i = 0; i < containers.size(); i++) {
                 LootPoolEntryContainer entry = containers.get(i);
-                if (entry instanceof LegacyEntry translated) {
+                if (entry instanceof LegacyEntry translated && !detached) {
                     result.add(translated.legacy);
                     continue;
                 }
@@ -291,20 +291,19 @@ public final class Loot1122 {
             net.minecraft.world.level.storage.loot.LootTable original, net.minecraft.resources.ResourceLocation nativeName,
             java.util.function.Predicate<legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent> dispatch) {
         var source = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original);
-        if (!source.mcc$hasCompleteSnapshot()) {
-            int count = UNSAFE_REPLACEMENTS.incrementAndGet();
-            if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely expose loot table {} through the legacy API ({} refusals so far)", nativeName, count);
-            return null;
-        }
+        if (!source.mcc$hasCompleteSnapshot())
+            LOG.warn("Cannot fully expose loot table {} to legacy listeners; partial edits will be discarded", nativeName);
         var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original);
         var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath());
         var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
                 legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
         if (dispatch.test(event) || event.getTable() == null) return LootTables1122.named(null, nativeName);
         var replacement = event.getTable();
+        if (!source.mcc$hasCompleteSnapshot() && replacement != view && replacement.mcc$canBuildStandalone())
+            return LootTables1122.named(replacement.mcc$modern(), nativeName);
         if (!replacement.mcc$canRebuildFrom(source)) {
             int count = UNSAFE_REPLACEMENTS.incrementAndGet();
-            if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely rebuild loot table {} through the legacy API ({} refusals so far)", nativeName, count);
+            if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely rebuild loot table {} through the legacy API; discarding staged edits and retaining original loot ({} refusals so far)", nativeName, count);
             return null;
         }
         return LootTables1122.named(LootMetadata1122.withReplacementPools(original, replacement.mcc$modern()), nativeName);

@@ -107,4 +107,87 @@ class LootTableNativeSnapshotTest {
         assertEquals(1, main.mcc$entries().size());
     }
 
+    private static net.minecraft.world.level.storage.loot.LootTable ambiguousTable() {
+        var table = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
+        table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).build());
+        table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().name("main").setRolls(ConstantValue.exactly(1)).build());
+        return table;
+    }
+
+    @Test void incompleteSnapshotStillDispatchesObserverCancellationAndStandaloneReplacement() {
+        var original = ambiguousTable();
+        var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "ambiguous");
+        var observed = new java.util.concurrent.atomic.AtomicBoolean();
+        var unchanged = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+            observed.set(true);
+            event.getTable().addPool(new LootPool(new LootEntry[0], null, null, null, "extra"));
+            return false;
+        });
+        assertTrue(observed.get());
+        assertNull(unchanged);
+        assertEquals(2, LootMetadata1122.pools(original).size());
+        var cancelled = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> true);
+        assertNotNull(cancelled);
+        assertTrue(LootMetadata1122.pools(cancelled).isEmpty());
+        var replaced = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+            event.setTable(new LootTable(new LootPool[] {new LootPool(new LootEntry[0], null, null, null, "replacement")}));
+            return false;
+        });
+        assertEquals("replacement", LootMetadata1122.pools(replaced).get(0).getName());
+    }
+
+    private static class MutableEntry extends LootEntry {
+        int state;
+        MutableEntry() { super(1, 0, null, "mutable"); }
+        @Override public void addLoot(java.util.Collection<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks,
+                java.util.Random random, LootContext context) { state++; }
+    }
+
+    @Test void stagedLegacyEntryDoesNotExposeMutableNativeEntry() {
+        var entry = new MutableEntry();
+        var table = new LootTable(new LootPool[] {new LootPool(new LootEntry[] {entry}, null, null, null, "main")}).mcc$modern();
+        var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "mutable");
+        assertThrows(IllegalStateException.class, () -> org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
+            var exposed = event.getTable().getPool("main").getEntry("mutable");
+            assertNotNull(exposed);
+            assertNotSame(entry, exposed);
+            assertFalse(exposed instanceof MutableEntry);
+            assertThrows(UnsupportedOperationException.class, () -> exposed.addLoot(new java.util.ArrayList<>(), new java.util.Random(), null));
+            throw new IllegalStateException("listener failure");
+        }));
+        assertEquals(0, entry.state);
+    }
+
+    @Test void ambiguousPoolReachesRealEventBusListeners() {
+        var bus = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.EventBus();
+        var observed = new java.util.concurrent.atomic.AtomicInteger();
+        Object observer = new Object() {
+            @legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+            public void receive(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent event) { observed.incrementAndGet(); }
+        };
+        Object canceller = new Object() {
+            @legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+            public void receive(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent event) { event.setCanceled(true); }
+        };
+        Object replacer = new Object() {
+            @legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+            public void receive(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent event) {
+                event.setTable(new LootTable(new LootPool[] {new LootPool(new LootEntry[0], null, null, null, "replacement")}));
+            }
+        };
+        var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "bus");
+        bus.register(observer);
+        assertNull(org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post));
+        assertEquals(1, observed.get());
+        bus.unregister(observer);
+        bus.register(canceller);
+        var cancelled = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post);
+        assertTrue(LootMetadata1122.pools(cancelled).isEmpty());
+        bus.unregister(canceller);
+        bus.register(replacer);
+        var replaced = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post);
+        assertEquals("replacement", LootMetadata1122.pools(replaced).get(0).getName());
+        bus.unregister(replacer);
+    }
+
 }
