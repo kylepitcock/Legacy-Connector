@@ -37,7 +37,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  */
 public final class BridgeMethods {
     /** One row of the table, relocated: {@code owner} is the shim class (or interface) the new method belongs to. */
-    record Rule(String owner, String oldName, String oldDesc, String newName, String newDesc, int[] from) {
+    record Rule(String owner, String oldName, String oldDesc, String newName, String newDesc, int[] from, boolean declarationsOnly) {
         /** The new parameter index each old parameter takes its value from (the table's optional sixth column, e.g. {@code 0,2}); positional when absent. */
         int source(int oldIndex) {
             return from == null ? oldIndex : from[oldIndex];
@@ -50,6 +50,9 @@ public final class BridgeMethods {
         }
     }
 
+    /** Sixth column of a rule that only gives a mod's implementation its 1.7.10 shape: calls of the old method already have their own redirect. */
+    private static final String DECLARATIONS_ONLY = "declarations";
+
     private static final Map<LegacyVersion, List<String[]>> RAW = new EnumMap<>(LegacyVersion.class);
 
     private BridgeMethods() {}
@@ -60,7 +63,7 @@ public final class BridgeMethods {
         List<Rule> rules = rules(version, h);
         if (rules.isEmpty()) return 0;
         Map<String, List<Rule>> byOld = new java.util.HashMap<>();
-        for (Rule r : rules) byOld.computeIfAbsent(r.oldName() + r.oldDesc(), k -> new ArrayList<>()).add(r);
+        for (Rule r : rules) if (!r.declarationsOnly()) byOld.computeIfAbsent(r.oldName() + r.oldDesc(), k -> new ArrayList<>()).add(r);
 
         int n = 0;
         for (MethodNode method : List.copyOf(node.methods)) {
@@ -307,12 +310,13 @@ public final class BridgeMethods {
         List<Rule> out = new ArrayList<>(raw.size());
         for (String[] f : raw) {
             int[] from = null;
-            if (f.length >= 6 && !f[5].isBlank()) {
+            boolean declarationsOnly = f.length >= 6 && f[5].strip().equals(DECLARATIONS_ONLY);
+            if (f.length >= 6 && !f[5].isBlank() && !declarationsOnly) {
                 String[] parts = f[5].split(",");
                 from = new int[parts.length];
                 for (int i = 0; i < parts.length; i++) from[i] = Integer.parseInt(parts[i].strip());
             }
-            out.add(new Rule(h.relocate(f[0]), f[1], relocateDesc(f[2], h), f[3], relocateDesc(f[4], h), from));
+            out.add(new Rule(h.relocate(f[0]), f[1], relocateDesc(f[2], h), f[3], relocateDesc(f[4], h), from, declarationsOnly));
         }
         return out;
     }

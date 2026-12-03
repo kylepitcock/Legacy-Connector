@@ -62,3 +62,5 @@ net/minecraft/item/ItemFood	getSaturationModifier	()F	getSaturationModifier	(Lne
 net/minecraft/block/Block	idPicked	(Lnet/minecraft/world/World;III)I	getItem	(Lnet/minecraft/world/World;III)Lnet/minecraft/item/Item;
 net/minecraft/block/Block	canCreatureSpawn	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/world/World;III)Z	canCreatureSpawn	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/world/IBlockAccess;III)Z
 net/minecraft/block/Block	isBlockFoliage	(Lnet/minecraft/world/World;III)Z	isFoliage	(Lnet/minecraft/world/IBlockAccess;III)Z
+# a mod's own IBlockAccess (a renderer's view of copied or translated blocks) reads ids: the shim's renderers and facades ask it getBlock (calls of getBlockId go through the facade)
+net/minecraft/world/IBlockAccess	getBlockId	(III)I	getBlock	(III)Lnet/minecraft/block/Block;	declarations

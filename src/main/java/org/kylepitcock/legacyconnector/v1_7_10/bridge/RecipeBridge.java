@@ -536,12 +536,9 @@ public final class RecipeBridge {
         if (o instanceof Item item) return ingredient(new ItemStack(item, 1, OreDictionary.WILDCARD_VALUE));
         if (o instanceof Block block) return ingredient(new ItemStack(block, 1, OreDictionary.WILDCARD_VALUE));
         if (o instanceof List<?> list) {
-            JsonArray arr = new JsonArray();
-            for (Object e : list) {
-                JsonElement j = ingredient(e);
-                if (j != null) arr.add(j);
-            }
-            return arr.isEmpty() ? null : arr;
+            List<JsonElement> alternatives = new ArrayList<>();
+            for (Object e : list) alternatives.add(ingredient(e));
+            return org.kylepitcock.legacyconnector.core.recipe.IngredientAlternatives.of(alternatives);
         }
         if (o instanceof ItemStack stack) {
             Set<String> ids = new LinkedHashSet<>();
@@ -642,6 +639,7 @@ public final class RecipeBridge {
     private static void collectAll(JsonElement ing, Set<String> into) {
         if (ing == null) return;
         if (ing.isJsonArray()) for (JsonElement e : ing.getAsJsonArray()) collectAll(e, into);
+        else if (ing.isJsonObject() && ing.getAsJsonObject().has("children")) collectAll(ing.getAsJsonObject().get("children"), into);
         else if (ing.isJsonObject() && ing.getAsJsonObject().has("item")) into.add(ing.getAsJsonObject().get("item").getAsString());
         else if (ing.isJsonObject() && ing.getAsJsonObject().has("items")) into.add(ing.getAsJsonObject().get("items").getAsString());
     }

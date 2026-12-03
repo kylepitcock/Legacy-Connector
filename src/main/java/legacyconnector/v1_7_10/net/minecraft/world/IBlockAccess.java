@@ -23,7 +23,11 @@ public interface IBlockAccess {
 
     boolean extendedLevelsInChunkCache();
 
-    boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean defaultValue);
+    /** A default so that a mod's own pre-1.7 view of the world, which never had the method, answers from the block it names. */
+    default boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean defaultValue) {
+        Block block = getBlock(x, y, z);
+        return block == null ? defaultValue : block.isSideSolid(this, x, y, z, side);
+    }
 
     /** The weak redstone signal the modern block at a position gives toward a side ({@code BlockState.getSignal}); vanilla blocks as power sources for legacy mods. */
     default int mcc$weakSignal(int x, int y, int z, int side) {
