@@ -178,21 +178,7 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
      * the modern game already does); synthesized vanilla classes only pass calls up, so they are looked through.
      */
     public static boolean overrides(Object obj, String name, Class<?>... params) {
-        for (Class<?> c = obj.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            if (c == Block.class || c == legacyconnector.v1_12_2.net.minecraft.item.Item.class || c == legacyconnector.v1_12_2.net.minecraft.item.ItemBlock.class) {
-                return false;
-            }
-            if (c.getName().startsWith("legacyconnector_synth.")) continue;
-            try {
-                c.getDeclaredMethod(name, params);
-                return true;
-            } catch (NoSuchMethodException ignored) {
-            } catch (LinkageError e) {
-                LegacyCall.expectedFailure("overrides", obj, e, null);
-                // a declared method names a class that does not exist: look further up
-            }
-        }
-        return false;
+        return LegacyOverrideLookup1122.overrides(obj.getClass(), name, params);
     }
 
     private static final java.util.Map<Class<?>, Boolean> OWN_RAYS = new java.util.concurrent.ConcurrentHashMap<>();
