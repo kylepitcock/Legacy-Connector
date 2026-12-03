@@ -78,4 +78,26 @@ class LootPoolProvenance1122Test {
         } finally { LootPoolProvenance1122.exit(); warned.set(false); }
     }
 
+    @Test void captureReflectionFailureWarnsAndLeavesFallbackAvailable() throws Exception {
+        var field = LootPoolProvenance1122.class.getDeclaredField("WARNED_FAILURES");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked") var warnings = (java.util.Set<String>) field.get(null);
+        warnings.remove("pool reflection");
+        LootPoolProvenance1122.enter(JsonParser.parseString("{\"pools\":[]}"));
+        try {
+            LootPoolProvenance1122.capture(null);
+            assertTrue(warnings.contains("pool reflection"));
+            assertNull(LootPoolProvenance1122.names(table()));
+            int count = warnings.size();
+            LootPoolProvenance1122.capture(null);
+            assertEquals(count, warnings.size());
+            LootPoolProvenance1122.failed("JSON conversion", new IllegalStateException("test"));
+            assertTrue(warnings.contains("JSON conversion"));
+        } finally {
+            LootPoolProvenance1122.exit();
+            warnings.remove("pool reflection");
+            warnings.remove("JSON conversion");
+        }
+    }
+
 }
