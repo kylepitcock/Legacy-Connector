@@ -423,8 +423,6 @@ public final class Platform1122 implements LegacyPlatform {
     /** Forge 1.12 posted the registry events after preInit: blocks first, then items (item blocks look their block up). */
     @Override
     public void registryEvents() {
-        // Forge registers this item before legacy item-registry consumers enumerate it.
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.registerForgeBucket();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS));
         injectObjectHolders(); // Forge fills the holders after each registry event: item registration reads block holders
