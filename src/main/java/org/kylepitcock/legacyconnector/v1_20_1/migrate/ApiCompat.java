@@ -159,11 +159,13 @@ public final class ApiCompat {
     }
 
     /**
-     * A mod's read of the private {@code Ingredient.itemStacks} cache (1.20.1 filled it by {@code getItems()}; "if null, call getItems(), then use the field"). In
-     * 1.21.1 a custom (NeoForge) ingredient answers {@code getItems()} without filling the field, so the read is null and the mod throws; take the answer itself.
+     * A mod's read of the private {@code Ingredient.itemStacks} cache (1.20.1 filled it by {@code getItems()}; "if null, call getItems(), then use the field").
+     * The field is read as it is, so that branch still runs: CoFH's counted ingredient writes its count into the freshly filled stacks (without it every Thermal
+     * machine recipe showed single inputs). A Forge custom ingredient on the layer's stand-in never fills the field: it answers with {@code getItems()}.
      */
     public static ItemStack[] ingredientStacks(net.minecraft.world.item.crafting.Ingredient ingredient) {
-        return ingredient.getItems();
+        if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.AbstractIngredient) return ingredient.getItems();
+        return ingredient.itemStacks;
     }
 
     public static int getBurnTime(ItemStack stack, RecipeType<?> type) {

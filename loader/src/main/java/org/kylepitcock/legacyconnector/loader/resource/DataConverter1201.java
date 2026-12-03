@@ -337,6 +337,7 @@ public final class DataConverter1201 {
                 root.getAsJsonObject().addProperty("replace", Boolean.parseBoolean(root.getAsJsonObject().get("replace").getAsString()));
                 c.hit("forge_tags");
             }
+            if (np.contains("/tags/") && root.isJsonObject()) booleanTagRequired(root.getAsJsonObject(), c);
             generic(root, c, false);
             // a mod's additions to a vanilla tag: one entry that names a missing object (an optional block of another mod, a
             // block the layer does not register) fails the tag's WHOLE merged list in 1.21.1, which takes the vanilla entries with it
@@ -345,6 +346,22 @@ public final class DataConverter1201 {
         }
         c.flush(stats);
         return outs;
+    }
+
+    /**
+     * A tag entry with {@code "required": "false"} (a string): 1.20.1 ignored a value of the wrong type in an optional field, 1.21.1 rejects the whole tag file.
+     * The string's meaning is what the author wrote it for.
+     */
+    static void booleanTagRequired(JsonObject tag, Ctx c) {
+        if (!tag.has("values") || !tag.get("values").isJsonArray()) return;
+        for (JsonElement v : tag.getAsJsonArray("values")) {
+            if (!v.isJsonObject()) continue;
+            JsonElement required = v.getAsJsonObject().get("required");
+            if (required != null && required.isJsonPrimitive() && required.getAsJsonPrimitive().isString()) {
+                v.getAsJsonObject().addProperty("required", Boolean.parseBoolean(required.getAsString()));
+                c.hit("forge_tags");
+            }
+        }
     }
 
     /** Turns the plain entries of a tag file's {@code values} into optional ones ({@code {"id": ..., "required": false}}). */

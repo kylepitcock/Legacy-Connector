@@ -236,6 +236,13 @@ class DataConverter1201Test {
     }
 
     @Test
+    void stringRequiredInTagEntriesBecomesBoolean() {
+        JsonElement r = one("data/m/tags/entity_types/x.json", "{\"replace\":false,\"values\":[\"minecraft:pig\",{\"id\":\"minecraft:camel\",\"required\":\"false\"}]}",
+                "data/m/tags/entity_type/x.json");
+        same("{\"replace\":false,\"values\":[\"minecraft:pig\",{\"id\":\"minecraft:camel\",\"required\":false}]}", r);
+    }
+
+    @Test
     void biomeModifier() {
         JsonElement r = one("data/m/forge/biome_modifier/ore.json", "{\"type\":\"forge:add_features\",\"biomes\":\"#forge:is_overworld\",\"features\":\"m:ore\",\"step\":\"underground_ores\"}",
                 "data/m/neoforge/biome_modifier/ore.json");
