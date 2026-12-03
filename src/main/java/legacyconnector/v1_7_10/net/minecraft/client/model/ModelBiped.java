@@ -116,6 +116,11 @@ public class ModelBiped extends ModelBase {
         if (heroPoses) org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAngles(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
     }
 
+    /** The vanilla pose alone, without the hooks coremods put around {@link #setRotationAngles}. */
+    public final void mcc$poseWithoutHooks(float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, float scale, Entity entity) {
+        mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+    }
+
     private void mcc$vanillaAngles(float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, float scale, Entity entity) {
         final float deg = (float) (180.0 / Math.PI);
         final float pi = (float) Math.PI;

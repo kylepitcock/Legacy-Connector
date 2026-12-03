@@ -28,6 +28,7 @@ public class LegacyBiomeSource extends BiomeSource {
     private final int dimension;
     private final HolderSet<Biome> biomes;
     private volatile Map<Integer, Holder<Biome>> byLegacyId;
+    private volatile Map<ResourceLocation, Holder<Biome>> byKey = Map.of();
     private volatile WorldChunkManager manager;
     private volatile boolean failureLogged;
 
@@ -40,7 +41,7 @@ public class LegacyBiomeSource extends BiomeSource {
     public static List<String> allBiomeIds() {
         List<String> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (BiomeGenBase b : LegacyBiomes.modBiomes()) {
+        for (BiomeGenBase b : LegacyBiomes.allModBiomes()) {
             String id = b.mcc$modernId().toString();
             if (seen.add(id)) out.add(id);
         }
@@ -65,13 +66,14 @@ public class LegacyBiomeSource extends BiomeSource {
     private Map<Integer, Holder<Biome>> byLegacyId() {
         Map<Integer, Holder<Biome>> map = byLegacyId;
         if (map == null) {
-            Map<ResourceLocation, Holder<Biome>> byKey = new HashMap<>();
-            for (Holder<Biome> h : biomes) h.unwrapKey().ifPresent(k -> byKey.put(k.location(), h));
+            Map<ResourceLocation, Holder<Biome>> keys = new HashMap<>();
+            for (Holder<Biome> h : biomes) h.unwrapKey().ifPresent(k -> keys.put(k.location(), h));
+            byKey = keys;
             map = new HashMap<>();
             for (BiomeGenBase b : BiomeGenBase.getBiomeGenArray()) {
                 if (b == null) continue;
                 ResourceLocation id = LegacyEntitySpawns.modernBiome(b);
-                Holder<Biome> h = id == null ? null : byKey.get(id);
+                Holder<Biome> h = id == null ? null : keys.get(id);
                 if (h != null) map.put(b.biomeID, h);
             }
             byLegacyId = map;
@@ -105,7 +107,8 @@ public class LegacyBiomeSource extends BiomeSource {
             }
             return fallback; // a broken biome provider must not take the server down
         }
-        Holder<Biome> h = biome == null ? null : map.get(biome.biomeID);
+        // a biome of the mod's own array is known by its instance, not by its id
+        Holder<Biome> h = biome == null ? null : biome.mcc$isUnlisted() ? byKey.get(biome.mcc$modernId()) : map.get(biome.biomeID);
         return h == null ? fallback : h;
     }
 }

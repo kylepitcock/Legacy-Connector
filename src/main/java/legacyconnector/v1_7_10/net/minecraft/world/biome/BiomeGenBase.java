@@ -171,6 +171,12 @@ public class BiomeGenBase {
         this.theBiomeDecorator = createBiomeDecorator();
         addDefaultSpawns();
         if (register && id >= 0 && id < biomeList.length) biomeList[id] = this;
+        this.mcc$offList = !register && this.mcc$owner != null;
+        if (mcc$offList) {
+            synchronized (Unlisted.BIOMES) {
+                Unlisted.BIOMES.add(this);
+            }
+        }
         try {
             addDefaultFlowers();
         } catch (RuntimeException e) {
@@ -495,7 +501,30 @@ public class BiomeGenBase {
 
     /** True for biomes created by legacy mods (generated as modern biomes by Legacy Connector). */
     public boolean mcc$isModBiome() {
-        return mcc$owner != null && biomeID > 39 && (biomeID < 128 || biomeID > 167);
+        return mcc$owner != null && (mcc$isUnlisted() || biomeID > 39 && (biomeID < 128 || biomeID > 167));
+    }
+
+    private final boolean mcc$offList;
+
+    /**
+     * Mod biomes kept out of the global list (Forge's {@code register = false}): a mod with its own biome array per dimension
+     * numbers them from 0, so their ids say nothing and only the instance does.
+     */
+    private static final class Unlisted {
+        static final List<BiomeGenBase> BIOMES = new ArrayList<>();
+    }
+
+    public boolean mcc$isUnlisted() {
+        return mcc$offList && !(biomeID >= 0 && biomeID < biomeList.length && biomeList[biomeID] == this);
+    }
+
+    /** The named unlisted biomes of the mods. */
+    public static List<BiomeGenBase> mcc$unlistedBiomes() {
+        List<BiomeGenBase> out = new ArrayList<>();
+        synchronized (Unlisted.BIOMES) {
+            for (BiomeGenBase b : Unlisted.BIOMES) if (b.biomeName != null && !b.biomeName.isBlank() && b.mcc$isUnlisted()) out.add(b);
+        }
+        return out;
     }
 
     /** Id of the modern biome generated for this legacy biome. */

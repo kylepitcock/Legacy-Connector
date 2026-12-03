@@ -51,6 +51,18 @@ public final class LegacyBiomes {
 
     /** Mod biomes with a modern id, refreshed when data is generated. */
     public static synchronized List<BiomeGenBase> modBiomes() {
+        return scan(new ArrayList<>());
+    }
+
+    /** {@link #modBiomes} and the mods' biomes outside the global list (those of a mod's own per dimension biome array). */
+    public static synchronized List<BiomeGenBase> allModBiomes() {
+        List<BiomeGenBase> unlisted = new ArrayList<>();
+        List<BiomeGenBase> out = new ArrayList<>(scan(unlisted));
+        out.addAll(unlisted);
+        return out;
+    }
+
+    private static List<BiomeGenBase> scan(List<BiomeGenBase> unlisted) {
         List<BiomeGenBase> out = new ArrayList<>();
         Map<ResourceLocation, BiomeGenBase> map = new HashMap<>();
         for (BiomeGenBase b : BiomeGenBase.getBiomeGenArray()) {
@@ -62,6 +74,13 @@ public final class LegacyBiomes {
                     var id = b.mcc$modernId();
                     org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.put("en_us", "biome." + id.getNamespace() + "." + id.getPath(), b.biomeName);
                 }
+            }
+        }
+        for (BiomeGenBase b : BiomeGenBase.mcc$unlistedBiomes()) {
+            var id = b.mcc$modernId();
+            if (map.putIfAbsent(id, b) == null) {
+                unlisted.add(b);
+                org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.put("en_us", "biome." + id.getNamespace() + "." + id.getPath(), b.biomeName);
             }
         }
         byId = map;
@@ -134,7 +153,7 @@ public final class LegacyBiomes {
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         initializeModBiomeClasses();
         int n = 0;
-        for (BiomeGenBase b : modBiomes()) {
+        for (BiomeGenBase b : allModBiomes()) {
             try {
                 JsonObject json = biomeJson(b);
                 ResourceLocation id = b.mcc$modernId();
@@ -253,7 +272,7 @@ public final class LegacyBiomes {
         int foliage = safeColor(() -> b.getBiomeFoliageColor(0, 64, 0), 0x77AB2F);
         if (grass != 0x91BD59) effects.addProperty("grass_color", grass & 0xFFFFFF);
         if (foliage != 0x77AB2F) effects.addProperty("foliage_color", foliage & 0xFFFFFF);
-        if ((b.waterColorMultiplier & 0xFFFFFF) != 0xFFFFFF) effects.addProperty("water_color", b.waterColorMultiplier & 0xFFFFFF);
+        effects.addProperty("water_color", waterColor(safeColor(b::getWaterColorMultiplier, b.waterColorMultiplier)));
         effects.addProperty("sky_color", safeColor(() -> b.getSkyColorByTemp(b.temperature), 0x78A7FF) & 0xFFFFFF);
         JsonArray steps = json.getAsJsonArray("features");
         if (steps == null) {
@@ -306,6 +325,18 @@ public final class LegacyBiomes {
             spawners.add(categories[i], list);
         }
     }
+
+    /**
+     * 1.7.10 multiplied its blue water texture with the biome's colour (white left it as it was); the game's water texture is
+     * grey and tinted with the whole colour, so the multiplier applies to the default blue.
+     */
+    static int waterColor(int multiplier) {
+        int out = 0;
+        for (int shift = 0; shift <= 16; shift += 8) out |= ((DEFAULT_WATER >> shift & 0xFF) * (multiplier >> shift & 0xFF) / 255) << shift;
+        return out;
+    }
+
+    private static final int DEFAULT_WATER = 0x3F76E4;
 
     private static int safeColor(Supplier<Integer> s, int fallback) {
         try {

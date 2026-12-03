@@ -51,7 +51,7 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
         });
     }
 
-    private static boolean legacyArmor(LivingEntity entity, EquipmentSlot slot) {
+    static boolean legacyArmor(LivingEntity entity, EquipmentSlot slot) {
         var stack = entity.getItemBySlot(slot);
         return !stack.isEmpty() && stack.getItem() instanceof LegacyItemAdapter adapter && adapter.legacyItem() instanceof ItemArmor;
     }
@@ -86,7 +86,7 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
                     model.bipedLeftLeg.showModel = slot == 2 || slot == 3;
                 }
                 String path = armor.getArmorTexture(legacyStack, legacyEntity, slot, null);
-                ResourceLocation texture = path != null ? textureOf(path) : defaultTexture(armor, slot);
+                ResourceLocation texture = path != null ? textureOf(path) : defaultTexture(armor, slot, "");
                 model.isSneak = entity.isCrouching();
                 model.isRiding = entity.isPassenger();
                 model.isChild = entity.isBaby();
@@ -94,7 +94,19 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
                 model.heldItemRight = entity.getMainHandItem().isEmpty() ? 0 : 1;
                 RenderContext.bindTexture(texture);
                 RenderContext.setArmorLayering(true);
+                // 1.7.10 tinted dyeable armor (leather, and a mod's own: any item whose getColor answers) and drew its overlay on top
+                int color = armor.getColor(legacyStack);
+                if (color != -1) RenderContext.color((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
                 model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
+                if (color != -1) {
+                    String overlay = armor.getArmorTexture(legacyStack, legacyEntity, slot, "overlay");
+                    ResourceLocation top = overlay != null ? textureOf(overlay) : defaultTexture(armor, slot, "_overlay");
+                    if (!top.equals(texture) && exists(top)) {
+                        RenderContext.bindTexture(top);
+                        RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
+                        model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
+                    }
+                }
             } catch (RuntimeException | LinkageError e) {
                 if (failures++ < 3) LoggerFactory.getLogger("LegacyConnector/Render").error("Legacy armor {} failed to render", armor.getClass().getName(), e);
             } finally {
@@ -117,9 +129,13 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
                 && armor.armorType == legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD;
     }
 
-    private static ResourceLocation defaultTexture(ItemArmor armor, int slot) {
+    private static ResourceLocation defaultTexture(ItemArmor armor, int slot, String suffix) {
         String prefix = armor.renderIndex >= 0 && armor.renderIndex < PREFIX.length ? PREFIX[armor.renderIndex] : "iron";
-        return ResourceLocation.withDefaultNamespace("textures/models/armor/" + prefix + "_layer_" + (slot == 2 ? 2 : 1) + ".png");
+        return ResourceLocation.withDefaultNamespace("textures/models/armor/" + prefix + "_layer_" + (slot == 2 ? 2 : 1) + suffix + ".png");
+    }
+
+    private static boolean exists(ResourceLocation texture) {
+        return net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(texture).isPresent();
     }
 
     private static ResourceLocation textureOf(String path) {
