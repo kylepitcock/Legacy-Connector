@@ -51,6 +51,18 @@ public final class LegacyBiomes {
 
     /** Mod biomes with a modern id, refreshed when data is generated. */
     public static synchronized List<BiomeGenBase> modBiomes() {
+        return scan(new ArrayList<>());
+    }
+
+    /** {@link #modBiomes} and the mods' biomes outside the global list (those of a mod's own per dimension biome array). */
+    public static synchronized List<BiomeGenBase> allModBiomes() {
+        List<BiomeGenBase> unlisted = new ArrayList<>();
+        List<BiomeGenBase> out = new ArrayList<>(scan(unlisted));
+        out.addAll(unlisted);
+        return out;
+    }
+
+    private static List<BiomeGenBase> scan(List<BiomeGenBase> unlisted) {
         List<BiomeGenBase> out = new ArrayList<>();
         Map<ResourceLocation, BiomeGenBase> map = new HashMap<>();
         for (BiomeGenBase b : BiomeGenBase.getBiomeGenArray()) {
@@ -62,6 +74,13 @@ public final class LegacyBiomes {
                     var id = b.mcc$modernId();
                     org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.put("en_us", "biome." + id.getNamespace() + "." + id.getPath(), b.biomeName);
                 }
+            }
+        }
+        for (BiomeGenBase b : BiomeGenBase.mcc$unlistedBiomes()) {
+            var id = b.mcc$modernId();
+            if (map.putIfAbsent(id, b) == null) {
+                unlisted.add(b);
+                org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.put("en_us", "biome." + id.getNamespace() + "." + id.getPath(), b.biomeName);
             }
         }
         byId = map;
@@ -134,7 +153,7 @@ public final class LegacyBiomes {
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         initializeModBiomeClasses();
         int n = 0;
-        for (BiomeGenBase b : modBiomes()) {
+        for (BiomeGenBase b : allModBiomes()) {
             try {
                 JsonObject json = biomeJson(b);
                 ResourceLocation id = b.mcc$modernId();

@@ -133,7 +133,7 @@ public final class LegacyEntitySpawns {
 
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         Set<ResourceLocation> generated = new java.util.HashSet<>();
-        for (BiomeGenBase b : LegacyBiomes.modBiomes()) generated.add(b.mcc$modernId());
+        for (BiomeGenBase b : LegacyBiomes.allModBiomes()) generated.add(b.mcc$modernId());
         int n = 0;
         for (EntityRegistry.Spawn s : EntityRegistry.mcc$spawns()) {
             LegacyHosts.Info info = LegacyHosts.info(s.entityClass());
