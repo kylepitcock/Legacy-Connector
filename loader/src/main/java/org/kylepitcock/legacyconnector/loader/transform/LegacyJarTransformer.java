@@ -387,6 +387,25 @@ public final class LegacyJarTransformer {
      * into it. Cheap: method bodies are skipped.
      */
     public List<ClassInfo> scan(LegacyJar jar) throws IOException {
+        return scan(jar, java.util.Set.of());
+    }
+
+    /** Original classes in a jar, before remapping; used to resolve peer-owned API types in signatures. */
+    public java.util.Set<String> originalClassNames(LegacyJar jar) throws IOException {
+        java.util.Set<String> names = new java.util.HashSet<>(read(jar).classes.keySet());
+        names.removeAll(jar.droppedClasses);
+        // Translation drops these bundled copies in favor of the host's libraries. They must
+        // not convince another jar's signature scan that a legacy provider is actually present.
+        for (String root : List.of("com/typesafe/config/", "akka/")) {
+            if (names.stream().filter(name -> name.startsWith(root)).count() < 20)
+                names.removeIf(name -> name.startsWith(root));
+        }
+        names.removeIf(name -> isProvidedLibrary(name) || isPlatformLibrary(name));
+        return names;
+    }
+
+    /** Scan with original names owned by the other accepted jars of the same version. */
+    public List<ClassInfo> scan(LegacyJar jar, java.util.Set<String> ownedClasses) throws IOException {
         if (jar.version == LegacyVersion.V1_20_1) return new Forge1201Transformer(shim).scan(jar);
         Contents c = readPatched(jar);
         LegacyRemapper remapper = remapperFor(jar.version, null);
@@ -394,7 +413,9 @@ public final class LegacyJarTransformer {
         relocateBundled(jar, c.classes, remapper);
         // A provider's own classes win over optional versioned compatibility shims. Use the same
         // ownership rule during the peer scan as during translation, or callers see a phantom shim.
-        remapper.localClasses(c.classes.keySet());
+        java.util.Set<String> names = new java.util.HashSet<>(ownedClasses);
+        names.addAll(c.classes.keySet());
+        remapper.localClasses(names);
         preventCollisions(c.classes, remapper);
         List<ClassInfo> out = new ArrayList<>();
         for (byte[] data : c.classes.values()) {

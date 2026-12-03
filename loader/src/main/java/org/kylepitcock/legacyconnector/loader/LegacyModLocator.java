@@ -848,13 +848,26 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
 
     private static Map<String, ClassInfo> scanPeers(LegacyJarTransformer transformer, List<LegacyJar> legacy, LegacyVersion version, List<LibraryBridges.Bridge> bridges) {
         org.kylepitcock.legacyconnector.loader.transform.PeerClasses out = new org.kylepitcock.legacyconnector.loader.transform.PeerClasses();
+        // Scan member signatures using original names of all available providers; otherwise a
+        // peer's return type can be remapped to an optional shim even though the real API is present.
+        Set<String> owned = new HashSet<>();
+        if (version == LegacyVersion.V1_12_2) for (LegacyJar jar : legacy) {
+            if (jar.version != version || skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null
+                    || LibraryBridges.obsoleteReason(jar) != null) continue;
+            try {
+                TranslationPool.heartbeat();
+                owned.addAll(transformer.originalClassNames(jar));
+            } catch (IOException | RuntimeException e) {
+                LOG.debug("Legacy Connector: could not read peer class names in {}", jar.fileName(), e);
+            }
+        }
         for (LegacyJar jar : legacy) {
             if (jar.version != version || skipReason(jar) != null) continue;
-            // a library replaced by its native build, or one that is not loaded at all, is not a class another jar will extend at run time
-            if (version == LegacyVersion.V1_20_1 && (LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null)) continue;
+            // Replaced or skipped libraries never provide peer classes at runtime, for any version.
+            if (LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
             TranslationPool.heartbeat();
             try {
-                out.add(transformer.scan(jar));
+                out.add(transformer.scan(jar, owned));
             } catch (IOException | RuntimeException e) {
                 LOG.debug("Legacy Connector: could not scan {}", jar.fileName(), e);
             }
