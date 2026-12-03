@@ -23,3 +23,7 @@ geothermal flicker, quiet sounds), #338, #147, #150, #143, #112, #144, #107, #10
 ## W4: 1.20.1, 1.12.2 space and visuals [running]
 #396 (re-run world generation), #335 (Fazwrench: download the mod), #367, #383 and #376 (download the named mods), #309/#219, #303, #322, #320,
 #250, #337 (AVP: blocks/tools/eggs textures, mob AI), #336, #375, #315, #345, #316/#252, #295, #247, #289, #282, #379, #384, #378, #158.
+
+## Added to the running lists (all remaining open issues)
+W1: #75 #78 #135 #136 #124 #177 #191 #318. W2: #284 #114 #133 #134 #168. W3: #128 #154 #183 #184 #178 #331 #344. W4: #10 #156 #302 #307.
+Lead merges committed work every 5 minutes (`tools/dev/merge-workers.sh --push`).
