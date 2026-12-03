@@ -22,6 +22,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.kylepitcock.legacyconnector.core.degraded.Degraded;
 import org.kylepitcock.legacyconnector.core.flags.Flags;
 import org.slf4j.Logger;
@@ -72,8 +73,11 @@ final class BakedLists {
         final boolean colorDependent;
         /** The colour the list leaves current when it sets one itself (a list that colours its own draws), else null. */
         final float[] setsColor;
+        /** The box of all vertices in list space (min x, y, z, max x, y, z), null when unknown. */
+        final float[] bounds;
 
-        Baked(RenderContext.BakeState key, Seg[] segs, long bytes, boolean colorDependent, float[] setsColor) {
+        Baked(RenderContext.BakeState key, Seg[] segs, long bytes, boolean colorDependent, float[] setsColor, float[] bounds) {
+            this.bounds = bounds;
             this.key = key;
             this.keyNoColor = RenderContext.withoutColor(key);
             this.segs = segs;
@@ -209,10 +213,12 @@ final class BakedLists {
         }
         List<Seg> segs = new ArrayList<>();
         long bytes = 0;
+        float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         try {
             for (Part p : rec.parts.values()) {
                 MeshData mesh = p.builder.build();
                 if (mesh == null) continue;
+                grow(bounds, mesh, p.type);
                 long size = (long) mesh.drawState().vertexCount() * p.type.format().getVertexSize();
                 VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
                 vb.bind();
@@ -242,7 +248,7 @@ final class BakedLists {
             LOG.info("display list baked: {} actions, {} bytes, replay drew {} primitives, segments {}, key lineMode={} colour={},{},{},{} light={}", e.actions.length,
                     bytes, RenderContext.quads() - quads0, sb, now.lineMode(), now.r(), now.g(), now.b(), now.a(), now.light());
         }
-        Baked nb = new Baked(now, segs.toArray(new Seg[0]), bytes, dep, dep ? null : sets);
+        Baked nb = new Baked(now, segs.toArray(new Seg[0]), bytes, dep, dep ? null : sets, bounds[0] <= bounds[3] ? bounds : null);
         Baked old = (Baked) e.baked;
         e.baked = nb;
         BYTES.addAndGet(bytes);
@@ -250,6 +256,42 @@ final class BakedLists {
         BAKED.incrementAndGet();
         if (old != null) free(old);
         return nb;
+    }
+
+    /** Widens {@code box} (min x, y, z, max x, y, z) by the positions of a built mesh. */
+    private static void grow(float[] box, MeshData mesh, RenderType type) {
+        java.nio.ByteBuffer vertices = mesh.vertexBuffer();
+        int stride = type.format().getVertexSize();
+        int offset = type.format().getOffset(VertexFormatElement.POSITION);
+        for (int v = 0, n = mesh.drawState().vertexCount(); v < n; v++) {
+            int at = vertices.position() + v * stride + offset;
+            for (int axis = 0; axis < 3; axis++) {
+                float c = vertices.getFloat(at + axis * 4);
+                if (c < box[axis]) box[axis] = c;
+                if (c > box[axis + 3]) box[axis + 3] = c;
+            }
+        }
+    }
+
+    /**
+     * Whether the box lies wholly beyond one side of the view volume, so that drawing it would put no pixel on screen. The side planes get a margin of a
+     * tenth: line shaders widen their geometry on screen.
+     */
+    private static boolean offScreen(Matrix4f mvp, float[] box) {
+        int outside = 0x1F;
+        Vector4f corner = new Vector4f();
+        for (int i = 0; i < 8 && outside != 0; i++) {
+            mvp.transform(corner.set(box[(i & 1) == 0 ? 0 : 3], box[(i & 2) == 0 ? 1 : 4], box[(i & 4) == 0 ? 2 : 5], 1.0F));
+            float side = corner.w * 1.1F;
+            int mask = 0;
+            if (corner.x < -side) mask |= 1;
+            if (corner.x > side) mask |= 2;
+            if (corner.y < -side) mask |= 4;
+            if (corner.y > side) mask |= 8;
+            if (corner.z < -corner.w) mask |= 16; // behind the near plane
+            outside &= mask;
+        }
+        return outside != 0;
     }
 
     private static boolean identity(PoseStack pose) {
@@ -277,6 +319,8 @@ final class BakedLists {
         }
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(caller.pose());
         Matrix4f projection = RenderSystem.getProjectionMatrix();
+        // a mod keeping thousands of lists in the world (ore wireframes) pays a draw call for each; the ones out of view are left out
+        if (b.bounds != null && offScreen(new Matrix4f(projection).mul(modelView), b.bounds)) return true;
         Vector3f[] saved = anyLit ? new Vector3f[] {new Vector3f(lights[0]), new Vector3f(lights[1])} : null;
         try {
             for (Seg s : b.segs) {

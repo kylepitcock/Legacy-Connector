@@ -59,6 +59,7 @@ public final class VanillaModelShims {
         ALIAS.put("block/redstone_side_alt0", "redstone_dust_side_alt0");
         ALIAS.put("block/redstone_side_alt1", "redstone_dust_side_alt1");
         ALIAS.put("block/redstone_up", "redstone_dust_up");
+        ALIAS.put("block/lever_off", "lever_on"); // 1.13 swapped the names: the model of the lever that is off is lever_on's geometry today
         ALIAS.put("block/tripwire_hook_powered", "tripwire_hook_on");
         ALIAS.put("block/tripwire_hook_attached_powered", "tripwire_hook_attached_on");
         ALIAS.put("block/waterlily", "lily_pad");
