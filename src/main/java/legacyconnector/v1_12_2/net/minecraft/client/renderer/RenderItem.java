@@ -120,7 +120,10 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
     private void renderGui(ItemStack stack, int x, int y) {
         if (stack == null || stack.isEmpty()) return;
         var gui = RenderContext.gui();
-        if (gui == null) return;
+        if (gui == null) {
+            renderGuiInWorld(stack, x, y);
+            return;
+        }
         gui.pose().pushPose();
         try {
             if (zLevel != 0) gui.pose().translate(0.0F, 0.0F, zLevel);
@@ -129,6 +132,29 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item in a screen", e);
         } finally {
             gui.pose().popPose();
+        }
+    }
+
+    /**
+     * A GUI item drawn from a world renderer: 1.12's method was only a transform and the model, so tile entity renderers scaled the matrix to a
+     * pixel and drew the slot icon flat onto a block face (Thermal Expansion's Cache, #311).
+     */
+    private void renderGuiInWorld(ItemStack stack, int x, int y) {
+        var pose = RenderContext.pose();
+        var buffers = RenderContext.buffers();
+        if (pose == null || buffers == null) return;
+        pose.pushPose();
+        try {
+            var modern = Stacks1122.toModern(stack);
+            var minecraft = net.minecraft.client.Minecraft.getInstance();
+            var model = modernRenderer().getModel(modern, minecraft.level, null, 0);
+            pose.translate(x + 8.0F, y + 8.0F, 100.0F + zLevel);
+            pose.scale(16.0F, -16.0F, 16.0F);
+            modernRenderer().render(modern, ItemDisplayContext.GUI, false, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay(), model);
+        } catch (RuntimeException e) {
+            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a GUI item in the world", e);
+        } finally {
+            pose.popPose();
         }
     }
 
