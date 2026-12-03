@@ -28,9 +28,17 @@ final class InputEvents1122 {
         NeoForge.EVENT_BUS.addListener(InputEvents1122::onSound);
     }
 
-    /** FML posted KeyInputEvent for every key change. */
+    /** 1.12 read keys and clicks into InputEvents only while playing, or under a screen that lets them through: handlers rely on a player (#393). */
+    private static boolean playing() {
+        var mc = Minecraft.getInstance();
+        if (mc.player == null) return false;
+        if (mc.screen == null) return true;
+        return mc.screen instanceof LegacyScreen1122 ls && ls.legacy().allowUserInput;
+    }
+
+    /** FML posted KeyInputEvent for every key change while playing. */
     private static void onKey(net.neoforged.neoforge.client.event.InputEvent.Key e) {
-        if (!ScreenEvents1122.wants(InputEvent.KeyInputEvent.class)) return;
+        if (!playing() || !ScreenEvents1122.wants(InputEvent.KeyInputEvent.class)) return;
         int key = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyKeys.toLegacy(e.getKey());
         boolean outer = InputEvent1122.keyDispatching;
         int ok = InputEvent1122.eventKey;
@@ -94,7 +102,7 @@ final class InputEvents1122 {
     }
 
     private static void onMouseButtonPost(net.neoforged.neoforge.client.event.InputEvent.MouseButton.Post e) {
-        if (!ScreenEvents1122.wants(InputEvent.MouseInputEvent.class)) return;
+        if (!playing() || !ScreenEvents1122.wants(InputEvent.MouseInputEvent.class)) return;
         mouse(e.getButton(), e.getAction() != org.lwjgl.glfw.GLFW.GLFW_RELEASE, 0, () -> ScreenEvents1122.post(new InputEvent.MouseInputEvent()));
     }
 
@@ -111,7 +119,7 @@ final class InputEvents1122 {
                 return;
             }
         }
-        if (ScreenEvents1122.wants(InputEvent.MouseInputEvent.class)) mouse(-1, false, wheel, () -> ScreenEvents1122.post(new InputEvent.MouseInputEvent()));
+        if (playing() && ScreenEvents1122.wants(InputEvent.MouseInputEvent.class)) mouse(-1, false, wheel, () -> ScreenEvents1122.post(new InputEvent.MouseInputEvent()));
     }
 
     private static void onChatReceived(net.neoforged.neoforge.client.event.ClientChatReceivedEvent e) {
