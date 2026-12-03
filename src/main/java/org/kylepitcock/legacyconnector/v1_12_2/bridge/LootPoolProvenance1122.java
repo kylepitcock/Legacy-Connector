@@ -12,15 +12,30 @@ import net.minecraft.world.level.storage.loot.LootTable;
 
 /** Scoped source-name metadata for one loot codec invocation, never retained across reloads. */
 public final class LootPoolProvenance1122 {
-    private static final ThreadLocal<ArrayDeque<Frame>> FRAMES = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Loot1122");
+    private static final java.util.concurrent.atomic.AtomicBoolean MISSING_HOOK_LOGGED = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final ThreadLocal<ArrayDeque<Frame>> FRAMES = new ThreadLocal<>();
     private LootPoolProvenance1122() {}
     private static final class Frame {
         final JsonElement json;
         LootTable table;
         List<LootPool> pools;
+        boolean captured;
         Frame(JsonElement json) { this.json = json; }
     }
-    public static void enter(JsonElement json) { FRAMES.get().push(new Frame(json)); }
+    public static void enter(JsonElement json) {
+        var stack = FRAMES.get();
+        if (stack == null) { stack = new ArrayDeque<>(); FRAMES.set(stack); }
+        stack.push(new Frame(json));
+    }
+    /** Warn only when a table decoded successfully without passing the event hook. */
+    public static void checkHook(boolean isLootType, java.util.Optional<?> result) {
+        var stack = FRAMES.get();
+        if (isLootType && stack != null && !stack.peek().captured && result.isPresent()
+                && result.get() instanceof LootTable table && table != LootTable.EMPTY
+                && MISSING_HOOK_LOGGED.compareAndSet(false, true))
+            LOG.warn("Loot table source-name hook did not run; automatic legacy pool aliases are unavailable");
+    }
     public static void exit() {
         var stack = FRAMES.get();
         stack.pop();
@@ -28,15 +43,16 @@ public final class LootPoolProvenance1122 {
     }
     public static void capture(LootTable table) {
         var stack = FRAMES.get();
-        if (stack.isEmpty()) return;
+        if (stack == null || stack.isEmpty()) return;
         var frame = stack.peek();
+        frame.captured = true;
         try { frame.pools = LootMetadata1122.pools(table); frame.table = table; }
         catch (RuntimeException ex) { frame.table = null; frame.pools = null; }
     }
     /** A proven synthetic alias must not rename the corresponding modern pool. */
     public static boolean isAlias(LootPool pool, String legacyName) {
         var stack = FRAMES.get();
-        if (stack.isEmpty()) return false;
+        if (stack == null || stack.isEmpty()) return false;
         var frame = stack.peek();
         if (frame.table == null || frame.pools == null) return false;
         var names = names(frame.table);
@@ -49,7 +65,7 @@ public final class LootPoolProvenance1122 {
     /** Null means the JSON and current table cannot be safely matched. */
     public static List<String> names(LootTable table) {
         var stack = FRAMES.get();
-        if (stack.isEmpty()) return null;
+        if (stack == null || stack.isEmpty()) return null;
         var frame = stack.peek();
         if (frame.table != table || frame.pools == null || frame.json == null || !frame.json.isJsonObject()) return null;
         JsonObject json = frame.json.getAsJsonObject();
