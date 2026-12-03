@@ -56,16 +56,26 @@ public final class HostedVanillaDraw {
      * drawing. (x, y, z) is the bottom centre.
      */
     public static void enderCrystal(int spin, double x, double y, double z, float partialTicks) {
-        var level = Minecraft.getInstance().level;
-        if (level == null) return;
-        if (crystal == null || crystal.level() != level) crystal = EntityType.END_CRYSTAL.create(level);
-        if (crystal == null) return;
-        crystal.time = spin;
-        var pose = RenderContext.pose();
-        pose.pushPose();
-        pose.translate(x, y, z);
-        Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(crystal).render(crystal, 0.0F, partialTicks, pose, RenderContext.buffers(),
-                RenderContext.light());
-        pose.popPose();
+        Crystals.draw(spin, x, y, z, partialTicks);
+    }
+
+    /** Apart from the outer class: verifying code that uses the client level as a level loads it, which a dedicated server refuses. */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    private static final class Crystals {
+        private static EndCrystal crystal;
+
+        static void draw(int spin, double x, double y, double z, float partialTicks) {
+            var level = Minecraft.getInstance().level;
+            if (level == null) return;
+            if (crystal == null || crystal.level() != level) crystal = EntityType.END_CRYSTAL.create(level);
+            if (crystal == null) return;
+            crystal.time = spin;
+            var pose = RenderContext.pose();
+            pose.pushPose();
+            pose.translate(x, y, z);
+            Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(crystal).render(crystal, 0.0F, partialTicks, pose, RenderContext.buffers(),
+                    RenderContext.light());
+            pose.popPose();
+        }
     }
 }

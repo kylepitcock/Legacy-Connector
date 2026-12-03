@@ -311,7 +311,9 @@ public final class ModernViews1710 {
             setY(button.yPosition);
             setWidth(button.width);
             setHeight(button.height);
-            visible = button.visible;
+            // the widget itself stays visible: an AbstractWidget that is not never renders again, so a button the mod shows later (a tab
+            // column hidden until its creative tab is picked) stayed hidden for good
+            if (!button.visible) return;
             RenderContext.beginGui(graphics);
             try {
                 button.drawButton(Minecraft.getMinecraft(), mouseX, mouseY);
@@ -321,6 +323,11 @@ public final class ModernViews1710 {
             } finally {
                 RenderContext.end();
             }
+        }
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return button.visible && super.isMouseOver(mouseX, mouseY);
         }
 
         @Override

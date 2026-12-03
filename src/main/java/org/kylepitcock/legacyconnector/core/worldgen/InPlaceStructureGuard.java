@@ -65,6 +65,8 @@ public final class InPlaceStructureGuard {
         final Map<BlockPos, Old> old = new LinkedHashMap<>();
         final List<Runnable> deferred = new ArrayList<>();
         final int[] entities = new int[9];
+        /** Where the call's writes past the region start in the run's held ones. */
+        int heldMark;
         int builds;
         int refusedBuilds;
 
@@ -125,18 +127,28 @@ public final class InPlaceStructureGuard {
         }
         Journal j = new Journal(region, boxes);
         countEntities(j, false);
+        // one run around the call and its verdict: an undone call drops what it placed past the region before it is queued
+        j.heldMark = org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.beginRun();
         JOURNAL.set(j);
         boolean result;
         try {
             result = body.getAsBoolean();
         } catch (RuntimeException | Error e) {
             JOURNAL.set(outer);
-            finish(j, owner);
+            try {
+                finish(j, owner);
+            } finally {
+                org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.endRun();
+            }
             throw e;
         }
         if (outer == null) JOURNAL.remove();
         else JOURNAL.set(outer);
-        return finish(j, owner) && result;
+        try {
+            return finish(j, owner) && result;
+        } finally {
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.endRun();
+        }
     }
 
     /** Runs code (a legacy structure piece the game places) outside any journal of the thread. */
@@ -233,6 +245,7 @@ public final class InPlaceStructureGuard {
             }
             return true;
         }
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.discardSince(j.heldMark);
         List<Map.Entry<BlockPos, Old>> entries = new ArrayList<>(j.old.entrySet());
         Collections.reverse(entries);
         for (var e : entries) {

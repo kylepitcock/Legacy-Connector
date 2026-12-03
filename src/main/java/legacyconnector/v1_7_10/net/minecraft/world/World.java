@@ -663,13 +663,22 @@ public class World implements IBlockAccess {
         return chunk == null ? Blocks.AIR.defaultBlockState() : chunk.getBlockState(pos(x, y, z));
     }
 
+    /** A read of a populator more than one chunk from the one it decorates ({@code GenerationFarReads}); null for any other read. */
+    private BlockState mcc$farGenState(int x, int y, int z) {
+        if (!(lvl() instanceof net.minecraft.server.level.WorldGenRegion region)) return null;
+        var center = region.getCenter();
+        if (Math.abs((x >> 4) - center.x) <= 1 && Math.abs((z >> 4) - center.z) <= 1) return null;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.GenerationFarReads.state(region, mcc$readPos(x, y, z));
+    }
+
     @Override
     public Block getBlock(int x, int y, int z) {
         BlockState own = ownState(x, y, z);
         if (own != null) return BlockBridge.legacyBlock(own);
-        if (unloaded(x, z) || mcc$aboveLegacyTop(y)) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
+        BlockState far = mcc$farGenState(x, y, z);
+        if (far == null && unloaded(x, z) || mcc$aboveLegacyTop(y)) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
         if (mcc$aboveDeepLayer(y)) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone;
-        BlockState offThread = mcc$offThreadState(x, y, z);
+        BlockState offThread = far != null ? far : mcc$offThreadState(x, y, z);
         BlockState state = offThread != null ? offThread : lvl().getBlockState(mcc$readPos(x, y, z));
         // Ore generators replace stone; the deep layer is deepslate.
         if (state.is(Blocks.DEEPSLATE) && (inDeepPass() || mcc$oreVeinBelowZero(y))) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone;
@@ -717,8 +726,9 @@ public class World implements IBlockAccess {
     public int getBlockMetadata(int x, int y, int z) {
         BlockState own = ownState(x, y, z);
         if (own != null) return BlockBridge.legacyMeta(own);
-        if (unloaded(x, z) || mcc$aboveDeepLayer(y)) return 0;
-        BlockState offThread = mcc$offThreadState(x, y, z);
+        BlockState far = mcc$farGenState(x, y, z);
+        if (far == null && unloaded(x, z) || mcc$aboveDeepLayer(y)) return 0;
+        BlockState offThread = far != null ? far : mcc$offThreadState(x, y, z);
         return BlockBridge.legacyMeta(offThread != null ? offThread : lvl().getBlockState(mcc$readPos(x, y, z)));
     }
 
@@ -745,8 +755,8 @@ public class World implements IBlockAccess {
                 : () -> org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.meta(r.getLevel(), p, meta);
         // part of what the generator run builds (a locatable legacy structure, LegacyGeneratorStructures)
         org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructures.observeDeferred(r, p, state);
-        // a guarded generator call (InPlaceStructureGuard) keeps its deferred writes until it is known to stay
-        if (!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.holdDeferred(r, write)) write.run();
+        // held with the generator run until it returns (DeferredGenWrites.beginRun); a call InPlaceStructureGuard undoes drops them
+        write.run();
     }
 
     /** An ore placed into deepslate (or over a deepslate ore) becomes the ore's deepslate variant. */
@@ -798,8 +808,29 @@ public class World implements IBlockAccess {
             state = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, lvl(), p);
         }
         boolean placed = lvl().setBlock(p, state, flags);
-        if (placed && lvl() instanceof net.minecraft.server.level.WorldGenRegion region) ensureGeneratedBlockEntity(region, p, state);
+        if (placed && lvl() instanceof net.minecraft.server.level.WorldGenRegion region) {
+            ensureGeneratedBlockEntity(region, p, state);
+            mcc$startGeneratedFluid(block, x, y, z);
+        }
         return placed;
+    }
+
+    private static final java.util.Set<Class<?>> FAILED_GENERATED_FLUIDS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * 1.7.10 ran {@code onBlockAdded} for every block written, in world generation too; a Forge fluid schedules its first flow
+     * tick there. A generation region calls nothing, so generated mod fluids stood still until a neighbour changed.
+     */
+    private void mcc$startGeneratedFluid(Block block, int x, int y, int z) {
+        if (!(block instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidBase)) return;
+        try {
+            block.onBlockAdded(this, x, y, z);
+        } catch (RuntimeException | LinkageError e) {
+            if (FAILED_GENERATED_FLUIDS.add(block.getClass())) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").warn("onBlockAdded of the generated fluid {} failed; it does not start flowing",
+                        block.getClass().getName(), e);
+            }
+        }
     }
 
     /**
@@ -890,7 +921,8 @@ public class World implements IBlockAccess {
     public boolean isAirBlock(int x, int y, int z) {
         if (mcc$aboveLegacyTop(y)) return true;
         if (mcc$aboveDeepLayer(y)) return false;
-        BlockState offThread = mcc$offThreadState(x, y, z);
+        BlockState far = mcc$farGenState(x, y, z);
+        BlockState offThread = far != null ? far : mcc$offThreadState(x, y, z);
         BlockState state = offThread != null ? offThread : lvl().getBlockState(pos(x, y, z));
         return state.isAir() && !mcc$bedrockFloor(x, y, z, state);
     }
