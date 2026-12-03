@@ -211,4 +211,49 @@ class LootTableNativeSnapshotTest {
         }
     }
 
+    @Test void dispatchReusesRegisteredLootNameForIdentityComparisons() {
+        var nativeName = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chests/abandoned_mineshaft");
+        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeName, event -> {
+            assertSame(LootTableList.CHESTS_ABANDONED_MINESHAFT, event.getName());
+            return false;
+        });
+        assertNotNull(result);
+        var modId = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("example", "chests/custom");
+        assertSame(modId, LootTableList.register(modId));
+        var nativeModId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "chests/custom");
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeModId, event -> {
+            assertSame(modId, event.getName());
+            return false;
+        });
+    }
+
+    @Test void identityBasedInjectorRunsBeforeLowPriorityLootEditor() {
+        var bus = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.EventBus();
+        Object injector = new Object() {
+            @legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+            public void receive(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent event) {
+                if (event.getName() == LootTableList.CHESTS_ABANDONED_MINESHAFT)
+                    event.getTable().addPool(new LootPool(new LootEntry[] {new LootEntryEmpty(1, 0, null, "crystal")}, null, null, null, "AE2 Crystals"));
+            }
+        };
+        Object editor = new Object() {
+            @legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.SubscribeEvent(priority = legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.EventPriority.LOW)
+            public void receive(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent event) {
+                var pool = event.getTable().getPool("AE2 Crystals");
+                assertNotNull(pool);
+                assertNotNull(pool.removeEntry("crystal"));
+            }
+        };
+        bus.register(injector);
+        bus.register(editor);
+        var original = twoUnnamedPools();
+        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chests/abandoned_mineshaft"), bus::post);
+        assertNotNull(result);
+        assertEquals(3, LootMetadata1122.pools(result).size());
+        assertEquals(2, LootMetadata1122.pools(original).size());
+        bus.unregister(injector);
+        bus.unregister(editor);
+    }
+
 }

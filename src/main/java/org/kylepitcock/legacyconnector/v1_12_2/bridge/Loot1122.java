@@ -294,7 +294,8 @@ public final class Loot1122 {
         if (!source.mcc$hasCompleteSnapshot())
             LOG.warn("Cannot fully expose loot table {} to legacy listeners; partial edits will be discarded", nativeName);
         var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original);
-        var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath());
+        var name = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableList.mcc$registeredName(
+                new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath()));
         var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
                 legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
         if (dispatch.test(event) || event.getTable() == null) return LootTables1122.named(null, nativeName);

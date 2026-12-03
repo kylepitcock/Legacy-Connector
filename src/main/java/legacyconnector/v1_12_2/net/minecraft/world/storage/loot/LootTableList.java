@@ -87,8 +87,23 @@ public class LootTableList {
     public static final ResourceLocation ENTITIES_MULE = new ResourceLocation("minecraft", "entities/mule");
     public static final ResourceLocation ENTITIES_PARROT = new ResourceLocation("minecraft", "entities/parrot");
 
+    private static final class Registry {
+        static final java.util.concurrent.ConcurrentMap<ResourceLocation, ResourceLocation> IDS = initial();
+        private static java.util.concurrent.ConcurrentMap<ResourceLocation, ResourceLocation> initial() {
+            var ids = new java.util.concurrent.ConcurrentHashMap<ResourceLocation, ResourceLocation>();
+            for (ResourceLocation id : getAll()) ids.putIfAbsent(id, id);
+            return ids;
+        }
+    }
+
     public static ResourceLocation register(ResourceLocation id) {
-        return id;
+        ResourceLocation prior = Registry.IDS.putIfAbsent(id, id);
+        return prior == null ? id : prior;
+    }
+
+    /** Reuse the registered instance so 1.12 handlers comparing registered names by identity work. */
+    public static ResourceLocation mcc$registeredName(ResourceLocation id) {
+        return Registry.IDS.getOrDefault(id, id);
     }
 
     public static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation EMPTY = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "empty");
