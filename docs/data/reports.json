@@ -1619,6 +1619,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/advanced-lightsabers/files/2839089",
    "date": "2026-12-03",
    "open": true
+  },
+  {
+   "issue": 401,
+   "mod": "Primitive Mobs",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "Most of the mod is surprisingly functional, especially considering the fact that the library mod didn't load. I think most of the issues below might be related to the original dependency not being loaded by legacy connector. 1.) Despite the main mod somehow loading correctly, the dependency mod (Multi Mob Library) that the mod relies on did not load. Creating a big red error in chat upon loading …",
+   "lc": "88f45b0",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/primitive-mobs/download/2658551",
+   "date": "2026-12-03",
+   "open": true
   }
  ]
 }
