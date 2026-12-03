@@ -1123,6 +1123,9 @@ public class World implements IBlockAccess {
         if (level.isOutsideBuildHeight(p)) return;
         BlockState s = level.getBlockState(p);
         level.sendBlockUpdated(p, s, s, 3);
+        // an unchanged state brings no light check to the client, where 1.7.10 re-checked the light of every updated block
+        if (!level.isClientSide() && s.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter adapter
+                && adapter.dynamicLight()) org.kylepitcock.legacyconnector.core.network.LightRecheck.check(level, p);
     }
 
     public void markBlockForRenderUpdate(int x, int y, int z) {
@@ -2465,7 +2468,8 @@ public class World implements IBlockAccess {
 
     public boolean updateLightByType(EnumSkyBlock type, int x, int y, int z) {
         LevelAccessor level = lvl();
-        if (level.getLightEngine() != null) level.getLightEngine().checkBlock(pos(x, y, z));
+        if (level instanceof Level live) org.kylepitcock.legacyconnector.core.network.LightRecheck.check(live, pos(x, y, z));
+        else if (level.getLightEngine() != null) level.getLightEngine().checkBlock(pos(x, y, z));
         return true;
     }
 

@@ -596,7 +596,7 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         }
         // A light that depends on its surroundings (Xycraft's lights follow the redstone around them) changes without its block state
         // changing, and the light engine only re-reads a block's emission when the block is checked: relight after the neighbour update.
-        if (dynamicLight && level instanceof net.minecraft.server.level.ServerLevel server) server.getLightEngine().checkBlock(pos);
+        if (dynamicLight && !level.isClientSide) org.kylepitcock.legacyconnector.core.network.LightRecheck.check(level, pos);
     }
 
     @Override
@@ -828,6 +828,11 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
     private static boolean onOwnThread(net.minecraft.world.level.Level level) {
         if (level instanceof net.minecraft.server.level.ServerLevel server) return server.getServer().isSameThread();
         return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+    }
+
+    /** Whether the light this block gives can change without its block state changing ({@code getLightValue(IBlockAccess, x, y, z)}). */
+    public boolean dynamicLight() {
+        return dynamicLight;
     }
 
     @Override
