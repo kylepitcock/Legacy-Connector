@@ -35,11 +35,11 @@ public class ForgeModContainer extends legacyconnector.v1_12_2.net.minecraftforg
 
     /**
      * Forge's universal bucket: mods pass it to {@code UniversalBucket.getFilledBucket} (a vanilla bucket for water and lava) and compare
-     * stacks' items against it. It is not a registered item here.
+     * stacks' items against it. The legacy registry exposes it without registering a modern item.
      */
     public static synchronized legacyconnector.v1_12_2.net.minecraftforge.fluids.UniversalBucket mcc$get$universalBucket(ForgeModContainer container) {
         if (mcc$universalBucket == null) {
-            // Forge's name for it; it stays unregistered: its stacks become the modern bucket of the fluid in their tag (FluidBridge1122)
+            // Its stacks become the modern bucket of the fluid in their tag (FluidBridge1122).
             mcc$universalBucket = new legacyconnector.v1_12_2.net.minecraftforge.fluids.UniversalBucket();
             mcc$universalBucket.setRegistryName(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("forge", "bucketfilled"));
         }
