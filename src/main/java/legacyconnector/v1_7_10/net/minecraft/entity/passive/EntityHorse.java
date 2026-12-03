@@ -43,6 +43,7 @@ public class EntityHorse extends EntityAnimal implements legacyconnector.v1_7_10
         super(world);
         setSize(1.4F, 1.6F);
         func_110226_cD();
+        mcc$vanillaTasks();
     }
 
     // ------------------------------------------------------------------ the horse chest (1.7.10 semantics)
@@ -76,6 +77,25 @@ public class EntityHorse extends EntityAnimal implements legacyconnector.v1_7_10
         if (horseChest == null || mcc$horse() != null || mcc$world().isRemote) return;
         setHorseSaddled(horseChest.getStackInSlot(0) != null);
         if (canWearArmor()) setHorseArmorStack(horseChest.getStackInSlot(1));
+    }
+
+    /** The AI of the 1.7.10 constructor: mods' subclasses inherit it (and some look the tasks up to replace them). */
+    private void mcc$vanillaTasks() {
+        tasks.addTask(0, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAISwimming(this));
+        tasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIPanic(this, 1.2D));
+        tasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIRunAroundLikeCrazy(this, 1.2D));
+        tasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIMate(this, 1.0D));
+        tasks.addTask(4, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIFollowParent(this, 1.0D));
+        tasks.addTask(6, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWander(this, 0.7D));
+        tasks.addTask(7, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWatchClosest(this, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 6.0F));
+        tasks.addTask(8, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAILookIdle(this));
+    }
+
+    @Override
+    protected void applyEntityAttributes() {
+        super.applyEntityAttributes();
+        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.maxHealth).setBaseValue(53.0D);
+        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.movementSpeed).setBaseValue(0.22499999403953552D);
     }
 
     @Override
