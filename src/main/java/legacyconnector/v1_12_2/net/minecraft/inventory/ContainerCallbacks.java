@@ -16,7 +16,7 @@ public final class ContainerCallbacks {
     public static void run(Object owner, String operation, Runnable callback) {
         try {
             callback.run();
-        } catch (Throwable failure) {
+        } catch (RuntimeException | LinkageError failure) {
             String key = owner.getClass().getName() + "#" + operation;
             if (REPORTED.add(key)) {
                 LOG.error("Legacy container callback {} failed; further failures for this callback are not logged", key, failure);
