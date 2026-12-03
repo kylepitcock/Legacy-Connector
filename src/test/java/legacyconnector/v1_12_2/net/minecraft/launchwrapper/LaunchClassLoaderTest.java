@@ -8,6 +8,19 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 class LaunchClassLoaderTest {
+    @Test void exposesLegacyForgeConstantsToRuntimeClassLookups() throws Exception {
+        try (var loader = new LaunchClassLoader(getClass().getClassLoader())) {
+            Class<?> constants = loader.findClass("net.minecraftforge.common.util.Constants");
+            Class<?> nbt = loader.findClass("net.minecraftforge.common.util.Constants$NBT");
+            assertEquals("legacyconnector.v1_12_2.net.minecraftforge.common.util.Constants", constants.getName());
+            assertEquals(10, nbt.getField("TAG_COMPOUND").getInt(null));
+            assertEquals(12, nbt.getField("TAG_LONG_ARRAY").getInt(null));
+            assertEquals(99, nbt.getField("TAG_ANY_NUMERIC").getInt(null));
+            assertEquals(3, loader.findClass("net.minecraftforge.common.util.Constants$BlockFlags")
+                    .getField("DEFAULT").getInt(null));
+        }
+    }
+
     @Test void readsGameResourcesWithoutTreatingJdkClassesAsModBytes() throws Exception {
         try (var loader = new LaunchClassLoader(getClass().getClassLoader())) {
             assertNull(loader.getClassBytes("java.lang.Object"));
