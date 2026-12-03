@@ -20,6 +20,17 @@ public final class Redirects147 {
         return b != null ? b : legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
     }
 
+    /** A damage a 1.4.7 or older mod passes in: its "any damage" -1 is the shim's 32767 (see the loader's {@code Wildcard147}). */
+    public static int wildcardDamageIn(int damage) {
+        return damage == -1 ? 32767 : damage;
+    }
+
+    /** {@code stack.getItemDamage()} of a 1.4.7 or older mod: a wildcard stack reads -1, as Forge wrote it before 1.5. */
+    public static int wildcardDamageOut(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        int damage = stack.getItemDamage();
+        return damage == 32767 ? -1 : damage;
+    }
+
     /** 1.4.7 {@code FurnaceRecipes.smelting().getSmeltingResult(itemId)}: recipes by item id (1.5 passes the stack); the id lookup matches any damage. */
     public static legacyconnector.v1_7_10.net.minecraft.item.ItemStack getSmeltingResult(
             legacyconnector.v1_7_10.net.minecraft.item.crafting.FurnaceRecipes r, int id) {

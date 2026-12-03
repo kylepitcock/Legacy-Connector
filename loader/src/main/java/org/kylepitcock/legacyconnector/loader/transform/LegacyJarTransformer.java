@@ -590,6 +590,7 @@ public final class LegacyJarTransformer {
             ClassLoaderCasts.apply(node, hierarchy, version);
             intPools += IntArrayPools.apply(node);
             result.virtualFieldRedirects += ShimLinker.apply(node, hierarchy, result.links, shim.size() == 0 ? null : result.demand);
+            result.compatRedirects += Wildcard147.apply(node, version);
             buildHeightChecks += BuildHeightRewriter.apply(node, hierarchy, version);
             org.kylepitcock.legacyconnector.loader.transform.compat.BuildCraftChestPairing.apply(node, version);
             floorClamps += WorldFloorClampRewriter.apply(node, hierarchy, version);
