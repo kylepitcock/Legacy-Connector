@@ -34,6 +34,6 @@ public abstract class WorldGenerator {
     }
 
     protected net.minecraft.world.level.block.state.BlockState mcc$modernAt(World worldIn, BlockPos pos) {
-        return worldIn.mcc$state(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()));
+        return worldIn.mcc$stateAtLegacy(pos);
     }
 }

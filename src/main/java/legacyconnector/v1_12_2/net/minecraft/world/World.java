@@ -512,6 +512,11 @@ public class World implements IBlockAccess {
     }
 
     /** The modern state at a position as legacy code may read it (air where it is not available). */
+    /** Reads the native state at a legacy coordinate, including any active generation shift. */
+    public BlockState mcc$stateAtLegacy(BlockPos pos) {
+        return mcc$state(modern(pos));
+    }
+
     public BlockState mcc$state(net.minecraft.core.BlockPos p) {
         var outside = OUTSIDE_WRITES.get();
         if (outside != null) {
