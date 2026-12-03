@@ -83,14 +83,36 @@ public final class Minecraft1122 {
                 : legacyconnector.v1_12_2.net.minecraft.client.audio.MusicTicker.MusicType.GAME;
     }
 
-    /** Opens a saved world by folder name; a folder without a world opens the world creation screen. */
-    public static void launchIntegratedServer(String folder) {
+    /**
+     * Opens a saved world by folder name. A folder without a world is created from the settings (a mod's own create-world screen); without
+     * settings the world creation screen opens.
+     */
+    public static void launchIntegratedServer(String folder, String name, legacyconnector.v1_12_2.net.minecraft.world.WorldSettings settings) {
         var mc = mc();
         if (mc.getLevelSource().levelExists(folder)) {
             mc.createWorldOpenFlows().openWorld(folder, () -> mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+        } else if (settings != null) {
+            createWorld(folder, name, settings);
         } else {
             net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, mc.screen);
         }
+    }
+
+    private static void createWorld(String folder, String name, legacyconnector.v1_12_2.net.minecraft.world.WorldSettings settings) {
+        var mode = settings.getHardcoreEnabled() ? net.minecraft.world.level.GameType.SURVIVAL
+                : net.minecraft.world.level.GameType.byName(settings.getGameType().getName(), net.minecraft.world.level.GameType.SURVIVAL);
+        var level = new net.minecraft.world.level.LevelSettings(name == null || name.isEmpty() ? folder : name, mode, settings.getHardcoreEnabled(),
+                net.minecraft.world.Difficulty.NORMAL, settings.areCommandsAllowed(), new net.minecraft.world.level.GameRules(),
+                net.minecraft.world.level.WorldDataConfiguration.DEFAULT);
+        var options = new net.minecraft.world.level.levelgen.WorldOptions(settings.getSeed(), settings.isMapFeaturesEnabled(), settings.isBonusChestEnabled());
+        var type = settings.getTerrainType();
+        var preset = type == legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT ? net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT
+                : type == null || type.mcc$owner == null ? net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL
+                : net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.WORLD_PRESET, type.mcc$presetId());
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.forNextWorld(settings.getGeneratorOptions());
+        mc().createWorldOpenFlows().createFreshLevel(folder, level, options,
+                registries -> registries.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(preset).value().createWorldDimensions(),
+                mc().screen);
     }
 
     public static float tickLength() {

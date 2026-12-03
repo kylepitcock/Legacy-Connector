@@ -1,7 +1,10 @@
 package legacyconnector.v1_12_2.net.minecraft.advancements;
 
+import java.util.AbstractSet;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 
 /**
@@ -23,10 +26,9 @@ public class AdvancementList {
         return tree;
     }
 
+    /** The roots as 1.12 handed them out: the tree's own set, so a mod can empty it and add them back in its own order (the tab order). */
     public Iterable<Advancement> getRoots() {
-        List<Advancement> out = new ArrayList<>();
-        for (var node : tree.roots()) out.add(Advancement.mcc$of(node.holder()));
-        return out;
+        return new Roots(tree);
     }
 
     public Iterable<Advancement> getAdvancements() {
@@ -76,6 +78,54 @@ public class AdvancementList {
                 l.advancementsCleared();
             }
         };
+    }
+
+    private static final class Roots extends AbstractSet<Advancement> {
+        private final net.minecraft.advancements.AdvancementTree tree;
+        private final Set<net.minecraft.advancements.AdvancementNode> roots;
+
+        @SuppressWarnings("unchecked")
+        Roots(net.minecraft.advancements.AdvancementTree tree) {
+            this.tree = tree;
+            this.roots = (Set<net.minecraft.advancements.AdvancementNode>) tree.roots();
+        }
+
+        @Override
+        public Iterator<Advancement> iterator() {
+            Iterator<net.minecraft.advancements.AdvancementNode> it = roots.iterator();
+            return new Iterator<>() {
+                @Override
+                public boolean hasNext() {
+                    return it.hasNext();
+                }
+
+                @Override
+                public Advancement next() {
+                    return Advancement.mcc$of(it.next().holder());
+                }
+
+                @Override
+                public void remove() {
+                    it.remove();
+                }
+            };
+        }
+
+        @Override
+        public int size() {
+            return roots.size();
+        }
+
+        @Override
+        public boolean add(Advancement advancement) {
+            var node = advancement == null ? null : tree.get(advancement.mcc$modern().id());
+            return node != null && roots.add(node);
+        }
+
+        @Override
+        public void clear() {
+            roots.clear();
+        }
     }
 
     public interface Listener {

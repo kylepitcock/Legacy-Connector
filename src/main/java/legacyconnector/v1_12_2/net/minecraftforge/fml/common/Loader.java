@@ -14,6 +14,9 @@ import org.kylepitcock.legacyconnector.core.LegacyMods;
 import org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122;
 
 public class Loader {
+    /** Read by reflection (Custom Main Menu's {@code #mcpversion#} placeholder). */
+    private static String mcpversion = "9.42";
+
     public static final String MC_VERSION = "1.12.2";
     private static final Loader INSTANCE = new Loader();
 

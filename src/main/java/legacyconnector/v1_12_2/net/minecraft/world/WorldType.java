@@ -150,6 +150,10 @@ public class WorldType {
         return 128.0F;
     }
 
+    /** The create-world screen's "customize" button of a customizable type; the base type has no customisation screen of its own. */
+    public void onCustomizeButton(legacyconnector.v1_12_2.net.minecraft.client.Minecraft mc, legacyconnector.v1_12_2.net.minecraft.client.gui.GuiCreateWorld guiCreateWorld) {
+    }
+
     public boolean isCustomizable() {
         return this == FLAT || this == CUSTOMIZED;
     }

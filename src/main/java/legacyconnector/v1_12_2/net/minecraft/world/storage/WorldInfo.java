@@ -308,6 +308,9 @@ public class WorldInfo {
     }
 
     public String getGeneratorOptions() {
+        if ((generatorOptions == null || generatorOptions.isEmpty()) && level instanceof net.minecraft.server.level.ServerLevel s) {
+            return org.kylepitcock.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.of(s.getServer());
+        }
         return generatorOptions == null ? "" : generatorOptions;
     }
 

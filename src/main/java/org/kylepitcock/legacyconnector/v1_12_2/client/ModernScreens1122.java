@@ -32,6 +32,7 @@ public final class ModernScreens1122 {
             if (screen instanceof net.minecraft.client.gui.screens.PauseScreen) return new PauseView(screen);
             if (screen instanceof net.minecraft.client.gui.screens.options.controls.ControlsScreen cs) return new ControlsView(cs);
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen ws) return new WorldSelectionView(ws);
+            if (screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) return new CreateWorldView(screen);
             if (screen instanceof CreativeModeInventoryScreen cs) return new CreativeView(cs);
             if (screen instanceof InventoryScreen is) return new InventoryView(is);
             if (screen instanceof net.minecraft.client.gui.screens.inventory.MerchantScreen ms) return new MerchantView(ms);
@@ -44,6 +45,40 @@ public final class ModernScreens1122 {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("No typed legacy view of {}: {}", screen.getClass().getName(), e.toString());
         }
         return new ScreenEvents1122.View(screen);
+    }
+
+    /** The modern create-world screen as GuiCreateWorld, which mods replace with their own. */
+    public static final class CreateWorldView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiCreateWorld implements ScreenEvents1122.Modern {
+        private final java.lang.ref.WeakReference<Screen> modern;
+
+        CreateWorldView(Screen modern) {
+            super(null);
+            this.modern = new java.lang.ref.WeakReference<>(modern);
+            init(this, modern);
+        }
+
+        @Override
+        public Screen mcc$modern() {
+            return modern.get();
+        }
+
+        @Override
+        public void mcc$sync() {
+            Screen s = modern.get();
+            if (s != null) setGuiSize(s.width, s.height);
+        }
+    }
+
+    /** The world list a create-world screen was opened from (a new one when there is none: the first world). */
+    static Screen worldListOf(Screen createWorld) {
+        try {
+            var field = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.class.getDeclaredField("lastScreen");
+            field.setAccessible(true);
+            if (field.get(createWorld) instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen list) return list;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("No parent of the create-world screen: {}", e.toString());
+        }
+        return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(new net.minecraft.client.gui.screens.TitleScreen());
     }
 
     private static EntityPlayer player() {

@@ -133,6 +133,7 @@ public final class ClientGui1122 {
 
     /** The legacy screen showing, or a placeholder for any other open screen (legacy code mostly asks whether one is open). */
     public static GuiScreen currentLegacyScreen() {
+        if (ScreenEvents1122.openingFrom != null) return ScreenEvents1122.openingFrom;
         var s = Minecraft.getInstance().screen;
         if (s instanceof LegacyScreen1122 ls) return ls.legacy();
         if (s instanceof LegacyContainerScreen1122 cs && cs.legacy() != null) return cs.legacy();

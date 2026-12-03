@@ -570,7 +570,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     /** Opens a saved world by folder name (main menu mods' "continue" buttons); a missing world opens the world creation screen. */
     public void launchIntegratedServer(String folderName, String worldName, legacyconnector.v1_12_2.net.minecraft.world.WorldSettings settings) {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.launchIntegratedServer(folderName);
+        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.launchIntegratedServer(folderName, worldName, settings);
     }
 
     /** The game timer (partial tick and ticks per frame, from the game's delta tracker). */

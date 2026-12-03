@@ -30,6 +30,8 @@ public final class ScreenEvents1122 {
     private ScreenEvents1122() {}
 
     private static final Map<Screen, GuiScreen> VIEWS = new WeakHashMap<>();
+    /** What legacy code sees as the current screen while an opening is announced, when that differs from the modern one. */
+    static GuiScreen openingFrom;
 
     /** A legacy stand-in of a modern screen. */
     public interface Modern {
@@ -195,7 +197,16 @@ public final class ScreenEvents1122 {
         if (legacyHost(e.getNewScreen()) || !wants(GuiOpenEvent.class)) return;
         GuiScreen original = legacyOf(e.getNewScreen());
         GuiOpenEvent legacy = new GuiOpenEvent(original);
-        if (MinecraftForge.EVENT_BUS.post(legacy)) {
+        boolean cancelled;
+        // 1.12 opened the create-world screen straight from the world list; the modern game shows a loading message in between
+        openingFrom = e.getNewScreen() instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen create
+                ? legacyOf(ModernScreens1122.worldListOf(create)) : null;
+        try {
+            cancelled = MinecraftForge.EVENT_BUS.post(legacy);
+        } finally {
+            openingFrom = null;
+        }
+        if (cancelled) {
             e.setCanceled(true);
         } else if (legacy.getGui() != original && !(original instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection
                 && legacy.getGui() instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection)) { // the modern world list stays
