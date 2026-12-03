@@ -31,6 +31,7 @@ final class LegacyOverrideLookup1122 {
         @Override protected Map<Signature, Boolean> computeValue(Class<?> type) { return new ConcurrentHashMap<>(); }
     };
     private static final String BREAK_DESCRIPTOR = "(Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;)V";
+    private static final String REMOVED_DESCRIPTOR = "(Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/entity/player/EntityPlayer;Z)Z";
     private static final String HARVEST_DESCRIPTOR = "(Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/entity/player/EntityPlayer;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;Llegacyconnector/v1_12_2/net/minecraft/tileentity/TileEntity;Llegacyconnector/v1_12_2/net/minecraft/item/ItemStack;)V";
     private static final MethodHandles.Lookup LOOKUP = lookup();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Overrides1122");
@@ -38,14 +39,23 @@ final class LegacyOverrideLookup1122 {
     private LegacyOverrideLookup1122() {}
 
     static boolean overrides(Class<?> type, String name, Class<?>... params) {
+        Signature signature = signature(name, params);
+        return CACHE.get(type).computeIfAbsent(signature, key -> resolve(type, key, LOOKUP));
+    }
+
+    /** Test seam for lookup failure; bypasses the production cache. */
+    static boolean overridesWithLookup(Class<?> type, MethodHandles.Lookup lookup, String name, Class<?>... params) {
+        return resolve(type, signature(name, params), lookup);
+    }
+
+    private static Signature signature(String name, Class<?>... params) {
         Type[] arguments = new Type[params.length];
         for (int i = 0; i < params.length; i++) arguments[i] = Type.getType(params[i]);
         String descriptor = Type.getMethodDescriptor(Type.VOID_TYPE, arguments);
-        Signature signature = new Signature(name, descriptor.substring(0, descriptor.indexOf(')') + 1));
-        return CACHE.get(type).computeIfAbsent(signature, key -> resolve(type, key));
+        return new Signature(name, descriptor.substring(0, descriptor.indexOf(')') + 1));
     }
 
-    private static boolean resolve(Class<?> type, Signature key) {
+    private static boolean resolve(Class<?> type, Signature key, MethodHandles.Lookup lookup) {
         Set<String> descriptors = new LinkedHashSet<>();
         boolean unreadable = false;
         boolean pastBase = false;
@@ -60,10 +70,11 @@ final class LegacyOverrideLookup1122 {
         if (Block.class.isAssignableFrom(type)) {
             addKnownDescriptor(descriptors, key, "breakBlock", BREAK_DESCRIPTOR);
             addKnownDescriptor(descriptors, key, "harvestBlock", HARVEST_DESCRIPTOR);
+            addKnownDescriptor(descriptors, key, "removedByPlayer", REMOVED_DESCRIPTOR);
         }
         // A dynamically generated class may have no resource, and mixins can introduce entirely new methods.
         if (descriptors.isEmpty()) return fallback(type, key, "signature unavailable");
-        if (LOOKUP == null) return fallback(type, key, "method lookup unavailable");
+        if (lookup == null) return fallback(type, key, "method lookup unavailable");
         boolean resolvedBase = false;
         String failureReason = null;
         for (String descriptor : descriptors) {
@@ -73,7 +84,7 @@ final class LegacyOverrideLookup1122 {
                 for (Class<?> c = type; c != null && c != Object.class && !isBase(c); c = c.getSuperclass()) {
                     if (c.getName().startsWith("legacyconnector_synth.")) continue;
                     try {
-                        var direct = LOOKUP.revealDirect(LOOKUP.findVirtual(c, key.name(), method));
+                        var direct = lookup.revealDirect(lookup.findVirtual(c, key.name(), method));
                         Class<?> declaring = direct.getDeclaringClass();
                         if (!isBase(declaring) && !declaring.getName().startsWith("legacyconnector_synth.")) return true;
                         if (isBase(declaring)) resolvedBase = true;
@@ -95,16 +106,10 @@ final class LegacyOverrideLookup1122 {
         if (key.name().equals(name) && key.parameters().equals(descriptor.substring(0, descriptor.indexOf(')') + 1))) out.add(descriptor);
     }
 
-    private static boolean destructive(Signature key) {
-        return key.name().equals("breakBlock") && key.parameters().equals(BREAK_DESCRIPTOR.substring(0, BREAK_DESCRIPTOR.indexOf(')') + 1))
-                || key.name().equals("harvestBlock") && key.parameters().equals(HARVEST_DESCRIPTOR.substring(0, HARVEST_DESCRIPTOR.indexOf(')') + 1));
-    }
-
     private static boolean fallback(Class<?> type, Signature key, String reason) {
-        boolean useCallback = !destructive(key);
-        if (FALLBACKS.incrementAndGet() <= 8) LOG.warn("Cannot determine whether {} overrides {}{}; {}: {}",
-                type.getName(), key.name(), key.parameters(), useCallback ? "using callback conservatively" : "using modern destruction path", reason);
-        return useCallback;
+        if (FALLBACKS.incrementAndGet() <= 8) LOG.warn("Cannot determine whether {} overrides {}{}; using the modern or default path: {}",
+                type.getName(), key.name(), key.parameters(), reason);
+        return false;
     }
 
     private static boolean isBase(Class<?> type) { return type == Block.class || type == Item.class || type == ItemBlock.class; }

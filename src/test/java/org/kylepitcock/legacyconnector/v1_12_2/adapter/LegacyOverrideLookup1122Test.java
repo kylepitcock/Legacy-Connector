@@ -44,6 +44,16 @@ class LegacyOverrideLookup1122Test implements Opcodes {
         }
         writer.visitEnd(); return writer.toByteArray();
     }
+    private static byte[] removal(String name, boolean actualOverride) {
+        ClassWriter writer = new ClassWriter(0);
+        writer.visit(V1_8, ACC_PUBLIC | ACC_SUPER, name.replace('.', '/'), null, BLOCK.replace('.', '/'), null);
+        if (actualOverride) {
+            String descriptor = "(Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/entity/player/EntityPlayer;Z)Z";
+            var method = writer.visitMethod(ACC_PUBLIC, "removedByPlayer", descriptor, null, null);
+            method.visitCode(); method.visitInsn(ICONST_1); method.visitInsn(IRETURN); method.visitMaxs(1, 6); method.visitEnd();
+        }
+        writer.visitEnd(); return writer.toByteArray();
+    }
     private static final class Loader extends ClassLoader {
         final Map<String, byte[]> definitions = new HashMap<>(), resources = new HashMap<>();
         final java.util.Set<String> unreadable = new java.util.HashSet<>();
@@ -75,7 +85,7 @@ class LegacyOverrideLookup1122Test implements Opcodes {
         assertThrows(IllegalStateException.class, () -> transformed.getDeclaredMethod("isOpaqueCube", IBlockState.class));
         assertTrue(LegacyOverrideLookup1122.overrides(transformed, "isOpaqueCube", IBlockState.class));
         assertFalse(LegacyOverrideLookup1122.overrides(plain, "isOpaqueCube", IBlockState.class));
-        assertTrue(LegacyOverrideLookup1122.overrides(plain, "unavailableSignature", IBlockState.class));
+        assertFalse(LegacyOverrideLookup1122.overrides(plain, "unavailableSignature", IBlockState.class));
     }
     @Test void keepsOverridesInheritedThroughSynthesizedPassThrough() throws Exception {
         Loader loader = new Loader();
@@ -120,5 +130,33 @@ class LegacyOverrideLookup1122Test implements Opcodes {
                 legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class,
                 legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity.class,
                 legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class));
+    }
+
+    @Test void lookupUnavailableKeepsModernRemovalAndOtherDefaultPaths() throws Exception {
+        Loader loader = new Loader(); loader.definitions.put("fixture.LookupUnavailable", breakBlock("fixture.LookupUnavailable", true, false, true));
+        Class<?> type = loader.loadClass("fixture.LookupUnavailable");
+        assertFalse(LegacyOverrideLookup1122.overridesWithLookup(type, null, "removedByPlayer", IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class, boolean.class));
+        assertFalse(LegacyOverrideLookup1122.overridesWithLookup(type, null, "breakBlock",
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class));
+        assertFalse(LegacyOverrideLookup1122.overridesWithLookup(type, null, "harvestBlock",
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity.class,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class));
+        assertFalse(LegacyOverrideLookup1122.overridesWithLookup(type, null, "isOpaqueCube", IBlockState.class));
+        loader.definitions.put("fixture.RemovalBridge", removal("fixture.RemovalBridge", true));
+        loader.resources.put("fixture.RemovalBridge", removal("fixture.RemovalBridge", false));
+        assertTrue(LegacyOverrideLookup1122.overrides(loader.loadClass("fixture.RemovalBridge"), "removedByPlayer", IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class, boolean.class));
+        assertTrue(LegacyOverrideLookup1122.overrides(type, "breakBlock",
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class));
     }
 }
