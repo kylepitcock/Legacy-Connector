@@ -316,6 +316,12 @@ public final class LegacyResourceConverter {
                     // Gson 2.10's non-lenient JsonReader still accepts raw control characters in
                     // strings and case-insensitive literals. Reject those before parsing the tree.
                     if (!hasStrictJsonLexemes(json)) continue;
+                    // A JsonObject collapses duplicate names, including inside component objects.
+                    // Leave the original bytes intact rather than changing the supplied resource.
+                    try (var check = new com.google.gson.stream.JsonReader(new java.io.StringReader(json))) {
+                        check.setLenient(false);
+                        if (hasDuplicateJsonNames(check, 0)) continue;
+                    }
                     try (var reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(json))) {
                         reader.setLenient(false);
                         obj = com.google.gson.internal.Streams.parse(reader).getAsJsonObject();
@@ -390,6 +396,28 @@ public final class LegacyResourceConverter {
             } else if ("\"\\/bfnrt".indexOf(escape) < 0) return false;
         }
         return !inString;
+    }
+
+    private static boolean hasDuplicateJsonNames(com.google.gson.stream.JsonReader reader, int depth) throws java.io.IOException {
+        // Avoid exhausting the loader stack on an unusually deep resource; keep it unchanged.
+        if (depth > 128) return true;
+        switch (reader.peek()) {
+            case BEGIN_OBJECT -> {
+                reader.beginObject();
+                var names = new java.util.HashSet<String>();
+                while (reader.hasNext()) {
+                    if (!names.add(reader.nextName()) || hasDuplicateJsonNames(reader, depth + 1)) return true;
+                }
+                reader.endObject();
+            }
+            case BEGIN_ARRAY -> {
+                reader.beginArray();
+                while (reader.hasNext()) if (hasDuplicateJsonNames(reader, depth + 1)) return true;
+                reader.endArray();
+            }
+            default -> reader.skipValue();
+        }
+        return false;
     }
 
     private static final java.util.regex.Pattern NESTED_LANG = java.util.regex.Pattern.compile("(assets/[^/]+/lang/)(?:[^/]+/)+([^/]+)\\.json");

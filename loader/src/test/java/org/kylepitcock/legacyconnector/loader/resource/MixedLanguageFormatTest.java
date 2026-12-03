@@ -61,4 +61,29 @@ class MixedLanguageFormatTest {
         assertEquals("line\nquote\"!", json.get("escaped").getAsString());
         assertEquals("label", json.get("legacy").getAsString());
     }
+
+    @Test void duplicateNamesArePreservedWithoutRewritingEvenInNestedObjects() {
+        String path = "assets/example/lang/en_us.json";
+        for (String json : new String[] {
+                "{\"key\":\"first\",\"key\":\"last\"}",
+                "{\"component\":{\"text\":\"first\",\"text\":\"last\"}}",
+                "{\"component\":[{\"text\":\"first\",\"text\":\"last\"}]}",
+                "{\"key\":\"first\",\"\\u006bey\":\"last\"}",
+        }) {
+            var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+            byte[] original = bytes(json);
+            converter.accept(path, original);
+            converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
+            assertArrayEquals(original, converter.finish().get(path));
+        }
+    }
+
+    @Test void identicalNamesInSeparateObjectsDoNotBlockTheMerge() {
+        String path = "assets/example/lang/en_us.json";
+        var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+        converter.accept(path, bytes("{\"one\":{\"text\":\"a\"},\"two\":{\"text\":\"b\"}}"));
+        converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
+        var result = JsonParser.parseString(new String(converter.finish().get(path), StandardCharsets.UTF_8)).getAsJsonObject();
+        assertEquals("label", result.get("legacy").getAsString());
+    }
 }
