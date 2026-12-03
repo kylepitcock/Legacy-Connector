@@ -10,10 +10,8 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.kylepitcock.legacyconnector.api.internal.BuiltinAdapters;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,9 +23,10 @@ import org.slf4j.LoggerFactory;
 public final class ItemCapabilities1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ItemCaps1122");
 
-    private static final String INIT_DESCRIPTOR = "(Llegacyconnector/v1_12_2/net/minecraft/item/ItemStack;"
-            + "Llegacyconnector/v1_12_2/net/minecraft/nbt/NBTTagCompound;)"
-            + "Llegacyconnector/v1_12_2/net/minecraftforge/common/capabilities/ICapabilityProvider;";
+    private static final MethodType INIT_TYPE = MethodType.methodType(
+            legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider.class,
+            legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class,
+            legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class);
     private static final java.util.concurrent.atomic.AtomicInteger UNREADABLE_CLASSES = new java.util.concurrent.atomic.AtomicInteger();
     private static final ClassValue<Boolean> DECLARES_CAPABILITIES = new ClassValue<>() {
         @Override protected Boolean computeValue(Class<?> type) { return inspectCapabilities(type); }
@@ -46,42 +45,28 @@ public final class ItemCapabilities1122 {
             event.registerItem(Capabilities.ItemHandler.ITEM, (stack, ctx) -> has(stack, CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) ? new Items(stack) : null, variants);
             count++;
         }
-        LOG.info("{} 1.12.2 item(s) attach capabilities", count);
+        LOG.info("{} 1.12.2 item(s) registered for capability queries", count);
     }
 
     static boolean declaresCapabilities(Class<?> type) {
         return DECLARES_CAPABILITIES.get(type);
     }
 
-    /** Read method signatures without resolving unrelated client-only parameter and return types on a server. */
+    /** Resolve just this method on the actual transformed class, without enumerating client-only signatures. */
     private static boolean inspectCapabilities(Class<?> type) {
-        for (Class<?> current = type; current != null && current != Item.class;) {
-            String className = current.getName().replace('.', '/');
-            try (var bytes = current.getResourceAsStream("/" + className + ".class")) {
-                // Generated or hidden classes may have no resource. Register providers conservatively in that case:
-                // the stack's own initCapabilities call remains authoritative when each capability is requested.
-                if (bytes == null) return unreadable(current, "class resource unavailable");
-                ClassReader reader = new ClassReader(bytes);
-                if (!className.equals(reader.getClassName())) return unreadable(current, "class resource name mismatch");
-                boolean[] found = {false};
-                reader.accept(new ClassVisitor(Opcodes.ASM9) {
-                    @Override public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-                        if ((access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC)) == Opcodes.ACC_PUBLIC
-                                && "initCapabilities".equals(name) && INIT_DESCRIPTOR.equals(descriptor)) found[0] = true;
-                        return null;
-                    }
-                }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-                if (found[0]) return true;
-                current = current.getSuperclass();
-            } catch (java.io.IOException | RuntimeException | LinkageError failure) {
-                return unreadable(current, failure.toString());
-            }
+        try {
+            var lookup = MethodHandles.publicLookup();
+            var method = lookup.findVirtual(type, "initCapabilities", INIT_TYPE);
+            return lookup.revealDirect(method).getDeclaringClass() != Item.class;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            // Some non-public or non-exported mod classes cannot be accessed through publicLookup.
+            // Their original initCapabilities callback remains the authority when each capability is requested.
+            return unreadable(type, failure.toString());
         }
-        return false;
     }
 
     private static boolean unreadable(Class<?> type, String reason) {
-        if (UNREADABLE_CLASSES.incrementAndGet() <= 8) LOG.warn("Cannot inspect capabilities of {}; registering conservatively: {}", type.getName(), reason);
+        if (UNREADABLE_CLASSES.incrementAndGet() <= 8) LOG.warn("Cannot resolve capabilities of {}; registering conservatively: {}", type.getName(), reason);
         return true;
     }
 

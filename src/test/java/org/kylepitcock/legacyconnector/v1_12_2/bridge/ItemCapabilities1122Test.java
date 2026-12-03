@@ -14,9 +14,10 @@ class ItemCapabilities1122Test implements Opcodes {
     private static final String STACK = "legacyconnector.v1_12_2.net.minecraft.item.ItemStack";
     private static final String NBT = "legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound";
     private static final String PROVIDER = "legacyconnector/v1_12_2/net/minecraftforge/common/capabilities/ICapabilityProvider";
-    private static byte[] item(String name, String parent, boolean capability) {
+    private static byte[] item(String name, String parent, boolean capability) { return item(name, parent, capability, true); }
+    private static byte[] item(String name, String parent, boolean capability, boolean isPublic) {
         ClassWriter writer = new ClassWriter(0);
-        writer.visit(V1_8, ACC_PUBLIC | ACC_SUPER, name.replace('.', '/'), null, parent.replace('.', '/'), null);
+        writer.visit(V1_8, (isPublic ? ACC_PUBLIC : 0) | ACC_SUPER, name.replace('.', '/'), null, parent.replace('.', '/'), null);
         // Reflection tries to resolve this unrelated client-only return type, even though its method is not requested.
         writer.visitMethod(ACC_PUBLIC | ACC_ABSTRACT, "clientSprite", "()Lfixture/MissingClientSprite;", null, null).visitEnd();
         if (capability) {
@@ -29,6 +30,7 @@ class ItemCapabilities1122Test implements Opcodes {
     private static class Loader extends ClassLoader {
         final Map<String, byte[]> definitions = new HashMap<>();
         boolean hideResources;
+        final Map<String, byte[]> resources = new HashMap<>();
         Loader() { super(ItemCapabilities1122Test.class.getClassLoader()); }
         @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             if (name.equals("fixture.MissingClientSprite")) throw new IllegalStateException("client-only type loaded");
@@ -40,7 +42,8 @@ class ItemCapabilities1122Test implements Opcodes {
         }
         @Override public InputStream getResourceAsStream(String resource) {
             if (!hideResources && resource.startsWith("fixture/") && resource.endsWith(".class")) {
-                byte[] data = definitions.get(resource.substring(0, resource.length() - 6).replace('/', '.'));
+                String name = resource.substring(0, resource.length() - 6).replace('/', '.');
+                byte[] data = resources.getOrDefault(name, definitions.get(name));
                 if (data != null) return new ByteArrayInputStream(data);
             }
             return super.getResourceAsStream(resource);
@@ -53,13 +56,24 @@ class ItemCapabilities1122Test implements Opcodes {
         loader.definitions.put("fixture.Plain", item("fixture.Plain", BASE, false));
         Class<?> capable = loader.loadClass("fixture.Capable"), child = loader.loadClass("fixture.Child"), plain = loader.loadClass("fixture.Plain");
         assertThrows(IllegalStateException.class, () -> capable.getMethod("initCapabilities", Class.forName(STACK), Class.forName(NBT)));
+        var method = java.lang.invoke.MethodHandles.publicLookup().findVirtual(capable, "initCapabilities", java.lang.invoke.MethodType.methodType(
+                legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider.class,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class,
+                legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class));
+        assertEquals(capable, java.lang.invoke.MethodHandles.publicLookup().revealDirect(method).getDeclaringClass());
         assertTrue(ItemCapabilities1122.declaresCapabilities(capable));
         assertTrue(ItemCapabilities1122.declaresCapabilities(child));
         assertFalse(ItemCapabilities1122.declaresCapabilities(plain));
     }
-    @Test void treatsMissingClassResourceConservatively() throws Exception {
-        Loader loader = new Loader(); loader.definitions.put("fixture.Unreadable", item("fixture.Unreadable", BASE, false));
-        Class<?> type = loader.loadClass("fixture.Unreadable"); loader.hideResources = true;
+    @Test void usesRuntimeClassRatherThanUntransformedResource() throws Exception {
+        Loader loader = new Loader();
+        loader.definitions.put("fixture.Transformed", item("fixture.Transformed", BASE, true));
+        loader.resources.put("fixture.Transformed", item("fixture.Transformed", BASE, false));
+        Class<?> type = loader.loadClass("fixture.Transformed");
         assertTrue(ItemCapabilities1122.declaresCapabilities(type));
+    }
+    @Test void treatsInaccessibleClassesConservatively() throws Exception {
+        Loader loader = new Loader(); loader.definitions.put("fixture.Inaccessible", item("fixture.Inaccessible", BASE, false, false));
+        assertTrue(ItemCapabilities1122.declaresCapabilities(loader.loadClass("fixture.Inaccessible")));
     }
 }
