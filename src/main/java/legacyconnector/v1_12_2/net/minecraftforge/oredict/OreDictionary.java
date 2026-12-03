@@ -22,6 +22,13 @@ public class OreDictionary {
     private static final Map<String, Integer> NAME_TO_ID = new HashMap<>();
     /** Index = ore id, like Forge's field of the same name (mods remove an ore by reflection: RebornCore's OreUtil.remove replaces the list at the id). */
     private static final List<NonNullList<ItemStack>> idToStack = new ArrayList<>();
+    /** Forge's read-only copies of the same lists, and its other names of the two maps (CraftTweaker reads them by reflection, #393). */
+    @SuppressWarnings("unused")
+    private static final List<NonNullList<ItemStack>> idToStackUn = idToStack;
+    @SuppressWarnings("unused")
+    private static final List<String> idToName = ID_TO_NAME;
+    @SuppressWarnings("unused")
+    private static final Map<String, Integer> nameToId = NAME_TO_ID;
 
     static {
         VanillaOres.register();

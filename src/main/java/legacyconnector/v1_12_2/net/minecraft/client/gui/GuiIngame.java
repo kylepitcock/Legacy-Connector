@@ -9,6 +9,18 @@ public class GuiIngame extends Gui {
     public GuiIngame(Minecraft mcIn) {
     }
 
+    /** 1.12's chat listeners by kind: the game's own are the modern HUD, so the lists hold what mods add to them (BnBGaming Lib's chat copy, #393). */
+    public final java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.text.ChatType,
+            java.util.List<legacyconnector.v1_12_2.net.minecraft.client.gui.chat.IChatListener>> chatListeners = mcc$listeners();
+
+    private static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.text.ChatType,
+            java.util.List<legacyconnector.v1_12_2.net.minecraft.client.gui.chat.IChatListener>> mcc$listeners() {
+        java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.text.ChatType,
+                java.util.List<legacyconnector.v1_12_2.net.minecraft.client.gui.chat.IChatListener>> map = new java.util.HashMap<>();
+        for (var type : legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.values()) map.put(type, new java.util.ArrayList<>());
+        return map;
+    }
+
     // ------------------------------------------------------------------ 1.12 fields over the modern HUD (phantoms)
 
     /** Phantom: the client. */
@@ -151,6 +163,8 @@ public class GuiIngame extends Gui {
     /** A chat message of the given kind: game info goes to the action bar, the rest to the chat. */
     public void addChatMessage(legacyconnector.v1_12_2.net.minecraft.util.text.ChatType chatTypeIn, legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent message) {
         if (message == null || hud() == null) return; // a mod chatting during init (before the HUD exists)
+        var kind = chatTypeIn == null ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.CHAT : chatTypeIn;
+        for (var listener : new java.util.ArrayList<>(chatListeners.get(kind))) listener.say(kind, message);
         if (chatTypeIn == legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.GAME_INFO) hud().setOverlayMessage(message.mcc$modern(), false);
         else hud().getChat().addMessage(message.mcc$modern());
     }

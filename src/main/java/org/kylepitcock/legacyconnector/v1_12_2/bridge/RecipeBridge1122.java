@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_12_2.bridge;
 
+import org.kylepitcock.legacyconnector.v1_12_2.adapter.LegacyRecipes1122;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -82,6 +83,11 @@ public final class RecipeBridge1122 {
                     continue;
                 }
                 var name = r.getRegistryName();
+                if (LegacyRecipes1122.overridesLogic(r)) {
+                    // the mod's own matching or result (upgrades keeping NBT, kits that fit one tier): the pattern is the data pack's, the logic the legacy object's
+                    json.addProperty("type", r instanceof ShapedRecipes ? LegacyRecipes1122.shapedType() : LegacyRecipes1122.shapelessType());
+                    json.addProperty("legacy", name.toString());
+                }
                 String ns = Ids.modernModId(name.getNamespace());
                 String path = Ids.normalizePath(name.getPath()).replace('/', '_') + "_code";
                 byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
@@ -228,6 +234,8 @@ public final class RecipeBridge1122 {
         if (ing == null || ing == Ingredient.EMPTY) return null;
         if (ing instanceof OreIngredient ore) return tag(ore.mcc$ore());
         if (ing.mcc$source instanceof String name) return tag(name);
+        JsonElement shown = shownWithNbt(ing);
+        if (shown != null) return shown;
         if (ing instanceof legacyconnector.v1_12_2.net.minecraftforge.common.crafting.IngredientNBT nbt && nbt.mcc$stack() != null) {
             // an exact stack with NBT (potions, enchanted books...): a data component ingredient, so only that variant matches
             var modern = Stacks1122.toModern(nbt.mcc$stack());
@@ -267,6 +275,28 @@ public final class RecipeBridge1122 {
             arr.add(j);
         }
         return arr;
+    }
+
+    /** An ingredient registered as stacks with NBT: matched by item as 1.12 did, shown with the NBT (the tier of a machine). Null for others. */
+    private static JsonElement shownWithNbt(Ingredient ing) {
+        if (ing.getClass() != Ingredient.class) return null;
+        List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>();
+        boolean tagged = false;
+        for (ItemStack stack : ing.getMatchingStacks()) {
+            if (stack.isEmpty()) continue;
+            if (stack.getMetadata() == OreDictionary.WILDCARD_VALUE) return null;
+            var modern = Stacks1122.toModern(stack);
+            if (modern.isEmpty()) continue;
+            tagged |= stack.hasTagCompound();
+            stacks.add(modern.copyWithCount(1));
+        }
+        if (!tagged) return null;
+        try {
+            var ops = RegistryOps.create(JsonOps.INSTANCE, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
+            return net.minecraft.world.item.crafting.Ingredient.CODEC.encodeStart(ops, LegacyRecipes1122.ShownStacks.of(stacks)).getOrThrow();
+        } catch (RuntimeException e) {
+            return null; // the plain item
+        }
     }
 
     private static List<String> variants(ItemStack stack) {

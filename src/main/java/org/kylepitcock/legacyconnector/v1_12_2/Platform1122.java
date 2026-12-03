@@ -58,8 +58,16 @@ public final class Platform1122 implements LegacyPlatform {
     private static void registerServerLifecycle() {
         var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         var legacyServer = legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer.mcc$instance();
-        bus.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> dispatchAll(LoaderState.SERVER_ABOUT_TO_START,
-                () -> new legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent(legacyServer)));
+        bus.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> {
+            if ((Object) legacyServer instanceof legacyconnector.v1_12_2.net.minecraft.server.integrated.IntegratedServer integrated) {
+                try {
+                    integrated.mcc$captureSettings(e.getServer());
+                } catch (RuntimeException | LinkageError ex) {
+                    LOG.warn("Could not read the world settings for 1.12.2 mods: {}", ex.toString());
+                }
+            }
+            dispatchAll(LoaderState.SERVER_ABOUT_TO_START, () -> new legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent(legacyServer));
+        });
         bus.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> dispatchAll(LoaderState.SERVER_STARTING,
                 () -> new legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLServerStartingEvent(legacyServer)));
         bus.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> dispatchAll(LoaderState.SERVER_STARTED,

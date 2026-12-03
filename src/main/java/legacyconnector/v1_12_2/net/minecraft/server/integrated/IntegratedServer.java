@@ -8,6 +8,26 @@ public class IntegratedServer extends legacyconnector.v1_12_2.net.minecraft.serv
     public IntegratedServer() {
     }
 
+    /** The settings the running world was opened with; mods read the field by reflection while the server is about to start (SkyGrid, #393). */
+    public legacyconnector.v1_12_2.net.minecraft.world.WorldSettings worldSettings;
+
+    /** Fills {@link #worldSettings} from the starting server (before its levels exist: the world type comes from the overworld's generator). */
+    public void mcc$captureSettings(net.minecraft.server.MinecraftServer m) {
+        var data = m.getWorldData();
+        var stem = m.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.LEVEL_STEM).get(net.minecraft.world.level.dimension.LevelStem.OVERWORLD);
+        var type = legacyconnector.v1_12_2.net.minecraft.world.WorldType.DEFAULT;
+        if (stem != null) {
+            if (stem.generator() instanceof net.minecraft.world.level.levelgen.FlatLevelSource) type = legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT;
+            else {
+                var own = legacyconnector.v1_12_2.net.minecraft.world.WorldType.mcc$ofSettings(stem.generator());
+                if (own != null) type = own;
+            }
+        }
+        worldSettings = new legacyconnector.v1_12_2.net.minecraft.world.WorldSettings(data.worldGenOptions().seed(),
+                legacyconnector.v1_12_2.net.minecraft.world.GameType.getByID(data.getGameType().getId()), data.worldGenOptions().generateStructures(),
+                data.isHardcore(), type);
+    }
+
     /** 1.12's constructor of the single player server; the game starts its own, so the arguments are not used. */
     public IntegratedServer(legacyconnector.v1_12_2.net.minecraft.client.Minecraft client, String folderName, String worldName,
             legacyconnector.v1_12_2.net.minecraft.world.WorldSettings settings, com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService auth,

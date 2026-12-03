@@ -175,10 +175,12 @@ public final class LiveStacks1122 {
         e.snapshot(e.slot.get());
     }
 
-    /** Writes every stack handed out on the calling side back to its slot and forgets them (after legacy code ran). */
+    /**
+     * Writes every stack handed out on the calling side back to its slot and forgets them (after legacy code ran). Only that side: the server
+     * thread forgetting the client's stacks while the render thread compared two of them made drawn bows flicker to their standby model.
+     */
     public static void flushAll() {
-        flushAll(SERVER);
-        flushAll(CLIENT);
+        flushAll(net.neoforged.fml.util.thread.EffectiveSide.get().isClient() ? CLIENT : SERVER);
     }
 
     private static void flushAll(Map<Object, Map<Object, Entry>> map) {

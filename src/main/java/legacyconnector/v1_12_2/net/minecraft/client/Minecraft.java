@@ -472,6 +472,10 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public final legacyconnector.v1_12_2.net.minecraft.client.resources.DefaultResourcePack defaultResourcePack = CLIENT ? new legacyconnector.v1_12_2.net.minecraft.client.resources.DefaultResourcePack() : null;
     /** Packs mods add by reflection, then {@code refreshResources()}: they are served to legacy resource lookups. */
     private final java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> defaultResourcePacks = new java.util.ArrayList<>();
+
+    public java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> mcc$defaultResourcePacks() {
+        return defaultResourcePacks;
+    }
     public final legacyconnector.v1_12_2.net.minecraft.client.resources.ResourcePackRepository resourcePackRepository =
             new legacyconnector.v1_12_2.net.minecraft.client.resources.ResourcePackRepository(fileResourcepacks,
                     new java.io.File(gameDir, "server-resource-packs"), null, metadataSerializer, null);
