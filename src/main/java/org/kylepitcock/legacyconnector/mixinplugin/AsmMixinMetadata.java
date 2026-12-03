@@ -5,9 +5,14 @@ import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.TypeInsnNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 
@@ -18,12 +23,58 @@ final class AsmMixinMetadata {
     private static Method fromClassNode;
 
     static synchronized void prepare(IMixinInfo mixin) throws ReflectiveOperationException, IOException {
-        for (var method : mixin.getClassNode(ClassReader.SKIP_DEBUG).methods) {
+        for (String owner : referencedAsmTypes(mixin.getClassNode(ClassReader.SKIP_DEBUG))) index(owner);
+    }
+
+    /** Include signatures as well as instruction owners: Mixin resolves handler descriptors before merging them. */
+    static Set<String> referencedAsmTypes(ClassNode node) {
+        Set<String> names = new HashSet<>();
+        addName(names, node.superName);
+        node.interfaces.forEach(name -> addName(names, name));
+        for (var field : node.fields) addDescriptor(names, field.desc);
+        for (var method : node.methods) {
+            addDescriptor(names, method.desc);
+            if (method.exceptions != null) method.exceptions.forEach(name -> addName(names, name));
             for (var instruction : method.instructions) {
-                if (instruction instanceof MethodInsnNode call) index(call.owner);
-                else if (instruction instanceof FieldInsnNode field) index(field.owner);
+                if (instruction instanceof MethodInsnNode call) {
+                    addName(names, call.owner);
+                    addDescriptor(names, call.desc);
+                } else if (instruction instanceof FieldInsnNode field) {
+                    addName(names, field.owner);
+                    addDescriptor(names, field.desc);
+                } else if (instruction instanceof TypeInsnNode type) {
+                    if (type.desc.startsWith("[")) addDescriptor(names, type.desc);
+                    else addName(names, type.desc);
+                } else if (instruction instanceof MultiANewArrayInsnNode array) {
+                    addDescriptor(names, array.desc);
+                } else if (instruction instanceof LdcInsnNode ldc && ldc.cst instanceof Type type) {
+                    addType(names, type);
+                } else if (instruction instanceof InvokeDynamicInsnNode dynamic) {
+                    addDescriptor(names, dynamic.desc);
+                }
             }
         }
+        return names;
+    }
+
+    private static void addDescriptor(Set<String> names, String descriptor) {
+        if (descriptor != null) addType(names, Type.getType(descriptor));
+    }
+
+    private static void addType(Set<String> names, Type type) {
+        switch (type.getSort()) {
+            case Type.METHOD -> {
+                for (Type argument : type.getArgumentTypes()) addType(names, argument);
+                addType(names, type.getReturnType());
+            }
+            case Type.ARRAY -> addType(names, type.getElementType());
+            case Type.OBJECT -> addName(names, type.getInternalName());
+            default -> { }
+        }
+    }
+
+    private static void addName(Set<String> names, String name) {
+        if (name != null && name.startsWith("org/objectweb/asm/")) names.add(name);
     }
 
     private static void index(String owner) throws ReflectiveOperationException, IOException {
