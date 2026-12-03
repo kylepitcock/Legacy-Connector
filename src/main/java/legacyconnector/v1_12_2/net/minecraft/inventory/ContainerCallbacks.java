@@ -13,14 +13,16 @@ public final class ContainerCallbacks {
     private ContainerCallbacks() {}
 
     /** Each callback is attempted on every notification; failures are reported once per class and operation. */
-    public static void run(Object owner, String operation, Runnable callback) {
+    public static boolean run(Object owner, String operation, Runnable callback) {
         try {
             callback.run();
+            return true;
         } catch (RuntimeException | LinkageError failure) {
             String key = owner.getClass().getName() + "#" + operation;
             if (REPORTED.add(key)) {
                 LOG.error("Legacy container callback {} failed; further failures for this callback are not logged", key, failure);
             }
+            return false;
         }
     }
 }

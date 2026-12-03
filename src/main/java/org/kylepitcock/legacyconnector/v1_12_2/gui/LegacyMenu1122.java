@@ -161,13 +161,9 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
         if (player instanceof ServerPlayer sp && !listenerAdded) {
             listenerAdded = true;
             if (EntityBridge1122.wrap(sp) instanceof IContainerListener l) {
-                legacyconnector.v1_12_2.net.minecraft.inventory.ContainerCallbacks.run(legacy, "addListener", () -> {
-                    try {
-                        legacy.addListener(l);
-                    } catch (IllegalArgumentException alreadyListening) {
-                        // the mod added the player itself
-                    }
-                });
+                if (!legacy.mcc$hasListener(l)) {
+                    legacyconnector.v1_12_2.net.minecraft.inventory.ContainerCallbacks.run(legacy, "addListener", () -> legacy.addListener(l));
+                }
             }
         }
         super.broadcastChanges();
