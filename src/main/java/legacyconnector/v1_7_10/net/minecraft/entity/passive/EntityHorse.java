@@ -27,6 +27,11 @@ public class EntityHorse extends EntityAnimal implements legacyconnector.v1_7_10
             "textures/entity/horse/horse_markings_whitefield.png", "textures/entity/horse/horse_markings_whitedots.png",
             "textures/entity/horse/horse_markings_blackdots.png"};
     private static final String[] horseMarkingTexturesAbbrev = {"", "wo_", "wmo", "wdt", "bdt"};
+    /** 1.7.10's private jump strength attribute (mods read it by reflection and set it on their mounts). */
+    private static final legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.IAttribute horseJumpStrength =
+            new legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.RangedAttribute("horse.jumpStrength", 0.7D, 0.0D, 2.0D)
+                    .setDescription("Jump Strength").setShouldWatch(true);
+
     private static final String[] horseArmorTextures = {null, "textures/entity/horse/armor/horse_armor_iron.png",
             "textures/entity/horse/armor/horse_armor_gold.png", "textures/entity/horse/armor/horse_armor_diamond.png"};
     private static final String[] horseArmorTexturesAbbrev = {"", "meo", "goo", "dio"};
@@ -94,6 +99,7 @@ public class EntityHorse extends EntityAnimal implements legacyconnector.v1_7_10
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
+        getAttributeMap().registerAttribute(horseJumpStrength);
         getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.maxHealth).setBaseValue(53.0D);
         getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.movementSpeed).setBaseValue(0.22499999403953552D);
     }
