@@ -99,6 +99,7 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
             var set = listeners.get(advancements.mcc$modern());
             snapshot = set == null ? java.util.List.of() : java.util.List.copyOf(set);
         }
+        // Match every listener before granting: a grant callback can itself change the inventory.
         java.util.List<ICriterionTrigger.Listener<Instance>> matched = new java.util.ArrayList<>();
         for (var listener : snapshot) {
             try {
@@ -113,24 +114,10 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
         }
     }
 
-    private static final class InventorySnapshot {
-        final java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> present = new java.util.ArrayList<>();
-        int full, empty;
-        InventorySnapshot(java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks) {
-            for (var stack : stacks) {
-                if (stack == null || stack.isEmpty()) empty++;
-                else {
-                    present.add(stack);
-                    if (stack.getCount() >= stack.getMaxStackSize()) full++;
-                }
-            }
-        }
-    }
-
     private static void reportFailure(Throwable failure) {
         if (failure instanceof VirtualMachineError fatal) throw fatal;
         if (failure instanceof ThreadDeath fatal) throw fatal;
-        if (REPORTED.add(failure.getClass().getName()))
+        if (REPORTED.add(failure.getClass().getName() + ":" + failure.getMessage()))
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory criterion failed", failure);
     }
 

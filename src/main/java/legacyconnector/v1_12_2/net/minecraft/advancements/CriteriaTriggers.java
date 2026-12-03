@@ -90,6 +90,24 @@ public class CriteriaTriggers {
         }
     }
 
+    /** Player logout or advancement reload: release every legacy trigger's listeners, including vanilla triggers. */
+    public static void removeAllListenersForPlayer(PlayerAdvancements advancements) {
+        if (advancements == null) return;
+        for (ICriterionTrigger<?> trigger : getAll()) {
+            try {
+                trigger.removeAllListeners(advancements);
+            } catch (Throwable failure) {
+                if (failure instanceof VirtualMachineError fatal) throw fatal;
+                if (failure instanceof ThreadDeath fatal) throw fatal;
+                if (FAILED_CLEANUP.add(trigger.getClass().getName()))
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122")
+                            .warn("Failed to remove legacy advancement listeners for {}", trigger.getClass().getName(), failure);
+            }
+        }
+    }
+
+    private static final java.util.Set<String> FAILED_CLEANUP = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public static Iterable<? extends ICriterionTrigger<?>> getAll() {
         synchronized (REGISTRY) {
             return java.util.List.copyOf(REGISTRY.values());
