@@ -446,6 +446,10 @@ public final class Platform1122 implements LegacyPlatform {
             (name != null && name.toString().toLowerCase(java.util.Locale.ROOT).compareTo("minecraft:") < 0 ? early : late).add(custom);
         }
         for (var custom : early) postCustom(custom);
+        // Forge sorts the remaining registries by name. Both must be populated before recipes: mods such as
+        // CraftTweaker snapshot entity and biome definitions at the start of the recipe registry event.
+        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES));
+        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS));
@@ -453,8 +457,6 @@ public final class Platform1122 implements LegacyPlatform {
         // vanilla potion types are registry entries before any mod code runs (JSON recipe ingredients and constants name them)
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122R.registerVanillaPotionTypes();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.JsonRecipes1122.load(); // Forge then loaded each mod's assets/<mod>/recipes JSON
-        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES));
-        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.DATA_SERIALIZERS));
         injectObjectHolders();
         // registries typed by classes only the synthesizer has; the events go out once the type is known
