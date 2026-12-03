@@ -10,6 +10,10 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChangeTrigger.Instance> {
     private static final ResourceLocation ID = new ResourceLocation("inventory_changed");
+    // Key by the native object, not the short-lived legacy wrapper returned by getAdvancements().
+    private static final java.util.Set<String> REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final java.util.Map<net.minecraft.server.PlayerAdvancements, java.util.Set<ICriterionTrigger.Listener<Instance>>> listeners =
+            new java.util.WeakHashMap<>();
 
     @Override
     public ResourceLocation getId() {
@@ -18,14 +22,25 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
 
     @Override
     public void addListener(PlayerAdvancements playerAdvancementsIn, ICriterionTrigger.Listener<Instance> listener) {
+        var key = playerAdvancementsIn == null ? null : playerAdvancementsIn.mcc$modern();
+        if (key == null || listener == null) return;
+        synchronized (listeners) { listeners.computeIfAbsent(key, k -> new java.util.HashSet<>()).add(listener); }
     }
 
     @Override
     public void removeListener(PlayerAdvancements playerAdvancementsIn, ICriterionTrigger.Listener<Instance> listener) {
+        var key = playerAdvancementsIn == null ? null : playerAdvancementsIn.mcc$modern();
+        if (key == null) return;
+        synchronized (listeners) {
+            var set = listeners.get(key);
+            if (set != null && set.remove(listener) && set.isEmpty()) listeners.remove(key);
+        }
     }
 
     @Override
     public void removeAllListeners(PlayerAdvancements playerAdvancementsIn) {
+        var key = playerAdvancementsIn == null ? null : playerAdvancementsIn.mcc$modern();
+        if (key != null) synchronized (listeners) { listeners.remove(key); }
     }
 
     @Override
@@ -38,8 +53,39 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player,
             legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
         var sp = player == null ? null : player.mcc$serverPlayer();
-        if (sp == null) return;
-        net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, sp.getInventory(), net.minecraft.world.item.ItemStack.EMPTY);
+        if (sp == null || inventory == null || inventory.player == null || inventory.player.mcc$player() == null) return;
+        triggerListeners(player.getAdvancements(), inventory);
+        var modernInventory = inventory.player.mcc$player().getInventory();
+        // 1.12 re-evaluates the complete inventory. 1.21 optimizes one-item predicates by testing
+        // only the changed stack, which the legacy two-argument API does not provide.
+        forEachCandidate(modernInventory, stack -> net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack));
+    }
+
+    void triggerListeners(PlayerAdvancements advancements, legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
+        java.util.List<ICriterionTrigger.Listener<Instance>> snapshot;
+        synchronized (listeners) {
+            var set = listeners.get(advancements.mcc$modern());
+            snapshot = set == null ? java.util.List.of() : java.util.List.copyOf(set);
+        }
+        for (var listener : snapshot) {
+            try {
+                if (listener.getCriterionInstance().test(inventory)) listener.grantCriterion(advancements);
+            } catch (RuntimeException | LinkageError failure) {
+                if (REPORTED.add(failure.getClass().getName() + ":" + failure.getMessage()))
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory criterion failed", failure);
+            }
+        }
+    }
+
+    static void forEachCandidate(net.minecraft.world.entity.player.Inventory inventory,
+            java.util.function.Consumer<net.minecraft.world.item.ItemStack> trigger) {
+        java.util.List<net.minecraft.world.item.ItemStack> candidates = new java.util.ArrayList<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!stack.isEmpty()) candidates.add(stack.copy());
+        }
+        if (candidates.isEmpty()) candidates.add(net.minecraft.world.item.ItemStack.EMPTY);
+        candidates.forEach(trigger);
     }
 
     public static class Instance extends AbstractCriterionInstance {

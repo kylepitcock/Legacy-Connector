@@ -18,6 +18,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class CriteriaTriggers {
     private static final Map<ResourceLocation, ICriterionTrigger<?>> REGISTRY = new LinkedHashMap<>();
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger INVENTORY_CHANGED =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger());
     public static final EnterBlockTrigger ENTER_BLOCK = register(new EnterBlockTrigger());
     public static final SummonedEntityTrigger SUMMONED_ENTITY = register(new SummonedEntityTrigger());
     public static final EnchantedItemTrigger ENCHANTED_ITEM = register(new EnchantedItemTrigger());
