@@ -307,8 +307,18 @@ public final class LegacyResourceConverter {
             byte[] existing = output.get(lang.getKey());
             if (existing != null) {
                 try {
-                    obj = JsonParser.parseString(new String(existing, StandardCharsets.UTF_8)).getAsJsonObject();
-                } catch (RuntimeException e) {
+                    // JsonParser.parseString enables lenient parsing internally; supplied language JSON
+                    // must be valid UTF-8 and a single strict JSON object before we rewrite it.
+                    var decoder = StandardCharsets.UTF_8.newDecoder()
+                            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+                    String json = decoder.decode(java.nio.ByteBuffer.wrap(existing)).toString();
+                    try (var reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(json))) {
+                        reader.setLenient(false);
+                        obj = com.google.gson.internal.Streams.parse(reader).getAsJsonObject();
+                        if (reader.peek() != com.google.gson.stream.JsonToken.END_DOCUMENT) continue;
+                    }
+                } catch (java.io.IOException | RuntimeException e) {
                     // Preserve invalid supplied JSON for the host to report; do not silently replace it.
                     continue;
                 }

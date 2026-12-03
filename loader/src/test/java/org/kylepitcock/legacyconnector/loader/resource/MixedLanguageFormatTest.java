@@ -29,11 +29,19 @@ class MixedLanguageFormatTest {
     }
 
     @Test void malformedSuppliedJsonIsNotSilentlyReplaced() {
-        var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
         String path = "assets/example/lang/en_us.json";
-        byte[] malformed = bytes("{bad json");
-        converter.accept(path, malformed);
-        converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
-        assertArrayEquals(malformed, converter.finish().get(path));
+        byte[][] malformed = {
+                bytes("{bad json"),
+                bytes("{unquoted: \"value\"}"),
+                bytes("{/* comment */ \"key\": \"value\"}"),
+                bytes("{\"key\": \"value\"} trailing"),
+                new byte[] {'{', '"', 'k', '"', ':', '"', (byte) 0xc3, 0x28, '"', '}'},
+        };
+        for (byte[] input : malformed) {
+            var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+            converter.accept(path, input);
+            converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
+            assertArrayEquals(input, converter.finish().get(path));
+        }
     }
 }
