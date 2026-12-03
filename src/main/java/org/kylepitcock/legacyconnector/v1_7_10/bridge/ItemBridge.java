@@ -661,7 +661,7 @@ public final class ItemBridge {
         return p;
     }
 
-    /** Asks the legacy item which subtypes exist ({@code getSubItems}); always includes 0. */
+    /** The icon registration of an item (and its block) against a detached register, for subtype discovery. */
     private static void registerIconsForDiscovery(Item item) {
         try {
             if (item instanceof ItemBlock ib && ib.mcc$block() != null) {
@@ -687,6 +687,7 @@ public final class ItemBridge {
 
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
+    /** Asks the legacy item which subtypes exist ({@code getSubItems}); always includes 0. */
     private static List<Integer> discoverMetas(Item item) {
         TreeSet<Integer> metas = new TreeSet<>();
         metas.add(0);
@@ -702,6 +703,11 @@ public final class ItemBridge {
             try {
                 try {
                     item.getSubItems(item, item.getCreativeTab(), list);
+                    if (list.isEmpty()) {
+                        // the same arrays, empty until registerIcons fills them, list nothing without failing (Ars Magica's ores)
+                        registerIconsForDiscovery(item);
+                        item.getSubItems(item, item.getCreativeTab(), list);
+                    }
                 } catch (RuntimeException firstFailure) {
                     // Many getSubItems read arrays that registerIcons fills (icons.length), which only runs on the client in
                     // 1.7.10; run it against a detached register and ask again.

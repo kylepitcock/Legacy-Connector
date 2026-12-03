@@ -670,6 +670,32 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, IE
         }
     }
 
+    /**
+     * Despawning goes through the legacy {@code despawnEntity}: a boss that overrides it with nothing (as 1.7.10's dragon did) is
+     * never removed for being far from the players, one that calls super gets the game's rules.
+     */
+    @Override
+    public void checkDespawn() {
+        if (!(legacy instanceof EntityLiving l) || level().isClientSide) {
+            super.checkDespawn();
+            return;
+        }
+        if (level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL && shouldDespawnInPeaceful()) {
+            discard();
+            return;
+        }
+        try {
+            l.mcc$despawnEntity();
+        } catch (RuntimeException | LinkageError e) {
+            super.checkDespawn();
+        }
+    }
+
+    /** The game's own despawn rules: what the base {@code EntityLiving.despawnEntity} does. */
+    public void mcc$vanillaDespawn() {
+        super.checkDespawn();
+    }
+
     @Override
     public boolean removeWhenFarAway(double distanceSq) {
         return legacy instanceof EntityLiving l ? l.mcc$canDespawn() : super.removeWhenFarAway(distanceSq);
