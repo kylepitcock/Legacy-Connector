@@ -59,7 +59,11 @@ public class RenderPlayer extends RendererLivingEntity {
      */
     public void doRender(legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer player, double x, double y, double z, float yaw,
             float partialTicks) {
-        super.doRender((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) player, x, y, z, yaw, partialTicks);
+        // 1.7.10 took the client player's eye-level posY back down to the feet here (0 for other players); mods drawing a
+        // player into a GUI translate up by yOffset first (Galacticraft's extended inventory)
+        double feet = y - player.yOffset;
+        if (player.isSneaking() && !(player instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP)) feet -= 0.125;
+        super.doRender((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) player, x, feet, z, yaw, partialTicks);
     }
 
     @Override
