@@ -159,4 +159,39 @@ class LegacyOverrideLookup1122Test implements Opcodes {
                 legacyconnector.v1_12_2.net.minecraft.world.World.class,
                 legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class));
     }
+    private static byte[] item(String name, boolean translatedOverride) {
+        ClassWriter writer = new ClassWriter(0);
+        writer.visit(V1_8, ACC_PUBLIC | ACC_SUPER, name.replace('.', '/'), null,
+                "legacyconnector/v1_12_2/net/minecraft/item/Item", null);
+        writer.visitMethod(ACC_PUBLIC | ACC_ABSTRACT, "clientSprite", "()Lfixture/MissingClientSprite;", null, null).visitEnd();
+        if (translatedOverride) {
+            var method = writer.visitMethod(ACC_PUBLIC, "getTranslationKey",
+                    "(Llegacyconnector/v1_12_2/net/minecraft/item/ItemStack;)Ljava/lang/String;", null, null);
+            method.visitCode(); method.visitLdcInsn("fixture"); method.visitInsn(ARETURN); method.visitMaxs(1, 2); method.visitEnd();
+        }
+        writer.visitEnd(); return writer.toByteArray();
+    }
+
+    @Test void hostsScanActualItemWithoutResolvingUnrelatedClientSignatures() throws Exception {
+        Loader loader = new Loader();
+        loader.definitions.put("fixture.HostItem", item("fixture.HostItem", true));
+        loader.resources.put("fixture.HostItem", item("fixture.HostItem", false));
+        loader.definitions.put("fixture.PlainHostItem", item("fixture.PlainHostItem", false));
+        Class<?> actual = loader.loadClass("fixture.HostItem");
+        Class<?> plain = loader.loadClass("fixture.PlainHostItem");
+        Class<?> argument = legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class;
+        assertThrows(IllegalStateException.class, () -> actual.getDeclaredMethod("getTranslationKey", argument));
+        assertTrue(org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(actual, "getTranslationKey", argument));
+        assertFalse(org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(plain, "getTranslationKey", argument));
+    }
+
+    @Test void hostsScanStopsAtTheFirstConnectorClass() throws Exception {
+        Loader loader = new Loader();
+        loader.definitions.put("fixture.EntityParent", block("fixture.EntityParent", BLOCK, true));
+        loader.definitions.put("legacyconnector_synth.fixture.Boundary", block("legacyconnector_synth.fixture.Boundary", "fixture.EntityParent", false));
+        loader.definitions.put("fixture.EntityChild", block("fixture.EntityChild", "legacyconnector_synth.fixture.Boundary", false));
+        assertFalse(org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(
+                loader.loadClass("fixture.EntityChild"), "isOpaqueCube", IBlockState.class));
+    }
+
 }

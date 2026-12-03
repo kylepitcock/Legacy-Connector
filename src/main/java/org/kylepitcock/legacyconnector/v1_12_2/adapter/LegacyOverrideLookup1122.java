@@ -21,7 +21,7 @@ import org.objectweb.asm.Type;
 import sun.misc.Unsafe;
 
 /** Resolve callback overrides on loaded classes without reflecting over unrelated client-only signatures. */
-final class LegacyOverrideLookup1122 {
+public final class LegacyOverrideLookup1122 {
     private record Signature(String name, String parameters) {}
     private record Index(Map<Signature, List<String>> methods, boolean readable) {}
     private static final ClassValue<Index> INDEX = new ClassValue<>() {
@@ -40,12 +40,17 @@ final class LegacyOverrideLookup1122 {
 
     static boolean overrides(Class<?> type, String name, Class<?>... params) {
         Signature signature = signature(name, params);
-        return CACHE.get(type).computeIfAbsent(signature, key -> resolve(type, key, LOOKUP));
+        return CACHE.get(type).computeIfAbsent(signature, key -> resolve(type, key, LOOKUP, false));
     }
 
     /** Test seam for lookup failure; bypasses the production cache. */
     static boolean overridesWithLookup(Class<?> type, MethodHandles.Lookup lookup, String name, Class<?>... params) {
-        return resolve(type, signature(name, params), lookup);
+        return resolve(type, signature(name, params), lookup, false);
+    }
+
+    /** Host dispatch stops at the first connector or synthesized base class. The caller caches the result. */
+    public static boolean overridesBeforeConnectorBase(Class<?> type, String name, Class<?>... params) {
+        return resolve(type, signature(name, params), LOOKUP, true);
     }
 
     private static Signature signature(String name, Class<?>... params) {
@@ -55,7 +60,7 @@ final class LegacyOverrideLookup1122 {
         return new Signature(name, descriptor.substring(0, descriptor.indexOf(')') + 1));
     }
 
-    private static boolean resolve(Class<?> type, Signature key, MethodHandles.Lookup lookup) {
+    private static boolean resolve(Class<?> type, Signature key, MethodHandles.Lookup lookup, boolean connectorBoundary) {
         Set<String> descriptors = new LinkedHashSet<>();
         boolean unreadable = false;
         boolean pastBase = false;
@@ -63,7 +68,7 @@ final class LegacyOverrideLookup1122 {
             Index index = INDEX.get(c);
             if (!pastBase) unreadable |= !index.readable();
             descriptors.addAll(index.methods().getOrDefault(key, List.of()));
-            if (isBase(c)) pastBase = true;
+            if (isBase(c, connectorBoundary)) pastBase = true;
         }
         // These base callbacks replace modern removal/harvest behavior; their known signatures keep the runtime
         // lookup decisive even when a loader does not expose the base class resource.
@@ -81,13 +86,14 @@ final class LegacyOverrideLookup1122 {
             try {
                 MethodType method = MethodType.fromMethodDescriptorString(descriptor, type.getClassLoader());
                 // Looking up each real ancestor also sees through synthesized pass-through classes.
-                for (Class<?> c = type; c != null && c != Object.class && !isBase(c); c = c.getSuperclass()) {
+                for (Class<?> c = type; c != null && c != Object.class && !isBase(c, connectorBoundary); c = c.getSuperclass()) {
                     if (c.getName().startsWith("legacyconnector_synth.")) continue;
                     try {
                         var direct = lookup.revealDirect(lookup.findVirtual(c, key.name(), method));
                         Class<?> declaring = direct.getDeclaringClass();
-                        if (!isBase(declaring) && !declaring.getName().startsWith("legacyconnector_synth.")) return true;
-                        if (isBase(declaring)) resolvedBase = true;
+                        if (!isBase(declaring, connectorBoundary) && !declaring.getName().startsWith("legacyconnector_synth.")
+                                && (!connectorBoundary || beforeConnectorBase(type, declaring))) return true;
+                        if (isBase(declaring, connectorBoundary)) resolvedBase = true;
                     } catch (NoSuchMethodException ignored) {
                         // A source declaration may have been removed or replaced by a transformer.
                     }
@@ -112,7 +118,19 @@ final class LegacyOverrideLookup1122 {
         return false;
     }
 
-    private static boolean isBase(Class<?> type) { return type == Block.class || type == Item.class || type == ItemBlock.class; }
+    private static boolean beforeConnectorBase(Class<?> type, Class<?> declaring) {
+        for (Class<?> c = type; c != null && !isBase(c, true); c = c.getSuperclass()) {
+            if (c == declaring) return true;
+        }
+        return false;
+    }
+
+    private static boolean isBase(Class<?> type, boolean connectorBoundary) {
+        if (!connectorBoundary) return type == Block.class || type == Item.class || type == ItemBlock.class;
+        String name = type.getName();
+        return name.startsWith("legacyconnector.") || name.startsWith("legacyconnector_synth.")
+                || name.startsWith("org.kylepitcock.");
+    }
 
     private static Index index(Class<?> type) {
         String name = type.getName().replace('.', '/');
