@@ -53,10 +53,14 @@ public final class Registries1122 {
     }
 
     /** 1.12 entity ids the 1.13+ renames changed (legacy -> modern). */
-    private static final Map<String, String> ENTITY_RENAMES = Map.of("zombie_pigman", "zombified_piglin", "snowman", "snow_golem",
-            "villager_golem", "iron_golem", "commandblock_minecart", "command_block_minecart", "xp_orb", "experience_orb",
-            "xp_bottle", "experience_bottle", "ender_crystal", "end_crystal", "evocation_illager", "evoker",
-            "vindication_illager", "vindicator", "illusion_illager", "illusioner");
+    private static final Map<String, String> ENTITY_RENAMES = Map.ofEntries(
+            Map.entry("zombie_pigman", "zombified_piglin"), Map.entry("snowman", "snow_golem"),
+            Map.entry("villager_golem", "iron_golem"), Map.entry("commandblock_minecart", "command_block_minecart"),
+            Map.entry("xp_orb", "experience_orb"), Map.entry("xp_bottle", "experience_bottle"),
+            Map.entry("ender_crystal", "end_crystal"), Map.entry("evocation_illager", "evoker"),
+            Map.entry("vindication_illager", "vindicator"), Map.entry("illusion_illager", "illusioner"),
+            Map.entry("evocation_fangs", "evoker_fangs"), Map.entry("fireworks_rocket", "firework_rocket"),
+            Map.entry("eye_of_ender_signal", "eye_of_ender"));
 
     /** The modern id of a 1.12 entity id (mods' ids and unchanged ones are returned as they are). */
     static String modernEntityId(String id) {
@@ -67,47 +71,21 @@ public final class Registries1122 {
 
     private static final java.util.Set<String> MISC_MOBS = java.util.Set.of("villager", "iron_golem", "snow_golem", "wandering_trader");
 
-    /** Legacy ids whose class name cannot be inferred by capitalizing the id. */
-    private static final Map<String, String> ENTITY_CLASS_NAMES = Map.ofEntries(
-            Map.entry("zombie_pigman", "EntityPigZombie"), Map.entry("snowman", "EntitySnowman"),
-            Map.entry("villager_golem", "EntityIronGolem"), Map.entry("evocation_illager", "EntityEvoker"),
-            Map.entry("vindication_illager", "EntityVindicator"), Map.entry("illusion_illager", "EntityIllusionIllager"),
-            Map.entry("giant", "EntityGiantZombie"), Map.entry("ender_dragon", "EntityDragon"),
-            Map.entry("xp_orb", "EntityXPOrb"), Map.entry("xp_bottle", "EntityExpBottle"),
-            Map.entry("eye_of_ender_signal", "EntityEnderEye"), Map.entry("fireworks_rocket", "EntityFireworkRocket"),
-            Map.entry("tnt", "EntityTNTPrimed"), Map.entry("fishing_bobber", "EntityFishHook"),
-            Map.entry("minecart", "EntityMinecartEmpty"), Map.entry("chest_minecart", "EntityMinecartChest"),
-            Map.entry("furnace_minecart", "EntityMinecartFurnace"), Map.entry("tnt_minecart", "EntityMinecartTNT"),
-            Map.entry("hopper_minecart", "EntityMinecartHopper"), Map.entry("spawner_minecart", "EntityMinecartMobSpawner"),
-            Map.entry("commandblock_minecart", "EntityMinecartCommandBlock"));
+    /** Use the same concrete 1.12 class as the view of a modern vanilla entity. */
+    static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> vanillaEntityClass(net.minecraft.world.entity.EntityType<?> type) {
+        var name = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaEntities1122.mcc$legacyNameOf(type);
+        return vanillaEntityClassByName(name);
+    }
 
-    /** The concrete 1.12 class, when the shim has one. Mods compare this class against their own class literals. */
-    static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> vanillaEntityClass(String path) {
-        String name = ENTITY_CLASS_NAMES.get(path);
-        if (name == null) {
-            StringBuilder result = new StringBuilder("Entity");
-            for (String part : path.split("_")) {
-                if (!part.isEmpty()) result.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
-            }
-            name = result.toString();
-        }
-        for (String pkg : new String[] {"monster", "passive", "boss", "item", "projectile", "effect", ""}) {
-            String className = "legacyconnector.v1_12_2.net.minecraft.entity." + (pkg.isEmpty() ? "" : pkg + ".") + name;
-            try {
-                return Class.forName(className, false, Registries1122.class.getClassLoader())
-                        .asSubclass(legacyconnector.v1_12_2.net.minecraft.entity.Entity.class);
-            } catch (ClassNotFoundException | LinkageError | ClassCastException ignored) {
-                // No hand-written shim in this package; use the generic base if none exists.
-            }
-        }
-        return null;
+    static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> vanillaEntityClassByName(String name) {
+        if (name == null) return null;
+        Class<?> cls = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaEntities1122.mcc$legacyClass(name);
+        return cls == null ? null : cls.asSubclass(legacyconnector.v1_12_2.net.minecraft.entity.Entity.class);
     }
 
     /** Fallback when no concrete 1.12 shim exists: mobs are EntityLiving (EnderIO lists mobs by it). */
     @SuppressWarnings("unchecked")
-    private static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> entityBase(net.minecraft.world.entity.EntityType<?> type, String legacyPath) {
-        var concrete = vanillaEntityClass(legacyPath);
-        if (concrete != null) return concrete;
+    private static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> entityBase(net.minecraft.world.entity.EntityType<?> type) {
         String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
         boolean mob = type.getCategory() != net.minecraft.world.entity.MobCategory.MISC || MISC_MOBS.contains(path)
                 || path.equals("ender_dragon") || path.equals("wither");
@@ -133,7 +111,10 @@ public final class Registries1122 {
             var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
             if (!"minecraft".equals(id.getNamespace())) continue;
             String path = legacyName.getOrDefault(id.getPath(), id.getPath());
-            var entry = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry(entityBase(type, path), path);
+            var concrete = vanillaEntityClass(type);
+            var entry = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry(
+                    concrete != null ? concrete : entityBase(type), path);
+            entry.mcc$setConcreteVanillaClass(concrete != null);
             entry.setRegistryName(new ResourceLocation("minecraft", path));
             reg.registerVanilla(entry);
         }

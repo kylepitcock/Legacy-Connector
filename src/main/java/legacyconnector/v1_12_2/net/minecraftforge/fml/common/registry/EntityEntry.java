@@ -8,6 +8,8 @@ import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry
 public class EntityEntry extends IForgeRegistryEntry.Impl<EntityEntry> {
     private final Class<? extends Entity> cls;
     private final String name;
+    /** True only when this vanilla entry names its own concrete 1.12 class. */
+    private boolean mcc$concreteVanillaClass;
     private legacyconnector.v1_12_2.net.minecraft.entity.EntityList.EntityEggInfo egg;
     /** The builder's factory ({@code EntityEntryBuilder.factory}); null makes instances through the World constructor. */
     public java.util.function.Function<World, ? extends Entity> mcc$factory;
@@ -25,6 +27,14 @@ public class EntityEntry extends IForgeRegistryEntry.Impl<EntityEntry> {
 
     /** Called once the entry is in the entity registry. */
     public void mcc$registered() {
+    }
+
+    public void mcc$setConcreteVanillaClass(boolean concrete) {
+        mcc$concreteVanillaClass = concrete;
+    }
+
+    public boolean mcc$hasConcreteVanillaClass() {
+        return mcc$concreteVanillaClass;
     }
 
     public Class<? extends Entity> getEntityClass() {
