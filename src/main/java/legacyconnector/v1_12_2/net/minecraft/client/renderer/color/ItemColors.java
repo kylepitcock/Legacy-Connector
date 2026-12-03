@@ -17,7 +17,7 @@ public class ItemColors {
         public IItemColor get(Object key) {
             if (!(key instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IRegistryDelegate<?> d) || !(d.get() instanceof Item item)) return null;
             IItemColor handler = handlers.get(item);
-            return handler != null ? handler : (stack, tint) -> org.kylepitcock.legacyconnector.v1_12_2.client.Colors1122.modernItemColor(stack, tint);
+            return handler != null ? handler : Colors1122.snapshotItemHandler(item);
         }
 
         @Override
