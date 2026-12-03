@@ -178,7 +178,14 @@ public abstract class EntityLiving extends EntityLivingBase {
         // Despawning is the server's business: Mob.checkDespawn casts the level to a ServerLevel (NeoForge's despawn event), and mods that
         // call despawnEntity from onLivingUpdate (Twilight Forest's hydra) run on the client copy too, where the cast crashed the game.
         var mob = mcc$mob();
-        if (mob != null && !mob.level().isClientSide) mob.checkDespawn();
+        if (mob == null || mob.level().isClientSide) return;
+        if (mob instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost host) host.mcc$vanillaDespawn();
+        else mob.checkDespawn();
+    }
+
+    /** The host's per tick despawn check: a mod's own {@code despawnEntity} decides, as it did in 1.7.10. */
+    public final void mcc$despawnEntity() {
+        despawnEntity();
     }
 
     /** The new AI: target tasks, tasks, then custom move/look/jump helpers (vanilla ones are ticked by the host). */
