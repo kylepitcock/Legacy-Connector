@@ -143,13 +143,8 @@ public final class Colors1122 {
         try {
             var client = Minecraft.getInstance();
             if (client == null || client.getItemColors() == null) return null;
-            java.lang.reflect.Field field = null;
-            for (var candidate : net.minecraft.client.color.item.ItemColors.class.getDeclaredFields()) {
-                if (java.util.Map.class.isAssignableFrom(candidate.getType())) { field = candidate; break; }
-            }
-            if (field == null || !field.trySetAccessible()) return null;
-            @SuppressWarnings("unchecked")
-            var nativeHandlers = (java.util.Map<net.minecraft.world.item.Item, net.minecraft.client.color.item.ItemColor>) field.get(client.getItemColors());
+            var nativeHandlers = ((org.kylepitcock.legacyconnector.mixin.ItemColorsAccess) client.getItemColors())
+                    .legacyconnector$itemColors();
             var modernVariants = java.util.Arrays.stream(modernItems(item)).map(net.minecraft.world.level.ItemLike::asItem).toList();
             var snapshot = ItemColorSnapshot.capture(nativeHandlers, modernVariants);
             if (snapshot.isEmpty()) return null;
@@ -158,7 +153,7 @@ public final class Colors1122 {
                 var provider = snapshot.get(modern.getItem());
                 return provider == null ? -1 : provider.getColor(modern, tint);
             };
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("capturing an item colour handler", e);
             return null;
         }
