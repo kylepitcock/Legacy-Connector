@@ -54,6 +54,7 @@
     "MobAiHookMixin",
     "EnchantmentHelperHookMixin",
     "ItemStackHookMixin",
+    "LivingEntityEffectHooks1201Mixin",
     "ItemStackSaveHolderMixin",
     "EncoderCacheErrorsMixin",
     "AnvilMenuCostHookMixin",
