@@ -42,21 +42,11 @@ public enum CapabilityManager {
         if (cap != null) inject(cap, member);
     }
 
-    /** Forge wrote the capability into the mods' public static final fields; so do we. */
-    private static void setFinalStatic(Field f, Object value) throws ReflectiveOperationException {
-        Field theUnsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        theUnsafe.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) theUnsafe.get(null);
-        unsafe.ensureClassInitialized(f.getDeclaringClass());
-        unsafe.putObjectVolatile(unsafe.staticFieldBase(f), unsafe.staticFieldOffset(f), value);
-    }
-
     private static void inject(Capability<?> cap, java.lang.reflect.Member member) {
         try {
             if (member instanceof Field f) {
-                f.setAccessible(true);
-                if (java.lang.reflect.Modifier.isFinal(f.getModifiers())) setFinalStatic(f, cap);
-                else f.set(null, cap);
+                // Forge wrote the capability into the mods' public static final fields; so do we
+                org.kylepitcock.legacyconnector.core.StaticFields.set(f, cap);
             } else if (member instanceof Method m) {
                 m.setAccessible(true);
                 m.invoke(null, cap);
