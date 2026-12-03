@@ -38,7 +38,7 @@ public abstract class Container {
     public void addListener(IContainerListener listener) {
         if (listeners.contains(listener)) throw new IllegalArgumentException("Listener already listening");
         listeners.add(listener);
-        listener.sendAllContents(this, getInventory());
+        ContainerCallbacks.run(listener, "sendAllContents", () -> listener.sendAllContents(this, getInventory()));
         detectAndSendChanges();
     }
 
@@ -63,7 +63,11 @@ public abstract class Container {
             if (!ItemStack.areItemStacksEqual(previous, current)) {
                 previous = current.isEmpty() ? ItemStack.EMPTY : current.copy();
                 inventoryItemStacks.set(i, previous);
-                for (IContainerListener l : listeners) if (!(l instanceof EntityPlayerMP)) l.sendSlotContents(this, i, previous);
+                int slotIndex = i;
+                ItemStack sent = previous;
+                for (IContainerListener l : listeners) if (!(l instanceof EntityPlayerMP)) {
+                    ContainerCallbacks.run(l, "sendSlotContents", () -> l.sendSlotContents(this, slotIndex, sent));
+                }
             }
         }
     }
