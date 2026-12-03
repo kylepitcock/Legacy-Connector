@@ -1260,7 +1260,10 @@ public final class RenderContext {
         if (entity) {
             vc.setOverlay(overlay);
             vc.setLight(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT); // lightmap unit off: its brightness was not applied
-            vc.setNormal(last, nx, ny, nz);
+            // GL lighting off in the world: no directional shading (the lit entity shader dimmed Thaumcraft's aspect icons above a node,
+            // #152). A normal straight up, not turned by the pose, takes the full diffuse light; the lightmap above still applies.
+            if (!s.lighting && gui(s) == null) vc.setNormal(0.0F, 1.0F, 0.0F);
+            else vc.setNormal(last, nx, ny, nz);
         }
     }
 
