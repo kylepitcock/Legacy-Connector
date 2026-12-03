@@ -2508,6 +2508,11 @@ public class World implements IBlockAccess {
         var bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(level);
         if (bolt == null) return false;
         bolt.moveTo(Entity.mcc$get$posX(entity), Entity.mcc$get$posY(entity), Entity.mcc$get$posZ(entity));
+        // a mod's bolt with its own update (no fire, its own damage): the game only draws it, the mod's code runs the rest
+        if (((legacyconnector.v1_7_10.net.minecraft.entity.effect.EntityLightningBolt) entity).mcc$ownUpdate()) {
+            bolt.setVisualOnly(true);
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.WeatherEffects1710.add(level, entity);
+        }
         return level.addFreshEntity(bolt);
     }
 

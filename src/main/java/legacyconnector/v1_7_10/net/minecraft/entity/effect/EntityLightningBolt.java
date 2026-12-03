@@ -14,6 +14,21 @@ public class EntityLightningBolt extends EntityWeatherEffect {
         super(modern);
     }
 
+    /** Whether a subclass has its own {@code onUpdate} (1.7.10's lightning did all of its work there). */
+    public final boolean mcc$ownUpdate() {
+        for (Class<?> c = getClass(); c != null && c != EntityLightningBolt.class; c = c.getSuperclass()) {
+            try {
+                c.getDeclaredMethod("onUpdate");
+                return true;
+            } catch (NoSuchMethodException e) {
+                // inherited
+            } catch (LinkageError e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     @Override
     protected void entityInit() {
     }
