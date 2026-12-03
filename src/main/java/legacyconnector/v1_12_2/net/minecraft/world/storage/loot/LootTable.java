@@ -29,8 +29,15 @@ public class LootTable {
         this.pools = new ArrayList<>();
         this.mcc$modern = modern;
         try {
-            for (var pool : org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(modern)) {
-                var snapshot = LootPool.mcc$snapshot(pool);
+            var nativePools = org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(modern);
+            java.util.Set<String> usedNames = new java.util.HashSet<>();
+            int unnamed = 0;
+            for (var pool : nativePools) {
+                String name = pool.getName();
+                // Forge 1.12 supplies names to unnamed vanilla pools in their encounter order.
+                if (name == null) name = unnamed++ == 0 ? "main" : "pool" + (unnamed - 1);
+                if (!usedNames.add(name)) { pools.clear(); return; }
+                var snapshot = LootPool.mcc$snapshot(pool, name);
                 if (snapshot.isEmpty()) {
                     pools.clear();
                     return;

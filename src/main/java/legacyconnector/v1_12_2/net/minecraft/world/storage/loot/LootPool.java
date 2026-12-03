@@ -51,28 +51,28 @@ public class LootPool {
     }
 
     private LootPool(net.minecraft.world.level.storage.loot.LootPool modern, List<LootEntry> entries,
-            List<LootCondition> conditions, RandomValueRange rolls, RandomValueRange bonusRolls) {
+            List<LootCondition> conditions, RandomValueRange rolls, RandomValueRange bonusRolls, String name) {
         this.lootEntries = new ArrayList<>(entries);
         this.poolConditions = new ArrayList<>(conditions);
         this.rolls = rolls;
         this.bonusRolls = bonusRolls;
-        this.name = modern.getName();
+        this.name = name;
         this.mcc$modern = modern;
         this.mcc$source = modern;
         this.mcc$conflictingSources = false;
     }
 
     /** A complete snapshot or empty if the modern pool cannot be represented without loss. */
-    public static java.util.Optional<LootPool> mcc$snapshot(net.minecraft.world.level.storage.loot.LootPool modern) {
+    public static java.util.Optional<LootPool> mcc$snapshot(net.minecraft.world.level.storage.loot.LootPool modern, String name) {
         try {
             var entries = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.entryViews(modern);
             var rolls = RandomValueRange.mcc$view(modern.getRolls(), modern);
             var bonus = RandomValueRange.mcc$view(modern.getBonusRolls(), modern);
-            if (modern.getName() == null || entries.isEmpty() || rolls.isEmpty() || bonus.isEmpty()) return java.util.Optional.empty();
+            if (name == null || entries.isEmpty() || rolls.isEmpty() || bonus.isEmpty()) return java.util.Optional.empty();
             List<LootCondition> conditions = new ArrayList<>();
             for (var c : org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.conditions(modern))
                 conditions.add(new org.kylepitcock.legacyconnector.v1_12_2.bridge.NativeLootCondition1122(c));
-            return java.util.Optional.of(new LootPool(modern, entries.get(), conditions, rolls.get(), bonus.get()));
+            return java.util.Optional.of(new LootPool(modern, entries.get(), conditions, rolls.get(), bonus.get(), name));
         } catch (RuntimeException | LinkageError ex) {
             return java.util.Optional.empty();
         }
