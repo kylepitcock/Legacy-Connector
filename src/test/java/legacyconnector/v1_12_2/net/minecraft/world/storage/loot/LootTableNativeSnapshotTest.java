@@ -220,6 +220,9 @@ class LootTableNativeSnapshotTest {
         assertNotNull(result);
         var modId = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("example", "chests/custom");
         assertSame(modId, LootTableList.register(modId));
+        assertTrue(LootTableList.getAll().contains(modId));
+        assertThrows(IllegalArgumentException.class, () -> LootTableList.register(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("example", "chests/custom")));
+        assertThrows(IllegalArgumentException.class, () -> LootTableList.register(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "chests/abandoned_mineshaft")));
         var nativeModId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "chests/custom");
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeModId, event -> {
             assertSame(modId, event.getName());
