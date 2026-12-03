@@ -33,6 +33,6 @@ for the reporter.
 #292 (IC2Classic 1.7.10: quantum helmet, cable drops, shocks, explosions, fertilizer), #233 (IC2Classic 1.12.2 fails in preInit), #371 (I Wanna Skate:
 skateboard item render NoSuchMethodError), #248 (Thermal 1.4.7 fluiducts), #165 (new logs for the 1.7.10 version), #8 (HBM screenshots after 0.1.x).
 
-## Closed as not planned without any reply
+## Closed as not planned by the reporter before any reply
 
 #373 (Mists of RioV 1.7.10: plants everywhere), #374 (Realm of Vytra 1.12.2: see-through mobs, Ender Staff projectile has no collision).
