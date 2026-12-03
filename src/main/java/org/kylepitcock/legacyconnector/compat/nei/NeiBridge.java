@@ -325,18 +325,19 @@ public final class NeiBridge {
         return out;
     }
 
-    /** The usage lookups {@link #promote} asks, unpromoted, by handler class and item. */
-    private static final Map<String, List<Recipe>> RAW_USAGE = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The lookups {@link #promote} asks, unpromoted, by handler class, direction and item. */
+    private static final Map<String, List<Recipe>> RAW_LOOKUPS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static List<Recipe> rawUsage(TemplateRecipeHandler handler, net.minecraft.world.item.ItemStack stack) {
-        String key = handler.getClass().getName() + "|" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
+    private static List<Recipe> rawLookup(TemplateRecipeHandler handler, net.minecraft.world.item.ItemStack stack, boolean usage) {
+        String key = handler.getClass().getName() + (usage ? "|use|" : "|make|") + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
                 + "|" + stack.getOrDefault(org.kylepitcock.legacyconnector.core.data.CompatComponents.legacyMeta(), 0);
-        List<Recipe> cached = RAW_USAGE.get(key);
+        List<Recipe> cached = RAW_LOOKUPS.get(key);
         if (cached != null) return cached;
         List<Recipe> out = new ArrayList<>();
         try {
             TemplateRecipeHandler h = handler.newInstance();
-            h.loadUsageRecipes("item", ItemStack.mcc$wrap(stack));
+            if (usage) h.loadUsageRecipes("item", ItemStack.mcc$wrap(stack));
+            else h.loadCraftingRecipes("item", ItemStack.mcc$wrap(stack));
             for (int i = 0; i < h.numRecipes(); i++) {
                 try {
                     PositionedStack result = h.getResultStack(i);
@@ -348,7 +349,7 @@ public final class NeiBridge {
         } catch (RuntimeException | LinkageError e) {
             // a handler that cannot answer for this item
         }
-        RAW_USAGE.put(key, out);
+        RAW_LOOKUPS.put(key, out);
         return out;
     }
 
@@ -401,34 +402,36 @@ public final class NeiBridge {
     }
 
     /**
-     * NEI's "other stacks" hold two different things: what a machine merely needs (a furnace's fuel, a catalyst) and a recipe's further ingredients
-     * (the second input of a two-input machine). JEI must list the second kind as inputs, or the item's "uses" miss the recipe. A slot is an ingredient
-     * exactly when the handler's own usage lookup for that item finds this recipe, which is the test NEI's "show uses" applied.
+     * NEI's "other stacks" hold different things: what a machine merely needs or shows (a furnace's fuel, a catalyst), a recipe's further
+     * ingredients (the second input of a two-input machine) and its further products (a pulverizer's by-product). A slot is an input exactly
+     * when the handler's own usage lookup for that item finds this recipe, and an output when its crafting lookup does, which are the tests
+     * NEI's "show uses" and "show recipes" applied. The rest stays in {@code others}, which JEI draws without indexing it: as catalysts they
+     * put the recipes that make a by-product under its "uses".
      */
     private static Recipe promote(TemplateRecipeHandler handler, Recipe r) {
         if (r.others().isEmpty() || r.outputs().isEmpty() && r.inputs().isEmpty()) return r;
         String signature = signature(r);
         List<Slot> inputs = new ArrayList<>(r.inputs());
+        List<Slot> outputs = new ArrayList<>(r.outputs());
         List<Slot> others = new ArrayList<>();
         for (Slot s : r.others()) {
-            boolean ingredient = false;
-            if (s.stacks().isEmpty()) {
-                others.add(s);
-                continue;
-            }
-            try {
-                for (Recipe u : rawUsage(handler, s.stacks().get(0))) {
-                    if (!u.inputs().isEmpty() && signature(u).equals(signature)) {
-                        ingredient = true;
-                        break;
-                    }
-                }
-            } catch (RuntimeException | LinkageError e) {
-                // not decidable: it stays a catalyst
-            }
-            (ingredient ? inputs : others).add(s);
+            if (s.stacks().isEmpty()) others.add(s);
+            else if (finds(handler, s.stacks().get(0), true, signature)) inputs.add(s);
+            else if (finds(handler, s.stacks().get(0), false, signature)) outputs.add(s);
+            else others.add(s);
         }
-        return inputs.size() == r.inputs().size() ? r : new Recipe(inputs, r.outputs(), others, r.handler(), r.index());
+        return others.size() == r.others().size() ? r : new Recipe(inputs, outputs, others, r.handler(), r.index());
+    }
+
+    private static boolean finds(TemplateRecipeHandler handler, net.minecraft.world.item.ItemStack stack, boolean usage, String signature) {
+        try {
+            for (Recipe u : rawLookup(handler, stack, usage)) {
+                if (!u.inputs().isEmpty() && signature(u).equals(signature)) return true;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // not decidable: it stays what it was
+        }
+        return false;
     }
 
     private static final Map<String, List<Recipe>> LOOKUPS =new java.util.concurrent.ConcurrentHashMap<>();

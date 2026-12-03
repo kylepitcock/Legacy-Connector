@@ -212,7 +212,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         public void setRecipe(IRecipeLayoutBuilder builder, NeiBridge.Recipe recipe, IFocusGroup focuses) {
             for (NeiBridge.Slot s : recipe.inputs()) slot(builder, RecipeIngredientRole.INPUT, s);
             for (NeiBridge.Slot s : recipe.outputs()) slot(builder, RecipeIngredientRole.OUTPUT, s);
-            for (NeiBridge.Slot s : recipe.others()) slot(builder, RecipeIngredientRole.CATALYST, s);
+            for (NeiBridge.Slot s : recipe.others()) slot(builder, RecipeIngredientRole.RENDER_ONLY, s);
         }
 
         private static void slot(IRecipeLayoutBuilder builder, RecipeIngredientRole role, NeiBridge.Slot s) {

@@ -18,6 +18,6 @@ public class WorldGenTrees extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.place(world, jungle ? "jungle_tree_no_vine" : "oak", random, x, y, z);
+        return ModernFeature.tree(world, jungle ? "jungle_tree_no_vine" : "oak", random, x, y, z);
     }
 }

@@ -11,6 +11,6 @@ public class WorldGenCanopyTree extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.place(world, "dark_oak", random, x, y, z);
+        return ModernFeature.tree(world, "dark_oak", random, x, y, z);
     }
 }
