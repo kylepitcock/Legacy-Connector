@@ -22,7 +22,11 @@ public abstract class LootPoolProvenanceMixin {
         JsonElement json = null;
         try { if ((Object) this == LootDataType.TABLE) json = ops.convertTo(JsonOps.INSTANCE, raw); } catch (RuntimeException ignored) {}
         LootPoolProvenance1122.enter(json);
-        try { return original.call(id, ops, raw); } finally { LootPoolProvenance1122.exit(); }
+        try {
+            Optional<?> result = original.call(id, ops, raw);
+            LootPoolProvenance1122.checkHook((Object) this == LootDataType.TABLE, result);
+            return result;
+        } finally { LootPoolProvenance1122.exit(); }
     }
     @WrapOperation(method = "lambda$deserialize$3", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/event/EventHooks;loadLootTable(Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/level/storage/loot/LootTable;)Lnet/minecraft/world/level/storage/loot/LootTable;", remap = false), require = 0)
     private LootTable legacyconnector$captureLootSource(HolderLookup.Provider provider, ResourceLocation id, LootTable table, Operation<LootTable> original) {

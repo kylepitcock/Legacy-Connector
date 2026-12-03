@@ -24,7 +24,7 @@ class LootPoolProvenance1122Test {
         table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().name("pool1").setRolls(ConstantValue.exactly(1)).build());
         return table;
     }
-    @Test void tracksOnlyNamelessPoolsAndPreservesExplicitNames() {
+    @Test void tracksOnlyNamelessPoolsAndPreservesExplicitNames() throws Exception {
         var original = table();
         LootPoolProvenance1122.enter(JsonParser.parseString("{\"pools\":[{},{}]}"));
         try {
@@ -42,6 +42,9 @@ class LootPoolProvenance1122Test {
             assertEquals(List.of("main", "pool1"), LootPoolProvenance1122.names(original));
         } finally { LootPoolProvenance1122.exit(); }
         assertNull(LootPoolProvenance1122.names(original));
+        var frames = LootPoolProvenance1122.class.getDeclaredField("FRAMES");
+        frames.setAccessible(true);
+        assertNull(((ThreadLocal<?>) frames.get(null)).get());
     }
     @Test void rejectsReplacementMutationsAndConditionalAmbiguity() {
         var original = table();
@@ -49,6 +52,8 @@ class LootPoolProvenance1122Test {
         try {
             LootPoolProvenance1122.capture(original);
             assertNull(LootPoolProvenance1122.names(table()));
+            original.getPool("pool0").setRolls(ConstantValue.exactly(9));
+            assertEquals(List.of("main", "pool1"), LootPoolProvenance1122.names(original));
             original.removePool("pool0");
             assertNull(LootPoolProvenance1122.names(original));
         } finally { LootPoolProvenance1122.exit(); }
@@ -59,4 +64,18 @@ class LootPoolProvenance1122Test {
             assertNull(LootPoolProvenance1122.names(conditional));
         } finally { LootPoolProvenance1122.exit(); }
     }
+    @Test void warnsOnceWhenSuccessfulTableDecodeMissesEventHook() throws Exception {
+        var field = LootPoolProvenance1122.class.getDeclaredField("MISSING_HOOK_LOGGED");
+        field.setAccessible(true);
+        var warned = (java.util.concurrent.atomic.AtomicBoolean) field.get(null);
+        warned.set(false);
+        LootPoolProvenance1122.enter(JsonParser.parseString("{\"pools\":[]}"));
+        try {
+            LootPoolProvenance1122.checkHook(true, java.util.Optional.empty());
+            assertFalse(warned.get());
+            LootPoolProvenance1122.checkHook(true, java.util.Optional.of(table()));
+            assertTrue(warned.get());
+        } finally { LootPoolProvenance1122.exit(); warned.set(false); }
+    }
+
 }
