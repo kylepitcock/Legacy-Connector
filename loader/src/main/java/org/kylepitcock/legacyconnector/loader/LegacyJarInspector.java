@@ -998,30 +998,68 @@ public final class LegacyJarInspector {
         try (InputStream in = zip.getInputStream(toml)) {
             metadata = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        String range = dependencyRange(metadata, "minecraft");
-        if (range == null || !range.matches("\\[1\\.13(?:\\.\\d+)?\\]")) return false;
+        String tomlId = null;
+        String minecraftRange = null;
+        String dependencyOwner = null;
+        var idPattern = java.util.regex.Pattern.compile("(?m)^\\s*modId\\s*=\\s*[\"']([^\"']+)[\"']");
+        for (String block : metadata.split("(?m)^\\s*\\[\\[")) {
+            if (block.startsWith("mods]]")) {
+                var id = idPattern.matcher(block);
+                if (!id.find() || tomlId != null) return false; // ambiguous multi-mod metadata
+                tomlId = id.group(1);
+            } else if (block.startsWith("dependencies.")) {
+                var end = block.indexOf("]]");
+                if (end < 0) return false;
+                var id = idPattern.matcher(block);
+                if (!id.find() || !"minecraft".equals(id.group(1))) continue;
+                if (minecraftRange != null) return false;
+                var version = java.util.regex.Pattern.compile("(?m)^\\s*versionRange\\s*=\\s*[\"']([^\"']*)[\"']").matcher(block);
+                if (!version.find()) return false;
+                minecraftRange = version.group(1);
+                dependencyOwner = block.substring("dependencies.".length(), end);
+            }
+        }
+        if (tomlId == null || !tomlId.equals(dependencyOwner) || minecraftRange == null
+                || !minecraftRange.matches("\\[1\\.13(?:\\.\\d+)?\\]")) return false;
         Map<String, JsonObject> info = readMcModInfo(zip, new LegacyJar(path));
+        boolean foundLegacy = false;
         for (var entries = zip.entries(); entries.hasMoreElements();) {
             ZipEntry entry = entries.nextElement();
             if (entry.isDirectory() || !entry.getName().endsWith(".class")) continue;
             try (InputStream in = zip.getInputStream(entry)) {
                 ClassReader reader = new ClassReader(in.readAllBytes());
-                if (!constantPoolText(reader).contains(MOD_1_12)) continue;
+                String pool = constantPoolText(reader);
+                // A genuinely modern entrypoint or lifecycle API may coexist with a 1.12 entrypoint.
+                // Such a dual-version jar belongs to the TOML loader, never to the legacy lane.
+                if (pool.contains("net/minecraftforge/fml/javafmlmod/")
+                        || pool.contains("net/minecraftforge/fml/event/lifecycle/")
+                        || pool.contains("net/minecraftforge/fml/ModLoadingContext")) return false;
+                if (!pool.contains(MOD_1_12)) continue;
+                boolean[] modernMod = {false};
+                reader.accept(new ClassVisitor(Opcodes.ASM9) {
+                    @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                        if (!descriptor.equals(MOD_1_12)) return null;
+                        return new AnnotationVisitor(Opcodes.ASM9) {
+                            @Override public void visit(String name, Object value) {
+                                if ("value".equals(name) && value instanceof String s && !s.isBlank()) modernMod[0] = true;
+                            }
+                        };
+                    }
+                }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                if (modernMod[0]) return false;
                 LegacyModDecl decl = readModAnnotation(reader);
                 if (decl == null || decl.legacyId == null || decl.acceptedMinecraftVersions == null
                         || !(decl.acceptedMinecraftVersions.equals("[1.12.2]") || decl.acceptedMinecraftVersions.equals("1.12.2"))) continue;
+                if (!tomlId.equals(decl.legacyId)) continue;
                 JsonObject item = info.get(decl.legacyId);
                 if (item == null || !"1.12.2".equals(str(item, "mcversion", null))) continue;
-                for (String block : metadata.split("(?m)^\\s*\\[\\[")) {
-                    if (!block.startsWith("mods]]")) continue;
-                    var id = java.util.regex.Pattern.compile("(?m)^\\s*modId\\s*=\\s*[\"']([^\"']+)[\"']").matcher(block);
-                    if (id.find() && decl.legacyId.equals(id.group(1))) return true;
-                }
+                foundLegacy = true;
             } catch (RuntimeException ignored) {
-                // Invalid classes provide no evidence that the TOML is a stray legacy artifact.
+                // Do not classify a jar we cannot inspect safely.
+                return false;
             }
         }
-        return false;
+        return foundLegacy;
     }
 
     /**
