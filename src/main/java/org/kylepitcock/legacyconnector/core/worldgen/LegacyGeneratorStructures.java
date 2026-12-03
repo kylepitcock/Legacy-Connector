@@ -59,6 +59,8 @@ public final class LegacyGeneratorStructures {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Structures");
     static final int BUILD_MIN_DEFAULT = 24;
     static final int MADE_MIN_DEFAULT = 8;
+    /** Solid blocks one run puts in above which a rare build is a landmark whatever it is made of (a giant tree). */
+    static final int LANDMARK_MIN = 1500;
     private static final int BUILD_MIN = Flags.LOCATABLE_BUILD_MIN.getInt(BUILD_MIN_DEFAULT);
     private static final int MADE_MIN = Flags.LOCATABLE_MADE_MIN.getInt(MADE_MIN_DEFAULT);
     /** Runs before a generator's build share is judged, and the share above which it is no structure generator. */
@@ -213,6 +215,7 @@ public final class LegacyGeneratorStructures {
         final Observation outer;
         int builds;
         int made;
+        int solid;
         boolean undone;
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -226,6 +229,7 @@ public final class LegacyGeneratorStructures {
         void record(BlockPos p, BlockState prev, BlockState next) {
             if (!InPlaceStructureGuard.isBuild(prev, next)) return;
             builds++;
+            if (!next.isAir() && next.getFluidState().isEmpty()) solid++;
             if (next.hasBlockEntity() || !next.isAir() && !natural(next)) made++;
             int x = p.getX(), y = p.getY(), z = p.getZ();
             if (x < minX) minX = x;
@@ -256,6 +260,11 @@ public final class LegacyGeneratorStructures {
         return o;
     }
 
+    /** A run built a structure: enough blocks that are not natural, or so many solid blocks at once that the thing is a landmark. */
+    static boolean isStructure(int builds, int made, int solid) {
+        return builds >= BUILD_MIN && made >= MADE_MIN || solid >= LANDMARK_MIN;
+    }
+
     /** Ends an observation: records a start where the run built a structure. Never throws. */
     public static void end(Observation o) {
         if (o == null) return;
@@ -264,7 +273,7 @@ public final class LegacyGeneratorStructures {
         try {
             Stats s = STATS.computeIfAbsent(o.structure, k -> new Stats());
             int calls = s.calls.incrementAndGet();
-            if (o.undone || o.builds < BUILD_MIN || o.made < MADE_MIN || s.off) return;
+            if (o.undone || !isStructure(o.builds, o.made, o.solid) || s.off) return;
             int marks = s.marks.incrementAndGet();
             if (calls >= SHARE_MIN_CALLS && marks > calls * SHARE_MAX) {
                 s.off = true;
