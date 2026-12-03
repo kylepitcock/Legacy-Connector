@@ -23,6 +23,18 @@ A pack may mix 1.7.10 and 1.12.2 mods. A library shipped for both versions (Code
 keeps one copy per version: the 1.12.2 jars' copy of every package that 1.7.10 jars also define is relocated, so each version's
 mods link to their own, and `Loader.isModLoaded` does not report a mod of the other version.
 
+## A replaced End
+
+A mod that takes the End over (it unregisters provider type 1 and registers its own `WorldProvider` with its own chunk
+generator) generates the End. The generated data pack replaces `minecraft:the_end` with the generator
+`legacyconnector:legacy_end`, removes the vanilla obsidian spikes with a biome modifier and gives the dimension a copy of
+the End's type, so the vanilla dragon fight (and its dragon) does not run beside the mod's boss. Within 64 chunks of the
+origin, vanilla's main-island radius, terrain and population are the mod's; outside it the game's outer islands and end
+cities generate as usual and the mod's provider adds its terrain into the air and populates on top. A mod dragon (a
+multi-part boss) opens an end gateway when it dies. Not available: dragon breath bottles (they need the vanilla dragon)
+and respawning the vanilla dragon with crystals. Chunks that already exist keep their old terrain, so a new world (or a
+deleted `DIM1`) is needed to see the mod's End. Config `dimensions.replacedEnd`.
+
 ## Beta 1.7.3 ShockAhPI dimensions
 
 Beta uses the original `DimensionBase` registrations through a separate native adapter. A custom registration becomes

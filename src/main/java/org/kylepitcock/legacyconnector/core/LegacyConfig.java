@@ -66,6 +66,10 @@ public final class LegacyConfig {
             # smelt 1:1 in legacy furnaces (deepslate and copper ores count as ores either way).
             oreDictionary.rawOresAsOres = true
 
+            # A mod that replaced the End's world provider (an End overhaul) generates the End: the central area is the mod's own,
+            # the game's outer islands and end cities stay, and the vanilla dragon fight is off. false: the game's End.
+            dimensions.replacedEnd = true
+
             # Library bridges replace an outdated legacy library by its modern equivalent when that mod is installed.
             # Set one to false to load the legacy library itself instead (read by the loader at startup).
             bridges.baubles.enabled = true
@@ -379,6 +383,11 @@ public final class LegacyConfig {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (String s : string("events.skip", "").split(",")) if (!s.isBlank()) out.add(s.trim());
         return out;
+    }
+
+    /** {@code dimensions.replacedEnd} (on): a mod that replaced the End's world provider generates the End (ReplacedEnd). */
+    public static boolean replacedEnd() {
+        return bool("dimensions.replacedEnd", true);
     }
 
     /** {@code oreDictionary.rawOresAsOres} (on): raw iron, gold and copper are in the 1.12.2 ore dictionary as oreIron, oreGold, oreCopper (VanillaOres). */
