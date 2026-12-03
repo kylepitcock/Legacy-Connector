@@ -16,7 +16,8 @@ import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 
 /**
  * Coremod hook sites (generic, {@code CoremodSites.Client.LIMB_SWING_RENDER}, {@code LIMB_AMOUNT_RENDER}, {@code ROTATE_CORPSE}): 1.7.10 coremods changed the
- * limb swing a model is posed with and rotated the player model with GL calls. A no-op without such hooks.
+ * limb swing a model is posed with and rotated the player model with GL calls. A no-op without such hooks. Poses legacy
+ * code puts on every biped model reach the player's own model through {@code LegacyPlayerPose}.
  */
 @CoremodHook
 @Mixin(LivingEntityRenderer.class)
@@ -32,6 +33,9 @@ public abstract class LivingRenderPoseHookMixin1710 {
             amount = CoremodSites.Client.limb(CoremodSites.Client.LIMB_AMOUNT_RENDER, living, amount);
         }
         original.call(model, entity, swing, amount, age, yaw, pitch);
+        if (entity instanceof Player player && model instanceof net.minecraft.client.model.PlayerModel<?> body) {
+            org.kylepitcock.legacyconnector.v1_7_10.client.LegacyPlayerPose.apply(player, body, swing, amount, age, yaw, pitch);
+        }
     }
 
     @Inject(method = "setupRotations", at = @At("HEAD"), require = 0)

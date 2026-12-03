@@ -51,7 +51,7 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
         });
     }
 
-    private static boolean legacyArmor(LivingEntity entity, EquipmentSlot slot) {
+    static boolean legacyArmor(LivingEntity entity, EquipmentSlot slot) {
         var stack = entity.getItemBySlot(slot);
         return !stack.isEmpty() && stack.getItem() instanceof LegacyItemAdapter adapter && adapter.legacyItem() instanceof ItemArmor;
     }
