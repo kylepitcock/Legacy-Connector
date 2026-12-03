@@ -5,6 +5,8 @@ import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ConstantDynamic;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -47,14 +49,32 @@ final class AsmMixinMetadata {
                     else addName(names, type.desc);
                 } else if (instruction instanceof MultiANewArrayInsnNode array) {
                     addDescriptor(names, array.desc);
-                } else if (instruction instanceof LdcInsnNode ldc && ldc.cst instanceof Type type) {
-                    addType(names, type);
+                } else if (instruction instanceof LdcInsnNode ldc) {
+                    addConstant(names, ldc.cst);
                 } else if (instruction instanceof InvokeDynamicInsnNode dynamic) {
                     addDescriptor(names, dynamic.desc);
+                    addConstant(names, dynamic.bsm);
+                    for (Object arg : dynamic.bsmArgs) addConstant(names, arg);
                 }
             }
         }
         return names;
+    }
+
+    /** Mixin also remaps descriptors inside lambda handles, method types and nested dynamic constants. */
+    private static void addConstant(Set<String> names, Object value) {
+        if (value instanceof Type type) {
+            addType(names, type);
+        } else if (value instanceof Handle handle) {
+            addName(names, handle.getOwner());
+            addDescriptor(names, handle.getDesc());
+        } else if (value instanceof ConstantDynamic dynamic) {
+            addDescriptor(names, dynamic.getDescriptor());
+            addConstant(names, dynamic.getBootstrapMethod());
+            for (int i = 0; i < dynamic.getBootstrapMethodArgumentCount(); i++) {
+                addConstant(names, dynamic.getBootstrapMethodArgument(i));
+            }
+        }
     }
 
     private static void addDescriptor(Set<String> names, String descriptor) {
