@@ -1826,7 +1826,28 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public boolean isEntityInsideOpaqueBlock() {
+        World world = mcc$get$world(this);
+        if (world != null && world.mcc$access() instanceof net.minecraft.server.level.WorldGenRegion) {
+            // 1.12 sampled the eight corners around the entity's eye through its World. Calling the
+            // native host's isInWall here instead reads the real ServerLevel and waits for the chunk
+            // whose generation is currently running on this thread.
+            return mcc$sampleOpaque(mcc$get$noClip(this), mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this),
+                    mcc$get$width(this), getEyeHeight(), pos -> world.getBlockState(pos).causesSuffocation());
+        }
         return mcc$entity != null && mcc$entity.isInWall();
+    }
+
+    /** 1.12's eye-level corner samples, supplied with the caller's world-specific block lookup. */
+    static boolean mcc$sampleOpaque(boolean noClip, double x, double y, double z, float width, float eyeHeight,
+                                    java.util.function.Predicate<legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos> suffocates) {
+        if (noClip) return false;
+        for (int i = 0; i < 8; i++) {
+            int by = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(y + (((i >> 0) % 2) - 0.5F) * 0.1F + eyeHeight);
+            int bx = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(x + (((i >> 1) % 2) - 0.5F) * width * 0.8F);
+            int bz = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(z + (((i >> 2) % 2) - 0.5F) * width * 0.8F);
+            if (suffocates.test(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(bx, by, bz))) return true;
+        }
+        return false;
     }
 
     public boolean isPushedByWater() {
