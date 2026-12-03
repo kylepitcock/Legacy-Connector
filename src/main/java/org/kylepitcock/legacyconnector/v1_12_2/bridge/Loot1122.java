@@ -128,7 +128,10 @@ public final class Loot1122 {
     public static net.minecraft.world.level.storage.loot.LootPool modernPool(LootPool legacy, boolean named) {
         var b = net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(legacy.getRolls().mcc$modern())
                 .setBonusRolls(legacy.getBonusRolls().mcc$modern());
-        if (named && legacy.getName() != null) b.name(legacy.getName());
+        String name = legacy.getName();
+        if (legacy.mcc$sourcePool() != null && LootPoolProvenance1122.isAlias(legacy.mcc$sourcePool(), name))
+            name = legacy.mcc$sourcePool().getName();
+        if (named && name != null) b.name(name);
         for (LootEntry e : legacy.mcc$entries()) {
             if (e instanceof OpaqueNativeLootEntry nativeEntry) b.add(new ExactEntryBuilder(nativeEntry.mcc$nativeEntry()));
             else b.add(LegacyEntry.builder(e));
@@ -295,16 +298,21 @@ public final class Loot1122 {
     public static net.minecraft.world.level.storage.loot.LootTable mcc$applyLegacyEvent(
             net.minecraft.world.level.storage.loot.LootTable original, net.minecraft.resources.ResourceLocation nativeName,
             java.util.function.Predicate<legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent> dispatch) {
-        var source = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()));
+        var names = LootPoolProvenance1122.names(original);
+        var source = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()), names);
         if (!source.mcc$hasCompleteSnapshot())
             LOG.warn("Cannot fully expose loot table {} to legacy listeners; partial edits will be discarded", nativeName);
-        var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()));
+        var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()), names);
         var name = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableList.mcc$registeredName(
                 new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath()));
         var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
                 legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
         if (dispatch.test(event) || event.getTable() == null) return LootTables1122.named(null, nativeName);
         var replacement = event.getTable();
+        if (names != null && !java.util.Objects.equals(names, LootPoolProvenance1122.names(original))) {
+            LOG.warn("Loot table {} changed during legacy event; discarding staged edits", nativeName);
+            return null;
+        }
         if (replacement != view && replacement.mcc$canBuildStandalone())
             return LootTables1122.named(replacement.mcc$modern(), nativeName);
         if (!replacement.mcc$canRebuildFrom(source)) {

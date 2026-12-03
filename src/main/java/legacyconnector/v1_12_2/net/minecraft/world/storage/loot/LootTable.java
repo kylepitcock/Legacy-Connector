@@ -26,7 +26,7 @@ public class LootTable {
         this.mcc$modern = null;
     }
 
-    private LootTable(net.minecraft.world.level.storage.loot.LootTable modern, boolean staged, boolean vanilla) {
+    private LootTable(net.minecraft.world.level.storage.loot.LootTable modern, boolean staged, boolean vanilla, java.util.List<String> sourceNames) {
         this.mcc$staged = staged;
         this.pools = new ArrayList<>();
         this.mcc$modern = modern;
@@ -34,8 +34,10 @@ public class LootTable {
             var nativePools = org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(modern);
             java.util.Set<String> usedNames = new java.util.HashSet<>();
             int unnamed = 0;
+            int position = 0;
             for (var pool : nativePools) {
-                String name = pool.getName();
+                String name = sourceNames == null ? pool.getName() : sourceNames.get(position);
+                position++;
                 // Forge 1.12 supplies names to unnamed vanilla pools in their encounter order.
                 if (name == null) name = unnamed++ == 0 ? "main" : "pool" + (unnamed - 1);
                 if (!usedNames.add(name)) { pools.clear(); return; }
@@ -54,7 +56,7 @@ public class LootTable {
 
     public static LootTable mcc$view(net.minecraft.world.level.storage.loot.LootTable modern) {
         if (modern == null || modern == net.minecraft.world.level.storage.loot.LootTable.EMPTY) return EMPTY_LOOT_TABLE;
-        return new LootTable(modern, false, false);
+        return new LootTable(modern, false, false, null);
     }
 
     public static LootTable mcc$stagedView(net.minecraft.world.level.storage.loot.LootTable modern) {
@@ -62,7 +64,11 @@ public class LootTable {
     }
 
     public static LootTable mcc$stagedView(net.minecraft.world.level.storage.loot.LootTable modern, boolean vanilla) {
-        return new LootTable(modern, true, vanilla);
+        return new LootTable(modern, true, vanilla, null);
+    }
+
+    public static LootTable mcc$stagedView(net.minecraft.world.level.storage.loot.LootTable modern, boolean vanilla, java.util.List<String> sourceNames) {
+        return new LootTable(modern, true, vanilla, sourceNames);
     }
 
     public boolean mcc$hasCompleteSnapshot() { return mcc$snapshotValid; }
