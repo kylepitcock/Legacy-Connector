@@ -272,7 +272,7 @@ public final class LegacyBiomes {
         int foliage = safeColor(() -> b.getBiomeFoliageColor(0, 64, 0), 0x77AB2F);
         if (grass != 0x91BD59) effects.addProperty("grass_color", grass & 0xFFFFFF);
         if (foliage != 0x77AB2F) effects.addProperty("foliage_color", foliage & 0xFFFFFF);
-        if ((b.waterColorMultiplier & 0xFFFFFF) != 0xFFFFFF) effects.addProperty("water_color", b.waterColorMultiplier & 0xFFFFFF);
+        effects.addProperty("water_color", waterColor(safeColor(b::getWaterColorMultiplier, b.waterColorMultiplier)));
         effects.addProperty("sky_color", safeColor(() -> b.getSkyColorByTemp(b.temperature), 0x78A7FF) & 0xFFFFFF);
         JsonArray steps = json.getAsJsonArray("features");
         if (steps == null) {
@@ -325,6 +325,18 @@ public final class LegacyBiomes {
             spawners.add(categories[i], list);
         }
     }
+
+    /**
+     * 1.7.10 multiplied its blue water texture with the biome's colour (white left it as it was); the game's water texture is
+     * grey and tinted with the whole colour, so the multiplier applies to the default blue.
+     */
+    static int waterColor(int multiplier) {
+        int out = 0;
+        for (int shift = 0; shift <= 16; shift += 8) out |= ((DEFAULT_WATER >> shift & 0xFF) * (multiplier >> shift & 0xFF) / 255) << shift;
+        return out;
+    }
+
+    private static final int DEFAULT_WATER = 0x3F76E4;
 
     private static int safeColor(Supplier<Integer> s, int fallback) {
         try {
