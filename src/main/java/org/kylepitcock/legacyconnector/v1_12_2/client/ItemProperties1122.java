@@ -76,8 +76,21 @@ final class ItemProperties1122 {
                             : legacyconnector.v1_12_2.net.minecraft.util.EnumHand.MAIN_HAND);
                 }
             }
+            // the first-person renderer keeps the hand's previous object until its next tick when the slot was just updated
+            if (entity.isUsingItem() && entity instanceof net.minecraft.world.entity.player.Player player
+                    && net.minecraft.world.item.ItemStack.isSameItem(stack, entity.getUseItem()) && !inInventory(player, stack)) {
+                return living.getActiveItemStack();
+            }
         }
         return Stacks1122.fromModern(stack);
+    }
+
+    private static boolean inInventory(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack) {
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i) == stack) return true;
+        }
+        return false;
     }
 
     /**
