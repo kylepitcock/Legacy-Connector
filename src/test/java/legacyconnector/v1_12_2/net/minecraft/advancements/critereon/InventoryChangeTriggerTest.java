@@ -60,7 +60,7 @@ class InventoryChangeTriggerTest {
                 return legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
             }
         };
-        var trigger = new InventoryChangeTrigger();
+        var trigger = CriteriaTriggers.INVENTORY_CHANGED;
         var bounds = MinMaxBounds.UNBOUNDED;
         var expected = new InventoryChangeTrigger.Instance(bounds, bounds, new MinMaxBounds(2f, 2f), new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.ItemPredicate[0]);
         var nonmatching = new InventoryChangeTrigger.Instance(bounds, bounds, new MinMaxBounds(1f, 1f), new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.ItemPredicate[0]);
@@ -76,6 +76,43 @@ class InventoryChangeTriggerTest {
         trigger.removeListener(advancements, matched);
         trigger.triggerListeners(advancements, inventory);
         assertEquals(1, count[0]);
+        trigger.addListener(advancements, matched);
+        CriteriaTriggers.removeAllListenersForPlayer(advancements); // logout / reload
+        trigger.triggerListeners(advancements, inventory);
+        assertEquals(1, count[0]);
+        trigger.addListener(advancements, matched); // new registrations after reload
+        trigger.triggerListeners(advancements, inventory);
+        assertEquals(2, count[0]);
+        CriteriaTriggers.removeAllListenersForPlayer(advancements);
+    }
+
+    @Test void matchAllListenersBeforeGrantCallbacksMutateInventory() throws Exception {
+        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) field.get(null);
+        var nativeAdvancements = (net.minecraft.server.PlayerAdvancements) unsafe.allocateInstance(net.minecraft.server.PlayerAdvancements.class);
+        var advancements = new legacyconnector.v1_12_2.net.minecraft.advancements.PlayerAdvancements(null) {
+            @Override public net.minecraft.server.PlayerAdvancements mcc$modern() { return nativeAdvancements; }
+        };
+        boolean[] empty = {true};
+        var nonempty = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(new legacyconnector.v1_12_2.net.minecraft.item.Item());
+        var inventory = new legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer(null) {
+            @Override public int getSizeInventory() { return 1; }
+            @Override public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getStackInSlot(int slot) {
+                return empty[0] ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : nonempty;
+            }
+        };
+        var trigger = new InventoryChangeTrigger();
+        var condition = new InventoryChangeTrigger.Instance(MinMaxBounds.UNBOUNDED, MinMaxBounds.UNBOUNDED,
+                new MinMaxBounds(1f, 1f), new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.ItemPredicate[0]);
+        var a = new legacyconnector.v1_12_2.net.minecraft.advancements.ICriterionTrigger.Listener<>(condition, null, "a");
+        var b = new legacyconnector.v1_12_2.net.minecraft.advancements.ICriterionTrigger.Listener<>(condition, null, "b");
+        int[] count = {0};
+        a.mcc$grant = b.mcc$grant = () -> { count[0]++; empty[0] = false; };
+        trigger.addListener(advancements, a);
+        trigger.addListener(advancements, b);
+        trigger.triggerListeners(advancements, inventory);
+        assertEquals(2, count[0]);
         trigger.removeAllListeners(advancements);
     }
 

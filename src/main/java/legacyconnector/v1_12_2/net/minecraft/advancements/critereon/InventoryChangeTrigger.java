@@ -67,14 +67,26 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
             var set = listeners.get(advancements.mcc$modern());
             snapshot = set == null ? java.util.List.of() : java.util.List.copyOf(set);
         }
+        // Match every listener before granting: a grant callback can itself change the inventory.
+        java.util.List<ICriterionTrigger.Listener<Instance>> matched = new java.util.ArrayList<>();
         for (var listener : snapshot) {
             try {
-                if (listener.getCriterionInstance().test(inventory)) listener.grantCriterion(advancements);
-            } catch (RuntimeException | LinkageError failure) {
-                if (REPORTED.add(failure.getClass().getName() + ":" + failure.getMessage()))
-                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory criterion failed", failure);
+                if (listener.getCriterionInstance().test(inventory)) matched.add(listener);
+            } catch (Throwable failure) {
+                reportFailure(failure);
             }
         }
+        for (var listener : matched) {
+            try { listener.grantCriterion(advancements); }
+            catch (Throwable failure) { reportFailure(failure); }
+        }
+    }
+
+    private static void reportFailure(Throwable failure) {
+        if (failure instanceof VirtualMachineError fatal) throw fatal;
+        if (failure instanceof ThreadDeath fatal) throw fatal;
+        if (REPORTED.add(failure.getClass().getName() + ":" + failure.getMessage()))
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory criterion failed", failure);
     }
 
     static void forEachCandidate(net.minecraft.world.entity.player.Inventory inventory,
