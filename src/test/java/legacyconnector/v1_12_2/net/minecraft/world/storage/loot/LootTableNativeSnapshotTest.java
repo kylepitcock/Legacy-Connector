@@ -190,4 +190,25 @@ class LootTableNativeSnapshotTest {
         bus.unregister(replacer);
     }
 
+    @Test void autonomousReplacementDropsOriginalTableFunctionsForCompleteAndIncompleteSources() throws Exception {
+        var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "replacement");
+        var functions = net.minecraft.world.level.storage.loot.LootTable.class.getDeclaredField("functions");
+        functions.setAccessible(true);
+        for (boolean ambiguous : new boolean[] {false, true}) {
+            var builder = net.minecraft.world.level.storage.loot.LootTable.lootTable()
+                    .apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(ConstantValue.exactly(3)));
+            var original = builder.build();
+            original.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).build());
+            if (ambiguous) original.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().name("main").setRolls(ConstantValue.exactly(1)).build());
+            assertEquals(1, ((List<?>) functions.get(original)).size());
+            var replacement = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+                event.setTable(new LootTable(new LootPool[] {new LootPool(new LootEntry[0], null, null, null, "replacement")}));
+                return false;
+            });
+            assertNotNull(replacement);
+            assertTrue(((List<?>) functions.get(replacement)).isEmpty(), "original functions leaked for ambiguous=" + ambiguous);
+            assertEquals(1, ((List<?>) functions.get(original)).size());
+        }
+    }
+
 }

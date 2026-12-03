@@ -299,7 +299,7 @@ public final class Loot1122 {
                 legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
         if (dispatch.test(event) || event.getTable() == null) return LootTables1122.named(null, nativeName);
         var replacement = event.getTable();
-        if (!source.mcc$hasCompleteSnapshot() && replacement != view && replacement.mcc$canBuildStandalone())
+        if (replacement != view && replacement.mcc$canBuildStandalone())
             return LootTables1122.named(replacement.mcc$modern(), nativeName);
         if (!replacement.mcc$canRebuildFrom(source)) {
             int count = UNSAFE_REPLACEMENTS.incrementAndGet();
