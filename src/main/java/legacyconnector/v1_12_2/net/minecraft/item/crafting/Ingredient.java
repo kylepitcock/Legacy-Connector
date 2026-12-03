@@ -7,7 +7,13 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 
 /** One slot of a recipe: the stacks that fit it. */
 public class Ingredient implements Predicate<ItemStack> {
-    public static final Ingredient EMPTY = new Ingredient(new ItemStack[0]);
+    /** The empty slot of a pattern: it fits exactly the empty stack (as in 1.12, where it overrides {@code apply}). */
+    public static final Ingredient EMPTY = new Ingredient(new ItemStack[0]) {
+        @Override
+        public boolean apply(ItemStack input) {
+            return input != null && input.isEmpty();
+        }
+    };
 
     private final ItemStack[] matchingStacks;
     /** What the ingredient was made from (stacks, or an ore dictionary name), for translating recipes. */

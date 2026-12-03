@@ -10,11 +10,16 @@ public class ShapelessRecipes extends IForgeRegistryEntry.Impl<IRecipe> implemen
     private final ItemStack recipeOutput;
     public final NonNullList<Ingredient> recipeItems;
     private final String group;
+    /** Forge: no ingredient matches by more than the item (subclasses of mods read it by reflection: Placebo's fast recipes, #393). */
+    private final boolean isSimple;
 
     public ShapelessRecipes(String group, ItemStack output, NonNullList<Ingredient> ingredients) {
         this.group = group;
         this.recipeOutput = output;
         this.recipeItems = ingredients;
+        boolean simple = true;
+        if (ingredients != null) for (Ingredient i : ingredients) simple &= i == null || i.isSimple();
+        this.isSimple = simple;
     }
 
     @Override
