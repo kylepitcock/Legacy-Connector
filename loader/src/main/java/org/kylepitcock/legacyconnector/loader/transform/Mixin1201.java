@@ -54,6 +54,7 @@ final class Mixin1201 {
         /** member renames applied from the tables (the "renamed" class of the proof) */
         int membersRenamed;
         int shadowsRetargeted;
+        int unusedShadowsRemoved;
         /** old descriptors from the jar's refmaps (mixin class to annotation string to descriptor), set by the transformer before the classes are processed */
         Map<String, Map<String, String>> refmaps = Map.of();
 
@@ -81,7 +82,7 @@ final class Mixin1201 {
 
         String summary() {
             return mixinClasses + " mixin class(es), " + stringsMoved + " annotation name(s) moved to 1.21.1, " + requireRemoved + " injector requirement(s) relaxed, " + localsRelaxed + " local capture(s) set to FAILSOFT (a vanilla method whose locals changed skips that injection with a Mixin warning naming the mod's mixin), " + dropped.size()
-                    + " mixin(s) dropped (target missing in 1.21.1); target proof: " + repair.summary() + ", " + membersRenamed + " member name(s) renamed, " + shadowsRetargeted + " inherited @Shadow field(s) retargeted to the declaring superclass";
+                    + " mixin(s) dropped (target missing in 1.21.1); target proof: " + repair.summary() + ", " + membersRenamed + " member name(s) renamed, " + shadowsRetargeted + " inherited @Shadow field(s) retargeted to the declaring superclass, " + unusedShadowsRemoved + " unused @Shadow member(s) 1.21.1 lacks removed";
         }
     }
 
@@ -148,6 +149,7 @@ final class Mixin1201 {
             }
         }
         st.shadowsRetargeted += retargetInheritedShadowFields(node, targets, h);
+        st.unusedShadowsRemoved += removeUnusedMissingShadows(node, targets, h);
         String shadow = missingShadow(node, targets, h);
         if (shadow != null) {
             st.dropped.add(node.name + " (@Shadow " + shadow + " does not exist in " + targets.get(0) + ")");
@@ -333,6 +335,40 @@ final class Mixin1201 {
             if (found != null && !found) return f.name + ":" + f.desc;
         }
         return null;
+    }
+
+    /**
+     * A {@code @Shadow} member 1.21.1 no longer has but that the mixin's own code never touches (declared and left over) would cost the whole mixin; it
+     * is removed instead, so the injectors of the class still apply. Returns the number removed.
+     */
+    static int removeUnusedMissingShadows(ClassNode node, List<String> targets, Mc1201Hierarchy h) {
+        if (targets.size() != 1) return 0;
+        String target = targets.get(0);
+        if (!target.startsWith("net/minecraft/") || McMembers1201.get(target) == null) return 0;
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (MethodNode m : node.methods) {
+            for (org.objectweb.asm.tree.AbstractInsnNode in : m.instructions.toArray()) {
+                if (in instanceof org.objectweb.asm.tree.FieldInsnNode fi && fi.owner.equals(node.name)) used.add(fi.name + ":" + fi.desc);
+                else if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi && mi.owner.equals(node.name)) used.add(mi.name + mi.desc);
+                else if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode id) {
+                    for (Object arg : id.bsmArgs) {
+                        if (!(arg instanceof org.objectweb.asm.Handle handle) || !handle.getOwner().equals(node.name)) continue;
+                        used.add(handle.getName() + handle.getDesc());
+                        used.add(handle.getName() + ":" + handle.getDesc());
+                    }
+                }
+            }
+        }
+        int before = node.fields.size() + node.methods.size();
+        node.fields.removeIf(f -> plainShadow(f.invisibleAnnotations, f.visibleAnnotations) && !used.contains(f.name + ":" + f.desc)
+                && Boolean.FALSE.equals(hasMember(target, f.name + ":" + f.desc, false, h, new java.util.HashSet<>())));
+        node.methods.removeIf(m -> plainShadow(m.invisibleAnnotations, m.visibleAnnotations) && !used.contains(m.name + m.desc)
+                && Boolean.FALSE.equals(hasMember(target, m.name + m.desc, true, h, new java.util.HashSet<>())));
+        return before - node.fields.size() - node.methods.size();
+    }
+
+    private static boolean plainShadow(List<AnnotationNode> invisible, List<AnnotationNode> visible) {
+        return (hasShadow(invisible) || hasShadow(visible)) && !shadowHasPrefix(invisible) && !shadowHasPrefix(visible);
     }
 
     /**
