@@ -170,10 +170,31 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
     }
 
     private static void guard(IModPlugin plugin, String what, Runnable run) {
+        watched("plugin " + plugin.getClass().getName() + ": " + what, () -> {
+            try {
+                run.run();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("1.12.2 JEI plugin {} failed in {}", plugin.getClass().getName(), what, e);
+            }
+        });
+    }
+
+    /** Names a step that stalls JEI's start (an endless or very slow loop over a mod's own recipes) while it is still running. */
+    private static void watched(String what, Runnable run) {
+        Thread caller = Thread.currentThread();
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.CompletableFuture.delayedExecutor(10, java.util.concurrent.TimeUnit.SECONDS).execute(() -> {
+            if (done.get()) return;
+            LOG.warn("1.12.2 JEI {} has been running for 10 seconds, at:{}", what,
+                    java.util.Arrays.stream(caller.getStackTrace()).limit(25).map(f -> "\n    at " + f).collect(java.util.stream.Collectors.joining()));
+        });
+        long start = System.nanoTime();
         try {
             run.run();
-        } catch (RuntimeException | LinkageError e) {
-            LOG.warn("1.12.2 JEI plugin {} failed in {}", plugin.getClass().getName(), what, e);
+        } finally {
+            done.set(true);
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            if (ms > 2000) LOG.info("1.12.2 JEI {} took {} ms", what, ms);
         }
     }
 
@@ -246,7 +267,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                 LOG.warn("1.12.2 JEI category {} could not be added: {}", c.getClass().getName(), e.toString());
             }
         }
-        for (Category c : categories) c.recipes.addAll(wrappers(c));
+        for (Category c : categories) watched("recipes of category " + c.uid, () -> c.recipes.addAll(wrappers(c)));
         for (Category c : categories) c.icon = icon(c, registration.getJeiHelpers().getGuiHelper());
         if (!categories.isEmpty()) {
             registration.addRecipeCategories(categories.toArray(new mezz.jei.api.recipe.category.IRecipeCategory[0]));
