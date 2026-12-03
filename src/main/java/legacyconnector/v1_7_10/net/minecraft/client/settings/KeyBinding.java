@@ -24,6 +24,8 @@ public class KeyBinding implements Comparable<KeyBinding> {
     private int mcc$code;
     private final int keyCodeDefault;
     private KeyMapping modern;
+    /** A wrapper over a mapping the game already lists: never registered again. */
+    private boolean mcc$fromGame;
 
     public KeyBinding(String description, int keyCode, String category) {
         this.description = description;
@@ -81,6 +83,10 @@ public class KeyBinding implements Comparable<KeyBinding> {
         this.mcc$code = KeyCodes.fromGlfw(existing.getKey().getValue());
         this.keyCodeDefault = KeyCodes.fromGlfw(existing.getDefaultKey().getValue());
         this.modern = existing;
+        this.mcc$fromGame = true;
+        synchronized (KeyBinding.class) {
+            USED_NAMES.add(existing.getName()); // a mod's own binding under a game binding's name gets another name
+        }
         mcc$listed(this);
     }
 
@@ -89,7 +95,8 @@ public class KeyBinding implements Comparable<KeyBinding> {
     }
 
     public static synchronized void mcc$register(KeyBinding key) {
-        if (ALL.contains(key)) return;
+        // a game binding registered again was written to options.txt twice, which the early loading window cannot read (#393)
+        if (key.mcc$fromGame || ALL.contains(key)) return;
         ALL.add(key);
         if (mappingsCollected) addLate(key);
     }

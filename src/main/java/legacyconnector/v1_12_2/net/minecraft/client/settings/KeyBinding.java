@@ -32,6 +32,8 @@ public class KeyBinding implements Comparable<KeyBinding> {
     private KeyModifier keyModifier;
     /** The modern mapping: a vanilla one for the game's own bindings, created on registration for mods'. */
     private Object modern;
+    /** A wrapper over one of the game's own mappings: the options list it already, so it is never registered again. */
+    private boolean mcc$fromGame;
 
     public KeyBinding(String description, int keyCode, String category) {
         this(description, KeyConflictContext.UNIVERSAL, KeyModifier.NONE, keyCode, category);
@@ -59,6 +61,10 @@ public class KeyBinding implements Comparable<KeyBinding> {
         KeyBinding k = new KeyBinding(m.getName(), KeyConflictContext.mcc$of(m.getKeyConflictContext()), KeyModifier.mcc$of(m.getKeyModifier()),
                 legacyCode(m.getKey()), m.getCategory());
         k.modern = m;
+        k.mcc$fromGame = true;
+        synchronized (KeyBinding.class) {
+            USED_NAMES.add(m.getName()); // a mod's own binding under a game binding's name gets another name
+        }
         return k;
     }
 
@@ -77,7 +83,9 @@ public class KeyBinding implements Comparable<KeyBinding> {
     // ------------------------------------------------------------------ registration with the modern controls
 
     public static synchronized void mcc$register(KeyBinding key) {
-        if (REGISTERED.contains(key)) return;
+        // mods write the whole gameSettings.keyBindings array back with their own appended: a game binding registered again was listed twice,
+        // options.txt got its line twice, and the early loading window then refused to start the game at all (#393)
+        if (key.mcc$fromGame || REGISTERED.contains(key)) return;
         REGISTERED.add(key);
         if (modernRegistered) key.mcc$addLate();
     }
