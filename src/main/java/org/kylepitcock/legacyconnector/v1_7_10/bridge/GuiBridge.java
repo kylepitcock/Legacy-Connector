@@ -64,6 +64,9 @@ public final class GuiBridge {
         // Mods hand openGui a different object of the mod's class than the one they registered with (AE2's static INSTANCE
         // against the instance FML built): FML resolved both to the same container.
         for (var e : HANDLERS.entrySet()) if (e.getKey() != null && mod != null && !(mod instanceof String) && e.getKey().getClass() == mod.getClass()) return e.getValue();
+        // and an id and an instance name the same mod too: Advanced Lightsabers registers with "lightsabers" and opens with its @Instance
+        LegacyModRecord record = recordOf(mod);
+        if (record != null) for (var e : HANDLERS.entrySet()) if (recordOf(e.getKey()) == record) return e.getValue();
         return null;
     }
 
