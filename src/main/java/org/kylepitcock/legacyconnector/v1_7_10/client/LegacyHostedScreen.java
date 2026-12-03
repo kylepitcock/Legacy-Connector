@@ -44,6 +44,31 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     protected void init() {
         super.init();
         failed = !ScreenGuard.run(this, () -> legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height));
+        // the copy of GuiContainer keeps its own size under the same field names: recipe viewers place their panels around it
+        int w = ownSize("xSize"), h = ownSize("ySize");
+        if (w > 0 && h > 0) {
+            imageWidth = w;
+            imageHeight = h;
+            leftPos = (width - w) / 2;
+            topPos = (height - h) / 2;
+        }
+    }
+
+    /** The value of the screen's own int field of that name, or 0. */
+    private int ownSize(String name) {
+        for (Class<?> c = legacy.getClass(); c != null && c != GuiScreen.class; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                if (f.getType() != int.class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) return 0;
+                f.setAccessible(true);
+                return f.getInt(legacy);
+            } catch (NoSuchFieldException e) {
+                // the superclass
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     @Override
@@ -60,6 +85,20 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         } finally {
             RenderContext.end();
             com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        }
+        // what AbstractContainerScreen.render does besides drawing: the slot under the mouse (recipe viewers look it up) and the container
+        // screen events, which JEI draws its panels from (it was missing in Forestry's own container screens, #382)
+        hoveredSlot = null;
+        for (var slot : menu.slots) {
+            if (slot.isActive() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) hoveredSlot = slot;
+        }
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background(this, graphics, mouseX, mouseY));
+        graphics.pose().pushPose();
+        graphics.pose().translate(leftPos, topPos, 0.0F);
+        try {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Foreground(this, graphics, mouseX, mouseY));
+        } finally {
+            graphics.pose().popPose();
         }
     }
 
