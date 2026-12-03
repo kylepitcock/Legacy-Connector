@@ -221,13 +221,14 @@ public final class FluidBridge1122 {
                 break;
             }
         }
-        boolean was = SWIMMERS.getOrDefault(entity, Boolean.FALSE);
-        if (in != was) {
-            if (in) SWIMMERS.put(entity, Boolean.TRUE);
-            else SWIMMERS.remove(entity);
+        if (!in) {
+            SWIMMERS.remove(entity);
+            return;
         }
-        if (!in || entity.isSpectator()) return;
-        var motion = entity.getDeltaMovement();
+        var last = SWIMMERS.put(entity, entity.position());
+        boolean was = last != null;
+        if (entity.isSpectator()) return;
+        var motion = last == null ? entity.getDeltaMovement() : entity.position().subtract(last);
         var random = entity.getRandom();
         if (!was && entity.tickCount > 1) {
             float volume = Math.min(1.0F, (float) Math.sqrt(motion.x * motion.x * 0.2D + motion.y * motion.y + motion.z * motion.z * 0.2D) * 0.2F);
