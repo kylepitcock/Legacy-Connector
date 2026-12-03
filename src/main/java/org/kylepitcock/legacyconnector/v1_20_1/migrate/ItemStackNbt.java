@@ -33,7 +33,9 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
  *
  * <p>Limits (lossy at the edges, on purpose): {@link #getOrCreateTag} returns only the custom data (a live tag that writes through), {@link #getTag} the custom
  * data plus the converted keys (a copy as soon as there are converted keys, so a write to it is lost: mods write through {@code getOrCreateTag} or
- * {@code setTag}). Component values are immutable and shared between stack copies, so every handed out tag is a private copy first.</p>
+ * {@code setTag}). Component values are immutable and shared between stack copies, so a stack gets a private copy of its custom data the first time a tag is
+ * handed out; that copy stays the stack's live tag (1.20.1 code writes {@code stack.getOrCreateTag().putInt(k, stack.getOrCreateTag().getInt(k) + 1)} and
+ * expects both calls to give the same object), and {@link #unshareCopy} gives a copied stack its own.</p>
  */
 public final class ItemStackNbt {
     private ItemStackNbt() {}
@@ -154,10 +156,28 @@ public final class ItemStackNbt {
         return detach(stack, data == null ? CustomData.EMPTY : data);
     }
 
+    /** Custom data instances made live for one stack (weak keys compare by identity). */
+    private static final java.util.Map<CustomData, java.lang.ref.WeakReference<ItemStack>> LIVE = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    private static boolean isLive(ItemStack stack, CustomData data) {
+        java.lang.ref.WeakReference<ItemStack> owner = LIVE.get(data);
+        return owner != null && owner.get() == stack;
+    }
+
     private static CompoundTag detach(ItemStack stack, CustomData data) {
+        if (stack.get(DataComponents.CUSTOM_DATA) == data && isLive(stack, data)) return data.getUnsafe();
         CustomData fresh = CustomData.of(data.getUnsafe());
         stack.set(DataComponents.CUSTOM_DATA, fresh);
+        LIVE.put(fresh, new java.lang.ref.WeakReference<>(stack));
         return fresh.getUnsafe();
+    }
+
+    /** After {@code ItemStack.copy()}: a source stack with a live tag keeps writing into it, so the copy gets the data as its own, as 1.20.1 deep-copied the tag. */
+    public static void unshareCopy(ItemStack source, ItemStack copy) {
+        if (LIVE.isEmpty() || copy == source || copy.isEmpty()) return;
+        CustomData data = source.get(DataComponents.CUSTOM_DATA);
+        if (data != null && copy.get(DataComponents.CUSTOM_DATA) == data && isLive(source, data))
+            copy.set(DataComponents.CUSTOM_DATA, CustomData.of(data.getUnsafe()));
     }
 
     public static CompoundTag getTagElement(ItemStack stack, String key) {

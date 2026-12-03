@@ -46,6 +46,30 @@ class LegacyItemStackNbt1201Test {
     }
 
     @Test
+    void theTagHandedOutStaysLiveAcrossFurtherCalls() {
+        ItemStack stack = new ItemStack(Items.STONE);
+        // the 1.20.1 counter idiom: the receiver is fetched before the argument is evaluated
+        ItemStackNbt.getOrCreateTag(stack).putDouble("count", ItemStackNbt.getOrCreateTag(stack).getDouble("count") + 1);
+        ItemStackNbt.getOrCreateTag(stack).putDouble("count", ItemStackNbt.getTag(stack).getDouble("count") + 1);
+
+        assertEquals(2.0, stack.get(DataComponents.CUSTOM_DATA).copyTag().getDouble("count"));
+    }
+
+    @Test
+    void aCopiedStackDoesNotShareTheLiveTag() {
+        ItemStack stack = new ItemStack(Items.STONE);
+        CompoundTag live = ItemStackNbt.getOrCreateTag(stack);
+        live.putInt("n", 1);
+        ItemStack copy = stack.copy();
+        ItemStackNbt.unshareCopy(stack, copy);
+        live.putInt("n", 2);
+        ItemStackNbt.getOrCreateTag(copy).putInt("n", 3);
+
+        assertEquals(2, stack.get(DataComponents.CUSTOM_DATA).copyTag().getInt("n"));
+        assertEquals(3, copy.get(DataComponents.CUSTOM_DATA).copyTag().getInt("n"));
+    }
+
+    @Test
     void setNbtStoresTheCustomDataComponentAndCopiesTheInput() {
         ItemStack stack = new ItemStack(Items.STONE);
         CompoundTag input = new CompoundTag();
