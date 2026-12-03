@@ -301,7 +301,13 @@ public final class Ids {
     }
 
     private static int claimItemInternal(Item item, int requested) {
-        if (requested > 0 && requested < items.length && items[requested] == null) registry.release(IdRegistry.Kind.ITEM, requested);
+        if (requested > 0 && requested < items.length && items[requested] == null) {
+            // a mod that cleared a vanilla item's entry and takes its id replaces that item (recipes follow, see VanillaReplacements)
+            Object vanilla = requested >= 256 && "minecraft".equals(registry.ownerOf(IdRegistry.Kind.ITEM, requested)) ? registry.get(IdRegistry.Kind.ITEM, requested) : null;
+            if (registry.release(IdRegistry.Kind.ITEM, requested) && vanilla instanceof Item replaced) {
+                org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.note(replaced, item);
+            }
+        }
         String owner = ownerLabel(item);
         String holder = requested > 0 ? registry.holderOf(IdRegistry.Kind.ITEM, requested) : null;
         int id = registry.claimItem(item, requested, owner);

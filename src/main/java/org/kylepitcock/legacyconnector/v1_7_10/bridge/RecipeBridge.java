@@ -564,6 +564,7 @@ public final class RecipeBridge {
                 ids.add(itemId(modern));
             }
             ids.remove("minecraft:air");
+            org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.widen(ids);
             if (ids.isEmpty()) return null;
             if (ids.size() == 1) {
                 JsonObject j = new JsonObject();
@@ -597,6 +598,7 @@ public final class RecipeBridge {
     private static JsonElement result(ItemStack output) {
         net.minecraft.world.item.ItemStack modern = output.mcc$modern().copy();
         if (modern.isEmpty()) throw new IllegalArgumentException("empty result");
+        modern = org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.result(modern);
         // 1.7.10 allowed a recipe to make several of an item that does not stack; the modern recipe loader rejects the whole recipe then.
         if (modern.getCount() > modern.getMaxStackSize()) modern.setCount(modern.getMaxStackSize());
         var ops = RegistryOps.create(JsonOps.INSTANCE, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
