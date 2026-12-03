@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.compat.jei;
 
+import org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -109,6 +110,65 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         return registry.transfers;
     }
 
+    /** What the legacy plugins told JEI 4 about item subtypes, given to the modern JEI for the modern items of each legacy item. */
+    static final class Subtypes implements legacyconnector.v1_12_2.mezz.jei.api.ISubtypeRegistry {
+        private final Map<legacyconnector.v1_12_2.net.minecraft.item.Item, ISubtypeInterpreter> interpreters = new java.util.LinkedHashMap<>();
+
+        @Override
+        public synchronized void useNbtForSubtypes(legacyconnector.v1_12_2.net.minecraft.item.Item... items) {
+            if (items == null) return;
+            for (var item : items) {
+                registerSubtypeInterpreter(item, stack -> stack.hasTagCompound() ? stack.getTagCompound().toString() : ISubtypeInterpreter.NONE);
+            }
+        }
+
+        @Override
+        public synchronized void registerSubtypeInterpreter(legacyconnector.v1_12_2.net.minecraft.item.Item item, ISubtypeInterpreter interpreter) {
+            if (item != null && interpreter != null) interpreters.put(item, interpreter);
+        }
+
+        @Override
+        public synchronized ISubtypeInterpreter getSubtypeInterpreter(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+            return stack == null || stack.isEmpty() ? null : interpreters.get(stack.getItem());
+        }
+
+        @Override
+        public String getSubtypeInfo(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+            var interpreter = getSubtypeInterpreter(stack);
+            if (interpreter == null) return ISubtypeInterpreter.NONE;
+            try {
+                String info = interpreter.apply(stack);
+                return info == null ? ISubtypeInterpreter.NONE : info;
+            } catch (RuntimeException | LinkageError e) {
+                return ISubtypeInterpreter.NONE;
+            }
+        }
+
+        @Override
+        public boolean hasSubtypeInterpreter(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+            return getSubtypeInterpreter(stack) != null;
+        }
+
+        synchronized void apply(mezz.jei.api.registration.ISubtypeRegistration registration) {
+            for (var item : interpreters.keySet()) {
+                java.util.Set<net.minecraft.world.item.Item> modern = new java.util.LinkedHashSet<>();
+                try {
+                    var base = ItemBridge1122.modern(item, 0);
+                    if (base != null) modern.add(base);
+                    for (int meta : ItemBridge1122.subtypeMetas(item)) {
+                        var m = ItemBridge1122.modern(item, meta);
+                        if (m != null) modern.add(m);
+                    }
+                    for (var m : modern) {
+                        registration.registerSubtypeInterpreter(m, (stack, context) -> getSubtypeInfo(Stacks1122.fromModern(stack)));
+                    }
+                } catch (RuntimeException | LinkageError e) {
+                    LOG.debug("No JEI subtypes for {}: {}", item, e.toString());
+                }
+            }
+        }
+    }
+
     private static void guard(IModPlugin plugin, String what, Runnable run) {
         try {
             run.run();
@@ -122,6 +182,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         loadPlugins();
         // the layer gives every legacy item its subtype interpreter (LegacyConnectorJeiPlugin); a 1.12.2 subtype is a modern item of its own
         for (IModPlugin p : plugins) guard(p, "registerItemSubtypes", () -> p.registerItemSubtypes(Helpers.SUBTYPES));
+        Helpers.SUBTYPES.apply(registration);
     }
 
     @Override
@@ -1262,13 +1323,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         static volatile mezz.jei.api.helpers.IGuiHelper modernGui;
         static volatile IJeiRuntime runtime;
 
-        static final legacyconnector.v1_12_2.mezz.jei.api.ISubtypeRegistry SUBTYPES = new legacyconnector.v1_12_2.mezz.jei.api.ISubtypeRegistry() {
-            @Override public void useNbtForSubtypes(legacyconnector.v1_12_2.net.minecraft.item.Item... items) {}
-            @Override public void registerSubtypeInterpreter(legacyconnector.v1_12_2.net.minecraft.item.Item item, ISubtypeInterpreter interpreter) {}
-            @Override public ISubtypeInterpreter getSubtypeInterpreter(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) { return null; }
-            @Override public String getSubtypeInfo(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) { return ISubtypeInterpreter.NONE; }
-            @Override public boolean hasSubtypeInterpreter(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) { return false; }
-        };
+        static final Subtypes SUBTYPES = new Subtypes();
 
         static final legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredientRegistry INGREDIENTS = new legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredientRegistry() {
             @Override
