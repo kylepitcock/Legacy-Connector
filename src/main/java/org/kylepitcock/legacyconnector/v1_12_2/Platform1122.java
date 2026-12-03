@@ -279,7 +279,7 @@ public final class Platform1122 implements LegacyPlatform {
             try {
                 Class<?> cls = Class.forName(a.clazz().getClassName(), false, loader);
                 Mod.EventBusSubscriber sub = cls.getAnnotation(Mod.EventBusSubscriber.class);
-                if (sub == null) continue;
+                if (sub == null || !subscriberBelongsToMod(sub.modid(), mod.legacyId)) continue;
                 boolean match = false;
                 for (var side : sub.value()) match |= client ? side == legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
                         : side == legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER;
@@ -288,6 +288,11 @@ public final class Platform1122 implements LegacyPlatform {
                 LOG.warn("{}: cannot register the event subscriber {}: {}", mod.legacyId, a.clazz().getClassName(), e.toString());
             }
         }
+    }
+
+    /** A multi-mod jar shares scan data: an explicitly attributed subscriber belongs only to its declared mod. */
+    static boolean subscriberBelongsToMod(String subscriberModId, String activeModId) {
+        return subscriberModId.isEmpty() || subscriberModId.equalsIgnoreCase(activeModId);
     }
 
     /** Invokes every {@code @Mod.EventHandler} method of the mod whose parameter accepts {@code event}. */
