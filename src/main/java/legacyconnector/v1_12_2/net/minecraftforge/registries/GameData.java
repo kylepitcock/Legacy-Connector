@@ -47,6 +47,18 @@ public class GameData {
                 public void put(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState key, int value) {
                     // the ids are computed from the block's id and metadata
                 }
+
+                @Override
+                public java.util.Iterator<legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState> iterator() {
+                    return Block.BLOCK_STATE_IDS.iterator();
+                }
+
+                @Override
+                public int size() {
+                    int count = 0;
+                    for (var ignored : this) count++;
+                    return count;
+                }
             };
 
     public static legacyconnector.v1_12_2.net.minecraft.util.ObjectIntIdentityMap<legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState> getBlockStateIDMap() {
