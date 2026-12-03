@@ -47,6 +47,34 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
         return NONE;
     }
 
+    /** Whether the entity class answers {@code isInRangeToRender3d} itself. */
+    private static final ClassValue<Boolean> OWN_RANGE = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            for (Class<?> k = c; k != null && k != legacyconnector.v1_7_10.net.minecraft.entity.Entity.class; k = k.getSuperclass()) {
+                try {
+                    k.getDeclaredMethod("isInRangeToRender3d", double.class, double.class, double.class);
+                    return true;
+                } catch (NoSuchMethodException e) {
+                    // look further up
+                } catch (RuntimeException | LinkageError e) {
+                    return false;
+                }
+            }
+            return false;
+        }
+    };
+
+    /** {@code isInRangeToRender3d} is how a legacy entity hides itself (invisible helper entities answer false). */
+    @Override
+    public boolean shouldRender(Entity entity, net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ) {
+        if (entity instanceof LegacyHost h) {
+            var legacy = h.mcc$legacy();
+            if (legacy != null && OWN_RANGE.get(legacy.getClass()) && !legacy.isInRangeToRender3d(camX, camY, camZ)) return false;
+        }
+        return super.shouldRender(entity, frustum, camX, camY, camZ);
+    }
+
     @Override
     public void render(Entity entity, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
         var legacy = entity instanceof LegacyHost h ? h.mcc$legacy() : null;

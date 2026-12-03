@@ -40,6 +40,13 @@ import net.minecraft.world.level.storage.DimensionDataStorage;
 public final class MiscCompat {
     private MiscCompat() {}
 
+    /** {@code PackResources.location()} of a pack written for 1.20.1, which only has {@code packId()}. */
+    public static net.minecraft.server.packs.PackLocationInfo packLocation(Object pack) {
+        String id = ((net.minecraft.server.packs.PackResources) pack).packId();
+        return new net.minecraft.server.packs.PackLocationInfo(id, Component.literal(id), net.minecraft.server.packs.repository.PackSource.BUILT_IN,
+                java.util.Optional.empty());
+    }
+
     // ------------------------------------------------------------------ items and entities
 
     /**

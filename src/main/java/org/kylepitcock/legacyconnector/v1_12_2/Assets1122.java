@@ -278,7 +278,47 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 }
             }
         }
+        if (!moved.isEmpty()) repointShadowedParents(moved, out);
         return moved;
+    }
+
+    /**
+     * Models of the mod that have a moved file as their {@code parent} (MrCrayfish's {@code cabinet_kitchen} is the shared parent of the sixteen coloured
+     * cabinets and also an item's name) get the copy as parent; left alone the generated wrapper of that name made a parent loop and they drew magenta.
+     * The files are found by walking up from every model the items name.
+     */
+    private static void repointShadowedParents(Set<String> moved, Map<String, Supplier<byte[]>> out) {
+        Set<String> seen = new java.util.HashSet<>();
+        for (legacyconnector.v1_12_2.net.minecraft.item.Item item : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
+            for (int meta : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).keySet()) {
+                var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
+                if (mrl == null || ObjAssets1122.isObj(mrl.getPath())) continue;
+                String model = itemModelTarget(mrl.getNamespace(), mrl.getPath());
+                while (model != null && !model.startsWith("minecraft:") && seen.add(model)) model = repointParent(model, moved, out);
+            }
+        }
+    }
+
+    /** One step up the chain of {@link #repointShadowedParents}: rewrites {@code model} when its parent was moved, and returns the parent. */
+    private static String repointParent(String model, Set<String> moved, Map<String, Supplier<byte[]>> out) {
+        int colon = model.indexOf(':');
+        if (colon < 0) return null;
+        String ns = model.substring(0, colon), path = model.substring(colon + 1);
+        String file = "assets/" + ns + "/models/" + path + ".json";
+        try (var in = Thread.currentThread().getContextClassLoader().getResourceAsStream(file)) {
+            if (in == null) return null;
+            JsonObject json = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!json.has("parent")) return null;
+            String parent = json.get("parent").getAsString().toLowerCase(java.util.Locale.ROOT);
+            if (parent.indexOf(':') < 0) parent = "minecraft:" + parent;
+            if (!moved.contains(parent)) return parent;
+            json.addProperty("parent", parent + SHADOW);
+            byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
+            out.put(file, () -> bytes);
+            return parent;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Item models registered in code (ModelLoader): each subtype's modern item points at the model file the mod named. */
