@@ -75,6 +75,19 @@ class Mixin1201Test implements Opcodes {
     }
 
     @Test
+    void unusedShadowOfAGoneMemberDoesNotCostTheMixin() {
+        ClassNode n = mixin("m/RegionMixin", "net/minecraft/server/level/WorldGenRegion");
+        org.objectweb.asm.tree.FieldNode leftOver = new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "cache", "Ljava/util/List;", null, null);
+        leftOver.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/Shadow;")));
+        n.fields.add(leftOver);
+        Mixin1201.Stats st = new Mixin1201.Stats();
+        Mixin1201.apply(n, Map.of(), new Mc1201Hierarchy(), Mc1201Tables.get(), st);
+        assertEquals(Set.of(), st.droppedClasses);
+        assertEquals(1, st.unusedShadowsRemoved);
+        assertEquals(0, n.fields.size());
+    }
+
+    @Test
     void mixinWithMissingMinecraftTargetIsDropped() {
         ClassNode gone = mixin("m/GoneMixin", "net/minecraft/world/item/alchemy/PotionUtils");
         ClassNode there = mixin("m/ThereMixin", "net/minecraft/world/item/ItemStack");
