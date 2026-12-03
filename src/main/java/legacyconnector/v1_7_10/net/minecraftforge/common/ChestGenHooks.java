@@ -82,10 +82,36 @@ public class ChestGenHooks {
         contents.removeIf(c -> c.theItemId != null && c.theItemId.isItemEqual(item));
     }
 
+    /**
+     * As Forge: each entry's item may replace it for this roll ({@code Item.getChestGenBase}: Advanced Lightsabers gives its crystals and
+     * lightsaber parts a random colour or kind there; without it every chest held the same one), or drop it by answering null.
+     */
     public WeightedRandomChestContent[] getItems(Random rnd) {
-        WeightedRandomChestContent[] out = contents.toArray(new WeightedRandomChestContent[0]);
-        MCC$CATEGORIES.put(out, category);
+        ArrayList<WeightedRandomChestContent> rolled = new ArrayList<>(contents.size());
+        for (WeightedRandomChestContent c : contents) {
+            WeightedRandomChestContent n = mcc$roll(c, rnd);
+            if (n != null) rolled.add(n);
+        }
+        WeightedRandomChestContent[] out = rolled.toArray(new WeightedRandomChestContent[0]);
         return out;
+    }
+
+    /** One roll of an entry through its item's {@code getChestGenBase}; a hook that fails keeps the entry as registered. */
+    public WeightedRandomChestContent mcc$roll(WeightedRandomChestContent entry, Random rnd) {
+        if (entry == null || entry.theItemId == null || entry.theItemId.getItem() == null) return entry;
+        try {
+            return entry.theItemId.getItem().getChestGenBase(this, rnd, entry);
+        } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.LEGACY_CALL,
+                    org.kylepitcock.legacyconnector.core.degraded.DegradedOwners.of(entry.theItemId.getItem().getClass()),
+                    "getChestGenBase " + entry.theItemId.getItem().getClass().getName(), () -> "getChestGenBase failed, the entry is used unchanged: " + e);
+            return entry;
+        }
+    }
+
+    /** The registered entries, before any item's roll. */
+    public java.util.List<WeightedRandomChestContent> mcc$contents() {
+        return java.util.List.copyOf(contents);
     }
 
     /** The category of item lists handed out by {@link #getItems} (arrays compare by identity; entries go with the arrays). */

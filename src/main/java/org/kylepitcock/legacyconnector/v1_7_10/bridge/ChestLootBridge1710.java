@@ -1,11 +1,16 @@
 package org.kylepitcock.legacyconnector.v1_7_10.bridge;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.util.WeightedRandomChestContent;
 import legacyconnector.v1_7_10.net.minecraft.world.gen.structure.StructureChestFields;
 import legacyconnector.v1_7_10.net.minecraftforge.common.ChestGenHooks;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
+import net.minecraft.world.level.storage.loot.functions.SetComponentsFunction;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
@@ -38,7 +43,14 @@ public final class ChestLootBridge1710 {
             Map.entry(ChestGenHooks.BONUS_CHEST, "minecraft:chests/spawn_bonus_chest"),
             Map.entry(StructureChestFields.NETHER_FORTRESS, "minecraft:chests/nether_bridge"));
 
+    private static final int VARIANT_ROLLS = 16;
+
     private ChestLootBridge1710() {}
+
+    @SuppressWarnings("unchecked")
+    private static <T> LootItemConditionalFunction.Builder<?> component(DataComponentType<T> type, Object value) {
+        return SetComponentsFunction.setComponent(type, (T) value);
+    }
 
     /** The modern loot table of a 1.7.10 chest category, or null (mod categories, the jungle dispenser is not a chest). */
     public static net.minecraft.resources.ResourceLocation tableFor(String category) {
@@ -63,7 +75,7 @@ public final class ChestLootBridge1710 {
 
     private static LootPool pool(String category) {
         ChestGenHooks info = ChestGenHooks.getInfo(category);
-        WeightedRandomChestContent[] hooked = info.getItems(new Random());
+        WeightedRandomChestContent[] hooked = info.mcc$contents().toArray(new WeightedRandomChestContent[0]);
         // Mods that appended to the structure piece's own chest array (reflection or direct access) instead of ChestGenHooks.
         WeightedRandomChestContent[] fields = StructureChestFields.extras(category);
         WeightedRandomChestContent[] items = new WeightedRandomChestContent[hooked.length + fields.length];
@@ -75,12 +87,35 @@ public final class ChestLootBridge1710 {
         int added = 0;
         for (WeightedRandomChestContent c : items) {
             if (c == null || c.theItemId == null) continue;
-            var stack = c.theItemId.mcc$modern();
-            if (stack.isEmpty()) continue;
-            int min = Math.max(1, c.theMinimumChanceToGenerateItem);
-            int max = Math.max(min, c.theMaximumChanceToGenerateItem);
-            builder.add(LootItem.lootTableItem(stack.getItem()).setWeight(Math.max(1, c.itemWeight))
-                    .apply(SetItemCountFunction.setCount(UniformGenerator.between(min, max))));
+            // the table is built once, so an item that rolls its entry anew per chest (getChestGenBase) is offered as the variants of
+            // a number of rolls, which share the entry's weight
+            Random random = new Random(added);
+            List<WeightedRandomChestContent> rolls = new ArrayList<>();
+            WeightedRandomChestContent first = info.mcc$roll(c, random);
+            if (first != c) {
+                if (first != null) rolls.add(first);
+                for (int i = 1; i < VARIANT_ROLLS; i++) {
+                    WeightedRandomChestContent next = info.mcc$roll(c, random);
+                    if (next != null) rolls.add(next);
+                }
+            } else rolls.add(c);
+            boolean any = false;
+            for (WeightedRandomChestContent r : rolls) {
+                if (r.theItemId == null) continue;
+                var stack = r.theItemId.mcc$modern();
+                if (stack.isEmpty()) continue;
+                int min = Math.max(1, r.theMinimumChanceToGenerateItem);
+                int max = Math.max(min, r.theMaximumChanceToGenerateItem);
+                var item = LootItem.lootTableItem(stack.getItem()).setWeight(Math.max(1, r.itemWeight) * (VARIANT_ROLLS / rolls.size()))
+                        .apply(SetItemCountFunction.setCount(UniformGenerator.between(min, max)));
+                // the stack's data (NBT, damage) comes with it
+                for (var component : stack.getComponentsPatch().entrySet()) {
+                    if (component.getValue().isPresent()) item.apply(component(component.getKey(), component.getValue().get()));
+                }
+                builder.add(item);
+                any = true;
+            }
+            if (!any) continue;
             weight += Math.max(1, c.itemWeight);
             added++;
         }

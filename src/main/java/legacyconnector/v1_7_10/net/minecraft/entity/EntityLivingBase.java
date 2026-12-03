@@ -40,6 +40,13 @@ public abstract class EntityLivingBase extends Entity {
 
     private legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.BaseAttributeMap mcc$attributeMap;
     public int attackTime;
+    /**
+     * Client: where the server last put the entity and over how many ticks to get there ({@link #setPositionAndRotation2}). 1.7.10's
+     * {@code onLivingUpdate} walked there; mobs with an update of their own that never calls it (copies of the ender dragon) read
+     * these and move themselves.
+     */
+    public int newPosRotationIncrements;
+    public double newPosX, newPosY, newPosZ, newRotationYaw, newRotationPitch;
     protected int entityAge;
     protected float randomYawVelocity;
     /** Phantom field: accesses are redirected to {@code mcc$get$moveForward} (the modern forward input). */
@@ -499,7 +506,20 @@ public abstract class EntityLivingBase extends Entity {
 
     public void onLivingUpdate() {
         if (attackTime > 0) --attackTime;
+        // the modern update below does the walking; the count runs down as the 1.7.10 one did
+        if (newPosRotationIncrements > 0) --newPosRotationIncrements;
         if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superAiStep();
+    }
+
+    @Override
+    public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int increments) {
+        newPosX = x;
+        newPosY = y;
+        newPosZ = z;
+        newRotationYaw = yaw;
+        newRotationPitch = pitch;
+        newPosRotationIncrements = increments;
+        super.setPositionAndRotation2(x, y, z, yaw, pitch, increments);
     }
 
     @Override

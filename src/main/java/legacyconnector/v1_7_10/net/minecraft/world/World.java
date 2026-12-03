@@ -808,8 +808,29 @@ public class World implements IBlockAccess {
             state = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, lvl(), p);
         }
         boolean placed = lvl().setBlock(p, state, flags);
-        if (placed && lvl() instanceof net.minecraft.server.level.WorldGenRegion region) ensureGeneratedBlockEntity(region, p, state);
+        if (placed && lvl() instanceof net.minecraft.server.level.WorldGenRegion region) {
+            ensureGeneratedBlockEntity(region, p, state);
+            mcc$startGeneratedFluid(block, x, y, z);
+        }
         return placed;
+    }
+
+    private static final java.util.Set<Class<?>> FAILED_GENERATED_FLUIDS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * 1.7.10 ran {@code onBlockAdded} for every block written, in world generation too; a Forge fluid schedules its first flow
+     * tick there. A generation region calls nothing, so generated mod fluids stood still until a neighbour changed.
+     */
+    private void mcc$startGeneratedFluid(Block block, int x, int y, int z) {
+        if (!(block instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidBase)) return;
+        try {
+            block.onBlockAdded(this, x, y, z);
+        } catch (RuntimeException | LinkageError e) {
+            if (FAILED_GENERATED_FLUIDS.add(block.getClass())) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").warn("onBlockAdded of the generated fluid {} failed; it does not start flowing",
+                        block.getClass().getName(), e);
+            }
+        }
     }
 
     /**
