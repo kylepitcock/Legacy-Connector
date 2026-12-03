@@ -27,3 +27,7 @@ geothermal flicker, quiet sounds), #338, #147, #150, #143, #112, #144, #107, #10
 ## Added to the running lists (all remaining open issues)
 W1: #75 #78 #135 #136 #124 #177 #191 #318. W2: #284 #114 #133 #134 #168. W3: #128 #154 #183 #184 #178 #331 #344. W4: #10 #156 #302 #307.
 Lead merges committed work every 5 minutes (`tools/dev/merge-workers.sh --push`).
+
+## Scope: only issues that still need a fix
+Dropped (fixed and awaiting the reporter, only untested, or waiting for information): #325 #78 #135 #136 #124 #177 #191 #318 (W1);
+#133 #134 #168 #381 #391 #392 (W2); #167 #332 #331 #178 #183 #184 #151 (W3); #378 #379 #384 #282 #289 #320 #250 #219 #302 #307 #367 #158 (W4).
