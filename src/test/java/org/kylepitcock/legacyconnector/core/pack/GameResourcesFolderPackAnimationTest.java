@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class GameResourcesFolderPackAnimationTest {
+    @org.junit.jupiter.api.BeforeAll static void bootstrapVersion() { net.minecraft.SharedConstants.tryDetectVersion(); }
     private static final String LEGACY = """
             {
               "animation": {
@@ -29,6 +30,7 @@ class GameResourcesFolderPackAnimationTest {
                 "frametime": 60,
                 "frames": [
                   {index: 0, time: 10},
+                  [0, 1],
                   {index: 1, time: 12},
                   {index: 2, time: 13},
                   {index: 1, time: 12},
@@ -90,6 +92,54 @@ class GameResourcesFolderPackAnimationTest {
                 ResourceLocation.fromNamespaceAndPath("example", "textures/bad.png.mcmeta")).get()) {
             assertArrayEquals(invalid, in.readAllBytes());
         }
+    }
+
+    @Test void packPrecedenceAndReloadKeepEachFoldersMetadata(@TempDir Path temp) throws Exception {
+        Path lowDir = temp.resolve("low/example/textures/items");
+        Path highDir = temp.resolve("high/example/textures/items");
+        Files.createDirectories(lowDir);
+        Files.createDirectories(highDir);
+        Path lowFile = lowDir.resolve("key.png.mcmeta");
+        Path highFile = highDir.resolve("key.png.mcmeta");
+        String lowText = "{animation:{frames:[{index:0,time:3},]}}";
+        String highText = "{animation:{frames:[{index:1,time:8},[1,2],]}}";
+        Files.writeString(lowFile, lowText);
+        Files.writeString(highFile, highText);
+        Files.write(lowDir.resolve("key.png"), new byte[] {1});
+        Files.write(highDir.resolve("key.png"), new byte[] {2});
+        var info = new PackLocationInfo("test", Component.literal("test"), PackSource.BUILT_IN, Optional.empty());
+        var low = new GameResourcesFolderPack(info, temp.resolve("low"));
+        var high = new GameResourcesFolderPack(info, temp.resolve("high"));
+        var id = ResourceLocation.fromNamespaceAndPath("example", "textures/items/key.png");
+        try (var manager = new net.minecraft.server.packs.resources.MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(low, high))) {
+            assertEquals(1, firstFrame(manager, id));
+        }
+        try (var manager = new net.minecraft.server.packs.resources.MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(high, low))) {
+            assertEquals(0, firstFrame(manager, id));
+        }
+        // A higher-priority pack may supply only metadata while the texture comes from below.
+        Files.delete(highDir.resolve("key.png"));
+        try (var manager = new net.minecraft.server.packs.resources.MultiPackResourceManager(PackType.CLIENT_RESOURCES,
+                List.of(new GameResourcesFolderPack(info, temp.resolve("low")), new GameResourcesFolderPack(info, temp.resolve("high"))))) {
+            assertEquals(1, firstFrame(manager, id));
+        }
+        String reloaded = "{animation:{frames:[{index:2,time:5},]}}";
+        Files.writeString(highFile, reloaded);
+        try (var manager = new net.minecraft.server.packs.resources.MultiPackResourceManager(PackType.CLIENT_RESOURCES,
+                List.of(new GameResourcesFolderPack(info, temp.resolve("low")), new GameResourcesFolderPack(info, temp.resolve("high"))))) {
+            assertEquals(2, firstFrame(manager, id));
+        }
+        assertEquals(lowText, Files.readString(lowFile));
+        assertEquals(reloaded, Files.readString(highFile));
+    }
+
+    private static int firstFrame(net.minecraft.server.packs.resources.MultiPackResourceManager manager, ResourceLocation id) throws Exception {
+        var resource = manager.getResource(id).orElseThrow();
+        var metadata = resource.metadata().getSection(net.minecraft.client.resources.metadata.animation.AnimationMetadataSection.SERIALIZER).orElseThrow();
+        List<Integer> frames = new ArrayList<>();
+        metadata.forEachFrame((index, time) -> frames.add(index));
+        assertEquals(1, frames.size());
+        return frames.get(0);
     }
 
     private static void readValue(JsonReader in) throws java.io.IOException {

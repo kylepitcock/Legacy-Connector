@@ -120,7 +120,7 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
         return () -> Files.newInputStream(file);
     }
 
-    /** 1.12 parsed texture metadata leniently and ignored null animation frames. */
+    /** 1.12 parsed texture metadata leniently and ignored null or array animation frames. */
     private static byte[] animationMetadata(Path file) throws IOException {
         byte[] source = Files.readAllBytes(file);
         try {
@@ -133,7 +133,9 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
                 var frames = animation.getAsJsonObject().get("frames");
                 if (frames != null && frames.isJsonArray()) {
                     var array = frames.getAsJsonArray();
-                    for (int i = array.size() - 1; i >= 0; i--) if (array.get(i).isJsonNull()) array.remove(i);
+                    for (int i = array.size() - 1; i >= 0; i--) {
+                        if (array.get(i).isJsonNull() || array.get(i).isJsonArray()) array.remove(i);
+                    }
                 }
             }
             return root.toString().getBytes(StandardCharsets.UTF_8);
