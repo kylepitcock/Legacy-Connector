@@ -447,7 +447,9 @@ public final class ScreenEvents1122 {
             setY(button.y);
             setWidth(button.width);
             setHeight(button.height);
-            visible = button.visible;
+            // the widget itself stays visible: an AbstractWidget that is not never renders again, so a button the mod shows later (a tab
+            // column hidden until its creative tab is picked) stayed hidden for good
+            if (!button.visible) return;
             RenderContext.beginGui(graphics);
             try {
                 button.drawButton(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft(), mouseX, mouseY, partialTick);
@@ -457,6 +459,11 @@ public final class ScreenEvents1122 {
             } finally {
                 RenderContext.end();
             }
+        }
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return button.visible && super.isMouseOver(mouseX, mouseY);
         }
 
         @Override
