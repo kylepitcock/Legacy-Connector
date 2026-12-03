@@ -50,4 +50,43 @@ class AbsentAllocationFramesTest {
         var e = assertThrows(InvocationTargetException.class, () -> run.invoke(null, true));
         assertInstanceOf(NoClassDefFoundError.class, e.getCause());
     }
+    @Test void preservesLiveSourceLinesAfterStubbingAnOptionalBranch() throws Exception {
+        ClassWriter original = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
+        original.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "example/LinePath", null, "java/lang/Object", null);
+        original.visitSource("LinePath.java", null);
+        var m = original.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "(Z)V", null, null);
+        Label optional = new Label(), live = new Label(), end = new Label();
+        m.visitCode();
+        m.visitVarInsn(Opcodes.ILOAD, 0);
+        m.visitJumpInsn(Opcodes.IFEQ, live);
+        m.visitLabel(optional);
+        m.visitLineNumber(10, optional);
+        m.visitFieldInsn(Opcodes.GETSTATIC, "missing/Library", "config", "I");
+        m.visitInsn(Opcodes.POP);
+        m.visitLabel(live);
+        m.visitLineNumber(20, live);
+        m.visitInsn(Opcodes.ACONST_NULL);
+        m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/Object", "toString", "()Ljava/lang/String;", false);
+        m.visitInsn(Opcodes.POP);
+        m.visitInsn(Opcodes.RETURN);
+        m.visitLabel(end);
+        m.visitLineNumber(30, end);
+        m.visitMaxs(0, 0);
+        m.visitEnd();
+        original.visitEnd();
+        ClassNode node = new ClassNode();
+        new ClassReader(original.toByteArray()).accept(node, 0);
+        var hierarchy = new Hierarchy(ShimIndex.empty(), getClass().getClassLoader());
+        assertEquals(1, AbsentDependencyStubber.apply(node, hierarchy));
+        var writer = new ClassWriter(0);
+        node.accept(writer);
+        byte[] bytes = writer.toByteArray();
+        Class<?> cls = new ClassLoader() {
+            Class<?> load() { return defineClass("example.LinePath", bytes, 0, bytes.length); }
+        }.load();
+        var error = assertThrows(InvocationTargetException.class, () -> cls.getMethod("run", boolean.class).invoke(null, false));
+        assertInstanceOf(NullPointerException.class, error.getCause());
+        assertEquals(20, error.getCause().getStackTrace()[0].getLineNumber());
+    }
+
 }

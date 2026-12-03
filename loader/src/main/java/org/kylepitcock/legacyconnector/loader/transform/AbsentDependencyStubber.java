@@ -95,10 +95,16 @@ public final class AbsentDependencyStubber {
                 }
                 return true;
             });
-            // Line entries of a removed tail can point at the end of the code, which the class file format rejects.
+            // Remove line entries whose entire source span was deleted. Keeping the rest preserves
+            // useful stack traces; a trailing line at code_length is invalid in a class file.
             for (AbstractInsnNode n = m.instructions.getFirst(); n != null; ) {
                 AbstractInsnNode after = n.getNext();
-                if (n instanceof org.objectweb.asm.tree.LineNumberNode) m.instructions.remove(n);
+                if (n instanceof org.objectweb.asm.tree.LineNumberNode) {
+                    AbstractInsnNode code = after;
+                    while (code != null && code.getOpcode() < 0
+                            && !(code instanceof org.objectweb.asm.tree.LineNumberNode)) code = code.getNext();
+                    if (code == null || code instanceof org.objectweb.asm.tree.LineNumberNode) m.instructions.remove(n);
+                }
                 n = after;
             }
         }
