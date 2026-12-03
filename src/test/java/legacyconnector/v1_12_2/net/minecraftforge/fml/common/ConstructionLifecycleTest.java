@@ -2,6 +2,7 @@ package legacyconnector.v1_12_2.net.minecraftforge.fml.common;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.eventbus.EventBus;
@@ -20,6 +21,11 @@ class ConstructionLifecycleTest {
         int calls;
         FMLConstructionEvent event;
         @Subscribe public void construction(FMLConstructionEvent event) { calls++; this.event = event; }
+    }
+
+    @Test
+    void preservesNoArgumentConstructorForExistingBytecode() throws Exception {
+        assertNotNull(FMLConstructionEvent.class.getConstructor().newInstance());
     }
 
     @Test

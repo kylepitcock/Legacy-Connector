@@ -4,6 +4,11 @@ package legacyconnector.v1_12_2.net.minecraftforge.fml.common.event;
 public class FMLConstructionEvent extends FMLStateEvent {
     private final Object[] data;
 
+    /** Keep the no-argument binary descriptor used by the hosted legacy lifecycle. */
+    public FMLConstructionEvent() {
+        this(new Object[0]);
+    }
+
     public FMLConstructionEvent(Object... data) {
         this.data = data;
     }
