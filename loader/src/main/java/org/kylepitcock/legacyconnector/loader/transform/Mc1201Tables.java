@@ -169,6 +169,26 @@ public final class Mc1201Tables {
         return t;
     }
 
+    private java.util.Set<String> superRisk;
+
+    /**
+     * True when a bridge exists for the old method {@code name+desc} and a call rule sends calls of it (super calls included) to a static helper: the helper
+     * calls the 1.21.1 method virtually, which the bridge answers with the old method again, so super calls need to be marked ({@code SuperCalls}).
+     */
+    boolean superCallNeedsMark(String name, String desc) {
+        if (superRisk == null) {
+            java.util.Set<String> redirected = new java.util.HashSet<>();
+            for (var e : calls.entrySet()) {
+                Call r = e.getValue();
+                if (!e.getKey().endsWith("@special") && !r.helper().startsWith("=")) redirected.add(r.name() + r.desc().replace("@virtual", ""));
+            }
+            java.util.Set<String> out = new java.util.HashSet<>();
+            for (Bridge b : bridges) if (redirected.contains(b.oldName() + b.oldDesc())) out.add(b.oldName() + b.oldDesc());
+            superRisk = out;
+        }
+        return superRisk.contains(name + desc);
+    }
+
     /**
      * The 1.21.1 name of a method or field (owner in the 1.20.1 class name, name already Mojang's). A field is looked up with ":" and its descriptor,
      * a method with its descriptor; the descriptor {@code *} (fields {@code :*}) matches any.

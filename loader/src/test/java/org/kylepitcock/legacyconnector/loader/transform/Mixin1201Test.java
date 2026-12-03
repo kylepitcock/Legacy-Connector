@@ -88,6 +88,26 @@ class Mixin1201Test implements Opcodes {
     }
 
     @Test
+    void injectorUsingAGoneShadowGoesAloneAndTheOthersStay() {
+        ClassNode n = mixin("m/RegionMixin", "net/minecraft/server/level/WorldGenRegion");
+        org.objectweb.asm.tree.FieldNode gone = new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "cache", "Ljava/util/List;", null, null);
+        gone.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/Shadow;")));
+        n.fields.add(gone);
+        MethodNode user = new MethodNode(ACC_PRIVATE, "usesCache", "()V", null, null);
+        inject(user, "Lorg/spongepowered/asm/mixin/injection/Inject;", "getChunk", "Lfoo;bar()V", 1);
+        user.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        user.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, n.name, "cache", "Ljava/util/List;"));
+        MethodNode other = new MethodNode(ACC_PRIVATE, "other", "()V", null, null);
+        n.methods.add(user);
+        n.methods.add(other);
+        Mixin1201.Stats st = new Mixin1201.Stats();
+        Mixin1201.apply(n, Map.of(), new Mc1201Hierarchy(), Mc1201Tables.get(), st);
+        assertEquals(Set.of(), st.droppedClasses);
+        assertEquals(List.of("other"), n.methods.stream().map(m -> m.name).toList());
+        assertEquals(1, st.repair.dropped);
+    }
+
+    @Test
     void mixinWithMissingMinecraftTargetIsDropped() {
         ClassNode gone = mixin("m/GoneMixin", "net/minecraft/world/item/alchemy/PotionUtils");
         ClassNode there = mixin("m/ThereMixin", "net/minecraft/world/item/ItemStack");

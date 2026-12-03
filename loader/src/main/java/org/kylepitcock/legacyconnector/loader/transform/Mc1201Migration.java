@@ -612,7 +612,7 @@ public final class Mc1201Migration {
                     }
                 } else if (call.owner.startsWith("[")) {
                     // array clone and friends
-                } else if (redirect(m, call, h, t)) {
+                } else if (redirectMarked(m, call, h, t, c.current)) {
                     c.calls++;
                 } else if (addProvider(m, call, h, t)) {
                     c.providerCalls++;
@@ -880,6 +880,29 @@ public final class Mc1201Migration {
         return new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, node.name, name, desc.toString(), (node.access & Opcodes.ACC_INTERFACE) != 0);
     }
 
+    private static final String SUPER_CALLS = Mc1201Tables.HELPER_PACKAGE + "SuperCalls";
+
+    /** {@link #redirect}, with a super call of a bridged method marked around the helper call (see {@code SuperCalls}). */
+    private static boolean redirectMarked(MethodNode m, MethodInsnNode call, Mc1201Hierarchy h, Mc1201Tables t, ClassNode caller) {
+        boolean mark = caller != null && call.getOpcode() == Opcodes.INVOKESPECIAL && !call.itf && (m.access & Opcodes.ACC_STATIC) == 0
+                && t.superCallNeedsMark(call.name, call.desc) && h.declaredIn(call.owner, call.name, call.desc) != Origin.MOD;
+        String key = call.name + call.desc;
+        AbstractInsnNode before = call.getPrevious();
+        if (!redirect(m, call, h, t)) return false;
+        if (!mark) return true;
+        AbstractInsnNode now = before == null ? m.instructions.getFirst() : before.getNext();
+        if (!(now instanceof MethodInsnNode helper) || helper.getOpcode() != Opcodes.INVOKESTATIC) return true;
+        InsnList enter = new InsnList();
+        enter.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        enter.add(new org.objectweb.asm.tree.LdcInsnNode(key));
+        enter.add(new org.objectweb.asm.tree.LdcInsnNode(caller.name));
+        enter.add(new MethodInsnNode(Opcodes.INVOKESTATIC, SUPER_CALLS, "enter", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)V", false));
+        m.instructions.insertBefore(helper, enter);
+        m.instructions.insert(helper, new MethodInsnNode(Opcodes.INVOKESTATIC, SUPER_CALLS, "exit", "()V", false));
+        m.maxStack += 3;
+        return true;
+    }
+
     /** The first rule found at the receiver type or one of its Minecraft ancestors, if no mod class declares the method. */
     private static boolean redirect(MethodNode m, MethodInsnNode call, Mc1201Hierarchy h, Mc1201Tables t) {
         Call rule = null;
@@ -1127,9 +1150,33 @@ public final class Mc1201Migration {
             boolean callSuper = h.declaredIn(node.superName, b.newName(), b.newDesc()) == Origin.MOD;
             MethodNode bridge = bridge(node, old, b, callSuper);
             if (bridge == null) continue;
+            if (t.superCallNeedsMark(b.oldName(), b.oldDesc()) && !node.superName.equals("java/lang/Object")) forwardMarkedSuper(node, bridge, b);
             node.methods.add(bridge);
             c.bridges++;
         }
+    }
+
+    /** A marked super call passing through this bridge goes on to the superclass instead of back into the old method. */
+    private static void forwardMarkedSuper(ClassNode node, MethodNode bridge, Bridge b) {
+        InsnList il = new InsnList();
+        org.objectweb.asm.tree.LabelNode run = new org.objectweb.asm.tree.LabelNode();
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new org.objectweb.asm.tree.LdcInsnNode(b.oldName() + b.oldDesc()));
+        il.add(new org.objectweb.asm.tree.LdcInsnNode(node.name));
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, SUPER_CALLS, "forward", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Z", false));
+        il.add(new org.objectweb.asm.tree.JumpInsnNode(Opcodes.IFEQ, run));
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        int slot = 1;
+        for (Type a : Type.getArgumentTypes(b.newDesc())) {
+            il.add(new VarInsnNode(a.getOpcode(Opcodes.ILOAD), slot));
+            slot += a.getSize();
+        }
+        il.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, node.superName, b.newName(), b.newDesc(), false));
+        il.add(new InsnNode(Type.getReturnType(b.newDesc()).getOpcode(Opcodes.IRETURN)));
+        il.add(run);
+        il.add(new org.objectweb.asm.tree.FrameNode(Opcodes.F_SAME, 0, null, 0, null));
+        bridge.instructions.insert(il);
+        bridge.maxStack = Math.max(bridge.maxStack, Math.max(3, slot));
     }
 
     private static boolean isMobFinalizeSpawnBridge(Bridge bridge) {

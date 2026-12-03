@@ -78,6 +78,31 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
+    void superCallOfABridgedMethodIsMarkedSoItDoesNotLoopThroughTheBridge() {
+        String block = "net/minecraft/world/level/block/Block";
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        String old = "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;" + state + ")L" + STACK + ";";
+        ClassNode node = cls("test/CloneBlock", block);
+        MethodNode clone = method(node, ACC_PUBLIC, "getCloneItemStack", old);
+        clone.instructions.add(new VarInsnNode(ALOAD, 0));
+        clone.instructions.add(new VarInsnNode(ALOAD, 1));
+        clone.instructions.add(new VarInsnNode(ALOAD, 2));
+        clone.instructions.add(new VarInsnNode(ALOAD, 3));
+        clone.instructions.add(new MethodInsnNode(INVOKESPECIAL, block, "getCloneItemStack", old, false));
+        clone.instructions.add(new InsnNode(ARETURN));
+
+        apply(node);
+
+        String marks = MIGRATE + "SuperCalls";
+        assertEquals(INVOKESTATIC, find(clone, marks, "enter").getOpcode());
+        assertEquals(INVOKESTATIC, find(clone, marks, "exit").getOpcode());
+        MethodNode bridge = findDeclared(node, "getCloneItemStack",
+                "(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;" + state + ")L" + STACK + ";");
+        assertEquals(INVOKESTATIC, find(bridge, marks, "forward").getOpcode());
+        assertEquals(INVOKESPECIAL, find(bridge, block, "getCloneItemStack").getOpcode());
+    }
+
+    @Test
     void adaptsLegacyHolderSetFactoryLambdaWithoutReplacingItsCallback() {
         String owner = "test/Registry";
         String target = "Lnet/neoforged/neoforge/registries/holdersets/HolderSetType;";

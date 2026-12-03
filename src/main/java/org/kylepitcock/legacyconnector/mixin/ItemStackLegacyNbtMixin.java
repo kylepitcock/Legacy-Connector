@@ -3,8 +3,12 @@ package org.kylepitcock.legacyconnector.mixin;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import org.kylepitcock.legacyconnector.v1_20_1.LegacyItemStackNbt1201;
+import org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Compatibility surface for 1.20.1 mods and KubeJS 6 scripts which expect
@@ -16,6 +20,11 @@ import org.spongepowered.asm.mixin.Unique;
  */
 @Mixin(ItemStack.class)
 public abstract class ItemStackLegacyNbtMixin {
+    @Inject(method = "copy", at = @At("RETURN"))
+    private void mcc$unshareLiveTag(CallbackInfoReturnable<ItemStack> cir) {
+        ItemStackNbt.unshareCopy((ItemStack) (Object) this, cir.getReturnValue());
+    }
+
     @Unique
     public boolean hasNBT() {
         return LegacyItemStackNbt1201.hasNBT((ItemStack) (Object) this);
