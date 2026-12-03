@@ -70,6 +70,8 @@ public final class AlienEvoMolang1201 implements Opcodes {
     /** Returns the number of class/method/call-site changes applied to this class. */
     public static int apply(ClassNode node) {
         Objects.requireNonNull(node, "node");
+        // AlienEvo's own classes only: GeckoLib 1.20.1 itself, and other mods built on it, keep calling the parser of the GeckoLib that is installed
+        if (!node.name.startsWith("net/habb/alienevo/")) return 0;
         int changes = 0;
         if (BOOTSTRAP.equals(node.name)) {
             changes += migrateBootstrap(node);
