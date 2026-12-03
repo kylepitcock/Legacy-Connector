@@ -67,14 +67,23 @@ public class ServerConfigurationManager {
         var target = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.level(mcc$server.mcc$modern(), dimension);
         if (target == null) return;
         var sp = player.mcc$serverPlayer();
-        double x = sp.getX(), y = sp.getY(), z = sp.getZ();
+        var from = sp.serverLevel();
+        double x = sp.getX(), z = sp.getZ();
+        // 1.7.10 had no positions below 0, and teleporters search a mod dimension's column for ground without a lower bound
+        double y = target.dimension().location().getNamespace().equals("minecraft") ? sp.getY() : Math.max(sp.getY(), 1.0);
         float yaw = sp.getYRot();
         sp.teleportTo(target, x, y, z, yaw, sp.getXRot());
         if (teleporter != null) {
+            // the transfer called setWorld only after placeInPortal: during it the player's worldObj was still the world they left. A copied
+            // teleporter raises the player until nothing in worldObj collides with them, which never ends inside the destination's rock (#388)
+            var before = player.mcc$worldOverride;
+            player.mcc$worldOverride = from;
             try {
                 mcc$place(teleporter, player, x, y, z, yaw);
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").error("The teleporter {} failed", teleporter.getClass().getName(), e);
+            } finally {
+                player.mcc$worldOverride = before;
             }
             mcc$syncPosition(sp);
         }
