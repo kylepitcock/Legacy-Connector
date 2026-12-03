@@ -426,6 +426,8 @@ public final class Platform1122 implements LegacyPlatform {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS));
         injectObjectHolders(); // Forge fills the holders after each registry event: item registration reads block holders
+        // Forge registers the enabled universal bucket during the item registry event.
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.registerForgeBucket();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS));
         injectObjectHolders(); // later registry events (recipes) read the holders

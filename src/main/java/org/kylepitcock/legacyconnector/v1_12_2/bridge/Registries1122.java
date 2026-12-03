@@ -201,6 +201,14 @@ public final class Registries1122 {
 
     private Registries1122() {}
 
+    /** Registers Forge's legacy-only universal bucket before item registry events, outside registry locks. */
+    public static void registerForgeBucket() {
+        if (!legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry.isUniversalBucketEnabled()) return;
+        var bucket = legacyconnector.v1_12_2.net.minecraftforge.common.ForgeModContainer.mcc$get$universalBucket(null);
+        ITEMS.registerVanilla(bucket);
+    }
+
+
     /** The item registered for a block (its ItemBlock), or null. */
     public static Item itemOf(Block block) {
         return ItemBridge1122.itemOf(block);
