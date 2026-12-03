@@ -75,8 +75,12 @@ public final class AbsentDependencyStubber {
             insn = next;
         }
         if (changed) {
-            // Frames in the remaining cold branches may refer to NEW instructions from a removed tail.
-            // No path can carry that uninitialized reference after the linkage throw.
+            // The replacement throw can cut off entire control-flow regions, including loops with
+            // frames that refer to allocations removed with the initial straight-line tail. Remove
+            // those now-unreachable instructions and frames; changing an uninitialized value to null
+            // is invalid if the unreachable tail still invokes its constructor.
+            m.maxStack += 3;
+            pruneUnreachable(owner, m);
             for (AbstractInsnNode n : m.instructions) {
                 if (n instanceof FrameNode frame) {
                     forgetRemovedAllocations(frame.local);
@@ -86,8 +90,6 @@ public final class AbsentDependencyStubber {
             m.localVariables = null;
             m.visibleLocalVariableAnnotations = null;
             m.invisibleLocalVariableAnnotations = null;
-            // The throw is built on top of whatever the operand stack held at that point.
-            m.maxStack += 3;
             // A try range whose code was removed is empty, which the class file format rejects.
             m.tryCatchBlocks.removeIf(t -> {
                 for (AbstractInsnNode n = t.start; n != null && n != t.end; n = n.getNext()) {
@@ -109,6 +111,25 @@ public final class AbsentDependencyStubber {
             }
         }
         return changed;
+    }
+
+    private static void pruneUnreachable(String owner, MethodNode method) {
+        org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.BasicValue>[] frames;
+        try {
+            frames = new org.objectweb.asm.tree.analysis.Analyzer<>(
+                    new org.objectweb.asm.tree.analysis.BasicInterpreter()).analyze(owner, method);
+        } catch (org.objectweb.asm.tree.analysis.AnalyzerException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/OptionalStubs").warn(
+                    "Cannot analyze unreachable code in {}.{}{}: {}", owner, method.name, method.desc, e.toString());
+            return;
+        }
+        AbstractInsnNode[] instructions = method.instructions.toArray();
+        for (int i = 0; i < instructions.length; i++) {
+            AbstractInsnNode insn = instructions[i];
+            if (frames[i] == null && (insn.getOpcode() >= 0 || insn instanceof FrameNode)) {
+                method.instructions.remove(insn);
+            }
+        }
     }
 
     private static void forgetRemovedAllocations(java.util.List<Object> types) {
