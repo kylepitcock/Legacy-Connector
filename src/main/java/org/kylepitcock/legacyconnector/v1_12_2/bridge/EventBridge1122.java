@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_12_2.bridge;
 
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event;
@@ -77,6 +78,21 @@ public final class EventBridge1122 {
             playerTick(e.getEntity(), TickEvent.Phase.END);
         });
 
+        // FML posted the connection event just before the login event
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGH, (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (!wants(FMLNetworkEvent.ServerConnectionFromClientEvent.class)) return;
+            if (!(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) || sp.connection == null
+                    || !(player(sp) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP mp)) return;
+            post(new FMLNetworkEvent.ServerConnectionFromClientEvent(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP.mcc$get$connection(mp),
+                    legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(sp.connection.getConnection())));
+        });
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOW, (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> {
+            if (!wants(FMLNetworkEvent.ServerDisconnectionFromClientEvent.class)) return;
+            if (!(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) || sp.connection == null
+                    || !(player(sp) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP mp)) return;
+            post(new FMLNetworkEvent.ServerDisconnectionFromClientEvent(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP.mcc$get$connection(mp),
+                    legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(sp.connection.getConnection())));
+        });
         bus.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
             if (wants(PlayerEvent.PlayerLoggedInEvent.class) && player(e.getEntity()) != null) post(new PlayerEvent.PlayerLoggedInEvent(player(e.getEntity())));
         });
@@ -473,7 +489,31 @@ public final class EventBridge1122 {
     }
 
     private static final class Client {
+        /** The connection ClientConnectedToServerEvent was posted for: once per connection, before its first world or login, whichever comes first. */
+        private static volatile Object connectedPostedFor;
+
+        private static void connected(net.minecraft.network.Connection connection) {
+            if (connection == null || connectedPostedFor == connection) return;
+            connectedPostedFor = connection;
+            if (wants(FMLNetworkEvent.ClientConnectedToServerEvent.class))
+                post(new FMLNetworkEvent.ClientConnectedToServerEvent(legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(connection), "MODDED"));
+        }
+
         static void register(IEventBus bus) {
+            // 1.12 posted it when the connection opened: mods reset their per-session client state there (without it Sync's camera zoom state
+            // stayed at its zero defaults and hid the HUD, #393)
+            bus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.event.level.LevelEvent.Load e) -> {
+                if (!e.getLevel().isClientSide()) return;
+                var listener = net.minecraft.client.Minecraft.getInstance().getConnection();
+                if (listener != null) connected(listener.getConnection());
+            });
+            bus.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> connected(e.getConnection()));
+            bus.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+                if (e.getConnection() == null) return;
+                connectedPostedFor = null;
+                if (wants(FMLNetworkEvent.ClientDisconnectionFromServerEvent.class))
+                    post(new FMLNetworkEvent.ClientDisconnectionFromServerEvent(legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(e.getConnection())));
+            });
             bus.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Pre e) -> {
                 if (wants(TickEvent.ClientTickEvent.class)) post(new TickEvent.ClientTickEvent(TickEvent.Phase.START));
             });
