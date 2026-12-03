@@ -23,3 +23,5 @@ net/minecraft/command/ICommand	isUsernameIndex	(I)Z	isUsernameIndex	([Ljava/lang
 net/minecraft/command/CommandBase	isUsernameIndex	(I)Z	isUsernameIndex	([Ljava/lang/String;I)Z	1
 net/minecraft/entity/player/EntityPlayer	displayGUIEnchantment	(III)V	displayGUIEnchantment	(IIILjava/lang/String;)V
 net/minecraft/entity/player/EntityPlayer	displayGUIMerchant	(Lnet/minecraft/entity/IMerchant;)V	displayGUIMerchant	(Lnet/minecraft/entity/IMerchant;Ljava/lang/String;)V
+# a mod's own IBlockAccess answered redstone power with a boolean before 1.5
+net/minecraft/world/IBlockAccess	isBlockProvidingPowerTo	(IIII)Z	isBlockProvidingPowerTo	(IIII)I	declarations

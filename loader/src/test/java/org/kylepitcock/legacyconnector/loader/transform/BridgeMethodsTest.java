@@ -144,6 +144,20 @@ class BridgeMethodsTest implements Opcodes {
     }
 
     @Test
+    void aModsOwnBlockAccessAnswersGetBlockFromItsIdAndCallsKeepTheirOwnRedirect() {
+        Hierarchy h = hierarchy();
+        ClassNode view = mod(h, "mod/CopyAccess", "java/lang/Object", n -> {
+            n.interfaces.add(ACCESS);
+            method(n, "getBlockId", "(III)I");
+            MethodNode caller = method(n, "read", "()V");
+            caller.instructions.insert(new MethodInsnNode(INVOKEVIRTUAL, WORLD, "getBlockId", "(III)I", false));
+        });
+        assertEquals(1, BridgeMethods.apply(view, h, LegacyVersion.V1_6_4));
+        assertNotNull(find(view, "getBlock", "(III)L" + BLOCK + ";"));
+        assertEquals(List.of(INVOKEVIRTUAL + ":" + WORLD + ".getBlockId(III)I"), ops(find(view, "read", "()V")));
+    }
+
+    @Test
     void differingReferenceParametersAreCast() {
         Hierarchy h = hierarchy();
         ClassNode mod = mod(h, "mod/Seed", ITEM, n -> {
