@@ -17,7 +17,17 @@ public class FMLClientHandler {
     @SuppressWarnings("unused")
     private final java.util.Set<String> badTextureDomains = new java.util.HashSet<>();
 
+    /** FML's list of the game's default resource packs, the same list as {@code Minecraft.defaultResourcePacks} (Fence Overhaul adds to it by reflection). */
+    private java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> resourcePackList;
+
     public static FMLClientHandler instance() {
+        if (INSTANCE.resourcePackList == null) {
+            try {
+                INSTANCE.resourcePackList = INSTANCE.getClient().mcc$defaultResourcePacks();
+            } catch (RuntimeException | LinkageError e) {
+                // no client yet
+            }
+        }
         return INSTANCE;
     }
 
