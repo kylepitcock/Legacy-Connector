@@ -17,3 +17,14 @@ do not appear; only if logs have arrived). Then #398, #293, #113, #340, #342, #1
 ## W4: 1.20.1, 1.12.2 space and visuals [running]
 New comment: #396 (game does not load on nightly.215). Uncommitted leftover of the last W4. Then #335, #383, #376, #337, #336, #375, #315, #345, #316,
 #252, #295, #247, #309, #303, #322, #10, #156.
+
+## Stopped on the maintainer's request (2026-12-03, about 11:00)
+
+All finished commits are merged (master 814c901c0). No final reports: which listed issues were finished is only visible from the commits. Unfinished,
+ungated edits are WIP commits on local branches (cherry-pick, finish and verify; never merge as is):
+- W1 `worktree-agent-ac5b90ed4d7d15b62` 0b97da1a6: RenderBlocks, SpriteSheets147 (#327)
+- W2 `worktree-agent-a7c8fc3b1818b3e0c` c1977fc1e: LegacyResourceConverter, Assets1122, Jei1122Bridge
+- W3 `worktree-agent-a193e7924449a8c01` 1c5f11155: ShimLinker + NarrowerFieldLinkTest, RenderPlayer, BiomeGenTaiga
+- W4: nothing uncommitted
+
+Server verification of today's fixes was mostly not reported back. #143 was tried and reverted.
