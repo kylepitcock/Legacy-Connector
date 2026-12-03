@@ -116,6 +116,7 @@ public final class ShimLinker {
                     } else if (isLegacyApi(f.owner, hierarchy) || isModClass(f.owner, hierarchy)) {
                         // Local owners matter too: `this.blockHardness` in a mod block resolves into the shim.
                         Hierarchy.Lookup l = hierarchy.resolveField(f.owner, f.name, f.desc);
+                        if (l == Hierarchy.Lookup.MISSING_MEMBER && narrowerField(insns, f, hierarchy, report, node.name)) l = Hierarchy.Lookup.FOUND;
                         AbstractInsnNode fixed = demand == null ? null : missingField(f, l, hierarchy, demand, report, node.name);
                         if (fixed == null) {
                             record(report, l, node.name, f.owner, f.name + ":" + f.desc, true);
@@ -223,6 +224,30 @@ public final class ShimLinker {
     public static String helperClass(String shimOwner, Hierarchy h) {
         String legacy = shimOwner.substring(shimOwner.indexOf('/', "legacyconnector/".length()) + 1);
         return h.synthPrefix() + legacy + HELPER_SUFFIX;
+    }
+
+    /**
+     * A field the shim declares with a narrower type than the mod's version did (1.7.2's {@code Blocks.sand} was a
+     * {@code Block}, 1.7.10's is a {@code BlockSand}): the access is relinked to the shim's field; a write casts first.
+     */
+    private static boolean narrowerField(InsnList insns, FieldInsnNode f, Hierarchy h, LinkReport report, String from) {
+        if (!f.desc.startsWith("L")) return false;
+        String wanted = f.desc.substring(1, f.desc.length() - 1);
+        var info = h.find(f.owner);
+        for (int depth = 0; info != null && depth < 24; depth++) {
+            for (String key : info.fields.keySet()) {
+                if (!key.startsWith(f.name + ":L")) continue;
+                String desc = key.substring(f.name.length() + 1);
+                String type = desc.substring(1, desc.length() - 1);
+                if (!isSubtype(h, type, wanted, 0)) return false;
+                if (f.getOpcode() == Opcodes.PUTSTATIC || f.getOpcode() == Opcodes.PUTFIELD) insns.insertBefore(f, new TypeInsnNode(Opcodes.CHECKCAST, type));
+                report.adapted(f.owner, f.name + ":" + f.desc + " -> " + desc, from);
+                f.desc = desc;
+                return true;
+            }
+            info = info.superName == null ? null : h.find(info.superName);
+        }
+        return false;
     }
 
     private static AbstractInsnNode missingField(FieldInsnNode f, Hierarchy.Lookup l, Hierarchy h, SynthDemand demand, LinkReport report, String from) {
