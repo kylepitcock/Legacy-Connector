@@ -42,7 +42,9 @@ public abstract class Container {
         if (listeners.contains(listener)) throw new IllegalArgumentException("Listener already listening");
         listeners.add(listener);
         NonNullList<ItemStack> contents = getInventory();
-        if (!ContainerCallbacks.run(listener, "sendAllContents", () -> listener.sendAllContents(this, contents))) pendingContents.add(listener);
+        if (!ContainerCallbacks.run(listener, "sendAllContents", () -> listener.sendAllContents(this, contents)) && listeners.contains(listener)) {
+            pendingContents.add(listener);
+        }
         detectAndSendChanges();
     }
 

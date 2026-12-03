@@ -75,4 +75,24 @@ class ContainerListenerDeliveryTest {
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> c.addListener(new Listener()));
         assertEquals("slot read", failure.getMessage());
     }
+    @Test void listenerRemovingItselfDuringFailedFullSyncIsNotRetriedAfterReadding() {
+        TestContainer c = new TestContainer();
+        int[] fullCalls = {0};
+        Listener listener = new Listener() {
+            @Override public void sendAllContents(Container container, NonNullList<ItemStack> items) {
+                if (++fullCalls[0] == 1) {
+                    container.removeListener(this);
+                    throw new IllegalStateException("removed during full sync");
+                }
+            }
+        };
+        c.addListener(listener);
+        assertFalse(c.mcc$hasListener(listener));
+        c.addListener(listener);
+        assertTrue(c.mcc$hasListener(listener));
+        assertEquals(2, fullCalls[0]);
+        c.detectAndSendChanges();
+        assertEquals(2, fullCalls[0]);
+    }
+
 }
