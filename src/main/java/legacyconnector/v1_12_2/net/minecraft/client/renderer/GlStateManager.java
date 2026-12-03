@@ -224,7 +224,8 @@ public class GlStateManager {
         cullFace(cullFace.mode);
     }
 
-    private static void cullFace(int mode) {
+    /** Integer overload exposed to legacy callers through Forge access transformers. */
+    public static void cullFace(int mode) {
         cullState.mode = mode;
         GL11.glCullFace(mode);
     }
