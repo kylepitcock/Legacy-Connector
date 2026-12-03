@@ -72,9 +72,12 @@ public final class LegacyModLocks {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        // what the generator places past its region is queued when it has returned, with what it filled in by then
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.beginRun();
         try {
             body.run();
         } finally {
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.endRun();
             if (locked) lock.unlock();
         }
     }

@@ -178,7 +178,71 @@ public final class DeferredGenWrites {
     }
 
     public static void meta(ServerLevel level, BlockPos pos, int meta) {
+        // a generator that reads the block back sees the new metadata
+        Map<BlockPos, BlockState> states = STATES.get(level);
+        if (states != null) states.computeIfPresent(pos.immutable(), (p, state) -> BlockBridge.withMeta(state, meta));
         add(level, new Write(pos.immutable(), null, meta));
+    }
+
+    private static void forget(ServerLevel level, BlockPos pos) {
+        Map<BlockPos, BlockState> states = STATES.get(level);
+        if (states != null) states.remove(pos);
+    }
+
+    /**
+     * The writes of one generator run on this thread, not yet queued. A generator fills what it placed after placing it (Roguelike Dungeons
+     * puts the loot into all its chests when the whole dungeon stands); queued at once, the server thread or the worker decorating that
+     * chunk placed the block and copied the still empty stand-in tile entity while the generator was running (#124).
+     */
+    private static final class Run {
+        int depth;
+        final java.util.List<Held> writes = new java.util.ArrayList<>();
+    }
+
+    private record Held(ServerLevel level, Write write) {}
+
+    private static final ThreadLocal<Run> RUN = new ThreadLocal<>();
+
+    /** Starts (or nests into) a generator run; the result is the mark {@link #discardSince} takes. */
+    public static int beginRun() {
+        Run run = RUN.get();
+        if (run == null) RUN.set(run = new Run());
+        run.depth++;
+        return run.writes.size();
+    }
+
+    /** Ends a run started by {@link #beginRun}; when it is the outermost one its writes are queued. */
+    public static void endRun() {
+        Run run = RUN.get();
+        if (run == null || --run.depth > 0) return;
+        RUN.remove();
+        flush(run);
+    }
+
+    /** Drops the writes the current run made since the mark (a generator call that is undone). */
+    public static void discardSince(int mark) {
+        Run run = RUN.get();
+        if (run == null || mark >= run.writes.size()) return;
+        var tail = run.writes.subList(Math.max(mark, 0), run.writes.size());
+        for (Held held : tail) {
+            if (held.write.state != null) {
+                Map<BlockPos, BlockState> states = STATES.get(held.level);
+                if (states != null) states.remove(held.write.pos, held.write.state);
+            } else if (held.write.attach != null) {
+                Map<BlockPos, Object> tiles = TILES.get(held.level);
+                if (tiles != null) tiles.remove(held.write.pos);
+            }
+        }
+        tail.clear();
+    }
+
+    private static void flush(Run run) {
+        for (Held held : run.writes) queue(held.level, held.write, key(held.write.pos));
+        run.writes.clear();
+    }
+
+    private static long key(BlockPos pos) {
+        return ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     /** Runs on a later server tick: from the thread itself execute() would run it at once, inside the chunk's own load. */
@@ -202,11 +266,18 @@ public final class DeferredGenWrites {
     }
 
     private static void add(ServerLevel level, Write write) {
-        add(level, write, ChunkPos.asLong(write.pos.getX() >> 4, write.pos.getZ() >> 4));
+        Run run = RUN.get();
+        if (run != null && write.durable == 0) {
+            run.writes.add(new Held(level, write));
+            // a runaway generator is held no longer than the queue would let it grow (the limits apply when queued)
+            if (run.writes.size() >= PER_SOURCE) flush(run);
+            return;
+        }
+        queue(level, write, key(write.pos));
     }
 
     /** Queues a write under the chunk whose load (or generation) releases it. */
-    private static void add(ServerLevel level, Write write, long key) {
+    private static void queue(ServerLevel level, Write write, long key) {
         if (write.durable==0) {
             AtomicInteger own = write.source == null ? null : BY_SOURCE.computeIfAbsent(write.source, k -> new AtomicInteger());
             boolean full = COUNT.get() >= MAX;
@@ -305,6 +376,7 @@ public final class DeferredGenWrites {
                     BlockState current = region.getBlockState(w.pos);
                     BlockState next = BlockBridge.withMeta(current, w.meta);
                     if (next != current && region.setBlock(w.pos, next, 2)) refreshShapes(region, w.pos);
+                    forget(level, w.pos);
                 }
             } catch (RuntimeException e) {
                 LOG.debug("Deferred legacy generation write at {} failed", w.pos, e);
@@ -324,7 +396,7 @@ public final class DeferredGenWrites {
                 // neighbours, and waits on the main thread for that chunk): wait for the neighbour's load instead
                 long missing = missingNeighbour(level, w.pos);
                 if (missing != Long.MIN_VALUE) {
-                    add(level, w, missing);
+                    queue(level, w, missing);
                     continue;
                 }
                 if(w.durable!=0){applyIntercepted(level,level,w,key);continue;}
@@ -343,6 +415,7 @@ public final class DeferredGenWrites {
                     BlockState current = level.getBlockState(w.pos);
                     BlockState next = BlockBridge.withMeta(current, w.meta);
                     if (next != current && level.setBlock(w.pos, next, WRITE_FLAGS)) refreshShapes(level, w.pos);
+                    forget(level, w.pos);
                 }
             } catch (RuntimeException e) {
                 if(w.durable!=0)retain(level,w,key);

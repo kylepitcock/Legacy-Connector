@@ -755,8 +755,8 @@ public class World implements IBlockAccess {
                 : () -> org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.meta(r.getLevel(), p, meta);
         // part of what the generator run builds (a locatable legacy structure, LegacyGeneratorStructures)
         org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructures.observeDeferred(r, p, state);
-        // a guarded generator call (InPlaceStructureGuard) keeps its deferred writes until it is known to stay
-        if (!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.holdDeferred(r, write)) write.run();
+        // held with the generator run until it returns (DeferredGenWrites.beginRun); a call InPlaceStructureGuard undoes drops them
+        write.run();
     }
 
     /** An ore placed into deepslate (or over a deepslate ore) becomes the ore's deepslate variant. */
