@@ -36,6 +36,11 @@ public final class LootMetadata1122 {
         return List.copyOf(LootMetadata1122.<List<LootPool>>read(LootTable.class, "pools", table));
     }
 
+    public static void removePool(LootTable table, LootPool pool) {
+        List<LootPool> pools = read(LootTable.class, "pools", table);
+        if (!pools.remove(pool)) throw new IllegalStateException("Native loot pool is no longer present");
+    }
+
     /** Copies the source's modern-only table metadata onto replacement pools, without mutating either input. */
     public static LootTable withReplacementPools(LootTable source, LootTable replacement) {
         List<LootPool> pools = read(LootTable.class, "pools", replacement);

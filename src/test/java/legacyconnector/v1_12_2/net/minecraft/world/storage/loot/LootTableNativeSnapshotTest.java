@@ -57,4 +57,54 @@ class LootTableNativeSnapshotTest {
         assertTrue(exposedPools(view).isEmpty());
         assertFalse(new LootTable(new LootPool[0]).mcc$canRebuildFrom(view));
     }
+    private static net.minecraft.world.level.storage.loot.LootTable twoUnnamedPools() {
+        var table = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
+        table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(Items.DIAMOND)).build());
+        table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(2)).add(LootItem.lootTableItem(Items.STONE)).build());
+        return table;
+    }
+
+    @Test void removesAliasedUnnamedNativePoolByIdentity() {
+        var table = twoUnnamedPools();
+        var original = LootMetadata1122.pools(table);
+        var view = LootTable.mcc$view(table);
+        assertEquals("pool1", view.removePool("pool1").getName());
+        assertEquals(List.of(original.get(0)), LootMetadata1122.pools(table));
+        assertEquals("main", view.removePool("main").getName());
+        assertTrue(LootMetadata1122.pools(table).isEmpty());
+    }
+
+    @Test void failedDispatchCannotChangeNativePoolAndSuccessfulDispatchCommitsRemoval() {
+        var table = twoUnnamedPools();
+        var original = LootMetadata1122.pools(table);
+        var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "loot");
+        assertThrows(IllegalStateException.class, () -> org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
+            var view = event.getTable();
+            view.getPool("main").setRolls(new RandomValueRange(9));
+            view.removePool("pool1");
+            throw new IllegalStateException("listener failure");
+        }));
+        assertEquals(original, LootMetadata1122.pools(table));
+        assertEquals(1, LootPool.mcc$snapshot(original.get(0), "main", true).orElseThrow().getRolls().getMin(), 0.001f);
+        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
+            event.getTable().removePool("main");
+            return false;
+        });
+        assertNotNull(result);
+        assertEquals(1, LootMetadata1122.pools(result).size());
+        assertEquals(2, LootMetadata1122.pools(table).size());
+    }
+
+    @Test void failedNativeEntryUpdateDoesNotChangeView() throws Exception {
+        var view = LootTable.mcc$view(twoUnnamedPools());
+        var main = view.getPool("main");
+        var other = view.getPool("pool1").getEntry("minecraft:stone");
+        var weight = LootEntry.class.getDeclaredField("weight");
+        weight.setAccessible(true);
+        weight.setInt(other, 99);
+        assertThrows(IllegalStateException.class, () -> main.addEntry(other));
+        assertNull(main.getEntry("minecraft:stone"));
+        assertEquals(1, main.mcc$entries().size());
+    }
+
 }

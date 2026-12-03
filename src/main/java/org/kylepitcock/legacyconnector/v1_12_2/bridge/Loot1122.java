@@ -255,18 +255,19 @@ public final class Loot1122 {
             list.add(entry instanceof OpaqueNativeLootEntry nativeEntry ? nativeEntry.mcc$nativeEntry() : LegacyEntry.builder(entry).build());
             setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.warn("Cannot add a 1.12.2 loot entry {} to pool {}: {}", entry.getEntryName(), pool.getName(), e.toString());
+            throw new IllegalStateException("Cannot add legacy loot entry to native pool", e);
         }
     }
 
     public static void removeEntry(net.minecraft.world.level.storage.loot.LootPool pool, LootEntry entry) {
         try {
             List<LootPoolEntryContainer> list = new ArrayList<>(entries(pool));
-            list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry
-                    || entry instanceof OpaqueNativeLootEntry nativeEntry && e == nativeEntry.mcc$nativeEntry());
+            if (!list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry
+                    || entry instanceof OpaqueNativeLootEntry nativeEntry && e == nativeEntry.mcc$nativeEntry()))
+                throw new IllegalStateException("Native loot entry is no longer present");
             setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            // stays
+            throw new IllegalStateException("Cannot remove legacy loot entry from native pool", e);
         }
     }
 
@@ -277,38 +278,36 @@ public final class Loot1122 {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, (net.neoforged.neoforge.event.LootTableLoadEvent e) -> {
             var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
             if (!bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent.class)) return;
-            var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$view(e.getTable());
-            var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(e.getName().getNamespace(), e.getName().getPath());
-            var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
-                    legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
             try {
-                if (bus.post(event)) {
-                    e.setTable(LootTables1122.named(null, e.getName()));
-                    return;
-                }
+                var result = mcc$applyLegacyEvent(e.getTable(), e.getName(), bus::post);
+                if (result != null) e.setTable(result);
             } catch (RuntimeException | LinkageError ex) {
                 failed(ex);
-                return;
-            }
-            if (event.getTable() != view) {
-                var replacement = event.getTable();
-                if (replacement == null) {
-                    e.setTable(LootTables1122.named(null, e.getName()));
-                } else {
-                    try {
-                        if (replacement.mcc$canRebuildFrom(view)) {
-                            e.setTable(LootTables1122.named(LootMetadata1122.withReplacementPools(e.getTable(), replacement.mcc$modern()), e.getName()));
-                        } else {
-                            int count = UNSAFE_REPLACEMENTS.incrementAndGet();
-                            if (count <= 3 || count % 200 == 0)
-                                LOG.warn("Cannot safely rebuild loot table {} through the legacy API; retaining its original pools ({} refusals so far)",
-                                        e.getName(), count);
-                        }
-                    } catch (RuntimeException | LinkageError ex) {
-                        failed(ex);
-                    }
-                }
             }
         });
     }
+    /** Stage all legacy edits and publish only after successful dispatch and reconstruction. */
+    public static net.minecraft.world.level.storage.loot.LootTable mcc$applyLegacyEvent(
+            net.minecraft.world.level.storage.loot.LootTable original, net.minecraft.resources.ResourceLocation nativeName,
+            java.util.function.Predicate<legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent> dispatch) {
+        var source = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original);
+        if (!source.mcc$hasCompleteSnapshot()) {
+            int count = UNSAFE_REPLACEMENTS.incrementAndGet();
+            if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely expose loot table {} through the legacy API ({} refusals so far)", nativeName, count);
+            return null;
+        }
+        var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original);
+        var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath());
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
+                legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
+        if (dispatch.test(event) || event.getTable() == null) return LootTables1122.named(null, nativeName);
+        var replacement = event.getTable();
+        if (!replacement.mcc$canRebuildFrom(source)) {
+            int count = UNSAFE_REPLACEMENTS.incrementAndGet();
+            if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely rebuild loot table {} through the legacy API ({} refusals so far)", nativeName, count);
+            return null;
+        }
+        return LootTables1122.named(LootMetadata1122.withReplacementPools(original, replacement.mcc$modern()), nativeName);
+    }
+
 }
