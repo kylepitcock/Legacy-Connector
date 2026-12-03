@@ -80,6 +80,7 @@ public final class AbsentDependencyStubber {
             // those now-unreachable instructions and frames; changing an uninitialized value to null
             // is invalid if the unreachable tail still invokes its constructor.
             m.maxStack += 3;
+            expandFrames(owner, m);
             pruneUnreachable(owner, m);
             for (AbstractInsnNode n : m.instructions) {
                 if (n instanceof FrameNode frame) {
@@ -111,6 +112,40 @@ public final class AbsentDependencyStubber {
             }
         }
         return changed;
+    }
+
+    /** Compressed stack-map frames depend on all preceding frames, including ones pruned below. */
+    private static void expandFrames(String owner, MethodNode method) {
+        java.util.List<Object> locals = new java.util.ArrayList<>();
+        if ((method.access & Opcodes.ACC_STATIC) == 0) {
+            locals.add("<init>".equals(method.name) ? Opcodes.UNINITIALIZED_THIS : owner);
+        }
+        for (Type type : Type.getArgumentTypes(method.desc)) {
+            locals.add(switch (type.getSort()) {
+                case Type.BOOLEAN, Type.BYTE, Type.CHAR, Type.SHORT, Type.INT -> Opcodes.INTEGER;
+                case Type.FLOAT -> Opcodes.FLOAT;
+                case Type.LONG -> Opcodes.LONG;
+                case Type.DOUBLE -> Opcodes.DOUBLE;
+                case Type.ARRAY -> type.getDescriptor();
+                default -> type.getInternalName();
+            });
+        }
+        for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (!(n instanceof FrameNode frame)) continue;
+            switch (frame.type) {
+                case Opcodes.F_NEW, Opcodes.F_FULL -> locals = new java.util.ArrayList<>(frame.local == null ? java.util.List.of() : frame.local);
+                case Opcodes.F_APPEND -> locals.addAll(frame.local);
+                case Opcodes.F_CHOP -> {
+                    int count = frame.local.size();
+                    locals.subList(locals.size() - count, locals.size()).clear();
+                }
+                case Opcodes.F_SAME, Opcodes.F_SAME1 -> { }
+                default -> throw new IllegalStateException("Unknown stack-map frame type " + frame.type);
+            }
+            frame.type = Opcodes.F_FULL;
+            frame.local = new java.util.ArrayList<>(locals);
+            frame.stack = frame.stack == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(frame.stack);
+        }
     }
 
     private static void pruneUnreachable(String owner, MethodNode method) {

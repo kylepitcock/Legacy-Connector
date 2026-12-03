@@ -131,4 +131,44 @@ class AbsentAllocationFramesTest {
         assertInstanceOf(NoClassDefFoundError.class, failure.getCause());
     }
 
+    @Test void pruningExpandsCompressedFramesBeforeDiscardingAnAppend() throws Exception {
+        ClassWriter original = new ClassWriter(0);
+        original.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "example/Compressed", null, "java/lang/Object", null);
+        var m = original.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "(Z)I", null, null);
+        Label end = new Label(), removed = new Label();
+        m.visitCode();
+        m.visitVarInsn(Opcodes.ILOAD, 0);
+        m.visitJumpInsn(Opcodes.IFEQ, end);
+        m.visitFieldInsn(Opcodes.GETSTATIC, "missing/Library", "config", "I");
+        m.visitInsn(Opcodes.POP);
+        m.visitInsn(Opcodes.ICONST_1);
+        m.visitVarInsn(Opcodes.ISTORE, 1);
+        m.visitJumpInsn(Opcodes.GOTO, removed);
+        m.visitLabel(removed);
+        m.visitFrame(Opcodes.F_APPEND, 1, new Object[]{Opcodes.INTEGER}, 0, null);
+        m.visitVarInsn(Opcodes.ILOAD, 1);
+        m.visitInsn(Opcodes.POP);
+        m.visitLabel(end);
+        m.visitFrame(Opcodes.F_CHOP, 1, null, 0, null);
+        m.visitVarInsn(Opcodes.ILOAD, 0);
+        m.visitInsn(Opcodes.IRETURN);
+        m.visitMaxs(1, 2);
+        m.visitEnd();
+        original.visitEnd();
+        ClassNode node = new ClassNode();
+        new ClassReader(original.toByteArray()).accept(node, 0);
+        var hierarchy = new Hierarchy(ShimIndex.empty(), getClass().getClassLoader());
+        assertEquals(1, AbsentDependencyStubber.apply(node, hierarchy));
+        var writer = new ClassWriter(0);
+        node.accept(writer);
+        byte[] bytes = writer.toByteArray();
+        Class<?> cls = new ClassLoader() {
+            Class<?> load() { return defineClass("example.Compressed", bytes, 0, bytes.length); }
+        }.load();
+        var run = cls.getMethod("run", boolean.class);
+        assertEquals(0, run.invoke(null, false));
+        var failure = assertThrows(InvocationTargetException.class, () -> run.invoke(null, true));
+        assertInstanceOf(NoClassDefFoundError.class, failure.getCause());
+    }
+
 }
