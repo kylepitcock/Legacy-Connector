@@ -303,10 +303,20 @@ public final class LegacyResourceConverter {
     public Map<String, byte[]> finish() {
         addVanillaModelShims();
         for (var lang : langs.entrySet()) {
-            // A real .json lang shipped next to the .lang wins.
-            if (output.containsKey(lang.getKey())) continue;
             JsonObject obj = new JsonObject();
-            lang.getValue().forEach(obj::addProperty);
+            byte[] existing = output.get(lang.getKey());
+            if (existing != null) {
+                try {
+                    obj = JsonParser.parseString(new String(existing, StandardCharsets.UTF_8)).getAsJsonObject();
+                } catch (RuntimeException e) {
+                    // Preserve invalid supplied JSON for the host to report; do not silently replace it.
+                    continue;
+                }
+            }
+            for (var entry : lang.getValue().entrySet()) {
+                // JSON wins on collision, but old keys unique to .lang remain usable by legacy code.
+                if (!obj.has(entry.getKey())) obj.addProperty(entry.getKey(), entry.getValue());
+            }
             output.put(lang.getKey(), GSON.toJson(obj).getBytes(StandardCharsets.UTF_8));
         }
         for (var ns : oldSounds.entrySet()) {
