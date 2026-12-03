@@ -85,7 +85,7 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
     private static void reportFailure(Throwable failure) {
         if (failure instanceof VirtualMachineError fatal) throw fatal;
         if (failure instanceof ThreadDeath fatal) throw fatal;
-        if (REPORTED.add(failure.getClass().getName() + ":" + failure.getMessage()))
+        if (REPORTED.add(failure.getClass().getName()))
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory criterion failed", failure);
     }
 
