@@ -18,4 +18,12 @@ public class ItemPickaxe extends ItemTool {
             return false;
         }
     }
+
+    /** 1.12: every block of rock, iron or anvil material is mined at the tool material's speed, whatever tool the block names. */
+    @Override
+    public float getDestroySpeed(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        var material = state == null ? null : state.getMaterial();
+        if (material != null && (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.IRON || material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.ANVIL || material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.ROCK)) return efficiency;
+        return super.getDestroySpeed(stack, state);
+    }
 }

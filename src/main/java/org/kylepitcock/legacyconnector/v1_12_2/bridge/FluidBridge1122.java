@@ -181,11 +181,17 @@ public final class FluidBridge1122 {
         }
     }
 
+    /** The density of 1.12's exponential fog inside the fluid (by its block's material), 0 for the ordinary fog. */
+    public static float fogDensity(legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid legacy) {
+        return isWaterLike(legacy) ? 0.1F : isLavaLike(legacy) ? 2.0F : 0.0F;
+    }
+
     /** Fluid types of fluids with the water material (not vanilla water). */
     private static final java.util.List<FluidType> WATER_LIKE = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Fluid types of fluids with the lava material (not vanilla lava). */
     private static final java.util.List<FluidType> LAVA_LIKE = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private static final Map<net.minecraft.world.entity.Entity, Boolean> SWIMMERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** Entities inside a water-like fluid, with where they were a tick before: a player's own motion is not known on the server, its positions are. */
+    private static final Map<net.minecraft.world.entity.Entity, net.minecraft.world.phys.Vec3> SWIMMERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     public static void register(net.neoforged.bus.api.IEventBus game) {
         game.addListener(FluidBridge1122::onEntityTick);
@@ -215,13 +221,14 @@ public final class FluidBridge1122 {
                 break;
             }
         }
-        boolean was = SWIMMERS.getOrDefault(entity, Boolean.FALSE);
-        if (in != was) {
-            if (in) SWIMMERS.put(entity, Boolean.TRUE);
-            else SWIMMERS.remove(entity);
+        if (!in) {
+            SWIMMERS.remove(entity);
+            return;
         }
-        if (!in || entity.isSpectator()) return;
-        var motion = entity.getDeltaMovement();
+        var last = SWIMMERS.put(entity, entity.position());
+        boolean was = last != null;
+        if (entity.isSpectator()) return;
+        var motion = last == null ? entity.getDeltaMovement() : entity.position().subtract(last);
         var random = entity.getRandom();
         if (!was && entity.tickCount > 1) {
             float volume = Math.min(1.0F, (float) Math.sqrt(motion.x * motion.x * 0.2D + motion.y * motion.y + motion.z * motion.z * 0.2D) * 0.2F);

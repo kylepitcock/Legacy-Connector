@@ -273,24 +273,43 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return this;
     }
 
-    private final java.util.Map<String, Integer> harvest = new java.util.HashMap<>();
+    /** Forge 1.12 keeps one harvest tool and level per metadata value: a later {@code setHarvestLevel} replaces an earlier one (a subclass choosing another tool). */
+    private final String[] mcc$harvestTool = new String[16];
+    private final int[] mcc$harvestLevel = new int[16];
 
     public void setHarvestLevel(String toolClass, int level) {
-        harvest.put(toolClass, level);
+        java.util.Arrays.fill(mcc$harvestTool, toolClass);
+        java.util.Arrays.fill(mcc$harvestLevel, level);
     }
 
     public void setHarvestLevel(String toolClass, int level, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        harvest.put(toolClass, level);
+        int meta = mcc$harvestMeta(state);
+        if (meta < 0) {
+            setHarvestLevel(toolClass, level);
+            return;
+        }
+        mcc$harvestTool[meta] = toolClass;
+        mcc$harvestLevel[meta] = level;
+    }
+
+    private int mcc$harvestMeta(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (state == null) return -1;
+        try {
+            return getMetaFromState(state) & 15;
+        } catch (RuntimeException e) {
+            return -1; // a block that has no metadata for the state (or is not built far enough to say)
+        }
     }
 
     public String getHarvestTool(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        return harvest.isEmpty() ? null : harvest.keySet().iterator().next();
+        return mcc$harvestTool[Math.max(0, mcc$harvestMeta(state))];
     }
 
     public int getHarvestLevel(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        String tool = getHarvestTool(state);
-        return tool == null ? -1 : harvest.get(tool);
+        int meta = Math.max(0, mcc$harvestMeta(state));
+        return mcc$harvestTool[meta] == null ? -1 : mcc$harvestLevel[meta];
     }
+
 
     public CreativeTabs getCreativeTab() {
         return displayOnCreativeTab;
