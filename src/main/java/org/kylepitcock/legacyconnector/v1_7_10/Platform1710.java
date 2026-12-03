@@ -363,6 +363,7 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.register();
         org.kylepitcock.legacyconnector.core.registry.LegacyRegistrar.dumpLegacyKeys();
         TileEntityBridge.registerType(adapters);
+        org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.registerMapped();
         CreativeTabBridge.registerTabs();
         if (net.neoforged.fml.ModList.get().isLoaded("curios")) org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles.registerItems();
         org.kylepitcock.legacyconnector.compat.waila.WailaBridge.processRegistrations();

@@ -109,6 +109,7 @@ public class EntityList {
     }
 
     public static void addMapping(Class<?> cls, String name, int id) {
+        org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.mapped(cls, name);
         stringToClassMapping.put(name, cls);
         classToStringMapping.put(cls, name);
         IDtoClassMapping.put(id, cls);
