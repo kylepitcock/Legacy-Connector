@@ -1056,6 +1056,11 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         byte[] shared = (crossVersion.fingerprint() + "|fmlIds=" + new java.util.TreeMap<>(LegacyModDecl.fmlIds()) + "|" + SideBySide.current().fingerprint()
                 + "|fallbackLibs=" + org.kylepitcock.legacyconnector.loader.transform.Mc1201Tables.fallbackRootsKey() + "|modernLibs=" + modernLibs.fingerprint()).getBytes(StandardCharsets.UTF_8);
         digests.forEach((v, md) -> md.update(shared));
+        // the in-place lane reads the supertypes of native libraries' classes, so a library update re-translates those jars
+        byte[] natives = org.kylepitcock.legacyconnector.loader.transform.NativeClasses1201.fingerprint().getBytes(StandardCharsets.UTF_8);
+        digests.forEach((v, md) -> {
+            if (v == LegacyVersion.V1_20_1) md.update(natives);
+        });
         // the classes of the other versions' jars decide which optional references are stubbed as absent
         digests.forEach((v, md) -> md.update(Integer.toString(bundledElsewhere.getOrDefault(v, Set.of()).hashCode()).getBytes(StandardCharsets.UTF_8)));
         Map<LegacyVersion, byte[]> out = new EnumMap<>(LegacyVersion.class);

@@ -130,6 +130,11 @@ public final class Mc1201Hierarchy {
         }
         String standIn = STAND_IN_SUPERS.get(name);
         if (standIn != null) out.add(standIn);
+        if (p == null && standIn == null) {
+            // a base class of a native 1.21.1 library (Citadel's AdvancedEntityModel): the Minecraft class above it decides the rules
+            var library = NativeClasses1201.info(name);
+            if (library != null) out.addAll(library.supers());
+        }
         return out;
     }
 
@@ -177,7 +182,10 @@ public final class Mc1201Hierarchy {
         if (name == null || !seen.add(name)) return 0;
         if (name.equals(ancestor)) return 1;
         if (name.equals("java/lang/Object")) return 0;
-        if (!mod.containsKey(name) && !mc().containsKey(name) && !peers.containsKey(name) && !STAND_IN_SUPERS.containsKey(name)) return name.startsWith("java/") ? 0 : 2;
+        if (!mod.containsKey(name) && !mc().containsKey(name) && !peers.containsKey(name) && !STAND_IN_SUPERS.containsKey(name)) {
+            if (name.startsWith("java/")) return 0;
+            if (NativeClasses1201.info(name) == null) return 2;
+        }
         int unknown = 0;
         for (String s : supers(name)) {
             int r = walk(s, ancestor, seen);
@@ -234,7 +242,20 @@ public final class Mc1201Hierarchy {
             }
             return result;
         }
-        if (n == null) return mc().containsKey(owner) ? Origin.MINECRAFT : (owner.startsWith("java/") ? Origin.MINECRAFT : Origin.UNKNOWN);
+        if (n == null) {
+            if (mc().containsKey(owner) || owner.startsWith("java/")) return Origin.MINECRAFT;
+            var library = NativeClasses1201.info(owner);
+            if (library == null) return Origin.UNKNOWN;
+            // a native library class declares its 1.21.1 signatures: one it has is a real target, anything else is looked for further up
+            if (library.methods().contains(name + desc)) return Origin.MOD;
+            Origin result = Origin.MINECRAFT;
+            for (String s : library.supers()) {
+                Origin o = declaredIn(s, name, desc, seen);
+                if (o == Origin.MOD) return Origin.MOD;
+                if (o == Origin.UNKNOWN) result = Origin.UNKNOWN;
+            }
+            return result;
+        }
         for (MethodNode m : n.methods) if (m.name.equals(name) && m.desc.equals(desc) && (m.access & Opcodes.ACC_ABSTRACT) == 0) return Origin.MOD;
         Origin result = Origin.MINECRAFT;
         for (String s : supers(owner)) {
