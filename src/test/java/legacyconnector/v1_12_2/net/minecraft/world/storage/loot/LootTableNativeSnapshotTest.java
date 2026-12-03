@@ -259,4 +259,35 @@ class LootTableNativeSnapshotTest {
         bus.unregister(editor);
     }
 
+    @Test void vanillaDuplicateEntriesUseForgeSuffixAndRetainNativeIdentity() throws Exception {
+        var nativePool = net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                .add(LootItem.lootTableItem(Items.BOOK).apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(ConstantValue.exactly(2))))
+                .add(LootItem.lootTableItem(Items.BOOK).apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(ConstantValue.exactly(3))))
+                .add(LootItem.lootTableItem(Items.BOOK).apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(ConstantValue.exactly(4)))).build();
+        var original = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
+        original.addPool(nativePool);
+        var entriesField = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
+        entriesField.setAccessible(true);
+        var originals = (List<?>) entriesField.get(nativePool);
+        var first = originals.get(0);
+        var second = originals.get(1);
+        var third = originals.get(2);
+        var nativeName = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chests/stronghold_library");
+        var unchanged = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, nativeName, event -> {
+            var entries = event.getTable().getPool("main").mcc$entries();
+            assertEquals(List.of("minecraft:book", "minecraft:book#0", "minecraft:book#1"), entries.stream().map(LootEntry::getEntryName).toList());
+            return false;
+        });
+        assertEquals(List.of(first, second, third), entriesField.get(LootMetadata1122.pools(unchanged).get(0)));
+        var removed = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, nativeName, event -> {
+            assertNotNull(event.getTable().getPool("main").removeEntry("minecraft:book#0"));
+            return false;
+        });
+        assertEquals(List.of(first, third), entriesField.get(LootMetadata1122.pools(removed).get(0)));
+        assertEquals(List.of(first, second, third), entriesField.get(nativePool));
+        var nonVanilla = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "loot"), event -> false);
+        assertNull(nonVanilla);
+    }
+
 }

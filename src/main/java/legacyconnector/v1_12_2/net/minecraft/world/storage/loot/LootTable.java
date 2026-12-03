@@ -26,7 +26,7 @@ public class LootTable {
         this.mcc$modern = null;
     }
 
-    private LootTable(net.minecraft.world.level.storage.loot.LootTable modern, boolean staged) {
+    private LootTable(net.minecraft.world.level.storage.loot.LootTable modern, boolean staged, boolean vanilla) {
         this.mcc$staged = staged;
         this.pools = new ArrayList<>();
         this.mcc$modern = modern;
@@ -39,7 +39,7 @@ public class LootTable {
                 // Forge 1.12 supplies names to unnamed vanilla pools in their encounter order.
                 if (name == null) name = unnamed++ == 0 ? "main" : "pool" + (unnamed - 1);
                 if (!usedNames.add(name)) { pools.clear(); return; }
-                var snapshot = LootPool.mcc$snapshot(pool, name, staged);
+                var snapshot = LootPool.mcc$snapshot(pool, name, staged, vanilla);
                 if (snapshot.isEmpty()) {
                     pools.clear();
                     return;
@@ -54,11 +54,15 @@ public class LootTable {
 
     public static LootTable mcc$view(net.minecraft.world.level.storage.loot.LootTable modern) {
         if (modern == null || modern == net.minecraft.world.level.storage.loot.LootTable.EMPTY) return EMPTY_LOOT_TABLE;
-        return new LootTable(modern, false);
+        return new LootTable(modern, false, false);
     }
 
     public static LootTable mcc$stagedView(net.minecraft.world.level.storage.loot.LootTable modern) {
-        return new LootTable(modern, true);
+        return mcc$stagedView(modern, false);
+    }
+
+    public static LootTable mcc$stagedView(net.minecraft.world.level.storage.loot.LootTable modern, boolean vanilla) {
+        return new LootTable(modern, true, vanilla);
     }
 
     public boolean mcc$hasCompleteSnapshot() { return mcc$snapshotValid; }
