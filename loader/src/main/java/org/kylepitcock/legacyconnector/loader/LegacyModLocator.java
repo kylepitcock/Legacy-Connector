@@ -518,6 +518,11 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 List<LegacyJar> checked = legacy.stream().filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null
                         && LibraryBridges.obsoleteReason(j) == null).toList();
                 Set<String> have = LegacyDependencies.presentIds(legacy, bridges, LibraryBridges.seenModernIds(), apis.keySet());
+                // mods a 1.20.1 jar carries in its Jar-in-Jar archives are installed too (a series' core library shipped inside its first module)
+                for (LegacyJar j : checked) {
+                    if (j.version != LegacyVersion.V1_20_1) continue;
+                    for (String id : nestedForge1201ModIds(j, gameDir.resolve(".legacyconnector").resolve("nested-mod-scan"))) have.add(id.toLowerCase(java.util.Locale.ROOT));
+                }
                 StringBuilder lines = new StringBuilder();
                 for (LegacyDependencies.Problem p : LegacyDependencies.check(checked, have, bridges, "CLIENT".equals(side()))) {
                     LegacyJar owner = checked.stream().filter(j -> j.mods.contains(p.mod())).findFirst().orElse(null);
