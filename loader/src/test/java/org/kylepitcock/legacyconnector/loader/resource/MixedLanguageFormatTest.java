@@ -35,6 +35,13 @@ class MixedLanguageFormatTest {
                 bytes("{unquoted: \"value\"}"),
                 bytes("{/* comment */ \"key\": \"value\"}"),
                 bytes("{\"key\": \"value\"} trailing"),
+                bytes("{\"key\":\"line\nbreak\"}"),
+                bytes("{\"key\":\"raw\ttab\"}"),
+                bytes("{\"key\":\"bad\\x\"}"),
+                bytes("{\"key\":\"bad\\u12x4\"}"),
+                bytes("{\"key\":TRUE}"),
+                bytes("{\"key\":fAlse}"),
+                bytes("{\"key\":nULl}"),
                 new byte[] {'{', '"', 'k', '"', ':', '"', (byte) 0xc3, 0x28, '"', '}'},
         };
         for (byte[] input : malformed) {
@@ -43,5 +50,15 @@ class MixedLanguageFormatTest {
             converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
             assertArrayEquals(input, converter.finish().get(path));
         }
+    }
+
+    @Test void escapedControlCharactersAndQuotesRemainValid() {
+        var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+        String path = "assets/example/lang/en_us.json";
+        converter.accept(path, bytes("{\"escaped\":\"line\\nquote\\\"\\u0021\",\"valid\":true,\"absent\":null}"));
+        converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
+        var json = JsonParser.parseString(new String(converter.finish().get(path), StandardCharsets.UTF_8)).getAsJsonObject();
+        assertEquals("line\nquote\"!", json.get("escaped").getAsString());
+        assertEquals("label", json.get("legacy").getAsString());
     }
 }

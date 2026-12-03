@@ -313,6 +313,9 @@ public final class LegacyResourceConverter {
                             .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                             .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
                     String json = decoder.decode(java.nio.ByteBuffer.wrap(existing)).toString();
+                    // Gson 2.10's non-lenient JsonReader still accepts raw control characters in
+                    // strings and case-insensitive literals. Reject those before parsing the tree.
+                    if (!hasStrictJsonLexemes(json)) continue;
                     try (var reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(json))) {
                         reader.setLenient(false);
                         obj = com.google.gson.internal.Streams.parse(reader).getAsJsonObject();
@@ -357,6 +360,36 @@ public final class LegacyResourceConverter {
             output.putIfAbsent("assets/minecraft/atlases/blocks.json", BLOCK_ATLAS.getBytes(StandardCharsets.UTF_8));
         }
         return output;
+    }
+
+    private static boolean hasStrictJsonLexemes(String text) {
+        boolean inString = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (!inString) {
+                if (c == '"') inString = true;
+                else if (c == 't' || c == 'f' || c == 'n' || c == 'T' || c == 'F' || c == 'N') {
+                    String literal = c == 't' ? "true" : c == 'f' ? "false" : c == 'n' ? "null" : "";
+                    if (literal.isEmpty() || !text.startsWith(literal, i)) return false;
+                    i += literal.length() - 1;
+                }
+                continue;
+            }
+            if (c == '"') { inString = false; continue; }
+            if (c < 0x20) return false;
+            if (c != '\\') continue;
+            if (++i >= text.length()) return false;
+            char escape = text.charAt(i);
+            if (escape == 'u') {
+                if (i + 4 >= text.length()) return false;
+                for (int end = i + 4; i < end;) {
+                    char hex = text.charAt(++i);
+                    if (!(hex >= '0' && hex <= '9') && !(hex >= 'a' && hex <= 'f')
+                            && !(hex >= 'A' && hex <= 'F')) return false;
+                }
+            } else if ("\"\\/bfnrt".indexOf(escape) < 0) return false;
+        }
+        return !inString;
     }
 
     private static final java.util.regex.Pattern NESTED_LANG = java.util.regex.Pattern.compile("(assets/[^/]+/lang/)(?:[^/]+/)+([^/]+)\\.json");
