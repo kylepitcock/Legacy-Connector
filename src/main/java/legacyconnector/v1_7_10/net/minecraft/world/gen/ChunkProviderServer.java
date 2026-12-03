@@ -92,7 +92,8 @@ public class ChunkProviderServer implements IChunkProvider {
 
     @Override
     public boolean chunkExists(int x, int z) {
-        return mcc$world.chunkExists(x, z);
+        return mcc$world.chunkExists(x, z)
+                || org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.generatedInMemory(mcc$world.mcc$levelObject(), x, z);
     }
 
     @Override
