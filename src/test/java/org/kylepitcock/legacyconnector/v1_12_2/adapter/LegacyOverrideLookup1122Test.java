@@ -22,8 +22,31 @@ class LegacyOverrideLookup1122Test implements Opcodes {
         }
         writer.visitEnd(); return writer.toByteArray();
     }
+    private static final String BREAK_ARGS = "(Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;)";
+    private static byte[] breakBlock(String name, boolean actualOverride, boolean clientReturn) {
+        return breakBlock(name, actualOverride, clientReturn, false);
+    }
+    private static byte[] breakBlock(String name, boolean actualOverride, boolean clientReturn, boolean harvestOverride) {
+        ClassWriter writer = new ClassWriter(0);
+        writer.visit(V1_8, ACC_PUBLIC | ACC_SUPER, name.replace('.', '/'), null, BLOCK.replace('.', '/'), null);
+        if (actualOverride) {
+            var m = writer.visitMethod(ACC_PUBLIC, "breakBlock", BREAK_ARGS + "V", null, null);
+            m.visitCode(); m.visitInsn(RETURN); m.visitMaxs(0, 4); m.visitEnd();
+        }
+        if (harvestOverride) {
+            String args = "(Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/entity/player/EntityPlayer;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;Llegacyconnector/v1_12_2/net/minecraft/tileentity/TileEntity;Llegacyconnector/v1_12_2/net/minecraft/item/ItemStack;)V";
+            var m = writer.visitMethod(ACC_PUBLIC, "harvestBlock", args, null, null);
+            m.visitCode(); m.visitInsn(RETURN); m.visitMaxs(0, 7); m.visitEnd();
+        }
+        if (clientReturn) {
+            var m = writer.visitMethod(ACC_PUBLIC, "breakBlock", BREAK_ARGS + "Lfixture/MissingClientSprite;", null, null);
+            m.visitCode(); m.visitInsn(ACONST_NULL); m.visitInsn(ARETURN); m.visitMaxs(1, 4); m.visitEnd();
+        }
+        writer.visitEnd(); return writer.toByteArray();
+    }
     private static final class Loader extends ClassLoader {
         final Map<String, byte[]> definitions = new HashMap<>(), resources = new HashMap<>();
+        final java.util.Set<String> unreadable = new java.util.HashSet<>();
         Loader() { super(LegacyOverrideLookup1122Test.class.getClassLoader()); }
         @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             if (name.equals("fixture.MissingClientSprite")) throw new IllegalStateException("client-only type loaded");
@@ -36,6 +59,7 @@ class LegacyOverrideLookup1122Test implements Opcodes {
         @Override public InputStream getResourceAsStream(String resource) {
             if (resource.endsWith(".class")) {
                 String name = resource.substring(0, resource.length() - 6).replace('/', '.');
+                if (unreadable.contains(name)) return null;
                 byte[] data = resources.getOrDefault(name, definitions.get(name));
                 if (data != null) return new ByteArrayInputStream(data);
             }
@@ -62,5 +86,39 @@ class LegacyOverrideLookup1122Test implements Opcodes {
         loader.definitions.put("legacyconnector_synth.fixture.OnlyPassThrough", block("legacyconnector_synth.fixture.OnlyPassThrough", BLOCK, true));
         loader.definitions.put("fixture.PlainChild", block("fixture.PlainChild", "legacyconnector_synth.fixture.OnlyPassThrough", false));
         assertFalse(LegacyOverrideLookup1122.overrides(loader.loadClass("fixture.PlainChild"), "isOpaqueCube", IBlockState.class));
+    }
+
+    @Test void missingResourceDoesNotInventDestructiveCallbacks() throws Exception {
+        Loader loader = new Loader();
+        loader.definitions.put("fixture.Unreadable", breakBlock("fixture.Unreadable", false, false));
+        loader.unreadable.add("fixture.Unreadable");
+        Class<?> plain = loader.loadClass("fixture.Unreadable");
+        assertFalse(LegacyOverrideLookup1122.overrides(plain, "breakBlock",
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class));
+        assertFalse(LegacyOverrideLookup1122.overrides(plain, "harvestBlock",
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity.class,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class));
+    }
+    @Test void triesBaseDescriptorAfterUnresolvableClientReturnAndDetectsRuntimeBridge() throws Exception {
+        Loader loader = new Loader();
+        loader.definitions.put("fixture.OtherReturn", breakBlock("fixture.OtherReturn", false, true));
+        loader.definitions.put("fixture.RuntimeBridge", breakBlock("fixture.RuntimeBridge", true, true));
+        loader.resources.put("fixture.RuntimeBridge", breakBlock("fixture.RuntimeBridge", false, true));
+        Class<?>[] params = {legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class};
+        assertFalse(LegacyOverrideLookup1122.overrides(loader.loadClass("fixture.OtherReturn"), "breakBlock", params));
+        assertTrue(LegacyOverrideLookup1122.overrides(loader.loadClass("fixture.RuntimeBridge"), "breakBlock", params));
+        loader.definitions.put("fixture.HarvestBridge", breakBlock("fixture.HarvestBridge", false, false, true));
+        loader.resources.put("fixture.HarvestBridge", breakBlock("fixture.HarvestBridge", false, false));
+        assertTrue(LegacyOverrideLookup1122.overrides(loader.loadClass("fixture.HarvestBridge"), "harvestBlock",
+                legacyconnector.v1_12_2.net.minecraft.world.World.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class,
+                legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity.class,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class));
     }
 }

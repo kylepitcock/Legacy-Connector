@@ -30,6 +30,8 @@ final class LegacyOverrideLookup1122 {
     private static final ClassValue<Map<Signature, Boolean>> CACHE = new ClassValue<>() {
         @Override protected Map<Signature, Boolean> computeValue(Class<?> type) { return new ConcurrentHashMap<>(); }
     };
+    private static final String BREAK_DESCRIPTOR = "(Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;)V";
+    private static final String HARVEST_DESCRIPTOR = "(Llegacyconnector/v1_12_2/net/minecraft/world/World;Llegacyconnector/v1_12_2/net/minecraft/entity/player/EntityPlayer;Llegacyconnector/v1_12_2/net/minecraft/util/math/BlockPos;Llegacyconnector/v1_12_2/net/minecraft/block/state/IBlockState;Llegacyconnector/v1_12_2/net/minecraft/tileentity/TileEntity;Llegacyconnector/v1_12_2/net/minecraft/item/ItemStack;)V";
     private static final MethodHandles.Lookup LOOKUP = lookup();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Overrides1122");
     private static final java.util.concurrent.atomic.AtomicInteger FALLBACKS = new java.util.concurrent.atomic.AtomicInteger();
@@ -53,9 +55,17 @@ final class LegacyOverrideLookup1122 {
             descriptors.addAll(index.methods().getOrDefault(key, List.of()));
             if (isBase(c)) pastBase = true;
         }
+        // These base callbacks replace modern removal/harvest behavior; their known signatures keep the runtime
+        // lookup decisive even when a loader does not expose the base class resource.
+        if (Block.class.isAssignableFrom(type)) {
+            addKnownDescriptor(descriptors, key, "breakBlock", BREAK_DESCRIPTOR);
+            addKnownDescriptor(descriptors, key, "harvestBlock", HARVEST_DESCRIPTOR);
+        }
         // A dynamically generated class may have no resource, and mixins can introduce entirely new methods.
         if (descriptors.isEmpty()) return fallback(type, key, "signature unavailable");
         if (LOOKUP == null) return fallback(type, key, "method lookup unavailable");
+        boolean resolvedBase = false;
+        String failureReason = null;
         for (String descriptor : descriptors) {
             try {
                 MethodType method = MethodType.fromMethodDescriptorString(descriptor, type.getClassLoader());
@@ -66,21 +76,35 @@ final class LegacyOverrideLookup1122 {
                         var direct = LOOKUP.revealDirect(LOOKUP.findVirtual(c, key.name(), method));
                         Class<?> declaring = direct.getDeclaringClass();
                         if (!isBase(declaring) && !declaring.getName().startsWith("legacyconnector_synth.")) return true;
+                        if (isBase(declaring)) resolvedBase = true;
                     } catch (NoSuchMethodException ignored) {
                         // A source declaration may have been removed or replaced by a transformer.
                     }
                 }
             } catch (IllegalAccessException | RuntimeException | LinkageError failure) {
-                return fallback(type, key, failure.toString()); // do not hide a potentially working original callback
+                // Other descriptors may still resolve the actual base callback; avoid enabling a destructive default needlessly.
+                if (failureReason == null) failureReason = failure.toString();
             }
         }
+        if (resolvedBase) return false;
+        if (failureReason != null) return fallback(type, key, failureReason);
         return unreadable ? fallback(type, key, "class resource unavailable") : false;
     }
 
+    private static void addKnownDescriptor(Set<String> out, Signature key, String name, String descriptor) {
+        if (key.name().equals(name) && key.parameters().equals(descriptor.substring(0, descriptor.indexOf(')') + 1))) out.add(descriptor);
+    }
+
+    private static boolean destructive(Signature key) {
+        return key.name().equals("breakBlock") && key.parameters().equals(BREAK_DESCRIPTOR.substring(0, BREAK_DESCRIPTOR.indexOf(')') + 1))
+                || key.name().equals("harvestBlock") && key.parameters().equals(HARVEST_DESCRIPTOR.substring(0, HARVEST_DESCRIPTOR.indexOf(')') + 1));
+    }
+
     private static boolean fallback(Class<?> type, Signature key, String reason) {
-        if (FALLBACKS.incrementAndGet() <= 8) LOG.warn("Cannot determine whether {} overrides {}{}; using callback conservatively: {}",
-                type.getName(), key.name(), key.parameters(), reason);
-        return true;
+        boolean useCallback = !destructive(key);
+        if (FALLBACKS.incrementAndGet() <= 8) LOG.warn("Cannot determine whether {} overrides {}{}; {}: {}",
+                type.getName(), key.name(), key.parameters(), useCallback ? "using callback conservatively" : "using modern destruction path", reason);
+        return useCallback;
     }
 
     private static boolean isBase(Class<?> type) { return type == Block.class || type == Item.class || type == ItemBlock.class; }
