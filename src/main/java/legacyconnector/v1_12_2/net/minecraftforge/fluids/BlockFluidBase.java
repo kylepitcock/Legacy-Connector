@@ -93,6 +93,17 @@ public abstract class BlockFluidBase extends Block implements IFluidBlock {
         if (fluid.getBlock() == null) fluid.setBlock(this);
     }
 
+    /** Forge: inside a fluid block the fog has the fluid's colour (white for a fluid that sets none), whatever the block's material. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d getFogColor(legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+            legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d originalColor, float partialTicks) {
+        Fluid fluid = getFluid();
+        if (fluid == null) return super.getFogColor(world, pos, state, entity, originalColor, partialTicks);
+        int color = fluid.getColor();
+        return new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F);
+    }
+
     @Override
     public Fluid getFluid() {
         Fluid f = FluidRegistry.getFluid(fluidName);

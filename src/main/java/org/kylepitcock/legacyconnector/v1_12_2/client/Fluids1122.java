@@ -14,12 +14,14 @@ import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyFog;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122;
 
 /**
  * The client side of 1.12.2 fluids (see {@link FluidBridge1122}): each fluid type draws the legacy fluid's still and flowing textures (added
  * to the block atlas, as Forge 1.12 stitched every fluid's textures) tinted with its colour; a fluid placed in the world renders in its block's
- * legacy render layer; the generated buckets use NeoForge's fluid container model (the vanilla bucket with the fluid's texture and colour).
+ * legacy render layer, and a camera inside it gets the fog of 1.12 (the block's fog colour, the density of its material); the generated buckets use
+ * NeoForge's fluid container model (the vanilla bucket with the fluid's texture and colour).
  */
 public final class Fluids1122 {
     private Fluids1122() {}
@@ -125,6 +127,23 @@ public final class Fluids1122 {
         @Override
         public int getTintColor(FluidState state, BlockAndTintGetter getter, BlockPos pos) {
             return getTintColor();
+        }
+
+        @Override
+        public org.joml.Vector3f modifyFogColor(net.minecraft.client.Camera camera, float partialTick, net.minecraft.client.multiplayer.ClientLevel level,
+                int renderDistance, float darkenWorldAmount, org.joml.Vector3f fluidFogColor) {
+            float[] color = ClientEvents1122.fluidFogColor(camera, partialTick, fluidFogColor.x, fluidFogColor.y, fluidFogColor.z);
+            return color == null ? fluidFogColor : new org.joml.Vector3f(color[0], color[1], color[2]);
+        }
+
+        /** 1.12 {@code setupFog}: exponential fog of density 0.1 inside the water material, 2.0 inside lava, the ordinary fog inside anything else. */
+        @Override
+        public void modifyFogRender(net.minecraft.client.Camera camera, net.minecraft.client.renderer.FogRenderer.FogMode mode, float renderDistance,
+                float partialTick, float nearDistance, float farDistance, com.mojang.blaze3d.shaders.FogShape shape) {
+            float density = org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.fogDensity(legacy);
+            if (density <= 0.0F) return;
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(0.0F);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(Math.min(farDistance, LegacyFog.expEnd(density)));
         }
     }
 }

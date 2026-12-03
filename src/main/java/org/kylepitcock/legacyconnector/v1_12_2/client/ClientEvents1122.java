@@ -677,6 +677,21 @@ public final class ClientEvents1122 {
         }
     }
 
+    /** The fog colour the block at the camera answers ({@code Block.getFogColor}, which fluid blocks answer with their fluid's), or null. */
+    static float[] fluidFogColor(net.minecraft.client.Camera camera, float partialTick, float red, float green, float blue) {
+        try {
+            var entity = EntityBridge1122.wrap(camera.getEntity());
+            var state = stateAt(camera);
+            if (entity == null || state == null) return null;
+            var at = camera.getBlockPosition();
+            var color = state.getBlock().getFogColor(entity.getEntityWorld(), new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(at.getX(), at.getY(), at.getZ()),
+                    state, entity, new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(red, green, blue), partialTick);
+            return color == null ? null : new float[] {(float) color.x, (float) color.y, (float) color.z};
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
     private static legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer entityRenderer() {
         return legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$entityRenderer(legacyMc());
     }
