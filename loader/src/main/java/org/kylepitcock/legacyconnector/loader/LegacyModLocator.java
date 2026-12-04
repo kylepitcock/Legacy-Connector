@@ -721,6 +721,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     continue;
                 }
                 boolean translating = false;
+                for (;;) {
                 try {
                     Path out = proofScratch.getOrDefault(jar, cacheDir.resolve(cacheName(jar, modSet.get(jar.version))));
                     Path linkReport = out.resolveSibling(out.getFileName() + ".links.txt");
@@ -781,11 +782,20 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     translated.add(out);
                     if (captureThaumcraftFix) proofOwners.put(jar.path, out);
                     if (jar.version != null && jar.version.flatNames()) ownerKeeping.add(out);
+                    break;
                 } catch (Exception e) {
+                    Path cached = cacheDir.resolve(cacheName(jar, modSet.get(jar.version)));
+                    if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProofScratch.canUseCached(proofScratch.get(jar), cached, jar.path, rebuiltCoremodTargets)) {
+                        proofScratch.remove(jar);
+                        LOG.warn("Coremod proof translation failed; keeping the existing cached mod and disabling its current-launch proof", e);
+                        continue;
+                    }
                     LOG.error("Legacy Connector: failed to translate {}", jar.fileName(), e);
                     outcomes.put(jar, "translation failed: " + e);
                     pipeline.addIssue(ModLoadingIssue.error("Legacy Connector could not translate " + jar.fileName())
                             .withAffectedPath(jar.path).withCause(e));
+                    break;
+                }
                 }
                 if (translating) progress.finished();
             }

@@ -23,6 +23,14 @@ public final class ThaumcraftFixProofScratch {
         return dir.resolve(cached.getFileName());
     }
 
+    /** After a scratch failure, only use a complete existing cache entry; never call it fresh evidence. */
+    public static boolean canUseCached(Path scratch, Path cached, Path source, java.util.Set<Path> rebuilt) {
+        if (scratch == null || !Files.isRegularFile(cached)
+                || !Files.isRegularFile(cached.resolveSibling(cached.getFileName() + ".synth.txt"))) return false;
+        rebuilt.remove(source);
+        return true;
+    }
+
     static void remove(Path dir) {
         if (!Files.exists(dir)) return;
         try (var files = Files.walk(dir)) {
