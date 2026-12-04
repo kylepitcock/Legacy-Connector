@@ -330,6 +330,11 @@ public final class ReflectionCompat {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").info("{}.{} set to null by {}", field.getDeclaringClass().getName(), field.getName(),
                     st.length > 1 ? st[1] : "?");
         }
+        java.lang.reflect.Method setter = virtualAccessor(field, true);
+        if (setter != null) {
+            invokeVirtual(setter, field, target, value);
+            return;
+        }
         try {
             field.set(target, value);
         } catch (IllegalAccessException e) {
@@ -433,7 +438,41 @@ public final class ReflectionCompat {
         setAccessible((java.lang.reflect.AccessibleObject) field, flag);
     }
 
+    /**
+     * The shim declares fields legacy code only knows as virtual ones (reads are redirected to {@code mcc$get$<name>}); reflection
+     * on such a field must go the same way, or it sees the empty phantom (mods' own reflection helpers for {@code NBTTagList.tagList}).
+     */
+    private static final java.util.Map<Field, java.lang.reflect.Method[]> VIRTUAL = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static java.lang.reflect.Method virtualAccessor(Field field, boolean write) {
+        if (!field.getDeclaringClass().getName().startsWith("legacyconnector.")) return null;
+        java.lang.reflect.Method m = VIRTUAL.computeIfAbsent(field, f -> {
+            java.lang.reflect.Method[] found = new java.lang.reflect.Method[2];
+            int base = Modifier.isStatic(f.getModifiers()) ? 0 : 1;
+            for (java.lang.reflect.Method candidate : f.getDeclaringClass().getDeclaredMethods()) {
+                if (!Modifier.isStatic(candidate.getModifiers())) continue;
+                if (candidate.getName().equals("mcc$get$" + f.getName()) && candidate.getParameterCount() == base) found[0] = candidate;
+                else if (candidate.getName().equals("mcc$set$" + f.getName()) && candidate.getParameterCount() == base + 1) found[1] = candidate;
+            }
+            return found;
+        })[write ? 1 : 0];
+        return m;
+    }
+
+    private static Object invokeVirtual(java.lang.reflect.Method accessor, Field field, Object target, Object... value) {
+        Object[] args = Modifier.isStatic(field.getModifiers()) ? value
+                : value.length == 0 ? new Object[] {target} : new Object[] {target, value[0]};
+        try {
+            accessor.setAccessible(true);
+            return accessor.invoke(null, args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("virtual field accessor " + accessor, e);
+        }
+    }
+
     public static Object get(Field field, Object target) throws IllegalAccessException {
+        java.lang.reflect.Method getter = virtualAccessor(field, false);
+        if (getter != null) return invokeVirtual(getter, field, target);
         try {
             return field.get(target);
         } catch (IllegalAccessException e) {
