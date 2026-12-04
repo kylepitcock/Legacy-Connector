@@ -45,10 +45,12 @@ public class PathNavigateFlying extends PathNavigate {
 
     public void setCanOpenDoors(boolean canOpenDoors) {
         mcc$processor().setCanOpenDoors(canOpenDoors);
+        if (mcc$nav() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation flying) flying.setCanOpenDoors(canOpenDoors);
     }
 
     public void setCanEnterDoors(boolean canEnterDoors) {
         mcc$processor().setCanEnterDoors(canEnterDoors);
+        if (mcc$nav() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation flying) flying.setCanPassDoors(canEnterDoors);
     }
 
     public void setCanFloat(boolean canFloat) {

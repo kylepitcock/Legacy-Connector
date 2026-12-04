@@ -128,6 +128,16 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
             if (cls != null) legacy = Hosts1122.construct(cls, this, level);
         }
         if (legacy != null) EntityBridge1122.bind(legacy, this);
+        if (legacy instanceof EntityLiving l && l.getNavigator() instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying flying) {
+            var control = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level);
+            var processor = flying.getNodeProcessor();
+            if (processor != null) {
+                control.setCanFloat(processor.getCanSwim());
+                control.setCanOpenDoors(processor.getCanOpenDoors());
+                control.setCanPassDoors(processor.getCanEnterDoors());
+            }
+            navigation = control;
+        }
     }
 
     @Override
