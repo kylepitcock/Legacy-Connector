@@ -59,6 +59,28 @@ class ReflectionCompatMethodHandleTest {
         assertThrows(NullPointerException.class, () -> ReflectionCompat.getModifiers(null));
     }
 
+    @Test void nullModifierTargetFailsLikeAnInstanceField() throws Throwable {
+        Field modifiers = ReflectionCompat.getDeclaredField(Field.class, "modifiers");
+        ReflectionCompat.setAccessible(modifiers, true);
+        var modifierSetter = ReflectionCompat.unreflectSetter(MethodHandles.lookup(), modifiers);
+        assertThrows(NullPointerException.class, () -> { Field nullField = null; modifierSetter.invokeExact(nullField, 0); });
+    }
+
+    @Test void crossPackageProtectedLookupRetainsNarrowReceiver() throws Throwable {
+        Field modifiers = ReflectionCompat.getDeclaredField(Field.class, "modifiers");
+        ReflectionCompat.setAccessible(modifiers, true);
+        var modifierSetter = ReflectionCompat.unreflectSetter(MethodHandles.lookup(), modifiers);
+        Field field = accessbase.ProtectedBase.class.getDeclaredField("value");
+        modifierSetter.invokeExact(field, field.getModifiers() & ~Modifier.FINAL);
+        var lookup = accesssub.ProtectedChild.lookup();
+        var setter = ReflectionCompat.unreflectSetter(lookup, field);
+        assertEquals(MethodType.methodType(void.class, accesssub.ProtectedChild.class, long.class), setter.type());
+        var target = new accesssub.ProtectedChild();
+        setter.invokeExact(target, 555L);
+        assertEquals(555L, target.read());
+        assertThrows(ClassCastException.class, () -> setter.invoke(new accessbase.ProtectedBase(), 444L));
+    }
+
     @Test void markedFieldDoesNotBypassLookupVisibility() throws Throwable {
         Field modifiers = ReflectionCompat.getDeclaredField(Field.class, "modifiers");
         ReflectionCompat.setAccessible(modifiers, true);

@@ -350,7 +350,8 @@ public final class ReflectionCompat {
             } catch (IllegalAccessException finalDenied) {
                 // Reading has the same member visibility requirement as writing a non-final field.
                 // If this fails, retain the original setter failure instead of broadening access.
-                try { lookup.unreflectGetter(field); }
+                java.lang.invoke.MethodHandle getter;
+                try { getter = lookup.unreflectGetter(field); }
                 catch (IllegalAccessException inaccessible) { throw finalDenied; }
                 var setter = java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "set",
                         java.lang.invoke.MethodType.methodType(void.class, Field.class, Object.class, Object.class));
@@ -359,7 +360,7 @@ public final class ReflectionCompat {
                     setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, new Object[] { null });
                     return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getType()));
                 }
-                return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getDeclaringClass(), field.getType()));
+                return setter.asType(java.lang.invoke.MethodType.methodType(void.class, getter.type().parameterType(0), field.getType()));
             }
         } catch (NoSuchMethodException impossible) {
             throw new AssertionError(impossible);
@@ -372,6 +373,7 @@ public final class ReflectionCompat {
     }
 
     private static synchronized void setModifierBits(Field field, int value) {
+        java.util.Objects.requireNonNull(field);
         expungeUnfinalized();
         if ((value & Modifier.FINAL) == 0) UNFINALIZED.add(new FieldRef(field, MODIFIER_QUEUE));
         else UNFINALIZED.remove(new FieldRef(field, null));

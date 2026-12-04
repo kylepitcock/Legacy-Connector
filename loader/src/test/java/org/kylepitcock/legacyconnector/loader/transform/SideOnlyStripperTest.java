@@ -157,7 +157,20 @@ class SideOnlyStripperTest implements Opcodes {
     }
 
     @Test
-    void strips1122ServerOnlyFieldOnClient() {
+    void leaves1122InstanceCallbacksEvenWithClientSignature() {
+        String prefix = "legacyconnector/v1_12_2/";
+        ClassNode node = new ClassNode(); node.name = "t/Item"; node.superName = "java/lang/Object";
+        var method = new org.objectweb.asm.tree.MethodNode(ACC_PUBLIC, "getSubItems",
+                "(L" + prefix + "net/minecraft/client/Example;)V", null, null);
+        var annotation = new org.objectweb.asm.tree.AnnotationNode("L" + prefix + "net/minecraftforge/fml/relauncher/SideOnly;");
+        annotation.visitEnum("value", "L" + prefix + "net/minecraftforge/fml/relauncher/Side;", "CLIENT");
+        method.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(annotation)); node.methods.add(method);
+        assertEquals(0, SideOnlyStripper.apply(node, prefix, "SERVER"));
+        assertEquals(Set.of("getSubItems"), names(node));
+    }
+
+    @Test
+    void leaves1122ServerOnlyFieldOnClientUntilFullPolicyIsSafe() {
         String prefix = "legacyconnector/v1_12_2/";
         ClassNode node = new ClassNode(); node.name = "t/SideFields"; node.superName = "java/lang/Object";
         var field = new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "serverValue", "I", null, null);
@@ -165,12 +178,12 @@ class SideOnlyStripperTest implements Opcodes {
         annotation.visitEnum("value", "L" + prefix + "net/minecraftforge/fml/relauncher/Side;", "SERVER");
         field.invisibleAnnotations = new java.util.ArrayList<>(java.util.List.of(annotation)); node.fields.add(field);
         node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "commonValue", "I", null, null));
-        assertEquals(1, SideOnlyStripper.apply(node, prefix, "CLIENT"));
-        assertEquals(java.util.List.of("commonValue"), node.fields.stream().map(f -> f.name).toList());
+        assertEquals(0, SideOnlyStripper.apply(node, prefix, "CLIENT"));
+        assertEquals(java.util.List.of("serverValue", "commonValue"), node.fields.stream().map(f -> f.name).toList());
     }
 
     @Test
-    void strips1122SideOnlyMembersEvenWhenNamedLikeLegacyIconMethods() {
+    void leaves1122SideOnlySubtypeCallbacksForRegistryParity() {
         String prefix = "legacyconnector/v1_12_2/";
         ClassNode node = new ClassNode(); node.name = "t/Unrelated"; node.superName = "java/lang/Object";
         for (String name : java.util.List.of("getSubItems", "registerIcons")) {
@@ -179,8 +192,8 @@ class SideOnlyStripperTest implements Opcodes {
             annotation.visitEnum("value", "L" + prefix + "net/minecraftforge/fml/relauncher/Side;", "CLIENT");
             method.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(annotation)); node.methods.add(method);
         }
-        assertEquals(2, SideOnlyStripper.apply(node, prefix, "SERVER"));
-        assertTrue(node.methods.isEmpty());
+        assertEquals(0, SideOnlyStripper.apply(node, prefix, "SERVER"));
+        assertEquals(Set.of("getSubItems", "registerIcons"), names(node));
     }
 
     @Test
