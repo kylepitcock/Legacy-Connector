@@ -75,6 +75,10 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         return new net.minecraft.core.BlockPos((x << 4) + (bx & 15), by, (z << 4) + (bz & 15));
     }
 
+    private BlockPos legacyAbsolute(int bx, int by, int bz) {
+        return new BlockPos((x << 4) + (bx & 15), by, (z << 4) + (bz & 15));
+    }
+
     public boolean isAtLocation(int cx, int cz) {
         return cx == x && cz == z;
     }
@@ -193,6 +197,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
 
     public IBlockState getBlockState(int bx, int by, int bz) {
         if (access == null) return primer.getBlockState(bx & 15, by, bz & 15);
+        if (world != null && World.mcc$oreViewActive()) return world.mcc$chunkReadState(legacyAbsolute(bx, by, bz));
         IBlockState s = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(access.getBlockState(absolute(bx, by, bz)));
         return s == null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState() : s;
     }
@@ -203,6 +208,9 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         if (access == null) {
             primer.setBlockState(pos.getX() & 15, pos.getY(), pos.getZ() & 15, state);
             return old;
+        }
+        if (world != null && World.mcc$oreViewActive()) {
+            return world.mcc$chunkWriteState(legacyAbsolute(pos.getX(), pos.getY(), pos.getZ()), state, 2) ? old : null;
         }
         var previous = access.setBlockState(absolute(pos.getX(), pos.getY(), pos.getZ()),
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state), false);
