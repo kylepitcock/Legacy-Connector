@@ -57,11 +57,13 @@ public final class WorldEventsW1122 {
             if (!listens(ChunkWatchEvent.UnWatch.class)) return;
             var p = player(e.getPlayer());
             if (p == null) return;
-            // Forge 1.12 gave the chunk being unwatched (mods read its world): the chunk is still loaded when the player stops watching it
-            var chunk = e.getLevel().getChunkSource().getChunkNow(e.getPos().x, e.getPos().z);
-            post(chunk != null
-                    ? new ChunkWatchEvent.UnWatch(legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(WorldBridge1122.wrap(e.getLevel()), chunk), p)
-                    : new ChunkWatchEvent.UnWatch(legacyconnector.v1_12_2.net.minecraft.util.math.ChunkPos.mcc$of(e.getPos()), p));
+            // Forge 1.12 gave the chunk being unwatched and mods read its world (The Betweenlands); one that is gone already is an empty one at its place
+            net.minecraft.world.level.chunk.LevelChunk chunk = e.getLevel().getChunkSource().getChunkNow(e.getPos().x, e.getPos().z);
+            if (chunk == null) {
+                chunk = new net.minecraft.world.level.chunk.EmptyLevelChunk(e.getLevel(), e.getPos(), e.getLevel().registryAccess()
+                        .registryOrThrow(net.minecraft.core.registries.Registries.BIOME).getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS));
+            }
+            post(new ChunkWatchEvent.UnWatch(legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(WorldBridge1122.wrap(e.getLevel()), chunk), p));
         });
         bus.addListener((net.neoforged.neoforge.event.level.NoteBlockEvent.Play e) -> {
             if (!listens(NoteBlockEvent.Play.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)) return;
