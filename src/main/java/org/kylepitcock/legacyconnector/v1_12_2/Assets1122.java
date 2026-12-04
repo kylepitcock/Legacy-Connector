@@ -182,7 +182,25 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             String classpathState = "assets/" + sourceId.getNamespace() + "/blockstates/" + sourceId.getPath() + ".json";
             boolean jarState = Thread.currentThread().getContextClassLoader().getResource(classpathState) != null;
             try {
-                translated = translate(block, id, out, stats);
+                // Bound fluids are drawn by the native fluid renderer, not their legacy block model.
+                // Translate only the simple folder declaration naming that exact fluid; retain its
+                // still texture as the block-model particle and leave custom or unbound fluids alone.
+                boolean fluidState = false;
+                if (clientPack && !collision && !jarState && selected != null && sourceId.equals(id)
+                        && !"minecraft".equals(id.getNamespace())
+                        && modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122FluidBlock fluidBlock
+                        && fluidBlock.mcc$fluid() != null) {
+                    var original = readOriginal(sourceId);
+                    if (USED_EXTERNAL_BLOCKSTATES.get().contains(selected)) {
+                        fluidState = FluidFolderBlockstate1122.write(original, fluidBlock.mcc$fluid(), id, out);
+                    }
+                }
+                if (fluidState) {
+                    translated = true;
+                    stats.translated++;
+                } else {
+                    translated = translate(block, id, out, stats);
+                }
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("Could not translate the blockstate of {}: {}", id, e.toString());
                 stats.fellBack++;
