@@ -1631,6 +1631,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/primitive-mobs/download/2658551",
    "date": "2026-12-03",
    "open": true
+  },
+  {
+   "issue": 403,
+   "mod": "AdvancedLightsabers-1.7.10-1.2.2",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "Inventory out of order double lightsaber invisible and missing details in creative menu all lightsabers crystals have their colors but the texture is broken jedi and sith holocrons are a bit dark in the inventory upside down slabs have the hitbox of normally placed slabs force stone slabs of both types have broken names placing sounds are doubled up stairs have lighting issues when under a block …",
+   "lc": "legacyconnector-0.5.4-nightly.223.88f45…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/advanced-lightsabers/files/all?page=1&pageSize=20&sortBy=name&sortOrder=desc",
+   "date": "2026-12-04",
+   "open": true
   }
  ]
 }
