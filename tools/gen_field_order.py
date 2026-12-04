@@ -69,6 +69,10 @@ def field_names(data):
     return out
 
 
+# fields Forge replaced with its own at the same place (the runtime classes mods index into are Forge's)
+FORGE_FIELDS = {"1.12.2": {("net/minecraft/client/renderer/color/BlockColors", "mapBlockColors"): "blockColorMap",
+                           ("net/minecraft/client/renderer/color/ItemColors", "mapItemColors"): "itemColorMap"}}.get(version, {})
+
 lines = []
 with zipfile.ZipFile(os.path.join(mcp, "client" + V[0] + ".jar")) as z:
     for entry in z.namelist():
@@ -79,6 +83,7 @@ with zipfile.ZipFile(os.path.join(mcp, "client" + V[0] + ".jar")) as z:
         if not deobf.startswith("net/minecraft/"):
             continue
         order = [names.get(fields_srg.get((obf, f), f), fields_srg.get((obf, f), f)) for f in field_names(z.read(entry))]
+        order = [FORGE_FIELDS.get((deobf, f), f) for f in order]
         if order:
             lines.append(deobf + " " + " ".join(order))
 os.makedirs(os.path.dirname(out), exist_ok=True)
