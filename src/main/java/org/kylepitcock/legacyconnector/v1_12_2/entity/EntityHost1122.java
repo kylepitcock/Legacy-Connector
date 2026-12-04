@@ -104,6 +104,11 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     // ------------------------------------------------------------------ damage and interaction
 
     @Override
+    public boolean skipAttackInteraction(net.minecraft.world.entity.Entity attacker) {
+        return legacy != null ? legacy.hitByEntity(EntityBridge1122.wrap(attacker)) : super.skipAttackInteraction(attacker);
+    }
+
+    @Override
     public boolean hurt(DamageSource source, float amount) {
         if (legacy == null) return false;
         return legacy.attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource.mcc$of(source), amount);

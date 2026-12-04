@@ -222,6 +222,11 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
     // ------------------------------------------------------------------ damage, death, drops
 
     @Override
+    public boolean skipAttackInteraction(net.minecraft.world.entity.Entity attacker) {
+        return legacy != null ? legacy.hitByEntity(EntityBridge1122.wrap(attacker)) : super.skipAttackInteraction(attacker);
+    }
+
+    @Override
     public boolean hurt(DamageSource source, float amount) {
         if (legacy == null) return super.hurt(source, amount);
         return legacy.attackEntityFrom(legacySource(source), amount);
