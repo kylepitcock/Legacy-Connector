@@ -806,20 +806,37 @@ public final class Vanilla1122 {
             };
         }
 
+        private boolean redstoneOre() {
+            var id = getRegistryName();
+            return id != null && "minecraft".equals(id.getNamespace())
+                    && ("redstone_ore".equals(id.getPath()) || "lit_redstone_ore".equals(id.getPath()));
+        }
+
         @Override public Item getItemDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, java.util.Random random, int fortune) {
+            if (redstoneOre()) return legacyconnector.v1_12_2.net.minecraft.init.Items.REDSTONE;
             return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreItem(this) : super.getItemDropped(state, random, fortune);
         }
         @Override public int quantityDropped(java.util.Random random) {
+            if (redstoneOre()) return 4 + random.nextInt(2);
             return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreQuantity(this, random) : super.quantityDropped(random);
         }
         @Override public int quantityDroppedWithBonus(int fortune, java.util.Random random) {
+            if (redstoneOre()) return quantityDropped(random) + random.nextInt(fortune + 1);
             return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreQuantityWithBonus(this, fortune, random) : super.quantityDroppedWithBonus(fortune, random);
         }
         @Override public int damageDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
             return legacyOre() && mcc$named(this, "lapis_ore") ? 4 : super.damageDropped(state);
         }
         @Override public int getExpDrop(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, int fortune) {
+            if (redstoneOre()) {
+                java.util.Random random = world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w ? w.rand : new java.util.Random();
+                return 1 + random.nextInt(5);
+            }
             return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreExp(this, state, world, fortune) : super.getExpDrop(state, world, pos, fortune);
+        }
+        @Override protected legacyconnector.v1_12_2.net.minecraft.item.ItemStack getSilkTouchDrop(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+            if (redstoneOre()) return new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Blocks.REDSTONE_ORE);
+            return super.getSilkTouchDrop(state);
         }
 
         /** The default state of the modern block this one stands for (vanilla states map to it), or null. */

@@ -47,4 +47,15 @@ class VanillaOreDrop1122Test {
             assertEquals(0, ore.getExpDrop(ore.getDefaultState(), null, null, 0), name);
         }
     }
+    @Test void redstoneOreUsesDistinctLegacyFortuneRule() {
+        for (String name : new String[]{"REDSTONE_ORE", "LIT_REDSTONE_ORE"}) {
+            var ore = Vanilla1122.block(name);
+            assertSame(Items.REDSTONE, ore.getItemDropped(ore.getDefaultState(), new Random(1), 0));
+            Random actual = new Random(42), expected = new Random(42);
+            for (int i = 0; i < 50; i++) assertEquals(4 + expected.nextInt(2) + expected.nextInt(4), ore.quantityDroppedWithBonus(3, actual));
+            for (int i = 0; i < 30; i++) { int xp = ore.getExpDrop(ore.getDefaultState(), null, null, 0); assertTrue(xp >= 1 && xp <= 5); }
+            assertSame(Item.getItemFromBlock(legacyconnector.v1_12_2.net.minecraft.init.Blocks.REDSTONE_ORE), ore.mcc$silkTouchDrop(ore.getDefaultState()).getItem());
+        }
+    }
+
 }
