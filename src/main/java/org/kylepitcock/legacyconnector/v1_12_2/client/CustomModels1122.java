@@ -315,12 +315,13 @@ public final class CustomModels1122 {
     }
 
     /** The loader model of a legacy location string ({@code domain:path#variant}), or null when no loader takes it. */
-    private static IModel load(String key) {
+    static IModel load(String key) {
         ResourceLocation location;
         ResourceLocation fallback = null;
         InventoryVariant variant = null;
         try {
-            ModelResourceLocation mrl = new ModelResourceLocation(key);
+            ModelResourceLocation mrl = Models1122.originalLocation(key);
+            if (mrl == null) mrl = new ModelResourceLocation(key);
             location = mrl;
             if ("inventory".equals(mrl.getVariant())) {
                 // an item's model: Forge loaded the file models/item/<path> (ModelLoader.getItemLocation, then ModelLoaderRegistry's actual location)

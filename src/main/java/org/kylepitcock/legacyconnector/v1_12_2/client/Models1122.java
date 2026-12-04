@@ -41,7 +41,28 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 public final class Models1122 {
     private static final Map<BakedModel, IBakedModel> LEGACY = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<IBakedModel, BakedModel> MODERN = Collections.synchronizedMap(new WeakHashMap<>());
-    private static volatile Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> locations;
+    private record LocationIndex(Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> modern,
+            Map<IBlockState, net.minecraft.client.resources.model.ModelResourceLocation> states,
+            Map<String, ModelResourceLocation> originals) {}
+    private static volatile LocationIndex locations;
+    private static long locationGeneration;
+
+    private static LocationIndex locationIndex() {
+        for (;;) {
+            long generation;
+            synchronized (Models1122.class) {
+                if (locations != null) return locations;
+                generation = locationGeneration;
+            }
+            // State mappers and mesh definitions are mod callbacks; do not hold our lock while they run.
+            LocationIndex built = buildLocations();
+            synchronized (Models1122.class) {
+                if (generation != locationGeneration) continue;
+                if (locations == null) locations = built;
+                return locations;
+            }
+        }
+    }
 
     private Models1122() {}
 
@@ -205,14 +226,14 @@ public final class Models1122 {
     }
 
     /** Forgets the location map (models were reloaded; registrations may have changed). */
-    public static void invalidate() {
+    public static synchronized void invalidate() {
+        locationGeneration++;
         locations = null;
     }
 
     /** The modern locations a legacy model location stands for (several item subtypes may share an inventory model). */
     public static List<net.minecraft.client.resources.model.ModelResourceLocation> modernLocations(ModelResourceLocation location) {
-        Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> map = locations;
-        if (map == null) locations = map = buildLocations();
+        Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> map = locationIndex().modern();
         List<net.minecraft.client.resources.model.ModelResourceLocation> found = map.get(location.toString());
         String variant = location.getVariant();
         if (found != null) {
@@ -234,9 +255,10 @@ public final class Models1122 {
         return List.of(new net.minecraft.client.resources.model.ModelResourceLocation(id, variant.equals("normal") ? "" : variant));
     }
 
-    private static Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> buildLocations() {
+    private static LocationIndex buildLocations() {
         Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> map = new HashMap<>();
         Map<IBlockState, net.minecraft.client.resources.model.ModelResourceLocation> byState = new java.util.IdentityHashMap<>();
+        Map<String, ModelResourceLocation> originals = new HashMap<>();
         for (Block block : Registries1122.BLOCKS.getValues()) {
             if (!(block.mcc$modern instanceof Legacy1122Block modern)) continue;
             try {
@@ -244,6 +266,7 @@ public final class Models1122 {
                 if (mapper == null) mapper = new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.statemap.DefaultStateMapper();
                 for (var e : mapper.putStateModelLocations(block).entrySet()) {
                     String name = e.getValue().toString();
+                    originals.putIfAbsent(name, e.getValue());
                     var own = StatesBridge1122.metaHolds(e.getKey()) ? null : org.kylepitcock.legacyconnector.v1_12_2.Assets1122.stateModel(name);
                     if (own != null) {
                         // a state beyond the metadata with a model of its own (see Assets1122.stateModel)
@@ -274,6 +297,7 @@ public final class Models1122 {
                 var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
                 String key = mrl != null ? mrl.toString() : item.getRegistryName() == null ? null : item.getRegistryName() + "#inventory";
                 if (key == null) continue;
+                if (mrl != null) originals.putIfAbsent(key, mrl);
                 var target = net.minecraft.client.resources.model.ModelResourceLocation.inventory(BuiltInRegistries.ITEM.getKey(modern));
                 List<net.minecraft.client.resources.model.ModelResourceLocation> list = map.computeIfAbsent(key, k -> new ArrayList<>());
                 if (!list.contains(target)) list.add(target);
@@ -283,17 +307,12 @@ public final class Models1122 {
         for (var e : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$allItemVariantModels().entrySet()) {
             map.putIfAbsent(e.getKey().contains("#") ? e.getKey() : e.getKey() + "#inventory", new ArrayList<>(List.of(net.minecraft.client.resources.model.ModelResourceLocation.standalone(e.getValue()))));
         }
-        stateLocations = byState;
-        return map;
+        return new LocationIndex(map, byState, originals);
     }
 
-    /** The standalone model location of each block state beyond its metadata that has a model of its own (built with the location map). */
-    private static volatile Map<IBlockState, net.minecraft.client.resources.model.ModelResourceLocation> stateLocations = Map.of();
-
-    /** The standalone model locations of the block states beyond their metadata that have models of their own. */
+    /** The standalone model location of each block state beyond its metadata that has a model of its own. */
     static Map<IBlockState, net.minecraft.client.resources.model.ModelResourceLocation> stateLocations() {
-        if (locations == null) locations = buildLocations();
-        return stateLocations;
+        return locationIndex().states();
     }
 
     /**
@@ -301,8 +320,7 @@ public final class Models1122 {
      * or null when it has none.
      */
     public static IBakedModel stateModel(IBlockState state) {
-        if (locations == null) locations = buildLocations();
-        var target = stateLocations.get(StatesBridge1122.canonical(state));
+        var target = locationIndex().states().get(StatesBridge1122.canonical(state));
         if (target == null) return null;
         var manager = Minecraft.getInstance().getModelManager();
         BakedModel model = manager.getModel(target);
@@ -311,9 +329,13 @@ public final class Models1122 {
 
     /** Legacy names of the modern models of legacy mods (the keys ModelBakeEvent's registry shows). */
     public static Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> allLocations() {
-        Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> map = locations;
-        if (map == null) locations = map = buildLocations();
+        Map<String, List<net.minecraft.client.resources.model.ModelResourceLocation>> map = locationIndex().modern();
         return map;
+    }
+
+    /** The mapper's original object can carry data used by its custom model loader. */
+    static ModelResourceLocation originalLocation(String key) {
+        return locationIndex().originals().get(key);
     }
 
     /** A modern model as a legacy one. */
