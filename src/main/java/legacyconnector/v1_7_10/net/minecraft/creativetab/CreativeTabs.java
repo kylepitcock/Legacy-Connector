@@ -171,11 +171,21 @@ public abstract class CreativeTabs {
 
     /** Fills {@code list} with every item stack that should appear in this tab. */
     public void displayAllReleventItems(List list) {
+        java.util.List<Item> listed = new java.util.ArrayList<>();
         for (Object o : Item.itemRegistry) {
             Item item = (Item) o;
             if (item == null) continue;
-            if (item.getCreativeTab() == this || listsIn(item)) item.getSubItems(item, this, list);
+            if (item.getCreativeTab() == this || listsIn(item)) listed.add(item);
         }
+        // 1.7.10 walked the registry by numeric id: a mod's blocks (ids below 4096) came first, then its items, each in the order
+        // registered. Registration order alone mixed them as the mod happened to register
+        listed.sort(java.util.Comparator.comparingInt(CreativeTabs::mcc$order));
+        for (Item item : listed) item.getSubItems(item, this, list);
+    }
+
+    private static int mcc$order(Item item) {
+        int id = org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.idOf(item);
+        return id < 0 ? Integer.MAX_VALUE : id;
     }
 
     /**
