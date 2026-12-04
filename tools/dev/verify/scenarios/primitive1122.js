@@ -30,6 +30,15 @@ function primitiveReload() {
     return "library reload passed";
 }
 
+function primitiveTriggerWander(name) {
+    var legacy = primitiveBridge.wrap(primitiveMobs[name]);
+    var nativeGoal = Java.type("legacyconnector.v1_12_2.net.minecraft.entity.ai.GoalTask1122").class.getDeclaredMethod("mcc$goal");
+    nativeGoal.setAccessible(true);
+    Java.from(legacy.tasks.taskEntries.toArray()).forEach(function (entry) {
+        if (entry.action instanceof Java.type("legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWander")) nativeGoal.invoke(entry.action).trigger();
+    });
+}
+
 function primitiveSpawn() {
     server.executeBlocking(function () {
         var level = server.overworld();
@@ -47,16 +56,7 @@ function primitiveSpawn() {
         });
         primitiveNaturalListener = primitiveWatch(primitiveStarts, primitiveNaturalStats);
         // Trigger the original wander tasks so their random execution delays do not make the fixture flaky.
-        var nativeGoal = Java.type("legacyconnector.v1_12_2.net.minecraft.entity.ai.GoalTask1122").class.getDeclaredMethod("mcc$goal");
-        nativeGoal.setAccessible(true);
-        ["harpy", "bewitched_tome"].forEach(function (name) {
-            var legacy = primitiveBridge.wrap(primitiveMobs[name]);
-            Java.from(legacy.tasks.taskEntries.toArray()).forEach(function (entry) {
-                if (entry.action instanceof Java.type("legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWander")) {
-                    nativeGoal.invoke(entry.action).trigger();
-                }
-            });
-        });
+        ["harpy", "bewitched_tome"].forEach(primitiveTriggerWander);
     });
 }
 
@@ -76,15 +76,20 @@ function primitiveProfession() {
 
 function primitiveMovement() {
     var distances = [];
+    var ready = true;
     server.executeBlocking(function () {
         ["treasure_slime", "bewitched_tome"].forEach(function (name) {
             var entity = primitiveMobs[name];
             var start = primitiveStarts[name];
             var distance = Math.sqrt(Math.pow(entity.getX() - start.x, 2) + Math.pow(entity.getZ() - start.z, 2));
-            if (!entity.isAlive() || distance < 0.5) throw new Error(name + " did not move: " + distance);
+            if (!entity.isAlive() || distance < 0.5) {
+                ready = false;
+                if (name === "bewitched_tome") primitiveTriggerWander(name);
+            }
             distances.push(name + "=" + distance.toFixed(2));
         });
     });
+    if (!ready) return "waiting for movement: " + distances.join(", ");
     log.info("PRIMITIVE401 movement " + distances.join(", "));
     return "slime and tome moved";
 }
@@ -111,31 +116,42 @@ function primitiveFlightStart() {
 
 function primitiveNaturalFlight() {
     var distances = [];
+    var ready = true;
     server.executeBlocking(function () {
         ["harpy", "void_eye"].forEach(function (name) {
             var stats = primitiveNaturalStats[name];
             distances.push(name + " horizontal=" + stats.horizontal.toFixed(2) + " rise=" + stats.rise.toFixed(2));
-            if (!primitiveMobs[name].isAlive() || stats.horizontal < 0.5 || stats.rise < 0.5) throw new Error("Wandering failed: " + distances[distances.length - 1]);
+            if (!primitiveMobs[name].isAlive() || stats.horizontal < 0.5 || stats.rise < 0.5) {
+                ready = false;
+                if (name === "harpy") primitiveTriggerWander(name);
+            }
         });
-        Java.type("net.neoforged.neoforge.common.NeoForge").EVENT_BUS.unregister(primitiveNaturalListener);
-        primitiveNaturalListener = null;
+        if (ready) {
+            Java.type("net.neoforged.neoforge.common.NeoForge").EVENT_BUS.unregister(primitiveNaturalListener);
+            primitiveNaturalListener = null;
+        }
     });
+    if (!ready) return "waiting for original flight: " + distances.join(", ");
     log.info("PRIMITIVE401 natural flight " + distances.join(", "));
     return "original flying AI moved";
 }
 
 function primitiveFlight() {
     var distances = [];
+    var ready = true;
     server.executeBlocking(function () {
         ["harpy", "void_eye"].forEach(function (name) {
             var entity = primitiveMobs[name];
             var stats = primitiveFlightStats[name];
             distances.push(name + " horizontal=" + stats.horizontal.toFixed(2) + " rise=" + stats.rise.toFixed(2));
-            if (!entity.isAlive() || stats.horizontal < 0.5 || stats.rise < 0.5) throw new Error(name + " failed flight: " + distances[distances.length - 1]);
+            if (!entity.isAlive() || stats.horizontal < 0.5 || stats.rise < 0.5) ready = false;
         });
-        Java.type("net.neoforged.neoforge.common.NeoForge").EVENT_BUS.unregister(primitiveFlightListener);
-        primitiveFlightListener = null;
+        if (ready) {
+            Java.type("net.neoforged.neoforge.common.NeoForge").EVENT_BUS.unregister(primitiveFlightListener);
+            primitiveFlightListener = null;
+        }
     });
+    if (!ready) return "waiting for flight path movement: " + distances.join(", ");
     log.info("PRIMITIVE401 flight " + distances.join(", "));
     return "harpy and void eye flew";
 }

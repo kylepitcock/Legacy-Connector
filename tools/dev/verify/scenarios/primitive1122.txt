@@ -21,4 +21,5 @@ js primitiveDescribe()
 expect harpy and void eye flew :: primitiveFlight()
 logabsent Legacy mod multimob .* failed during
 logabsent failed while ticking
+logabsent Error executing task on Server
 logabsent Failed to load texture: minecraft:textures/entity/villager/farmer.png
