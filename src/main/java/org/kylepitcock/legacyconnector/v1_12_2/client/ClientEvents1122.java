@@ -216,12 +216,22 @@ public final class ClientEvents1122 {
                 }
                 if (!cancelled) drawText(graphics, left, right);
             }
-            if (!wantsHud()) return;
-            RenderContext.beginGui(graphics);
-            try {
-                post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
-            } finally {
-                RenderContext.end();
+            if (wantsHud()) {
+                RenderContext.beginGui(graphics);
+                try {
+                    post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
+                } finally {
+                    RenderContext.end();
+                }
+            }
+            // with a screen open the render tick ends in that screen's drawing instead (ScreenEvents1122)
+            if (Minecraft.getInstance().screen == null) {
+                RenderContext.beginGui(graphics);
+                try {
+                    org.kylepitcock.legacyconnector.v1_12_2.bridge.EventBridge1122.renderTickEnd(partial);
+                } finally {
+                    RenderContext.end();
+                }
             }
         } finally {
             pose.popPose();
