@@ -1,0 +1,21 @@
+# #327: the original crystal renderer keeps its cyan vertex colors across sheet bindings.
+mods: 1.4.7 xycraft-1.4.7
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/xycraft-crystal.js").normalize().toAbsolutePath())); "loaded"
+cmd /fill -10 148 -3 12 148 5 minecraft:stone
+expect crystals placed :: crystalPlace()
+wait 40
+expect 6 cyan crystal models :: crystalCheck()
+cmd /tp @s 2 153 12 180 18
+wait 25
+shot xycraft-crystals
+reload
+wait 40
+expect 6 cyan crystal models :: crystalCheck()
+shot xycraft-crystals-reloaded
+cmd /tp @s 512 150 512
+wait 100
+cmd /tp @s 2 153 12 180 18
+wait 100
+expect 6 cyan crystal models :: crystalCheck()
+shot xycraft-crystals-chunk-reload
+logabsent Legacy block renderer .* failed|Legacy renderer .* failed

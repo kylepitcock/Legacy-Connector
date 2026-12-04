@@ -105,24 +105,35 @@ public final class TileEntityBridge {
         return IDS.get(cls);
     }
 
-    public static TileEntity createAndLoad(NBTTagCompound tag) {
+    /** Creates a registered tile with its constructor defaults, before the mod's description packet supplies its client state. */
+    public static TileEntity create(String id) {
         Class<? extends TileEntity> cls;
         synchronized (TileEntityBridge.class) {
-            cls = BY_ID.get(tag.getString("id"));
+            cls = BY_ID.get(id);
         }
-        if (cls == null) cls = resolveFallback(tag.getString("id"));
+        if (cls == null) cls = resolveFallback(id);
         if (cls == null) {
-            LOG.warn("Skipping legacy tile entity with unknown id {}", tag.getString("id"));
+            LOG.warn("Skipping legacy tile entity with unknown id {}", id);
             return null;
         }
         try {
             var ctor = cls.getDeclaredConstructor();
             ctor.setAccessible(true);
-            TileEntity te = ctor.newInstance();
+            return ctor.newInstance();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOG.error("Failed to create legacy tile entity {}", cls.getName(), e);
+            return null;
+        }
+    }
+
+    public static TileEntity createAndLoad(NBTTagCompound tag) {
+        TileEntity te = create(tag.getString("id"));
+        if (te == null) return null;
+        try {
             te.readFromNBT(tag);
             return te;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.error("Failed to load legacy tile entity {}", cls.getName(), e);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.error("Failed to load legacy tile entity {}", te.getClass().getName(), e);
             return null;
         }
     }
