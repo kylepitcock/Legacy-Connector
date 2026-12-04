@@ -75,13 +75,43 @@ public final class HudEvents1710 {
         }
     }
 
+    /**
+     * A Pre listener may leave the GL matrix pushed and moved until its Post call: the element is drawn through it (Advanced Lightsabers raises
+     * the experience bar by 6 to put its force bar under it). The legacy matrix ends with the event here, so the move is carried over to the
+     * modern layer's pose and taken back when the layer is done.
+     */
+    private static org.joml.Matrix4f preTransform;
+    /** The move of the experience element, also for the level number (a layer of its own now). */
+    private static org.joml.Matrix4f experienceTransform;
+    private static ResourceLocation transformed;
+
     private static void registerLayers() {
-        NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre e) -> {
+        // lowest priority: a layer another listener cancels gets no Post, which would leave the pose pushed
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (RenderGuiLayerEvent.Pre e) -> {
             ElementType type = LAYERS.get(e.getName());
-            if (type != null && wants(RenderGameOverlayEvent.Pre.class) && drawnForMode(type)
-                    && post(e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), type, false)) e.setCanceled(true);
+            org.joml.Matrix4f move = null;
+            if (type != null && wants(RenderGameOverlayEvent.Pre.class) && drawnForMode(type)) {
+                preTransform = null;
+                if (post(e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), type, false)) {
+                    e.setCanceled(true);
+                    return;
+                }
+                move = preTransform;
+                if (type == ElementType.EXPERIENCE) experienceTransform = move;
+            } else if (VanillaGuiLayers.EXPERIENCE_LEVEL.equals(e.getName())) {
+                move = experienceTransform;
+            }
+            if (move != null) {
+                e.getGuiGraphics().pose().pushPose();
+                e.getGuiGraphics().pose().mulPose(move);
+                transformed = e.getName();
+            }
         });
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Post e) -> {
+            if (e.getName().equals(transformed)) {
+                e.getGuiGraphics().pose().popPose();
+                transformed = null;
+            }
             ElementType type = LAYERS.get(e.getName());
             if (type != null && drawnForMode(type)) advanceStack(type);
             if (type != null && wants(RenderGameOverlayEvent.Post.class) && drawnForMode(type)) post(e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), type, true);
@@ -157,7 +187,11 @@ public final class HudEvents1710 {
                 MinecraftForge.EVENT_BUS.post(new RenderGameOverlayEvent.Post(root, type));
                 return false;
             }
-            return MinecraftForge.EVENT_BUS.post(new RenderGameOverlayEvent.Pre(root, type));
+            org.joml.Matrix4f start = new org.joml.Matrix4f(graphics.pose().last().pose());
+            boolean canceled = MinecraftForge.EVENT_BUS.post(new RenderGameOverlayEvent.Pre(root, type));
+            org.joml.Matrix4f now = RenderContext.pose().last().pose();
+            if (!canceled && type != ElementType.ALL && !start.equals(now, 1.0e-4f)) preTransform = start.invert().mul(now);
+            return canceled;
         } catch (RuntimeException | LinkageError ex) {
             if (HUD_FAILURES.merge(ex.toString(), 1, Integer::sum) == 1) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Hud").warn("A HUD overlay handler failed (reported once per kind of failure): {}", ex.toString());
