@@ -47,10 +47,11 @@ public final class LegacyCoreModTransformers {
     private record Transformer(String name, Object instance, boolean afterDeobf, String mc, Path owner) {}
 
     /** In-memory observations of actual transformer calls, not proof of cache contents or mixin application. */
-    public record TransformEvidence(Path owner, String transformer, String className, String inputSha256,
+    public record TransformEvidence(Path owner, Path targetOwner, String transformer, String className, String inputSha256,
                                     String outputSha256, Status status) {
         public enum Status { CHANGED, UNCHANGED, FAILED }
     }
+    public record TransformSite(Path owner, Path targetOwner, String transformer, String className) {}
 
     private final List<Transformer> transformers = new ArrayList<>();
     private final Set<String> exclusions;
@@ -58,11 +59,19 @@ public final class LegacyCoreModTransformers {
     private final Map<String, Integer> failures = new HashMap<>();
     private List<StagedMixinRegistrations.Request> mixinRequests = List.of();
     private boolean captureEvidence;
+    private java.util.function.Predicate<TransformSite> evidenceFilter = site -> false;
+    private boolean evidenceStarted;
     private final List<TransformEvidence> evidence = new ArrayList<>();
 
     /** Requests captured in the isolated staging loader; the host must apply them. */
     public List<StagedMixinRegistrations.Request> mixinRequests() { return mixinRequests; }
     public synchronized List<TransformEvidence> transformEvidence() { return List.copyOf(evidence); }
+    /** Select sites before translation; absence of an observation is never proof of a successful transform. */
+    public synchronized void observeOnly(java.util.function.Predicate<TransformSite> filter) {
+        if (!captureEvidence) throw new IllegalStateException("coremod evidence requires staging");
+        if (evidenceStarted) throw new IllegalStateException("evidence filter must be set before translation");
+        evidenceFilter = java.util.Objects.requireNonNull(filter);
+    }
 
     private LegacyCoreModTransformers(List<Transformer> transformers, Set<String> exclusions, Method transform) {
         this.transformers.addAll(transformers);
@@ -465,27 +474,35 @@ public final class LegacyCoreModTransformers {
 
     /** Runs every transformer over one legacy class (internal name), in plugin order; failures leave the input. */
     public synchronized byte[] apply(String internalName, byte[] bytes) {
+        return apply(null, internalName, bytes);
+    }
+
+    /** The target owner must be supplied by the translation caller when evidence is used for admission. */
+    public synchronized byte[] apply(Path targetOwner, String internalName, byte[] bytes) {
+        evidenceStarted = true;
         if (transformers.isEmpty()) return bytes;
         String name = internalName.replace('/', '.');
         for (String e : exclusions) if (name.startsWith(e)) return bytes;
         // A jar is read more than once (a scan for the hierarchy, then the translation) and FML ran each transformer once
         // per class: some remember what they patched (Binnie Patcher) and leave the second copy untouched. The first result
         // is therefore reused for the same input.
-        String key = name + ':' + (captureEvidence ? sha256(bytes) : bytes.length + ":" + java.util.Arrays.hashCode(bytes));
+        boolean observe = captureEvidence && transformers.stream().anyMatch(t -> evidenceFilter.test(new TransformSite(t.owner, targetOwner, t.name, name)));
+        String key = name + ':' + (observe ? String.valueOf(targetOwner) + ':' + sha256(bytes) : bytes.length + ":" + java.util.Arrays.hashCode(bytes));
         byte[] remembered = results.get(key);
         if (remembered != null) return remembered;
         byte[] current = bytes;
         for (Transformer t : transformers) {
-            byte[] before = captureEvidence ? current.clone() : null;
+            boolean track = observe && evidenceFilter.test(new TransformSite(t.owner, targetOwner, t.name, name));
+            byte[] before = track ? current.clone() : null;
             try {
                 byte[] next = (byte[]) transform.invoke(t.instance, name, name, current);
                 if (next != null && next != current) current = recomputeMaxs(next);
-                if (captureEvidence) evidence.add(new TransformEvidence(t.owner, t.name, name, sha256(before), sha256(current),
+                if (track) evidence.add(new TransformEvidence(t.owner, targetOwner, t.name, name, sha256(before), sha256(current),
                         java.util.Arrays.equals(before, current) ? TransformEvidence.Status.UNCHANGED : TransformEvidence.Status.CHANGED));
             } catch (Throwable e) {
-                if (captureEvidence) {
+                if (track) {
                     current = before;
-                    evidence.add(new TransformEvidence(t.owner, t.name, name, sha256(before), null, TransformEvidence.Status.FAILED));
+                    evidence.add(new TransformEvidence(t.owner, targetOwner, t.name, name, sha256(before), null, TransformEvidence.Status.FAILED));
                 }
                 Throwable cause = e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e;
                 int n = failures.merge(t.name, 1, Integer::sum);

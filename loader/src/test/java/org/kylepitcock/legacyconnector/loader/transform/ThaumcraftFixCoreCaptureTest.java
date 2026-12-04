@@ -31,31 +31,34 @@ class ThaumcraftFixCoreCaptureTest {
         }
         assertFalse(staged.isEmpty(), "original TransformerExecutor must be constructed");
         assertTrue(staged.mixinRequests().stream().anyMatch(r -> r.owner().equals(fix.path) && r.configuration().equals("mixin/vanilla.json")));
+        staged.observeOnly(site -> site.owner().equals(fix.path) && site.targetOwner().equals(thaum.path)
+                && site.transformer().equals("thecodex6824.thaumcraftfix.core.TransformerExecutor")
+                && site.className().startsWith("thaumcraft.common.world."));
         String target = "thaumcraft/common/world/ThaumcraftWorldGenerator";
         byte[] before;
         try (var jar = new JarFile(thaum.path.toFile())) {
             before = jar.getInputStream(jar.getJarEntry(target + ".class")).readAllBytes();
         }
-        var after = staged.apply(target, before);
+        var after = staged.apply(thaum.path, target, before);
         assertFalse(java.util.Arrays.equals(before, after), "original callback must change this class");
-        var matching = staged.transformEvidence().stream().filter(e -> e.owner().equals(fix.path)
+        var matching = staged.transformEvidence().stream().filter(e -> e.owner().equals(fix.path) && e.targetOwner().equals(thaum.path)
                 && e.transformer().equals("thecodex6824.thaumcraftfix.core.TransformerExecutor")
                 && e.className().equals(target.replace('/', '.'))).toList();
         assertEquals(1, matching.size());
         assertEquals(LegacyCoreModTransformers.TransformEvidence.Status.CHANGED, matching.getFirst().status());
         assertNotEquals(matching.getFirst().inputSha256(), matching.getFirst().outputSha256());
-        assertSame(after, staged.apply(target, before));
+        assertSame(after, staged.apply(thaum.path, target, before));
         assertEquals(1, staged.transformEvidence().stream().filter(e -> e.className().equals(target.replace('/', '.'))).count());
         String aura = "thaumcraft/common/world/aura/AuraHandler";
         byte[] auraBytes;
         try (var jar = new JarFile(thaum.path.toFile())) {
             auraBytes = jar.getInputStream(jar.getJarEntry(aura + ".class")).readAllBytes();
         }
-        assertFalse(java.util.Arrays.equals(auraBytes, staged.apply(aura, auraBytes)));
+        assertFalse(java.util.Arrays.equals(auraBytes, staged.apply(thaum.path, aura, auraBytes)));
         assertTrue(staged.transformEvidence().stream().anyMatch(e -> e.className().equals(aura.replace('/', '.'))
                 && e.owner().equals(fix.path) && e.status() == LegacyCoreModTransformers.TransformEvidence.Status.CHANGED));
         byte[] invalid = {0, 1, 2, 3};
-        assertArrayEquals(invalid, staged.apply(target, invalid));
+        assertArrayEquals(invalid, staged.apply(thaum.path, target, invalid));
         assertTrue(staged.transformEvidence().stream().anyMatch(e -> e.className().equals(target.replace('/', '.'))
                 && e.status() == LegacyCoreModTransformers.TransformEvidence.Status.FAILED && e.outputSha256() == null));
     }
