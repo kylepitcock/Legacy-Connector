@@ -39,6 +39,12 @@ public final class ThaumcraftFixCoreEvidence {
                 && jars.stream().filter(j -> j.mods.stream().anyMatch(m -> "thaumcraft".equalsIgnoreCase(m.legacyId))).count() == 1;
     }
 
+    public static java.nio.file.Path targetPath(List<LegacyJar> jars) {
+        if (!eligible(jars)) return null;
+        return jars.stream().filter(j -> j.mods.stream().anyMatch(m -> "thaumcraft".equalsIgnoreCase(m.legacyId)))
+                .findFirst().orElseThrow().path;
+    }
+
     public static boolean captureClass(String name) { return name.equals(CORE.replace('.', '/')); }
 
     /** Calls the mod's original late loader only after its core plugin successfully initializes. */

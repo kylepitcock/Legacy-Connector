@@ -668,6 +668,9 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             Map<LegacyVersion, SynthDemand> demand = new EnumMap<>(LegacyVersion.class);
             List<RiskyMods.Entry> risky = new ArrayList<>();
             int uncached = 0;
+            Map<LegacyJar, Path> proofScratch = new java.util.IdentityHashMap<>();
+            Path proofTarget = captureThaumcraftFix
+                    ? org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.targetPath(loading) : null;
             // Optional shared translation cache (-Dlegacyconnector.sharedCache / LEGACYCONNECTOR_SHARED_CACHE): a local miss is filled from it before counting.
             SharedCache shared = SharedCache.configured();
             for (LegacyJar jar : legacy) {
@@ -677,7 +680,18 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     String key = sharedKey(jar, modSet.get(jar.version));
                     if (shared.fetch(key, sharedParts(cached))) LOG.info("Legacy Connector: {} taken from the shared cache ({})", jar.fileName(), key.substring(key.length() - 12));
                 }
-                if (!Files.exists(cached) || !Files.exists(cached.resolveSibling(cached.getFileName() + ".synth.txt"))) uncached++;
+                if (proofTarget != null && proofTarget.equals(jar.path) && Files.exists(cached)
+                        && Files.exists(cached.resolveSibling(cached.getFileName() + ".synth.txt"))) {
+                    try {
+                        Path fresh = org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProofScratch.create(gameDir, cached);
+                        proofScratch.put(jar, fresh);
+                        LOG.info("Legacy Connector: rechecking legacy coremod patches in an isolated translation for this launch");
+                    } catch (IOException e) {
+                        LOG.warn("Cannot recheck cached coremod target; native mixin admission will fail closed", e);
+                    }
+                }
+                Path selected = proofScratch.getOrDefault(jar, cached);
+                if (!Files.exists(selected) || !Files.exists(selected.resolveSibling(selected.getFileName() + ".synth.txt"))) uncached++;
             }
             TranslationProgress progress = new TranslationProgress(uncached);
             // The jars that are not cached are independent of each other once all classes have been scanned: translate them in parallel.
@@ -686,7 +700,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 progress.step("reading all legacy jars");
                 for (LegacyJar jar : legacy) {
                     if (skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
-                    Path out = cacheDir.resolve(cacheName(jar, modSet.get(jar.version)));
+                    Path out = proofScratch.getOrDefault(jar, cacheDir.resolve(cacheName(jar, modSet.get(jar.version))));
                     if (Files.exists(out) && Files.exists(out.resolveSibling(out.getFileName() + ".synth.txt"))) continue;
                     Map<String, ClassInfo> jarPeers = peers.computeIfAbsent(jar.version, v -> scanPeers(transformer, legacy, v, bridges));
                     pool.submit(jar, out, jarPeers);
@@ -708,7 +722,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 }
                 boolean translating = false;
                 try {
-                    Path out = cacheDir.resolve(cacheName(jar, modSet.get(jar.version)));
+                    Path out = proofScratch.getOrDefault(jar, cacheDir.resolve(cacheName(jar, modSet.get(jar.version))));
                     Path linkReport = out.resolveSibling(out.getFileName() + ".links.txt");
                     Path demandFile = out.resolveSibling(out.getFileName() + ".synth.txt");
                     Path riskFile = out.resolveSibling(out.getFileName() + ".risk.txt");
@@ -741,7 +755,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                         }
                     }
                     demand.computeIfAbsent(jar.version, v -> new SynthDemand()).merge(SynthDemand.read(demandFile));
-                    if (shared != null && Files.exists(out) && Files.exists(demandFile)) {
+                    if (shared != null && !proofScratch.containsKey(jar) && Files.exists(out) && Files.exists(demandFile)) {
                         String key = sharedKey(jar, modSet.get(jar.version));
                         if (shared.publish(key, sharedParts(out))) LOG.info("Legacy Connector: {} published to the shared cache ({})", jar.fileName(), key.substring(key.length() - 12));
                     }
@@ -794,13 +808,14 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             if (moduleConflicts.jars().isEmpty() || runtimeJar == null) {
                 if (runtimeJar != null) pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
                 splitInputs = translated;
-                split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping);
+                split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, Set.copyOf(proofScratch.values()));
             } else {
                 List<Path> moduleJars = new ArrayList<>();
                 moduleJars.add(runtimeJar);
                 moduleJars.addAll(moduleConflicts.jars());
                 moduleJars.addAll(translated);
                 Set<Path> contentHashed = new HashSet<>(moduleJars.subList(0, 1 + moduleConflicts.jars().size()));
+                contentHashed.addAll(proofScratch.values());
                 try {
                     splitInputs = moduleJars;
                     split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, contentHashed);
@@ -810,7 +825,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     LOG.error("Legacy Connector could not resolve packages shared with native mods", e);
                     pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
                     splitInputs = translated;
-                    split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping);
+                    split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, Set.copyOf(proofScratch.values()));
                 }
             }
             if (captureThaumcraftFix) {
