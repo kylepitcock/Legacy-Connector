@@ -19,6 +19,24 @@ public final class ReflectionFactory {
         return INSTANCE;
     }
 
+    /** Java 8's field accessor is also used by legacy reflective final-field helpers. */
+    public FieldAccessor newFieldAccessor(java.lang.reflect.Field field, boolean override) {
+        java.util.Objects.requireNonNull(field);
+        boolean isFinal = java.lang.reflect.Modifier.isFinal(ReflectionCompat.getModifiers(field));
+        boolean writable = !isFinal || (override && !java.lang.reflect.Modifier.isStatic(field.getModifiers()));
+        final java.lang.reflect.Field copy;
+        try {
+            copy = field.getDeclaringClass().getDeclaredField(field.getName());
+        } catch (NoSuchFieldException e) {
+            throw new IllegalArgumentException("Cannot obtain an independent field accessor for " + field, e);
+        }
+        ReflectionCompat.setAccessible(copy, true);
+        return new FieldAccessor() {
+            @Override public java.lang.reflect.Field field() { return copy; }
+            @Override public boolean writable() { return writable; }
+        };
+    }
+
     public ConstructorAccessor newConstructorAccessor(Constructor<?> constructor) {
         constructor.setAccessible(true);
         final MethodHandle handle;
