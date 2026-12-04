@@ -94,6 +94,9 @@ public final class RenderContext {
         byte shadowCache;
         VertexConsumer lineBuffer;
         boolean lineBufferDepth;
+        float lineBufferWidth;
+        /** glLineWidth as the mod last set it, 0 if it set none. */
+        float lineWidth;
         final Deque<Frame> frames = new ArrayDeque<>();
         Capture capture;
         final Deque<float[]> itemBrightness = new ArrayDeque<>();
@@ -885,8 +888,14 @@ public final class RenderContext {
         if (s.blend && gui(s) != null) flushBatch(s);
         s.blendSrc = src;
         s.blendDst = dst;
-        s.additive = dst == 1; // GL_ONE
+        // GL_ONE; with the default constant colour (0) one minus that constant is one too (Advanced Lightsabers' blade glow and lightning)
+        s.additive = dst == 1 || dst == 32770 || dst == 32772;
         s.additiveAlpha = s.additive && src == 770; // GL_SRC_ALPHA
+    }
+
+    public static void setLineWidth(float width) {
+        st().lineWidth = width;
+        if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
     }
 
     public static void setLighting(boolean on) {
@@ -1269,6 +1278,7 @@ public final class RenderContext {
 
     public static void resetState() {
         State s = st();
+        s.lineWidth = 0;
         s.legacyDepthTest = true;
         s.texture2d = true;
         s.blend = false;
@@ -1363,14 +1373,15 @@ public final class RenderContext {
             if (shadow) return true; // lines are overlays: none in Iris's shadow map
         }
         VertexConsumer buffer;
-        if (s.inDraw && s.lineBuffer != null && s.lineBufferDepth == s.depthTest) {
+        if (s.inDraw && s.lineBuffer != null && s.lineBufferDepth == s.depthTest && s.lineBufferWidth == s.lineWidth) {
             buffer = s.lineBuffer; // the lines of one draw call share their buffer (a lookup per line was the cost of a wireframe)
         } else {
             s.drawBuffer = null; // another render type: the quads' buffer may be ended by this lookup
-            buffer = buffers(s).getBuffer(LegacyRenderTypes.lines(s.depthTest));
+            buffer = buffers(s).getBuffer(LegacyRenderTypes.lines(s.depthTest, s.lineWidth));
             if (s.inDraw) {
                 s.lineBuffer = buffer;
                 s.lineBufferDepth = s.depthTest;
+                s.lineBufferWidth = s.lineWidth;
             }
         }
         PoseStack.Pose last = p.last();

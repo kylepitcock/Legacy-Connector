@@ -860,7 +860,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
      * Thaumonomicon's research lines, glLineWidth(3)), and the layer draws legacy lines through the line shader anyway.
      */
     public static void glLineWidth(float p0) {
-        if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(p0);
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setLineWidth(p0);
     }
 
     public static void glListBase(int p0) {
