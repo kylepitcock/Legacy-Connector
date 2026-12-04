@@ -1384,31 +1384,36 @@ public final class RenderContext {
         return true;
     }
 
+    private static final ResourceLocation WHITE_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+
     /** Entity-style buffer for the bound texture, used by legacy models. */
     public static VertexConsumer modelBuffer() {
         State s = st();
         // model boxes count as drawn geometry too (an inventory block handler drawing a TESR model: Thaumcraft's crystals)
         s.quadCount++;
         MultiBufferSource buffers = buffers(s);
-        if (s.armorLayering) return buffers.getBuffer(RenderType.armorCutoutNoCull(s.texture));
+        // GL_TEXTURE_2D off: the boxes are drawn in the current colour alone. Left on the bound texture they showed whatever was
+        // bound last (Advanced Lightsabers' crystals, coloured but with another block's pixels)
+        ResourceLocation texture = s.texture2d ? s.texture : WHITE_TEXTURE;
+        if (s.armorLayering) return buffers.getBuffer(RenderType.armorCutoutNoCull(texture));
         // blended models keep their blending, as raw geometry does: Thaumcraft's infusion matrix draws its glowing runes as
         // a second additive cube over the stone one, which drew opaque
-        if (s.blend && s.texture2d && gui(s) == null) {
+        if (s.blend && (!s.texture2d || gui(s) == null)) {
             if (s.additive && IrisState.compatPack()) {
                 if (IrisState.compatShadowPass()) return DISCARD;
-                return buffers.getBuffer(stated(s, LegacyRenderTypes.glow(s.texture, s.additiveAlpha, !s.additiveAlpha || s.depthTest)));
+                return buffers.getBuffer(stated(s, LegacyRenderTypes.glow(texture, s.additiveAlpha, !s.additiveAlpha || s.depthTest)));
             }
-            if (s.additiveAlpha) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveAlpha(s.texture, s.depthTest)));
-            if (s.additive) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveCutout(s.texture)));
+            if (s.additiveAlpha) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest)));
+            if (s.additive) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveCutout(texture)));
             if (IrisState.compatPack() && binaryAlphaOverlay(s)) {
                 // a lamp layer of a few texels drawn as plain alpha shows nothing in vanilla rendering (Doctor Octopus's claw lights:
                 // the eye cube sits inside the claw), but a shader pack's entity pass showed it as a solid red cube on every claw
-                if (TextureAlpha.sparse(s.texture)) return DISCARD;
-                return buffers.getBuffer(RenderType.entityCutoutNoCull(s.texture));
+                if (TextureAlpha.sparse(texture)) return DISCARD;
+                return buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
             }
-            return buffers.getBuffer(stated(s, RenderType.entityTranslucent(s.texture)));
+            return buffers.getBuffer(stated(s, RenderType.entityTranslucent(texture)));
         }
-        return buffers.getBuffer(RenderType.entityCutoutNoCull(s.texture));
+        return buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
     }
 
     /**
