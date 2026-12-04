@@ -117,6 +117,7 @@ public final class LiveStacks1122 {
                 for (Entry o : slots.values()) {
                     if (o == e || o.modern != current) continue;
                     flush(o);
+                    current = slot.get(); // flushing a tag change or consumption can replace the slot's stack
                     if (o.slot.get() == current && o.modern == current && net.minecraft.world.item.ItemStack.matches(current, o.modernSnapshot)) return o.legacy;
                 }
             }
