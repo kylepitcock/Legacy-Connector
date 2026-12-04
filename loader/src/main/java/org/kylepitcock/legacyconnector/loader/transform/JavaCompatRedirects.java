@@ -41,6 +41,8 @@ public final class JavaCompatRedirects {
         // Class names put together at run time are still the legacy ones (literals were relocated): looked up in the legacy API when absent.
         staticToStatic("java/lang/Class", "forName", "(Ljava/lang/String;)Ljava/lang/Class;", COMPAT + "ReflectionCompat", "forName");
         staticToStatic("java/lang/Class", "forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;", COMPAT + "ReflectionCompat", "forName");
+        virtualToStatic("java/lang/invoke/MethodHandles$Lookup", "unreflectSetter", "(Ljava/lang/reflect/Field;)Ljava/lang/invoke/MethodHandle;", COMPAT + "ReflectionCompat");
+        virtualToStatic("java/lang/reflect/Field", "getModifiers", "()I", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/reflect/Field", "setInt", "(Ljava/lang/Object;I)V", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/reflect/Field", "set", "(Ljava/lang/Object;Ljava/lang/Object;)V", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/reflect/Field", "setBoolean", "(Ljava/lang/Object;Z)V", COMPAT + "ReflectionCompat");

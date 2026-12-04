@@ -67,6 +67,23 @@ class JavaCompatRedirectsTest implements Opcodes {
     }
 
     @Test
+    void methodHandleSetterAndModifierReadsKeepStackShape() {
+        ClassNode n = node("t/LegacyReflection");
+        MethodNode m = method(n, "f", "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/reflect/Field;)V");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitVarInsn(ALOAD, 1);
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/lang/invoke/MethodHandles$Lookup", "unreflectSetter", "(Ljava/lang/reflect/Field;)Ljava/lang/invoke/MethodHandle;", false);
+        m.visitInsn(POP);
+        m.visitVarInsn(ALOAD, 1);
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/lang/reflect/Field", "getModifiers", "()I", false);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        assertEquals(2, JavaCompatRedirects.apply(n));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "ReflectionCompat.unreflectSetter(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/reflect/Field;)Ljava/lang/invoke/MethodHandle;")));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "ReflectionCompat.getModifiers(Ljava/lang/reflect/Field;)I")));
+    }
+
+    @Test
     void scriptEngineLookupKeepsReceiverAndName() {
         ClassNode n = node("t/Script");
         MethodNode m = method(n, "f", "(Ljavax/script/ScriptEngineManager;)Ljavax/script/ScriptEngine;");

@@ -2,9 +2,10 @@ package org.kylepitcock.legacyconnector.compat.jdk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.Collections;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
+import java.util.HashSet;
 import java.util.Set;
-import java.util.WeakHashMap;
 import sun.misc.Unsafe;
 
 /**
@@ -22,7 +23,28 @@ public final class ReflectionCompat {
     @SuppressWarnings("unused")
     private static int modifiers;
     private static final Field MODIFIERS_PLACEHOLDER;
-    private static final Set<Field> UNFINALIZED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    // Field.equals compares the represented member, but the Java 8 modifiers hack modified
+    // only the particular Field object. Do not change the view of independently obtained Fields.
+    private static final ReferenceQueue<Field> MODIFIER_QUEUE = new ReferenceQueue<>();
+    private static final Set<FieldRef> UNFINALIZED = new HashSet<>();
+    private static final class FieldRef extends WeakReference<Field> {
+        final int hash;
+        FieldRef(Field field, ReferenceQueue<Field> queue) { super(field, queue); hash = System.identityHashCode(field); }
+        @Override public int hashCode() { return hash; }
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof FieldRef ref)) return false;
+            Field field = get();
+            return field != null && field == ref.get();
+        }
+    }
+    private static void expungeUnfinalized() {
+        for (var ref = MODIFIER_QUEUE.poll(); ref != null; ref = MODIFIER_QUEUE.poll()) UNFINALIZED.remove(ref);
+    }
+    private static synchronized boolean isUnfinalized(Field field) {
+        expungeUnfinalized();
+        return UNFINALIZED.contains(new FieldRef(field, null));
+    }
 
     static {
         try {
@@ -311,9 +333,33 @@ public final class ReflectionCompat {
         }
     }
 
+    /** Recreate the instance setter of the JDK 8 Field.modifiers field. All other lookups keep the caller's access rights. */
+    public static java.lang.invoke.MethodHandle unreflectSetter(java.lang.invoke.MethodHandles.Lookup lookup, Field field)
+            throws IllegalAccessException {
+        if (!field.equals(MODIFIERS_PLACEHOLDER)) return lookup.unreflectSetter(field);
+        lookup.unreflectSetter(field); // retain the caller lookup/accessibility check for the placeholder
+        try {
+            return java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "setModifierBits",
+                    java.lang.invoke.MethodType.methodType(void.class, Field.class, int.class));
+        } catch (NoSuchMethodException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    public static int getModifiers(Field field) {
+        int modifiers = field.getModifiers();
+        return isUnfinalized(field) ? modifiers & ~Modifier.FINAL : modifiers;
+    }
+
+    private static synchronized void setModifierBits(Field field, int value) {
+        expungeUnfinalized();
+        if ((value & Modifier.FINAL) == 0) UNFINALIZED.add(new FieldRef(field, MODIFIER_QUEUE));
+        else UNFINALIZED.remove(new FieldRef(field, null));
+    }
+
     public static void setInt(Field field, Object target, int value) throws IllegalAccessException {
         if (field.equals(MODIFIERS_PLACEHOLDER)) {
-            if (target instanceof Field f && (value & Modifier.FINAL) == 0) UNFINALIZED.add(f);
+            if (target instanceof Field f) setModifierBits(f, value);
             return;
         }
         try {
