@@ -8,6 +8,15 @@ import org.junit.jupiter.api.Test;
 
 class GroovyScript1122CompatTest {
     @Test
+    void remapsOnlyDuringHostedScriptCompilationAndOnlyKnownLegacyNames() {
+        assertEquals("net.minecraft.util.Tuple", GroovyScript1122Compat.legacyTypeName("net.minecraft.util.Tuple"));
+        assertEquals("legacyconnector.v1_12_2.net.minecraft.util.Tuple", GroovyScript1122Compat.existingLegacyTypeName("net.minecraft.util.Tuple", getClass().getClassLoader()));
+        assertEquals("net.minecraft.world.level.block.Blocks", GroovyScript1122Compat.existingLegacyTypeName("net.minecraft.world.level.block.Blocks", getClass().getClassLoader()));
+        assertEquals("java.lang.String", GroovyScript1122Compat.existingLegacyTypeName("java.lang.String", getClass().getClassLoader()));
+        assertEquals(null, GroovyScript1122Compat.legacyTypeName(null));
+    }
+
+    @Test
     void excludesOnlyTranslatedLegacyApiPackagesAndIsIdempotent() {
         var prefixes = new ArrayList<String>();
         prefixes.add("javax.");

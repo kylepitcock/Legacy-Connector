@@ -6,6 +6,7 @@
   "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
     "ArchitecturyEventImplMixin",
+    "GroovyLegacyClassResolverMixin",
     "BetterP2POptionalTunnelMixin",
     "MantleBlockDropsAttributeGuardMixin",
     "HbmTagStackDisplayMixin",

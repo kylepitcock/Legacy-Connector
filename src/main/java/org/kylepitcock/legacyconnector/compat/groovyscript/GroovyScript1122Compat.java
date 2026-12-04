@@ -35,6 +35,31 @@ public final class GroovyScript1122Compat {
         }
     }
 
+    /** A hosted 1.12 script means the old API when both it and the host expose the same name. */
+    public static String legacyTypeName(String name) {
+        if (name == null || !(name.startsWith("net.minecraft.") || name.startsWith("net.minecraftforge."))) return name;
+        // Only the hosted legacy GroovyScript loader; a modern Groovy consumer may share this
+        // ResolveVisitor and must retain the host names. Check the actual module, not only its name.
+        Class<?> compiler = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+                .filter(frame -> frame.getClassName().equals("com.cleanroommc.groovyscript.sandbox.GroovyScriptClassLoader")
+                        && frame.getMethodName().equals("doParseClass"))
+                .map(StackWalker.StackFrame::getDeclaringClass).findFirst().orElse(null));
+        if (compiler == null) return name;
+        boolean legacy = org.kylepitcock.legacyconnector.core.LegacyMods.all().stream().anyMatch(mod ->
+                "groovyscript".equals(mod.legacyId) && "1.12.2".equals(mod.version) && mod.mainClass != null
+                        && mod.mainClass.getModule() == compiler.getModule());
+        return legacy ? existingLegacyTypeName(name, GroovyScript1122Compat.class.getClassLoader()) : name;
+    }
+
+    static String existingLegacyTypeName(String name, ClassLoader loader) {
+        if (name == null || !(name.startsWith("net.minecraft.") || name.startsWith("net.minecraftforge."))) return name;
+        for (String prefix : List.of("legacyconnector.v1_12_2.", "legacyconnector_synth.v1_12_2.")) {
+            String translated = prefix + name;
+            if (loader.getResource(translated.replace('.', '/') + ".class") != null) return translated;
+        }
+        return name;
+    }
+
     static void addShimPrefixes(List<String> prefixes) {
         if (!prefixes.contains("legacyconnector.v1_12_2.")) prefixes.add("legacyconnector.v1_12_2.");
         if (!prefixes.contains("legacyconnector_synth.v1_12_2.")) prefixes.add("legacyconnector_synth.v1_12_2.");
