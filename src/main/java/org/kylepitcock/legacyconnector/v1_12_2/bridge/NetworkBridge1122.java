@@ -16,6 +16,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.kylepitcock.legacyconnector.core.network.LegacyNetwork;
 import org.kylepitcock.legacyconnector.core.network.LegacyPayload;
+import org.kylepitcock.legacyconnector.core.network.LegacyClientPayloads;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -98,13 +99,7 @@ public final class NetworkBridge1122 {
         }
 
         public void sendToServer(IMessage message) {
-            try {
-                PacketDistributor.sendToServer(encode(message));
-            } catch (NullPointerException noConnection) {
-                // 1.12 silently dropped a client-to-server message sent while not connected (mods ask the server for data from a resource reload,
-                // which also runs at startup before any world); NeoForge requires a connection
-                LOG.debug("Dropped a message to the server on channel {}: not connected", name);
-            }
+            LegacyClientPayloads.send(encode(message));
         }
 
         public void sendTo(IMessage message, ServerPlayer player) {
