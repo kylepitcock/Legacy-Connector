@@ -27,5 +27,15 @@ class VanillaSoundStage1122Test {
         assertEquals(oldName, SoundEvents.ENTITY_ARMORSTAND_BREAK.getRegistryName());
         assertSame(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(renamedModern), SoundEvents.ENTITY_ARMORSTAND_BREAK.mcc$modern);
         assertEquals(0, registry.getID(SoundEvents.AMBIENT_CAVE));
+        assertEquals(9, registry.getID(SoundEvents.BLOCK_BREWING_STAND_BREW));
+        int expectedId = 0;
+        for (String legacyName : VanillaSoundIds1122.IDS.values()) {
+            var registered = registry.getValue(new ResourceLocation("minecraft", legacyName));
+            assertNotNull(registered, legacyName);
+            assertEquals(expectedId, registry.getID(registered), legacyName);
+            assertSame(registered, registry.getValue(expectedId), legacyName);
+            expectedId++;
+        }
+        assertEquals(549, expectedId);
     }
 }
