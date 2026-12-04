@@ -13,6 +13,7 @@ class RegistryBuilderDummyFactory1122Test {
         IForgeRegistry.DummyFactory<Entry> factory = name -> expected;
         AtomicReference<Object> duringCreate = new AtomicReference<>();
         var field = ForgeRegistry.class.getDeclaredField("dummyFactory");
+        assertTrue(java.lang.reflect.Modifier.isFinal(field.getModifiers()));
         field.setAccessible(true);
         var builder = new RegistryBuilder<Entry>()
                 .setName(new ResourceLocation("test:factory_reg"))

@@ -81,8 +81,7 @@ public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
     }
 
     public IForgeRegistry<T> create() {
-        var reg = Registries1122.custom(registryName, registryType);
-        reg.mcc$dummyFactory(dummyFactory);
+        var reg = Registries1122.custom(registryName, registryType, dummyFactory);
         for (var c : addCallbacks) reg.mcc$addCallback(c);
         for (var c : createCallbacks) c.onCreate(reg, RegistryManager.ACTIVE);
         return reg;

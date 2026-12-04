@@ -138,7 +138,12 @@ public final class Registries1122 {
     /** A registry a mod made with RegistryBuilder. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static synchronized <V extends IForgeRegistryEntry<V>> Reg<V> custom(ResourceLocation name, Class<V> type) {
-        Reg<V> reg = new Reg<>(type, v -> {});
+        return custom(name, type, null);
+    }
+
+    public static synchronized <V extends IForgeRegistryEntry<V>> Reg<V> custom(ResourceLocation name, Class<V> type,
+            legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry.DummyFactory<V> factory) {
+        Reg<V> reg = new Reg<>(type, v -> {}, factory);
         CUSTOM.add(reg);
         if (name != null) CUSTOM_NAMES.put(reg, name);
         return reg;
@@ -223,6 +228,12 @@ public final class Registries1122 {
         Consumer<Reg<V>> vanilla;
 
         Reg(Class<V> type, Consumer<V> onRegister) {
+            this(type, onRegister, null);
+        }
+
+        Reg(Class<V> type, Consumer<V> onRegister,
+                legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry.DummyFactory<V> factory) {
+            super(factory);
             this.type = type;
             this.onRegister = onRegister;
         }
