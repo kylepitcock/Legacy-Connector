@@ -1397,7 +1397,9 @@ public abstract class Entity implements ICommandSender {
     }
 
     public void playSound(String name, float volume, float pitch) {
-        if (mcc$entity != null) SoundBridge.play(mcc$entity.level(), null, mcc$x(), mcc$y(), mcc$z(), name, volume, pitch, mcc$entity.getSoundSource());
+        // on the client only the local player is heard (1.7.10 EntityPlayerSP.playSound); other entities' sounds come from the server
+        if (mcc$entity != null && (!mcc$entity.level().isClientSide()
+                || mcc$entity instanceof net.minecraft.world.entity.player.Player p && p.isLocalPlayer())) SoundBridge.play(mcc$entity.level(), null, mcc$x(), mcc$y(), mcc$z(), name, volume, pitch, mcc$entity.getSoundSource());
     }
 
     /** Forge: the stack middle-click picks for this entity: its spawn egg (damage = entity id) when it has one, else nothing. */

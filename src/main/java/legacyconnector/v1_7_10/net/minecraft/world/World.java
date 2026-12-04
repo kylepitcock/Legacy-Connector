@@ -1771,14 +1771,19 @@ public class World implements IBlockAccess {
 
     // ------------------------------------------------------------------ sound, particles, explosions
 
+    /*
+     * A 1.7.10 client world was silent for the three server calls below (its RenderGlobal's sound methods were empty): code running
+     * on both sides, as every ItemBlock placement does, is heard once through the server's packet. Client code that wants to be
+     * heard calls {@link #playSound(double, double, double, String, float, float, boolean)} or the local player's playSound.
+     */
     public void playSoundEffect(double x, double y, double z, String name, float volume, float pitch) {
         Level level = mcc$liveLevel();
-        if (level != null) SoundBridge.play(level, null, x, y, z, name, volume, pitch);
+        if (level != null && !level.isClientSide()) SoundBridge.play(level, null, x, y, z, name, volume, pitch);
     }
 
     public void playSoundAtEntity(Entity entity, String name, float volume, float pitch) {
         Level level = mcc$liveLevel();
-        if (level != null) SoundBridge.play(level, null, entity.mcc$x(), entity.mcc$y(), entity.mcc$z(), name, volume, pitch,
+        if (level != null && !level.isClientSide()) SoundBridge.play(level, null, entity.mcc$x(), entity.mcc$y(), entity.mcc$z(), name, volume, pitch,
                 entity.mcc$entity != null ? entity.mcc$entity.getSoundSource() : net.minecraft.sounds.SoundSource.NEUTRAL);
     }
 
@@ -1789,11 +1794,12 @@ public class World implements IBlockAccess {
 
     public void playSoundToNearExcept(EntityPlayer player, String name, float volume, float pitch) {
         Level level = mcc$liveLevel();
-        if (level != null) SoundBridge.play(level, player.mcc$player(), player.mcc$x(), player.mcc$y(), player.mcc$z(), name, volume, pitch);
+        if (level != null && !level.isClientSide()) SoundBridge.play(level, player.mcc$player(), player.mcc$x(), player.mcc$y(), player.mcc$z(), name, volume, pitch);
     }
 
     public void playSound(double x, double y, double z, String name, float volume, float pitch, boolean distanceDelay) {
-        playSoundEffect(x, y, z, name, volume, pitch);
+        Level level = mcc$liveLevel();
+        if (level != null) SoundBridge.play(level, null, x, y, z, name, volume, pitch);
     }
 
     /** A world effect by its 1.7.10 id; the ids (and some data values) changed, so it is translated to the modern level event. */
