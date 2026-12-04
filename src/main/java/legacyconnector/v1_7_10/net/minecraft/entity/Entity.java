@@ -152,6 +152,8 @@ public abstract class Entity implements ICommandSender {
     @Deprecated
     public float stepHeight;
     private float mcc$local_stepHeight;
+    /** A step height written outside the attribute's range (a mod using the sign as a flag), or NaN. */
+    private float mcc$oddStepHeight = Float.NaN;
     /** Phantom field: accesses are redirected to {@code mcc$get$timeUntilPortal}. */
     @Deprecated
     public int timeUntilPortal;
@@ -810,11 +812,15 @@ public abstract class Entity implements ICommandSender {
     }
 
     public static float mcc$get$stepHeight(Entity e) {
+        if (!Float.isNaN(e.mcc$oddStepHeight)) return e.mcc$oddStepHeight;
         var m = e.mcc$entity;
         return m != null ? m.maxUpStep() : e.mcc$local_stepHeight;
     }
 
     public static void mcc$set$stepHeight(Entity e, float v) {
+        // the attribute clamps to 0..10: Advanced Lightsabers negates the field around its second draw of a mob and negates it back, which
+        // left every highlighted mob with a step height of 0 and highlighted only once (force sight, battle meditation)
+        e.mcc$oddStepHeight = e.mcc$entity != null && (v < 0.0F || v > 10.0F) ? v : Float.NaN;
         var m = e.mcc$entity;
         if (m != null) {
             // Modern step height is an attribute; a transient modifier makes the entity's value the assigned one (Gem boots, ...).
