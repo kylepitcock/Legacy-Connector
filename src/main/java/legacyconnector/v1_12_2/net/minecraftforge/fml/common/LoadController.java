@@ -11,6 +11,22 @@ import java.util.Set;
  * {@code Loader.modController} to register their own lifecycle handlers for a mod (SuperMartijn642's Core Lib).
  */
 public class LoadController {
+    /** Forge's package-to-container index, also read reflectively by legacy libraries. */
+    private final com.google.common.collect.ListMultimap<String, ModContainer> packageOwners =
+            com.google.common.collect.ArrayListMultimap.create();
+
+    void mcc$buildPackageOwners() {
+        mcc$buildPackageOwners(Loader.instance().getModList());
+    }
+
+    void mcc$buildPackageOwners(Iterable<ModContainer> containers) {
+        packageOwners.clear();
+        for (ModContainer container : containers) {
+            if (!container.isImmutable() && container.getMod() != null) {
+                for (String name : container.getOwnedPackages()) packageOwners.put(name, container);
+            }
+        }
+    }
     /** Mod id to the container's lifecycle bus, read live (containers are created while mods are discovered). */
     private final Map<String, com.google.common.eventbus.EventBus> eventChannels = new AbstractMap<>() {
         @Override
