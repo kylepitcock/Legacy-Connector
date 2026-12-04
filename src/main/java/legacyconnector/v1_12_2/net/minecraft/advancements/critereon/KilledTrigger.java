@@ -9,10 +9,19 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class KilledTrigger implements ICriterionTrigger<KilledTrigger.Instance> {
     private static final ResourceLocation ID = new ResourceLocation("player_killed_entity");
+    private final ResourceLocation id;
+
+    public KilledTrigger() {
+        this(ID);
+    }
+
+    public KilledTrigger(ResourceLocation id) {
+        this.id = id;
+    }
 
     @Override
     public ResourceLocation getId() {
-        return ID;
+        return id;
     }
 
     @Override
@@ -29,14 +38,16 @@ public class KilledTrigger implements ICriterionTrigger<KilledTrigger.Instance> 
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance(ID, EntityPredicate.ANY, DamageSourcePredicate.ANY);
+        return new Instance(id, EntityPredicate.ANY, DamageSourcePredicate.ANY);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player,
             legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, legacyconnector.v1_12_2.net.minecraft.util.DamageSource source) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null || entity == null || source == null || !(entity.mcc$modern() instanceof net.minecraft.world.entity.Entity e)) return;
-        net.minecraft.advancements.CriteriaTriggers.PLAYER_KILLED_ENTITY.trigger(sp, e, source.mcc$modern(sp.level()));
+        var trigger = "entity_killed_player".equals(id.getPath()) ? net.minecraft.advancements.CriteriaTriggers.ENTITY_KILLED_PLAYER
+                : net.minecraft.advancements.CriteriaTriggers.PLAYER_KILLED_ENTITY;
+        trigger.trigger(sp, e, source.mcc$modern(sp.level()));
     }
 
     public static class Instance extends AbstractCriterionInstance {
