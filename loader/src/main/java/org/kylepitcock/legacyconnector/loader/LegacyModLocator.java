@@ -684,6 +684,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                         && Files.exists(cached.resolveSibling(cached.getFileName() + ".synth.txt"))) {
                     try {
                         Path fresh = org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProofScratch.create(gameDir, cached);
+                        retainCachedTranslation(cached, keep);
                         proofScratch.put(jar, fresh);
                         LOG.info("Legacy Connector: rechecking legacy coremod patches in an isolated translation for this launch");
                     } catch (IOException e) {
@@ -1267,7 +1268,11 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     }
 
     /** Translations of removed or updated mods would otherwise pile up forever. */
-    private static void pruneCache(Path cacheDir, Set<Path> keep) {
+    static void retainCachedTranslation(Path jar, Set<Path> keep) {
+        keep.addAll(sharedParts(jar).values());
+    }
+
+    static void pruneCache(Path cacheDir, Set<Path> keep) {
         try (Stream<Path> files = Files.list(cacheDir)) {
             for (Path p : files.toList()) {
                 if (keep.contains(p) || !Files.isRegularFile(p)) continue;
