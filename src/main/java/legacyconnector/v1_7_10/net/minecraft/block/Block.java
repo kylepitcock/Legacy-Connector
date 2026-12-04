@@ -559,6 +559,11 @@ public class Block {
     }
 
     public boolean isSideSolid(IBlockAccess world, int x, int y, int z, ForgeDirection side) {
+        // Forge's special cases: the top of a top slab and of an upside-down stair is solid
+        if (side == ForgeDirection.UP) {
+            if (this instanceof BlockSlab && (world.getBlockMetadata(x, y, z) & 8) != 0) return true;
+            if (this instanceof BlockStairs && (world.getBlockMetadata(x, y, z) & 4) != 0) return true;
+        }
         return isNormalCube();
     }
 
