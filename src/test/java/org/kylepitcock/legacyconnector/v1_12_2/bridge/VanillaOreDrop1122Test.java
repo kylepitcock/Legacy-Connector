@@ -53,6 +53,13 @@ class VanillaOreDrop1122Test {
         assertFalse(legacyconnector.v1_12_2.net.minecraft.block.Block.mcc$named(unrelated, "quartz_ore"));
     }
 
+    @Test void foreignOreBoundToModernQuartzDoesNotGainVanillaQuartzDrop() {
+        var foreign = new legacyconnector.v1_12_2.net.minecraft.block.BlockOre();
+        foreign.setRegistryName("example", "foreign_ore");
+        foreign.mcc$modern = net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE;
+        assertNotSame(Items.QUARTZ, foreign.getItemDropped(foreign.getDefaultState(), new Random(1), 0));
+    }
+
     @Test void defaultDropsCarryLapisMetadataAndSelfDroppingOres() {
         var lapis = Vanilla1122.block("LAPIS_ORE");
         var drops = lapis.mcc$defaultDrops(lapis.getDefaultState(), 0);

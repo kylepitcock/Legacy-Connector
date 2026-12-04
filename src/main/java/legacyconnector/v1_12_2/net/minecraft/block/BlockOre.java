@@ -41,7 +41,9 @@ public class BlockOre extends Block {
     }
 
     private static boolean mcc$quartzOre(Block block) {
-        return mcc$named(block, "quartz_ore") || block.mcc$modern == net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE;
+        var id = block.getRegistryName();
+        return mcc$named(block, "quartz_ore") || id != null && "minecraft".equals(id.getNamespace())
+                && block.mcc$modern == net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE;
     }
 
     @Override
