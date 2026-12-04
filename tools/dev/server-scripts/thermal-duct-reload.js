@@ -42,6 +42,9 @@ if (tick == 10) {
 if (tick == 20) {
   var s = lv().getCapability(Caps.EnergyStorage.BLOCK, at(0), null);
   out("fed cell: " + (s == null ? "no capability" : s.receiveEnergy(100000, false)));
+  // energy pushed into the first duct's free end reaches the furnace through the grid
+  var d = lv().getCapability(Caps.EnergyStorage.BLOCK, at(1), Java.type("net.minecraft.core.Direction").NORTH);
+  out("fed duct: " + (d == null ? "no capability" : d.receiveEnergy(1000, false)));
 }
 if (tick == 25) rep();
 if (tick == 80) rep();
