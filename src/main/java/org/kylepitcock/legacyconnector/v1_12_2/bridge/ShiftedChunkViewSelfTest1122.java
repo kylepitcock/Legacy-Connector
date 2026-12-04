@@ -64,8 +64,9 @@ public final class ShiftedChunkViewSelfTest1122 {
         var normalLegacy = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(2, 40, 2);
         try {
             World.mcc$enterShifted(-64);
-            require(view.getBlockState(shiftedLegacy).getBlock() == legacyconnector.v1_12_2.net.minecraft.init.Blocks.STONE,
-                    "chunk reads shifted deepslate as legacy stone");
+            var read = view.getBlockState(shiftedLegacy);
+            require(StatesBridge1122.toModern(read).is(Blocks.STONE),
+                    "chunk reads shifted deepslate as legacy stone: actual=" + read + " raw=" + center.getBlockState(shifted));
             require(view.setBlockState(shiftedLegacy, air) == null && center.getBlockState(shifted).is(Blocks.DEEPSLATE),
                     "shifted pass refuses non-ore write");
             require(view.setBlockState(shiftedLegacy, ore) != null && center.getBlockState(shifted).is(Blocks.DEEPSLATE_DIAMOND_ORE),
