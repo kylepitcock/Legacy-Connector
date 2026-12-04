@@ -23,6 +23,7 @@ import net.minecraft.world.item.Item;
  * usable in modern recipes that use the tag.
  */
 public final class OreDictBridge {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/OreDictionary");
     private static final Map<String, String> PREFIXES = new LinkedHashMap<>();
     private static final Map<String, String> SPECIAL = new LinkedHashMap<>();
 
@@ -131,6 +132,42 @@ public final class OreDictBridge {
     }
 
     public static void onRegister(String name, ItemStack stack) {
+    }
+
+    /**
+     * Once tags are bound: the blocks of the game and of modern mods tagged as an ore ({@code c:ores/copper}) are registered under
+     * the legacy ore names mods already use. {@code getOres} answered them all along, but a mod that keeps its own list from
+     * {@code OreRegisterEvent} (and the names it replayed at init) never heard of them: IC2's scanner and miner passed by copper ore.
+     */
+    public static synchronized void publishModernOres() {
+        if (org.kylepitcock.legacyconnector.core.LegacyMods.ordered().stream()
+                .noneMatch(m -> m.version.equals("1.7.10") || m.version.equals("1.6.4") || m.version.equals("1.5.2") || m.version.equals("1.4.7"))) return;
+        int added = 0;
+        for (String name : OreDictionary.getOreNames()) {
+            if (!name.startsWith("ore") || name.length() < 4 || !Character.isUpperCase(name.charAt(3))) continue;
+            try {
+                var tagged = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tagFor(name)));
+                if (tagged.isEmpty()) continue;
+                for (var holder : tagged.get()) {
+                    // legacy mods register their own items themselves
+                    if (!(holder.value() instanceof net.minecraft.world.item.BlockItem)
+                            || holder.value() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemHolder) continue;
+                    ItemStack stack = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(holder.value()));
+                    if (stack == null || registered(name, stack)) continue;
+                    OreDictionary.registerOre(name, stack);
+                    added++;
+                }
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Modern ores could not be registered as {}", name, e);
+            }
+        }
+        if (added > 0) LOG.info("Registered {} modern ore block(s) in the legacy ore dictionary", added);
+    }
+
+    private static boolean registered(String name, ItemStack stack) {
+        List<ItemStack> list = OreDictionary.mcc$registrations().get(name);
+        if (list != null) for (ItemStack s : list) if (OreDictionary.itemMatches(s, stack, false)) return true;
+        return false;
     }
 
     /** Modern items carrying the tag for {@code oreName} (only once tags are bound, i.e. in a running world). */

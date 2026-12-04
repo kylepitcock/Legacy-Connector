@@ -127,7 +127,20 @@ public final class VanillaFlattening {
             // the canonical keys of each block, so nearestLegacyKey scans a block's own states instead of all 4096
             Map<Block, int[]> builtKeysByBlock = new IdentityHashMap<>(keysByBlock.size());
             keysByBlock.forEach((block, keys) -> builtKeysByBlock.put(block, keys.stream().mapToInt(Integer::intValue).toArray()));
-            LOG.info("[LegacyConnector/Perf] legacy block flattening table {} in {} ms", fromFile ? "read from the cache" : "built with the data fixers", (System.nanoTime() - t0) / 1_000_000);
+            // The deepslate form of an ore legacy code knows reads as that ore: miners, scanners and ore lists of old mods name the ore by its
+            // one numeric id (IC2's miner took deepslate iron ore for plain rock). One way only: writing the legacy ore places the stone one.
+            for (Block[] pair : new Block[][] {{Blocks.DEEPSLATE_COAL_ORE, Blocks.COAL_ORE}, {Blocks.DEEPSLATE_IRON_ORE, Blocks.IRON_ORE},
+                    {Blocks.DEEPSLATE_GOLD_ORE, Blocks.GOLD_ORE}, {Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.REDSTONE_ORE},
+                    {Blocks.DEEPSLATE_LAPIS_ORE, Blocks.LAPIS_ORE}, {Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.DIAMOND_ORE},
+                    {Blocks.DEEPSLATE_EMERALD_ORE, Blocks.EMERALD_ORE}}) {
+                for (BlockState deep : pair[0].getStateDefinition().getPossibleStates()) {
+                    Integer key = builtReverseStates.get(pair[1].withPropertiesOf(deep));
+                    if (key == null) continue;
+                    builtReverseStates.put(deep, key);
+                    if (deep == pair[0].defaultBlockState()) builtReverseBlocks.put(pair[0], key);
+                }
+            }
+            LOG.info("[LegacyConnector/Perf] legacy block flattening table {} in {} ms",fromFile ? "read from the cache" : "built with the data fixers", (System.nanoTime() - t0) / 1_000_000);
             Map<String, Integer> builtBlockIds = new HashMap<>();
             String[] builtBlockNames = new String[256];
             for (Object2IntMap.Entry<String> e : BlockStateData.ID_BY_OLD_NAME.object2IntEntrySet()) {
