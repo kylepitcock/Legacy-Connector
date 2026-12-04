@@ -73,7 +73,7 @@ public final class StatesBridge1122 {
             int key = VanillaFlattening.nearestLegacyKey(state);
             String name = key < 0 ? null : VanillaFlattening.legacyName(key >> 4);
             if (name != null) {
-                Block block = Registries1122.BLOCKS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
+                Block block = Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
                 // only a block of its own class has the properties of the metadata (a plain wrapper keeps the old answer)
                 if (block != null && (!block.getBlockState().getProperties().isEmpty() || block.mcc$modern == state.getBlock())) {
                     out = block.getStateFromMeta(key & 15);

@@ -14,7 +14,7 @@ public class MapGenCaves extends MapGenBase {
 
     private static IBlockState state(String name) {
         try {
-            var b = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+            var b = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
             return b == null ? null : b.getDefaultState();
         } catch (RuntimeException | LinkageError e) {
             return null;

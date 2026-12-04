@@ -539,7 +539,7 @@ public final class Platform1122 implements LegacyPlatform {
     private static void holderField(Field f, String name) {
         var key = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name);
         Object value = null;
-        if (legacyconnector.v1_12_2.net.minecraft.block.Block.class.isAssignableFrom(f.getType())) value = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.getValue(key);
+        if (legacyconnector.v1_12_2.net.minecraft.block.Block.class.isAssignableFrom(f.getType())) value = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(key);
         else if (legacyconnector.v1_12_2.net.minecraft.item.Item.class.isAssignableFrom(f.getType())) value = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValue(key);
         else if (legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.class.isAssignableFrom(f.getType())) {
             // any other registry, mods' own included (TerraFirmaCraft's Metal holders, read by its item registration)

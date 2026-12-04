@@ -64,7 +64,7 @@ public class BiomeDecorator {
 
     private static legacyconnector.v1_12_2.net.minecraft.block.Block mcc$block(String name) {
         try {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
