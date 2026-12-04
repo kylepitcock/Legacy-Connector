@@ -50,10 +50,10 @@ public final class Caps1201 {
     }
 
     /** Providers of the other objects (levels), by identity. */
-    private static final Map<Object, Attached> OTHERS = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    private static final Map<Object, Attached> ATTACHED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     private static Attached state(Object object) {
-        return object instanceof Holder1201 h ? (Attached) h.legacyconnector$caps() : OTHERS.get(object);
+        return object instanceof Holder1201 h ? (Attached) h.legacyconnector$caps() : ATTACHED.get(object);
     }
 
     /** {@code obj.getCapability(cap, side)}. */
@@ -132,7 +132,7 @@ public final class Caps1201 {
         List<ICapabilityProvider> providers = attached.providers;
         // before the event: a handler asking for a capability of the object must not attach again
         if (object instanceof Holder1201 h) h.legacyconnector$caps(attached);
-        else OTHERS.put(object, attached);
+        else ATTACHED.put(object, attached);
         if (object instanceof ItemStack stack && stack.getItem() instanceof InitCapabilities1201 init) {
             ICapabilityProvider p = init.initCapabilities(stack, null);
             if (p != null) providers.add(p);
