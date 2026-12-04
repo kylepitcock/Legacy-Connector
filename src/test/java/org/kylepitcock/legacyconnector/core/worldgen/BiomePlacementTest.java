@@ -72,4 +72,22 @@ class BiomePlacementTest {
         assertSame(narrow.get(0), blended.get(0));
         assertTrue(blended.stream().noneMatch(p -> p.getSecond().equals("test:legacy_plains")));
     }
+
+    @Test
+    void regionsGiveEveryBiomeOfAnAnalogWholeParameterPoints() {
+        var a = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("test", "a"));
+        var b = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("test", "b"));
+        var entries = List.of(new BiomePlacement.Entry(a, PLAINS, 10), new BiomePlacement.Entry(b, PLAINS, 10));
+        int count = BiomePlacement.regionCount(entries);
+        assertEquals(2, count);
+        var seen = new java.util.HashSet<String>();
+        for (int i = 0; i < count; i++) {
+            var region = BiomePlacement.region(base(), entries, i, count, keyMap()::get, key -> key.location().toString(), 1.0);
+            assertEquals(2, region.size());
+            assertEquals(base().get(0).getFirst(), region.get(0).getFirst(), "climate intervals are not cut");
+            assertEquals("minecraft:forest", region.get(1).getSecond());
+            seen.add(region.get(0).getSecond());
+        }
+        assertEquals(java.util.Set.of("test:a", "test:b"), seen);
+    }
 }
