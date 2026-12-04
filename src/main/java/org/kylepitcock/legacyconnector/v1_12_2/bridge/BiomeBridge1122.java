@@ -80,6 +80,7 @@ public final class BiomeBridge1122 {
         Biome found = null;
         try {
             found = Registries1122.BIOMES.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(key.getNamespace(), key.getPath()));
+            if (found == null && !"minecraft".equals(key.getNamespace())) found = byModernId(key);
             if ("minecraft".equals(key.getNamespace())) {
                 String field = VANILLA.get(key.getPath());
                 Biome vanilla = field == null ? null : (Biome) legacyconnector.v1_12_2.net.minecraft.init.Biomes.class.getField(field).get(null);
@@ -91,6 +92,18 @@ public final class BiomeBridge1122 {
         if (found == null) found = fallback();
         if (found != null) CACHE.put(key, found);
         return found;
+    }
+
+    /**
+     * The mod biome placed as a modern id that is not its own registry name: 1.12 names could hold spaces ({@link #modernId} replaces them). Looked up
+     * by registry name alone, every Galacticraft planet biome ("Outer Space") answered as plains, which decorated the Moon with oak trees and flowers
+     * and left Kepler-22b without its trees and ores (#336, #375).
+     */
+    private static Biome byModernId(ResourceLocation key) {
+        for (Biome b : Registries1122.BIOMES.getValuesCollection()) {
+            if (b != null && isModBiome(b) && b.getRegistryName() != null && key.equals(modernId(b))) return b;
+        }
+        return null;
     }
 
     private static Biome fallback() {
