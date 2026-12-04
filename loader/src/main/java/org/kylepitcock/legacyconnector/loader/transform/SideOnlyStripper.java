@@ -91,7 +91,8 @@ public final class SideOnlyStripper {
 
     /** @param side "CLIENT" or "SERVER": the side we are running on */
     public static int apply(ClassNode node, String shimPrefix, String side) {
-        String desc = "L" + shimPrefix + "cpw/mods/fml/relauncher/SideOnly;";
+        Set<String> descriptors = Set.of("L" + shimPrefix + "cpw/mods/fml/relauncher/SideOnly;",
+                "L" + shimPrefix + "net/minecraftforge/fml/relauncher/SideOnly;");
         int before = node.fields.size() + node.methods.size();
         // The subtype listing of a block or item often reads an icon array its client-only registerIcons fills ("for (i < icons.length)"): the
         // dedicated server needs both to register the same subtypes (keys) as its clients, so the listing's own client-only fields stay, and
@@ -105,11 +106,11 @@ public final class SideOnlyStripper {
             }
         }
         node.fields.removeIf(f -> !keepFields.contains(f.name + ":" + f.desc)
-                && (otherSide(f.visibleAnnotations, desc, side) || otherSide(f.invisibleAnnotations, desc, side)));
+                && (otherSide(f.visibleAnnotations, descriptors, side) || otherSide(f.invisibleAnnotations, descriptors, side)));
         List<MethodNode> removed = new ArrayList<>();
         node.methods.removeIf(m -> {
             boolean r = !listsSubtypes(m) && !keepMethods.contains(m.name + m.desc)
-                    && (otherSide(m.visibleAnnotations, desc, side) || otherSide(m.invisibleAnnotations, desc, side));
+                    && (otherSide(m.visibleAnnotations, descriptors, side) || otherSide(m.invisibleAnnotations, descriptors, side));
             if (r) removed.add(m);
             return r;
         });
@@ -189,10 +190,10 @@ public final class SideOnlyStripper {
         }
     }
 
-    private static boolean otherSide(List<AnnotationNode> annotations, String desc, String side) {
+    private static boolean otherSide(List<AnnotationNode> annotations, Set<String> descriptors, String side) {
         if (annotations == null) return false;
         for (AnnotationNode a : annotations) {
-            if (!a.desc.equals(desc) || a.values == null) continue;
+            if (!descriptors.contains(a.desc) || a.values == null) continue;
             for (int i = 0; i + 1 < a.values.size(); i += 2) {
                 if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof String[] e && e.length == 2 && !e[1].equals(side)) return true;
             }
