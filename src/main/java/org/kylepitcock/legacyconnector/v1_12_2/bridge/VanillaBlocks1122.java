@@ -36,18 +36,24 @@ public final class VanillaBlocks1122 {
             if (BuiltInRegistries.BLOCK.containsKey(rl)) modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, rl);
         }
         if (modern != null) {
-            b.mcc$modern = modern;
-            try {
-                b.setHardness(modern.defaultDestroyTime());
-                b.setResistance(modern.getExplosionResistance() / 3.0F);
-                b.setLightLevel(modern.defaultBlockState().getLightEmission() / 15.0F);
-            } catch (RuntimeException e) {
-                // keeps the class's own values
-            }
+            bind(b, modern);
             reverse(modern, b);
         }
         Registries1122.BLOCKS.registerVanilla(b);
         return b;
+    }
+
+    /** Copies native properties for both typed vanilla blocks and plain wrappers. */
+    static void bind(Block legacy, net.minecraft.world.level.block.Block modern) {
+        legacy.mcc$modern = modern;
+        try {
+            legacy.setHardness(modern.defaultDestroyTime());
+            // setResistance multiplies by three, while the legacy getter divides by five.
+            legacy.setResistance(modern.getExplosionResistance() * 5.0F / 3.0F);
+            legacy.setLightLevel(modern.defaultBlockState().getLightEmission() / 15.0F);
+        } catch (RuntimeException e) {
+            // Unavailable native properties keep the class defaults.
+        }
     }
 
     /** Binds a legacy vanilla item made by {@code Items} to the modern item of its name and registers it. */
