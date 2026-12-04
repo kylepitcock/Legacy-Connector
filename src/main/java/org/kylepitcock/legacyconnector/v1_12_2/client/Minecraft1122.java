@@ -109,7 +109,8 @@ public final class Minecraft1122 {
         var preset = type == legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT ? net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT
                 : type == null || type.mcc$owner == null ? net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL
                 : net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.WORLD_PRESET, type.mcc$presetId());
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.forNextWorld(settings.getGeneratorOptions());
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.forNextWorld(folder,
+                type == null ? "default" : type.getName(), settings.getGeneratorOptions());
         mc().createWorldOpenFlows().createFreshLevel(folder, level, options,
                 registries -> registries.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(preset).value().createWorldDimensions(),
                 mc().screen);
