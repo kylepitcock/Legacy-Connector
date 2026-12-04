@@ -179,6 +179,23 @@ public final class DeferredGenWrites {
         }catch(RuntimeException|Error error){if(reserved)COUNT.decrementAndGet();throw error;}
     }
 
+    /** {@link Write#meta} of a write that places nothing: the redstone block there is told to look at its power. */
+    private static final int REDSTONE_UPDATE = -2;
+
+    /**
+     * 1.7.10's pistons, redstone torches, wire, repeaters and lamps worked out their state as generation placed them ({@code onBlockAdded});
+     * a generation region runs nothing, so a structure's piston door stood open until something changed beside it (Advanced Lightsabers'
+     * Sith tomb). They get a neighbour update once their chunk is loaded.
+     */
+    public static void updateRedstoneWhenLoaded(ServerLevel level, BlockPos pos, BlockState state) {
+        var block = state.getBlock();
+        if (block instanceof net.minecraft.world.level.block.piston.PistonBaseBlock || block instanceof net.minecraft.world.level.block.RedstoneTorchBlock
+                || block instanceof net.minecraft.world.level.block.RedStoneWireBlock || block instanceof net.minecraft.world.level.block.DiodeBlock
+                || block instanceof net.minecraft.world.level.block.RedstoneLampBlock) {
+            add(level, new Write(pos.immutable(), null, REDSTONE_UPDATE));
+        }
+    }
+
     public static void meta(ServerLevel level, BlockPos pos, int meta) {
         // a generator that reads the block back sees the new metadata
         Map<BlockPos, BlockState> states = STATES.get(level);
@@ -363,6 +380,11 @@ public final class DeferredGenWrites {
         if (writes == null) return;
         release(writes);
         for (Write w : writes) {
+            if (w.meta == REDSTONE_UPDATE) {
+                // the chunk is not full yet: waits for its load
+                queue(level, w, net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ));
+                continue;
+            }
             if(w.durable!=0){applyIntercepted(level,region,w,net.minecraft.world.level.ChunkPos.asLong(chunkX,chunkZ));continue;}
             try {
                 if (w.attach != null) {
@@ -402,6 +424,11 @@ public final class DeferredGenWrites {
                     continue;
                 }
                 if(w.durable!=0){applyIntercepted(level,level,w,key);continue;}
+                if (w.meta == REDSTONE_UPDATE) {
+                    BlockState there = level.getBlockState(w.pos);
+                    there.handleNeighborChanged(level, w.pos, there.getBlock(), w.pos, false);
+                    continue;
+                }
                 if (w.attach != null) {
                     BlockEntity be = level.getBlockEntity(w.pos);
                     if (be != null) w.attach.accept(be);

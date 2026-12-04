@@ -803,31 +803,39 @@ public class World implements IBlockAccess {
                 boolean placed = region.setBlock(p, state, flags);
                 if (placed) region.getChunk(p).markPosForPostprocessing(p);
                 ensureGeneratedBlockEntity(region, p, state);
+                if (placed) org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.updateRedstoneWhenLoaded(region.getLevel(), p, state);
                 return placed;
             }
             state = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, lvl(), p);
         }
+        BlockState before = lvl() instanceof net.minecraft.server.level.WorldGenRegion ? lvl().getBlockState(p) : null;
         boolean placed = lvl().setBlock(p, state, flags);
         if (placed && lvl() instanceof net.minecraft.server.level.WorldGenRegion region) {
             ensureGeneratedBlockEntity(region, p, state);
-            mcc$startGeneratedFluid(block, x, y, z);
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.updateRedstoneWhenLoaded(region.getLevel(), p, state);
+            // an unchanged block is no placement (1.7.10 returned false), and a callback writing itself again would not end
+            if (before != state) mcc$generatedBlockAdded(block, x, y, z);
         }
         return placed;
     }
 
-    private static final java.util.Set<Class<?>> FAILED_GENERATED_FLUIDS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Map<Class<?>, Boolean> GENERATED_ON_ADDED = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<Class<?>> FAILED_GENERATED_ADDED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
-     * 1.7.10 ran {@code onBlockAdded} for every block written, in world generation too; a Forge fluid schedules its first flow
-     * tick there. A generation region calls nothing, so generated mod fluids stood still until a neighbour changed.
+     * 1.7.10 ran {@code onBlockAdded} for every block written, in world generation too: a Forge fluid schedules its first flow
+     * tick there, a mod's crystal takes the side it grows from, a mod's placeholder block replaces itself. A generation region
+     * calls nothing, so it runs here for fluids and for mod blocks that have their own.
      */
-    private void mcc$startGeneratedFluid(Block block, int x, int y, int z) {
-        if (!(block instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidBase)) return;
+    private void mcc$generatedBlockAdded(Block block, int x, int y, int z) {
+        boolean own = GENERATED_ON_ADDED.computeIfAbsent(block.getClass(), c -> block instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidBase
+                || org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(block, "onBlockAdded", World.class, int.class, int.class, int.class));
+        if (!own) return;
         try {
             block.onBlockAdded(this, x, y, z);
         } catch (RuntimeException | LinkageError e) {
-            if (FAILED_GENERATED_FLUIDS.add(block.getClass())) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").warn("onBlockAdded of the generated fluid {} failed; it does not start flowing",
+            if (FAILED_GENERATED_ADDED.add(block.getClass())) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").warn("onBlockAdded of the generated block {} failed (logged once)",
                         block.getClass().getName(), e);
             }
         }

@@ -780,7 +780,9 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         try {
             var stack = new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, meta);
             var inventory = legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.INVENTORY;
-            return renderer.shouldUseRenderHelper(inventory, stack,
+            // a helper counts only for a type the renderer handles: a block's flat slot icon is lit from the front whatever the helpers
+            // say (Advanced Lightsabers' holocrons answer true to every helper but leave the inventory to the icon: they were dim)
+            return renderer.handleRenderType(stack, inventory) && renderer.shouldUseRenderHelper(inventory, stack,
                     legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRendererHelper.INVENTORY_BLOCK);
         } catch (RuntimeException | LinkageError e) {
             return true;

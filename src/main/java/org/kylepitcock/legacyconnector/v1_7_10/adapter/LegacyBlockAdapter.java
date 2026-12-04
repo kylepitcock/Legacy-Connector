@@ -128,16 +128,14 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         // a mod's portal block inherits the shim BlockPortal's thin slab (overrides() does not look into shim classes): without its
         // bounds-by-state the portal was a full cube
         this.customSideRender = overrides(legacy, "shouldSideBeRendered", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class, int.class, int.class);
-        this.dynamicBounds = overrides(legacy, "setBlockBoundsBasedOnState", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class, int.class)
-                || legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockPortal;
+        // the vanilla shim classes' boxes count too: a mod's slab, trapdoor or ladder inherits them (upside-down slabs collided as lower ones)
+        this.dynamicBounds = declaresBelowBlock(legacy, "setBlockBoundsBasedOnState", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class, int.class);
         this.customHardness = overrides(legacy, "getPlayerRelativeBlockHardness", EntityPlayer.class, World.class, int.class, int.class, int.class)
                 || overrides(legacy, "getBlockHardness", World.class, int.class, int.class, int.class);
         this.ownRaycast = overrides(legacy, "collisionRayTrace", World.class, int.class, int.class, int.class,
                 legacyconnector.v1_7_10.net.minecraft.util.Vec3.class, legacyconnector.v1_7_10.net.minecraft.util.Vec3.class);
-        this.collisionList = overrides(legacy, "addCollisionBoxesToList", World.class, int.class, int.class, int.class, AxisAlignedBB.class,
-                java.util.List.class, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class)
-                // a mod's stairs inherit the shim BlockStairs' slab-and-step boxes (overrides() does not look into shim classes)
-                || legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockStairs;
+        this.collisionList = declaresBelowBlock(legacy, "addCollisionBoxesToList", World.class, int.class, int.class, int.class, AxisAlignedBB.class,
+                java.util.List.class, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class);
         this.ladder = overrides(legacy, "isLadder", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class, int.class,
                 EntityLivingBase.class);
         this.pickBlock = overrides(legacy, "getPickBlock", legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition.class, World.class, int.class, int.class, int.class)
@@ -174,8 +172,17 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
     }
 
     public static boolean overrides(Object obj, String name, Class<?>... params) {
+        return declares(obj, true, name, params);
+    }
+
+    /** Whether any class between the object's and {@code Block} declares the method, the hand-written vanilla shim classes included. */
+    private static boolean declaresBelowBlock(Object obj, String name, Class<?>... params) {
+        return declares(obj, false, name, params);
+    }
+
+    private static boolean declares(Object obj, boolean modOnly, String name, Class<?>... params) {
         for (Class<?> c = obj.getClass(); c != null && c != Block.class && c != Object.class; c = c.getSuperclass()) {
-            if (c.getName().startsWith("legacyconnector.")) return false; // shim classes are not mod overrides
+            if (modOnly && c.getName().startsWith("legacyconnector.")) return false; // shim classes are not mod overrides
             try {
                 Method m = c.getDeclaredMethod(name, params);
                 return m != null;
@@ -770,6 +777,9 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
     @Override
     protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
         if (legacy.isOpaqueCube()) return super.getLightBlock(state, level, pos);
+        // 1.7.10 stairs and half slabs are opaque to light yet lit by their neighbours (useNeighborBrightness); the modern way is light that
+        // passes the empty part of the cell, as vanilla's do: left opaque, the cell stayed dark and so did the step faces inside it
+        if (neighborLit()) return 0;
         try {
             return Math.min(15, Math.max(0, legacy.getLightOpacity()));
         } catch (RuntimeException | LinkageError e) {
@@ -870,6 +880,27 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
             return super.propagatesSkylightDown(state, level, pos);
         }
     }
+
+    private boolean neighborLit() {
+        return legacy.getUseNeighborBrightness() && !legacy.isOpaqueCube();
+    }
+
+    @Override
+    protected boolean useShapeForLightOcclusion(BlockState state) {
+        return legacy != null && neighborLit() || super.useShapeForLightOcclusion(state);
+    }
+
+    @Override
+    protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+        if (legacy == null || !neighborLit()) return super.getOcclusionShape(state, level, pos);
+        // asked without a world (the state cache): the closed half of a stair or slab follows from its metadata
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockStairs) return (meta(state) & 4) != 0 ? UPPER_HALF : LOWER_HALF;
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockSlab) return (meta(state) & 8) != 0 ? UPPER_HALF : LOWER_HALF;
+        return Shapes.empty();
+    }
+
+    private static final VoxelShape LOWER_HALF = Shapes.box(0, 0, 0, 1, 0.5, 1);
+    private static final VoxelShape UPPER_HALF = Shapes.box(0, 0.5, 0, 1, 1, 1);
 
     @Override
     protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
