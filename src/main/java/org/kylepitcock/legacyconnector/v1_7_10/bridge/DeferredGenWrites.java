@@ -73,7 +73,9 @@ public final class DeferredGenWrites {
 
     public static void block(ServerLevel level, BlockPos pos, BlockState state) {
         BlockPos key = pos.immutable();
-        STATES.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(key, state);
+        // writing the block that is already waiting there changes nothing and must not use up the queue's room: cave carvers line their
+        // walls again at every step (Advanced Lightsabers' crystal caves filled the whole queue, and other structures lost their blocks)
+        if (STATES.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(key, state) == state) return;
         add(level, new Write(key, state, -1));
     }
 
