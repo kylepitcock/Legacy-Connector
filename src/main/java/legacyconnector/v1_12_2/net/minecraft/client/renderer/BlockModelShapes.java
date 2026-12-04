@@ -18,6 +18,10 @@ public class BlockModelShapes {
     }
 
     public TextureAtlasSprite getTexture(IBlockState state) {
+        // before the game has baked its models (a mod's init asking for a particle texture) 1.12 had the missing sprite
+        if (net.minecraft.client.Minecraft.getInstance().getBlockRenderer() == null) {
+            return legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getTextureMapBlocks().getMissingSprite();
+        }
         return getModelForState(state).getParticleTexture();
     }
 
