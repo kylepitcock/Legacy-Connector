@@ -74,7 +74,11 @@ public class Fluid {
         if (key != null && language.has(key)) return language.getOrDefault(key);
         try {
             var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.modernOf(this);
-            if (modern != null && modern != net.minecraft.world.level.material.Fluids.EMPTY) return modern.getFluidType().getDescription().getString();
+            // the layer's own fluid type asks this method for its name (JEI's start overflowed the stack): only another fluid's name counts
+            if (modern != null && modern != net.minecraft.world.level.material.Fluids.EMPTY
+                    && !org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.isHostedType(modern.getFluidType())) {
+                return modern.getFluidType().getDescription().getString();
+            }
         } catch (RuntimeException | LinkageError e) {
             // no modern fluid: the key
         }
