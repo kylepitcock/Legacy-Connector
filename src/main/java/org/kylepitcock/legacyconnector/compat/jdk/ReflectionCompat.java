@@ -333,14 +333,34 @@ public final class ReflectionCompat {
         }
     }
 
-    /** Recreate the instance setter of the JDK 8 Field.modifiers field. All other lookups keep the caller's access rights. */
+    /** Recreate setters for the JDK 8 modifiers field and for a Field explicitly made non-final. */
     public static java.lang.invoke.MethodHandle unreflectSetter(java.lang.invoke.MethodHandles.Lookup lookup, Field field)
             throws IllegalAccessException {
-        if (!field.equals(MODIFIERS_PLACEHOLDER)) return lookup.unreflectSetter(field);
-        lookup.unreflectSetter(field); // retain the caller lookup/accessibility check for the placeholder
+        java.util.Objects.requireNonNull(lookup);
+        java.util.Objects.requireNonNull(field);
         try {
-            return java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "setModifierBits",
-                    java.lang.invoke.MethodType.methodType(void.class, Field.class, int.class));
+            if (field.equals(MODIFIERS_PLACEHOLDER)) {
+                lookup.unreflectSetter(field); // retain caller access and accessibility checks
+                return java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "setModifierBits",
+                        java.lang.invoke.MethodType.methodType(void.class, Field.class, int.class));
+            }
+            if (!isUnfinalized(field) || !Modifier.isFinal(field.getModifiers())) return lookup.unreflectSetter(field);
+            try {
+                return lookup.unreflectSetter(field);
+            } catch (IllegalAccessException finalDenied) {
+                // Reading has the same member visibility requirement as writing a non-final field.
+                // If this fails, retain the original setter failure instead of broadening access.
+                try { lookup.unreflectGetter(field); }
+                catch (IllegalAccessException inaccessible) { throw finalDenied; }
+                var setter = java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "set",
+                        java.lang.invoke.MethodType.methodType(void.class, Field.class, Object.class, Object.class));
+                setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, field);
+                if (Modifier.isStatic(field.getModifiers())) {
+                    setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, new Object[] { null });
+                    return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getType()));
+                }
+                return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getDeclaringClass(), field.getType()));
+            }
         } catch (NoSuchMethodException impossible) {
             throw new AssertionError(impossible);
         }

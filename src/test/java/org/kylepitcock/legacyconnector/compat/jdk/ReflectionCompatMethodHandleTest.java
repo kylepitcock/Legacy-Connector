@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 class ReflectionCompatMethodHandleTest {
     static class Fixture {
         static final long CAPACITY = Long.parseLong("10");
+        final long instanceCapacity = Long.parseLong("9");
         int normal;
     }
 
@@ -29,12 +30,42 @@ class ReflectionCompatMethodHandleTest {
             assertNotSame(capacity, another);
             assertTrue(Modifier.isFinal(ReflectionCompat.getModifiers(another)), "other reflection objects retain their modifiers");
             ReflectionCompat.setAccessible(capacity, true);
-            ReflectionCompat.set(capacity, null, 123L);
+            var targetSetter = ReflectionCompat.unreflectSetter(MethodHandles.lookup(), capacity);
+            assertEquals(MethodType.methodType(void.class, long.class), targetSetter.type());
+            targetSetter.invokeExact(123L);
             assertEquals(123L, capacity.getLong(null));
         } finally {
             setter.invokeExact(capacity, original);
         }
         assertTrue(Modifier.isFinal(ReflectionCompat.getModifiers(capacity)));
+    }
+
+    @Test void instanceSetterRetainsItsExactSignature() throws Throwable {
+        Field modifiers = ReflectionCompat.getDeclaredField(Field.class, "modifiers");
+        ReflectionCompat.setAccessible(modifiers, true);
+        var modifierSetter = ReflectionCompat.unreflectSetter(MethodHandles.lookup(), modifiers);
+        Field field = Fixture.class.getDeclaredField("instanceCapacity");
+        ReflectionCompat.setAccessible(field, true);
+        modifierSetter.invokeExact(field, field.getModifiers() & ~Modifier.FINAL);
+        var setter = ReflectionCompat.unreflectSetter(MethodHandles.lookup(), field);
+        assertEquals(MethodType.methodType(void.class, Fixture.class, long.class), setter.type());
+        Fixture target = new Fixture();
+        setter.invokeExact(target, 456L);
+        assertEquals(456L, field.getLong(target));
+    }
+
+    @Test void rejectsNullLikeTheJdk() {
+        assertThrows(NullPointerException.class, () -> ReflectionCompat.unreflectSetter(MethodHandles.lookup(), null));
+        assertThrows(NullPointerException.class, () -> ReflectionCompat.getModifiers(null));
+    }
+
+    @Test void markedFieldDoesNotBypassLookupVisibility() throws Throwable {
+        Field modifiers = ReflectionCompat.getDeclaredField(Field.class, "modifiers");
+        ReflectionCompat.setAccessible(modifiers, true);
+        var modifierSetter = ReflectionCompat.unreflectSetter(MethodHandles.lookup(), modifiers);
+        Field field = Fixture.class.getDeclaredField("CAPACITY");
+        modifierSetter.invokeExact(field, field.getModifiers() & ~Modifier.FINAL);
+        assertThrows(IllegalAccessException.class, () -> ReflectionCompat.unreflectSetter(MethodHandles.publicLookup(), field));
     }
 
     @Test void ordinarySetterPreservesTheOriginalLookupAndType() throws Throwable {

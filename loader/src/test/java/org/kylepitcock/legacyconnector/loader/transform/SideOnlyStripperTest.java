@@ -170,6 +170,20 @@ class SideOnlyStripperTest implements Opcodes {
     }
 
     @Test
+    void strips1122SideOnlyMembersEvenWhenNamedLikeLegacyIconMethods() {
+        String prefix = "legacyconnector/v1_12_2/";
+        ClassNode node = new ClassNode(); node.name = "t/Unrelated"; node.superName = "java/lang/Object";
+        for (String name : java.util.List.of("getSubItems", "registerIcons")) {
+            var method = new org.objectweb.asm.tree.MethodNode(ACC_PUBLIC, name, "()V", null, null);
+            var annotation = new org.objectweb.asm.tree.AnnotationNode("L" + prefix + "net/minecraftforge/fml/relauncher/SideOnly;");
+            annotation.visitEnum("value", "L" + prefix + "net/minecraftforge/fml/relauncher/Side;", "CLIENT");
+            method.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(annotation)); node.methods.add(method);
+        }
+        assertEquals(2, SideOnlyStripper.apply(node, prefix, "SERVER"));
+        assertTrue(node.methods.isEmpty());
+    }
+
+    @Test
     void otherSideIsLeftAlone() {
         ClassNode node = new ClassNode();
         new ClassReader(sample()).accept(node, 0);

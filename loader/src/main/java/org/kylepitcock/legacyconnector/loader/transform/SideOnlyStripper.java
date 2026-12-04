@@ -91,16 +91,16 @@ public final class SideOnlyStripper {
 
     /** @param side "CLIENT" or "SERVER": the side we are running on */
     public static int apply(ClassNode node, String shimPrefix, String side) {
-        Set<String> descriptors = Set.of("L" + shimPrefix + "cpw/mods/fml/relauncher/SideOnly;",
-                "L" + shimPrefix + "net/minecraftforge/fml/relauncher/SideOnly;");
+        boolean modernForge = shimPrefix.equals("legacyconnector/v1_12_2/");
+        Set<String> descriptors = Set.of("L" + shimPrefix + (modernForge ? "net/minecraftforge/" : "cpw/mods/") + "fml/relauncher/SideOnly;");
         int before = node.fields.size() + node.methods.size();
         // The subtype listing of a block or item often reads an icon array its client-only registerIcons fills ("for (i < icons.length)"): the
         // dedicated server needs both to register the same subtypes (keys) as its clients, so the listing's own client-only fields stay, and
         // with them the icon registration method that fills them (run against a detached register when the subtypes are discovered).
         Set<String> keepMethods = new HashSet<>();
-        Set<String> keepFields = new HashSet<>(listingFields(node));
+        Set<String> keepFields = modernForge ? new HashSet<>() : new HashSet<>(listingFields(node));
         for (MethodNode m : node.methods) {
-            if (registersIcons(m) && onlyTouchesCommonTypes(node, m, shimPrefix)) {
+            if (!modernForge && registersIcons(m) && onlyTouchesCommonTypes(node, m, shimPrefix)) {
                 keepMethods.add(m.name + m.desc);
                 keepFields.addAll(ownFieldsUsed(node, m));
             }
@@ -109,7 +109,7 @@ public final class SideOnlyStripper {
                 && (otherSide(f.visibleAnnotations, descriptors, side) || otherSide(f.invisibleAnnotations, descriptors, side)));
         List<MethodNode> removed = new ArrayList<>();
         node.methods.removeIf(m -> {
-            boolean r = !listsSubtypes(m) && !keepMethods.contains(m.name + m.desc)
+            boolean r = (modernForge || !listsSubtypes(m)) && !keepMethods.contains(m.name + m.desc)
                     && (otherSide(m.visibleAnnotations, descriptors, side) || otherSide(m.invisibleAnnotations, descriptors, side));
             if (r) removed.add(m);
             return r;
