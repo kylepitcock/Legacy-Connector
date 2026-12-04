@@ -1,0 +1,50 @@
+package org.kylepitcock.legacyconnector.v1_12_2.bridge;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.Random;
+import legacyconnector.v1_12_2.net.minecraft.init.Items;
+import legacyconnector.v1_12_2.net.minecraft.item.Item;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class VanillaOreDrop1122Test {
+    @BeforeAll static void bootstrap() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
+    @Test void legacyVanillaOreDropsAndFortuneRetainWrapperIdentity() {
+        var block = Vanilla1122.block("DIAMOND_ORE");
+        var modern = net.minecraft.world.level.block.Blocks.DIAMOND_ORE;
+        var reverse = Vanilla1122.blockForModern(modern);
+        assertSame(reverse, Vanilla1122.blockForModern(modern));
+        assertSame(Items.DIAMOND, block.getItemDropped(block.getDefaultState(), new Random(1), 0));
+        assertSame(Items.DIAMOND, reverse.getItemDropped(reverse.getDefaultState(), new Random(1), 0));
+        assertSame(Item.getItemFromBlock(block), block.mcc$silkTouchDrop(block.getDefaultState()).getItem());
+        Random actual = new Random(42), expected = new Random(42);
+        for (int i = 0; i < 50; i++) assertEquals(Math.max(0, expected.nextInt(5) - 1) + 1, block.quantityDroppedWithBonus(3, actual));
+        for (int i = 0; i < 30; i++) { int xp = block.getExpDrop(block.getDefaultState(), null, null, 0); assertTrue(xp >= 3 && xp <= 7); }
+    }
+
+    @Test void gemsMetadataAndReverseQuartzAreCorrect() {
+        String[] names = {"COAL_ORE", "DIAMOND_ORE", "LAPIS_ORE", "EMERALD_ORE", "QUARTZ_ORE"};
+        Item[] items = {Items.COAL, Items.DIAMOND, Items.DYE, Items.EMERALD, Items.QUARTZ};
+        for (int i = 0; i < names.length; i++) {
+            var ore = Vanilla1122.block(names[i]);
+            assertSame(items[i], ore.getItemDropped(ore.getDefaultState(), new Random(1), 0), names[i]);
+            assertEquals(names[i].equals("LAPIS_ORE") ? 4 : 0, ore.damageDropped(ore.getDefaultState()), names[i]);
+        }
+        var reverse = Vanilla1122.blockForModern(net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE);
+        assertSame(Items.QUARTZ, reverse.getItemDropped(reverse.getDefaultState(), new Random(1), 0));
+        for (String name : new String[]{"IRON_ORE", "GOLD_ORE"}) {
+            var ore = Vanilla1122.block(name);
+            assertSame(Item.getItemFromBlock(ore), ore.getItemDropped(ore.getDefaultState(), new Random(1), 0), name);
+            assertEquals(1, ore.quantityDroppedWithBonus(3, new Random(7)), name);
+            assertEquals(0, ore.getExpDrop(ore.getDefaultState(), null, null, 0), name);
+        }
+    }
+}
