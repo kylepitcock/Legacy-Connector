@@ -126,6 +126,9 @@ public final class Vanilla1122 {
         Item registered = ITEM_REVERSE.get(modern);
         if (registered != null) return registered;
         ensureLoaded();
+        // Loading vanilla constants may have installed the canonical wrapper reentrantly.
+        registered = ITEM_REVERSE.get(modern);
+        if (registered != null) return registered;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
         Item i = wrap(modern);
         i.setRegistryName(id.getNamespace(), id.getPath());
@@ -152,6 +155,8 @@ public final class Vanilla1122 {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
         Item stand = STAND_INS.get(modern);
         Item i = stand != null ? stand : wrap(modern);
+        // Wrapping a seed can initialize Items, which may have installed its canonical object reentrantly.
+        if (isVanillaSeed(modern) && (existing = ITEM_REVERSE.get(modern)) != null) return existing;
         if (i.getRegistryName() == null) i.setRegistryName(id.getNamespace(), id.getPath()); // a stand-in is named already
         i.mcc$modern = modern;
         i.mcc$vanillaModern = modern;
@@ -176,6 +181,8 @@ public final class Vanilla1122 {
         // a stand-in made earlier for this modern item (a stack converted before the name was looked up) is the wrapper: one object per item
         Item stand = modern == null ? null : STAND_INS.get(modern);
         Item i = stand != null ? stand : wrap(modern);
+        Item existing = isVanillaSeed(modern) ? ITEM_REVERSE.get(modern) : null;
+        if (existing != null) return existing;
         if (i.getRegistryName() == null) i.setRegistryName("minecraft", legacy);
         if (hasVanillaItemSubtypes(legacy)) i.setHasSubtypes(true);
         if (modern != null) {
@@ -187,8 +194,35 @@ public final class Vanilla1122 {
         return i;
     }
 
+    private static boolean isVanillaSeed(net.minecraft.world.item.Item modern) {
+        return modern != null && (modern == net.minecraft.world.item.Items.CARROT || modern == net.minecraft.world.item.Items.POTATO
+                || modern == net.minecraft.world.item.Items.WHEAT_SEEDS || modern == net.minecraft.world.item.Items.PUMPKIN_SEEDS
+                || modern == net.minecraft.world.item.Items.MELON_SEEDS || modern == net.minecraft.world.item.Items.BEETROOT_SEEDS
+                || modern == net.minecraft.world.item.Items.NETHER_WART);
+    }
+
+    /** Vanilla 1.12 seeds and edible seeds were not ItemBlocks, although their modern equivalents are BlockItems. */
+    private static Item vanillaSeed(net.minecraft.world.item.Item modern) {
+        if (!isVanillaSeed(modern)) return null;
+        ensureLoaded();
+        var farmland = legacyconnector.v1_12_2.net.minecraft.init.Blocks.FARMLAND;
+        if (modern == net.minecraft.world.item.Items.CARROT)
+            return new legacyconnector.v1_12_2.net.minecraft.item.ItemSeedFood(3, 0.6F, legacyconnector.v1_12_2.net.minecraft.init.Blocks.CARROTS, farmland);
+        if (modern == net.minecraft.world.item.Items.POTATO)
+            return new legacyconnector.v1_12_2.net.minecraft.item.ItemSeedFood(1, 0.3F, legacyconnector.v1_12_2.net.minecraft.init.Blocks.POTATOES, farmland);
+        Block crop = modern == net.minecraft.world.item.Items.WHEAT_SEEDS ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.WHEAT
+                : modern == net.minecraft.world.item.Items.PUMPKIN_SEEDS ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.PUMPKIN_STEM
+                : modern == net.minecraft.world.item.Items.MELON_SEEDS ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.MELON_STEM
+                : modern == net.minecraft.world.item.Items.BEETROOT_SEEDS ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.BEETROOTS
+                : legacyconnector.v1_12_2.net.minecraft.init.Blocks.NETHER_WART;
+        Block soil = modern == net.minecraft.world.item.Items.NETHER_WART ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.SOUL_SAND : farmland;
+        return new legacyconnector.v1_12_2.net.minecraft.item.ItemSeeds(crop, soil);
+    }
+
     /** Block items become {@code ItemBlock}s over the legacy block (mods cast them: Thermal Expansion's tapper). */
     private static Item wrap(net.minecraft.world.item.Item modern) {
+        Item seed = vanillaSeed(modern);
+        if (seed != null) return seed;
         if (modern instanceof net.minecraft.world.item.BlockItem blockItem) {
             ensureLoaded(); // the Blocks constants first, so the item shares their legacy block
             Block block = blockForModern(blockItem.getBlock());
