@@ -20,17 +20,21 @@ class ThaumcraftFixCoreCaptureTest {
         var runtime = Path.of(System.getenv("LC_TEST_RUNTIME_CLASSES"));
         var fix = LegacyJarInspector.inspect(mods.resolve("ThaumcraftFix-1.12.2-1.1.11.jar"));
         var thaum = LegacyJarInspector.inspect(mods.resolve("Thaumcraft-1.12.2-6.1.BETA26.jar"));
+        org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.clearNotification();
         assertNotNull(fix); assertNotNull(thaum); assertTrue(Files.isDirectory(runtime));
         LegacyVersion.setBridgedRoots(List.of("zone/rong/mixinbooter/"));
         LegacyCoreModTransformers staged;
         try {
             staged = LegacyCoreModTransformers.load(List.of(fix, thaum), temp, temp, "SERVER", runtime,
-                    LegacyVersion.V1_12_2, null, true);
+                    LegacyVersion.V1_12_2, null, true,
+                    org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence::captureClass,
+                    org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence::captureLate);
         } finally {
             LegacyVersion.setBridgedRoots(List.of());
         }
         assertFalse(staged.isEmpty(), "original TransformerExecutor must be constructed");
         assertTrue(staged.mixinRequests().stream().anyMatch(r -> r.owner().equals(fix.path) && r.configuration().equals("mixin/vanilla.json")));
+        assertEquals(14, staged.mixinRequests().stream().filter(r -> r.owner().equals(fix.path)).count());
         staged.observeOnly(site -> site.owner().equals(fix.path) && site.targetOwner().equals(thaum.path)
                 && site.transformer().equals("thecodex6824.thaumcraftfix.core.TransformerExecutor")
                 && site.className().startsWith("thaumcraft.common.world."));
@@ -47,6 +51,7 @@ class ThaumcraftFixCoreCaptureTest {
         assertEquals(1, matching.size());
         assertEquals(LegacyCoreModTransformers.TransformEvidence.Status.CHANGED, matching.getFirst().status());
         assertNotEquals(matching.getFirst().inputSha256(), matching.getFirst().outputSha256());
+        assertEquals(matching.getFirst().outputSha256(), matching.getFirst().finalRawSha256());
         assertSame(after, staged.apply(thaum.path, target, before));
         assertEquals(1, staged.transformEvidence().stream().filter(e -> e.className().equals(target.replace('/', '.'))).count());
         String aura = "thaumcraft/common/world/aura/AuraHandler";
@@ -61,5 +66,10 @@ class ThaumcraftFixCoreCaptureTest {
         assertArrayEquals(invalid, staged.apply(thaum.path, target, invalid));
         assertTrue(staged.transformEvidence().stream().anyMatch(e -> e.className().equals(target.replace('/', '.'))
                 && e.status() == LegacyCoreModTransformers.TransformEvidence.Status.FAILED && e.outputSha256() == null));
+        var bound = temp.resolve("translated-fix.jar");
+        org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.bindNotification(bound);
+        assertThrows(IllegalStateException.class, () -> org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.notifyOnce(temp.resolve("wrong.jar").toString()));
+        org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.notifyOnce(bound.toString());
+        assertThrows(IllegalStateException.class, () -> org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.notifyOnce(bound.toString()));
     }
 }

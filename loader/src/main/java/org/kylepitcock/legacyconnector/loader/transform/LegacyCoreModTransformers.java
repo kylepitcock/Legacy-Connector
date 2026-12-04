@@ -48,7 +48,7 @@ public final class LegacyCoreModTransformers {
 
     /** In-memory observations of actual transformer calls, not proof of cache contents or mixin application. */
     public record TransformEvidence(Path owner, Path targetOwner, String transformer, String className, String inputSha256,
-                                    String outputSha256, Status status) {
+                                    String outputSha256, Status status, String finalRawSha256) {
         public enum Status { CHANGED, UNCHANGED, FAILED }
     }
     public record TransformSite(Path owner, Path targetOwner, String transformer, String className) {}
@@ -125,6 +125,20 @@ public final class LegacyCoreModTransformers {
      * the caller must arrange host-side registration of every returned request. */
     public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api,
             BiConsumer<List<Object>, ClassLoader> earlyHook, boolean captureMixinRequests) {
+        return load(jars, cacheDir, gameDir, side, runtimeJar, api, earlyHook, captureMixinRequests, name -> true);
+    }
+
+    /** Restrict mixin-call capture to explicitly selected original coremod classes. */
+    public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api,
+            BiConsumer<List<Object>, ClassLoader> earlyHook, boolean captureMixinRequests, java.util.function.Predicate<String> captureClass) {
+        return load(jars, cacheDir, gameDir, side, runtimeJar, api, earlyHook, captureMixinRequests, captureClass, null);
+    }
+
+    /** The optional callback runs after a plugin's own injectData completes in the original loader. */
+    public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api,
+            BiConsumer<List<Object>, ClassLoader> earlyHook, boolean captureMixinRequests, java.util.function.Predicate<String> captureClass,
+            java.util.function.BiFunction<Object, ClassLoader, List<String>> completedHook) {
+        java.util.Objects.requireNonNull(captureClass);
         List<StagedMixinRegistrations.Request> requests = new ArrayList<>();
         List<LegacyJar> legacy = jars.stream().filter(j -> supports(j.version) && apiFor(j.version) == api).toList();
         List<LegacyJar> coremods = legacy.stream().filter(j -> j.coreModClass != null && !j.coreModClass.isBlank()).toList();
@@ -160,7 +174,8 @@ public final class LegacyCoreModTransformers {
             LegacyVersion renameVersion = api == LegacyVersion.V1_6_4 ? coremods.get(0).version : null;
             lclClass.getField("mcc$definer").set(null, (UnaryOperator<byte[]>) b -> {
                 byte[] transformed = forwardRenames(modernizeApi(b), renameVersion);
-                return captureMixinRequests ? StagedMixinRegistrations.redirect(transformed) : transformed;
+                return captureMixinRequests && captureClass.test(new ClassReader(transformed).getClassName())
+                        ? StagedMixinRegistrations.redirect(transformed) : transformed;
             });
             Class<?> lclImpl = api == LegacyVersion.V1_6_4 ? apiLoader.loadClass("cpw.mods.fml.relauncher.RelaunchClassLoader") : lclClass;
             URLClassLoader lcl = (URLClassLoader) lclImpl.getConstructor(URL[].class, ClassLoader.class)
@@ -245,6 +260,12 @@ public final class LegacyCoreModTransformers {
                     data.put("coremodLocation", jar.path.toFile());
                     data.put("classLoader", lcl);   // FML 1.5.2 handed the RelaunchClassLoader to the plugin (CodeChickenCore keeps it)
                     pluginType.getMethod("injectData", Map.class).invoke(p.instance(), data);
+                    if (completedHook != null) {
+                        for (String config : completedHook.apply(p.instance(), lcl)) {
+                            if (config == null || config.isBlank()) throw new IllegalStateException("empty completed coremod configuration");
+                            pluginRequests.add(new StagedMixinRegistrations.Request(jar.path, config));
+                        }
+                    }
                     // FML constructed the plugin's mod container before any class was transformed; transformers rely on
                     // what its constructor sets up (loggers, shared state).
                     try {
@@ -491,6 +512,7 @@ public final class LegacyCoreModTransformers {
         byte[] remembered = results.get(key);
         if (remembered != null) return remembered;
         byte[] current = bytes;
+        int evidenceStart = evidence.size();
         for (Transformer t : transformers) {
             boolean track = observe && evidenceFilter.test(new TransformSite(t.owner, targetOwner, t.name, name));
             byte[] before = track ? current.clone() : null;
@@ -498,16 +520,24 @@ public final class LegacyCoreModTransformers {
                 byte[] next = (byte[]) transform.invoke(t.instance, name, name, current);
                 if (next != null && next != current) current = recomputeMaxs(next);
                 if (track) evidence.add(new TransformEvidence(t.owner, targetOwner, t.name, name, sha256(before), sha256(current),
-                        java.util.Arrays.equals(before, current) ? TransformEvidence.Status.UNCHANGED : TransformEvidence.Status.CHANGED));
+                        java.util.Arrays.equals(before, current) ? TransformEvidence.Status.UNCHANGED : TransformEvidence.Status.CHANGED, null));
             } catch (Throwable e) {
                 if (track) {
                     current = before;
-                    evidence.add(new TransformEvidence(t.owner, targetOwner, t.name, name, sha256(before), null, TransformEvidence.Status.FAILED));
+                    evidence.add(new TransformEvidence(t.owner, targetOwner, t.name, name, sha256(before), null, TransformEvidence.Status.FAILED, null));
                 }
                 Throwable cause = e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e;
                 int n = failures.merge(t.name, 1, Integer::sum);
                 if (n <= 3) LOG.warn("Legacy Connector: class transformer {} failed on {} (class left as it was): {}", t.name, name, cause.toString());
                 if (n == 1) LOG.debug("Legacy Connector: class transformer {} failure detail", t.name, cause);
+            }
+        }
+        if (evidence.size() != evidenceStart) {
+            String finalRawHash = sha256(current);
+            for (int i = evidenceStart; i < evidence.size(); i++) {
+                var e = evidence.get(i);
+                evidence.set(i, new TransformEvidence(e.owner(), e.targetOwner(), e.transformer(), e.className(),
+                        e.inputSha256(), e.outputSha256(), e.status(), finalRawHash));
             }
         }
         if (current != bytes) results.put(key, current);

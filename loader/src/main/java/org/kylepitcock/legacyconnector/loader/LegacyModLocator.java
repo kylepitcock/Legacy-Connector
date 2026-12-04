@@ -297,7 +297,14 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         Path gameDir = FMLPaths.GAMEDIR.get();
         Path modsDir = FMLPaths.MODSDIR.get();
         Path cacheDir = gameDir.resolve(".legacyconnector").resolve("cache");
+        Path coremodEvidence = gameDir.resolve(".legacyconnector").resolve("coremod-transform-evidence.tsv");
+        Path coremodRequests = gameDir.resolve(".legacyconnector").resolve("coremod-mixin-requests.tsv");
+        LoaderFlags.COREMOD_TRANSFORM_EVIDENCE.clear();
+        LoaderFlags.COREMOD_MIXIN_REQUESTS.clear();
+        org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.clearNotification();
         try {
+            try { Files.deleteIfExists(coremodEvidence); Files.deleteIfExists(coremodRequests); }
+            catch (IOException e) { LOG.warn("Cannot remove old coremod proof; it will not be used", e); }
             Files.createDirectories(cacheDir);
             loadDigestStore(gameDir.resolve(".legacyconnector").resolve("jar-digests.txt"));
             currentSide = side();
@@ -577,6 +584,9 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             LoaderFlags.COREMOD_HOOKS.set(coremodHooks.values().stream().map(Path::toString).collect(java.util.stream.Collectors.joining(java.io.File.pathSeparator)));
             // One coremod class loader per API flavour (1.7.10; 1.6.4 and 1.5.2; 1.12.2), loaded on the first class of a jar that uses it.
             var coremods = new java.util.EnumMap<LegacyVersion, org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers>(LegacyVersion.class);
+            boolean captureThaumcraftFix = org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.eligible(loading);
+            Map<Path, Path> proofOwners = new LinkedHashMap<>();
+            Set<Path> rebuiltCoremodTargets = new HashSet<>();
             Set<String> otherModTargets = java.util.concurrent.ConcurrentHashMap.newKeySet();
             transformer.patcher((jar, name, bytes) -> {
                 if (!org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.supports(jar.version)) return bytes;
@@ -585,7 +595,14 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 synchronized (coremods) {
                     var transformers = coremods.get(api);
                     if (transformers == null) {
-                        transformers = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.load(loading, cacheDir, gameDir, side, runtimeJar, api);
+                        if (captureThaumcraftFix && api == LegacyVersion.V1_12_2) {
+                            transformers = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.load(loading, cacheDir, gameDir, side, runtimeJar, api,
+                                    null, true, org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence::captureClass,
+                                    (plugin, loader) -> org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.captureLate(plugin, loader, present));
+                            transformers.observeOnly(org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.select(loading));
+                        } else {
+                            transformers = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.load(loading, cacheDir, gameDir, side, runtimeJar, api);
+                        }
                         coremods.put(api, transformers);
                         // Coremods' hooks in Minecraft's own classes: listed once per translation for the run time (CoremodSites)
                         if (!transformers.isEmpty()) {
@@ -602,7 +619,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                             }
                         }
                     }
-                    byte[] patched = transformers.apply(name, bytes);
+                    byte[] patched = transformers.apply(jar.path, name, bytes);
                     // A coremod that extends another mod's class (Logistics Pipes into Thermal Dynamics): the structural change is part of the class from here on, so
                     // the jar's translation, link check and peers see it; the jar's cache entry is keyed by the whole set's digest, which includes the coremod's jar.
                     if (patched != bytes && (jar.coreModClass == null || jar.coreModClass.isBlank()) && otherModTargets.add(jar.fileName())) {
@@ -703,6 +720,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                         long start = System.nanoTime();
                         LegacyJarTransformer.Result result = pool.take(jar, out, jarPeers);
                         result.demand.write(demandFile);
+                        rebuiltCoremodTargets.add(jar.path);
                         LOG.info("Legacy Connector: translated {} ({} classes, {} JDK fixes, {} virtual fields, {} synthesized API classes) in {} ms",
                                 jar.fileName(), result.classes, result.compatRedirects, result.virtualFieldRedirects,
                                 result.links.synthesizedClasses.size(), (System.nanoTime() - start) / 1_000_000);
@@ -747,6 +765,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     }
                     outcomes.put(jar, sideBySideNotes.getOrDefault(jar, "") + (Files.exists(linkReport) ? Files.readString(linkReport) : "  (cached, no link report)\n"));
                     translated.add(out);
+                    if (captureThaumcraftFix) proofOwners.put(jar.path, out);
                     if (jar.version != null && jar.version.flatNames()) ownerKeeping.add(out);
                 } catch (Exception e) {
                     LOG.error("Legacy Connector: failed to translate {}", jar.fileName(), e);
@@ -771,9 +790,11 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
 
             SplitPackageResolver.Outcome split;
             boolean splitSubmitted = false;
+            List<Path> splitInputs;
             if (moduleConflicts.jars().isEmpty() || runtimeJar == null) {
                 if (runtimeJar != null) pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
-                split = SplitPackageResolver.resolve(translated, cacheDir, ownerKeeping);
+                splitInputs = translated;
+                split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping);
             } else {
                 List<Path> moduleJars = new ArrayList<>();
                 moduleJars.add(runtimeJar);
@@ -781,13 +802,34 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 moduleJars.addAll(translated);
                 Set<Path> contentHashed = new HashSet<>(moduleJars.subList(0, 1 + moduleConflicts.jars().size()));
                 try {
-                    split = SplitPackageResolver.resolve(moduleJars, cacheDir, ownerKeeping, contentHashed);
+                    splitInputs = moduleJars;
+                    split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, contentHashed);
                     submitSplitPackages(split, moduleConflicts.jars(), context, pipeline, keep);
                     splitSubmitted = true;
                 } catch (IOException e) {
                     LOG.error("Legacy Connector could not resolve packages shared with native mods", e);
                     pipeline.addPath(runtimeJar, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
-                    split = SplitPackageResolver.resolve(translated, cacheDir, ownerKeeping);
+                    splitInputs = translated;
+                    split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping);
+                }
+            }
+            if (captureThaumcraftFix) {
+                try {
+                    var staged = coremods.get(LegacyVersion.V1_12_2);
+                    if (staged != null) {
+                        var finalOwners = org.kylepitcock.legacyconnector.loader.transform.CoremodEvidenceFile.remapOwners(proofOwners, splitInputs, split.jars());
+                        if (org.kylepitcock.legacyconnector.loader.transform.CoremodEvidenceFile.write(coremodEvidence, staged.transformEvidence(), finalOwners, rebuiltCoremodTargets)
+                                && org.kylepitcock.legacyconnector.loader.transform.CoremodEvidenceFile.writeRequests(coremodRequests, staged.mixinRequests(), finalOwners)) {
+                            var requestOwners = staged.mixinRequests().stream().map(r -> r.owner()).distinct().toList();
+                            if (requestOwners.size() != 1 || finalOwners.get(requestOwners.getFirst()) == null)
+                                throw new IOException("ambiguous original coremod request owner");
+                            org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.bindNotification(finalOwners.get(requestOwners.getFirst()));
+                            LoaderFlags.COREMOD_TRANSFORM_EVIDENCE.set(coremodEvidence.toAbsolutePath().normalize().toString());
+                            LoaderFlags.COREMOD_MIXIN_REQUESTS.set(coremodRequests.toAbsolutePath().normalize().toString());
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                    LOG.warn("Could not publish current-launch coremod proof; native mixin admission must fail closed", e);
                 }
             }
             if (!splitSubmitted) submitSplitPackages(split, List.of(), context, pipeline, keep);
