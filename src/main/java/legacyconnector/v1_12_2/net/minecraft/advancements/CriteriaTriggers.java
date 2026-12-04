@@ -41,6 +41,35 @@ public class CriteriaTriggers {
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.ImpossibleTrigger IMPOSSIBLE =
             register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.ImpossibleTrigger());
 
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.KilledTrigger ENTITY_KILLED_PLAYER =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.KilledTrigger(new ResourceLocation("entity_killed_player")));
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger INVENTORY_CHANGED =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.RecipeUnlockedTrigger RECIPE_UNLOCKED =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.RecipeUnlockedTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.BrewedPotionTrigger BREWED_POTION =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.BrewedPotionTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.UsedEnderEyeTrigger USED_ENDER_EYE =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.UsedEnderEyeTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.PositionTrigger LOCATION =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.PositionTrigger(new ResourceLocation("location")));
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.PositionTrigger SLEPT_IN_BED =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.PositionTrigger(new ResourceLocation("slept_in_bed")));
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.CuredZombieVillagerTrigger CURED_ZOMBIE_VILLAGER =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.CuredZombieVillagerTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.VillagerTradeTrigger VILLAGER_TRADE =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.VillagerTradeTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.NetherTravelTrigger NETHER_TRAVEL =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.NetherTravelTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.LevitationTrigger LEVITATION =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.LevitationTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.TickTrigger TICK =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.TickTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.TameAnimalTrigger TAME_ANIMAL =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.TameAnimalTrigger());
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.EffectsChangedTrigger EFFECTS_CHANGED =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.EffectsChangedTrigger());
+
     /** Registers a trigger under its id (1.12.2 threw on a duplicate id; here the first one is kept and the duplicate logged). */
     public static <T extends ICriterionTrigger<?>> T register(T criterion) {
         synchronized (REGISTRY) {

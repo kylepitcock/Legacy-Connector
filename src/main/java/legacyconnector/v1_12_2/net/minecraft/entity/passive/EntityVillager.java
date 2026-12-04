@@ -104,21 +104,17 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         var v = mcc$villager();
         if (v != null) return mcc$legacyProfession(v.getVillagerData().getProfession());
         Integer p = dataManager.get(PROFESSION);
-        return p == null ? 0 : Math.max(p % 6, 0);
+        return p == null ? 0 : Math.max(p, 0);
     }
-
-    private legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession mcc$forgeProfession;
 
     /** Forge: the profession as a registry entry (a vanilla one for vanilla ids). */
     public legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession getProfessionForge() {
-        if (mcc$forgeProfession != null && mcc$villager() == null) return mcc$forgeProfession;
-        var p = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(getProfession());
-        return p != null ? p : mcc$forgeProfession;
+        var profession = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(getProfession());
+        return profession != null ? profession : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(0);
     }
 
     public void setProfession(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession profession) {
         if (profession == null) return;
-        mcc$forgeProfession = profession;
         int id = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getId(profession);
         if (id >= 0) setProfession(id);
     }
@@ -173,6 +169,12 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
 
     public void setPlaying(boolean playing) {
         isPlaying = playing;
+    }
+
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
+            legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data) {
+        return finalizeMobSpawn(difficulty, data, true);
     }
 
     /**

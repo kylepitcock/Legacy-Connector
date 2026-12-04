@@ -289,7 +289,7 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
     /** The game's directory (the server directory; the client's game directory in single player). */
     public java.io.File getDataDirectory() {
         var server = modern();
-        return server == null ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile() : server.getServerDirectory().toFile();
+        return server == null ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile() : server.getServerDirectory().toAbsolutePath().toFile();
     }
 
     private static net.minecraft.server.MinecraftServer mcc$modern() {
@@ -340,7 +340,8 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static legacyconnector.v1_12_2.net.minecraft.world.WorldServer[] mcc$get$worlds(MinecraftServer s) {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0];
+        // as in Forge 1.12 the array is empty while the server is about to start: its levels do not exist yet
+        if (server == null || server.overworld() == null) return new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0];
         java.util.List<legacyconnector.v1_12_2.net.minecraft.world.WorldServer> out = new java.util.ArrayList<>();
         out.add((legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(server.overworld()));
         for (var level : server.getAllLevels()) {

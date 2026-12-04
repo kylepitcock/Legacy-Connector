@@ -1,0 +1,9 @@
+# #315: Fossils 8.0.6 uses the old two-strip vanilla title atlas in its own menu.
+mods: 1.12.2 fossilsarcheology-8.0.6
+mods: 1.12.2 llibrary-1.7.20-1.12.2
+title
+wait 40
+expect fossilsarcheology.client.gui.FAMainMenuGUI :: mc.screen.legacy().getClass().getName()
+expect 256x256 :: (function(){var R=Java.type("net.minecraft.resources.ResourceLocation");var I=Java.type("javax.imageio.ImageIO");var stream=mc.getResourceManager().getResource(R.withDefaultNamespace("textures/gui/title/legacy_minecraft.png")).get().open();try{var image=I.read(stream);return image.getWidth()+"x"+image.getHeight();}finally{stream.close();}})()
+shot fossils-title
+logabsent Legacy screen .* failed|Could not.*title/legacy_minecraft

@@ -7,7 +7,7 @@ import net.minecraft.world.entity.Mob;
 
 /**
  * The move helper. The vanilla helper stands for the mob's modern move control (which the mob ticks); a mod's subclass keeps the
- * 1.12 state ({@code posX}, {@code speed}, {@code action}) and is ticked by the AI step, with the 1.12 ground movement as its super
+ * 1.12 state ({@code posX}, {@code speed}, {@code action}) and is ticked in the native control phase, with the 1.12 ground movement as its super
  * implementation.
  */
 public class EntityMoveHelper {

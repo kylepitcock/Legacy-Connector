@@ -90,13 +90,19 @@ public final class BiomePlacement {
         for (Entry e : list) total += e.weight();
         // TerraBlender's vanilla region has weight 10 by default: legacy biomes of total weight 30 make a region as common as it.
         int weight = Math.max(1, Math.min(12, Math.round((float) (total / 3.0F * org.kylepitcock.legacyconnector.core.LegacyConfig.legacyBiomeFrequency()))));
+        // One region per biome of the most crowded analog (a region's weight is at least 1, so many regions may add up to more).
+        int regions = regionCount(list);
+        weight = Math.max(weight, regions);
         try {
             // Keep the optional API isolated: this class is not resolved unless TerraBlender is actually installed.
             Class<?> region = Class.forName("org.kylepitcock.legacyconnector.compat.terrablender.LegacyRegion", true,
                     BiomePlacement.class.getClassLoader());
-            region.getMethod("register", int.class).invoke(null, weight);
-            terraBlenderRegistered = true;
-            LOG.info("Legacy biomes: optional TerraBlender region registered (weight {}, {} biome(s))", weight, list.size());
+            for (int i = 0; i < regions; i++) {
+                region.getMethod("register", int.class, int.class, int.class)
+                        .invoke(null, i, regions, weight / regions + (i < weight % regions ? 1 : 0));
+                terraBlenderRegistered = true;
+            }
+            LOG.info("Legacy biomes: optional TerraBlender region registered (total weight {}, {} biome(s) over {} region(s))", weight, list.size(), regions);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOG.warn("Optional TerraBlender integration is unavailable; the native biome-placement path will be used: {}", e.toString());
         }
@@ -222,6 +228,86 @@ public final class BiomePlacement {
             }
         }
         return out;
+    }
+
+    /** The most TerraBlender regions the legacy biomes are spread over (each holds a copy of the climate layout). */
+    public static final int MAX_REGIONS = 16;
+
+    /** How many TerraBlender regions the legacy biomes need: one per biome of the most crowded analog. */
+    public static int regionCount(List<Entry> entries) {
+        Map<ResourceKey<Biome>, Integer> sizes = new HashMap<>();
+        int max = 1;
+        for (Entry e : entries) max = Math.max(max, sizes.merge(e.analog(), 1, Integer::sum));
+        return Math.min(MAX_REGIONS, max);
+    }
+
+    /**
+     * {@code base} as one of {@code count} regions: all points of an analog go to ONE biome in it, so a legacy biome fills a whole
+     * area instead of a slice of a climate interval (slices of the humidity axis show in the world as thin contour bands next to
+     * each other). Over the regions each biome of an analog gets a number of regions in proportion to its weight (at least one);
+     * the analog takes its own share ({@code ANALOG_WEIGHT}) of the regions that are left. With more biomes than regions a
+     * region shares the analog's points among several biomes by erosion band.
+     */
+    public static <T> List<Pair<Climate.ParameterPoint, T>> region(List<Pair<Climate.ParameterPoint, T>> base, List<Entry> entries,
+            int index, int count, Function<T, ResourceKey<Biome>> keyOf, Function<ResourceKey<Biome>, T> valueOf, double frequency) {
+        if (frequency <= 0 || entries.isEmpty()) return base;
+        Map<ResourceKey<Biome>, List<Entry>> byAnalog = new LinkedHashMap<>();
+        entries.stream().sorted(Comparator.comparing(e -> e.biome().location()))
+                .forEach(e -> byAnalog.computeIfAbsent(e.analog(), k -> new ArrayList<>()).add(e));
+        Map<ResourceKey<Biome>, List<ResourceKey<Biome>>> chosen = new HashMap<>();
+        int turn = 0; // analogs start at different regions, so one region is not "everyone's first biome"
+        for (var group : byAnalog.entrySet()) {
+            List<Entry> list = group.getValue();
+            List<ResourceKey<Biome>> here = new ArrayList<>();
+            if (list.size() > count) {
+                for (int i = index; i < list.size(); i += count) here.add(list.get(i).biome());
+            } else {
+                ResourceKey<Biome> biome = slots(list, count, frequency).get((index + turn) % count);
+                if (biome != null) here.add(biome); // null: the analog keeps its points in this region
+            }
+            chosen.put(group.getKey(), here);
+            turn++;
+        }
+        Map<ResourceKey<Biome>, T> values = new HashMap<>();
+        List<Pair<Climate.ParameterPoint, T>> out = new ArrayList<>(base.size());
+        for (Pair<Climate.ParameterPoint, T> pair : base) {
+            ResourceKey<Biome> key = keyOf.apply(pair.getSecond());
+            List<ResourceKey<Biome>> here = key == null ? null : chosen.get(key);
+            if (here == null || here.isEmpty()) {
+                out.add(pair);
+                continue;
+            }
+            Climate.Parameter erosion = pair.getFirst().erosion();
+            int band = Math.floorMod(Long.hashCode(erosion.min() * 31 + erosion.max()), here.size());
+            out.add(Pair.of(pair.getFirst(), values.computeIfAbsent(here.get(band), valueOf)));
+        }
+        return out;
+    }
+
+    /** {@code count} region slots of one analog ({@code null} = the analog itself): every legacy biome at least one, the rest by weight. */
+    private static List<ResourceKey<Biome>> slots(List<Entry> list, int count, double frequency) {
+        double[] weight = new double[list.size() + 1];
+        int[] got = new int[list.size() + 1];
+        weight[list.size()] = ANALOG_WEIGHT;
+        for (int i = 0; i < list.size(); i++) {
+            weight[i] = Math.max(1, list.get(i).weight()) * frequency;
+            got[i] = 1;
+        }
+        for (int left = count - list.size(); left > 0; left--) {
+            int best = 0;
+            for (int i = 1; i < weight.length; i++) {
+                if (weight[i] / (got[i] + 1) > weight[best] / (got[best] + 1)) best = i;
+            }
+            got[best]++;
+        }
+        // interleaved, so one biome's regions are spread over the indices
+        List<ResourceKey<Biome>> slots = new ArrayList<>(count);
+        for (int round = 0; slots.size() < count; round++) {
+            for (int i = 0; i < got.length && slots.size() < count; i++) {
+                if (got[i] > round) slots.add(i == list.size() ? null : list.get(i).biome());
+            }
+        }
+        return slots;
     }
 
     private static Climate.ParameterPoint withHumidity(Climate.ParameterPoint p, long min, long max) {

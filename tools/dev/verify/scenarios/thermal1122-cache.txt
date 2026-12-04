@@ -1,0 +1,18 @@
+# #311: the original Cache renderer draws its synchronized stored-item icon.
+mods: 1.12.2 Forgelin-1.8
+mods: 1.12.2 CoFHCore-1.12.2
+mods: 1.12.2 RedstoneFlux-1.12
+mods: 1.12.2 CodeChickenLib-1.12.2
+mods: 1.12.2 ThermalFoundation-1.12.2
+mods: 1.12.2 ThermalExpansion-1.12.2
+mods: 1.12.2 ThermalInnovation-1.12.2
+mods: 1.12.2 CoFHWorld-1.12.2
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/thermal1122-mode.js").normalize().toAbsolutePath())); "loaded"
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 20
+expect cache filled :: thermalCachePlace()
+wait 40
+expect cache contents synchronized :: thermalCacheCheck()
+expect cache geometry recorded :: thermalCacheGeometry()
+shot thermal-cache-front
+logabsent drawing a GUI item in the world

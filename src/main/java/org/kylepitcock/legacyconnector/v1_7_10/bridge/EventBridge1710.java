@@ -117,6 +117,9 @@ public final class EventBridge1710 {
     }
 
     public static void register(IEventBus gameBus) {
+        // the legacy ore names learn the modern ore blocks once the tags are there
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW,
+                (net.neoforged.neoforge.event.TagsUpdatedEvent e) -> OreDictBridge.publishModernOres());
         // ---- FML bus: ticks
         gameBus.addListener((ServerTickEvent.Pre e) -> {
             if (wants(fml(), TickEvent.ServerTickEvent.class)) fml().post(new TickEvent.ServerTickEvent(TickEvent.Phase.START));

@@ -109,11 +109,18 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
     }
 
     public void renderItemAndEffectIntoGUI(ItemStack stack, int xPosition, int yPosition) {
-        renderGui(stack, xPosition, yPosition);
+        renderItemAndEffectIntoGUI(null, stack, xPosition, yPosition);
     }
 
     public void renderItemAndEffectIntoGUI(EntityLivingBase entity, ItemStack stack, int x, int y) {
-        renderGui(stack, x, y);
+        float previousZ = zLevel;
+        // Vanilla raised this entry point by 50; world renderers include that depth in their face transforms.
+        zLevel += 50.0F;
+        try {
+            renderGui(stack, x, y);
+        } finally {
+            zLevel = previousZ;
+        }
     }
 
     /** Through the screen's GuiGraphics (the item is drawn at once, in front of what came before, at the legacy z level). */
@@ -126,7 +133,8 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         }
         gui.pose().pushPose();
         try {
-            if (zLevel != 0) gui.pose().translate(0.0F, 0.0F, zLevel);
+            // GuiGraphics already starts at 150; the legacy base transform starts at 100.
+            if (zLevel != 50.0F) gui.pose().translate(0.0F, 0.0F, zLevel - 50.0F);
             gui.renderItem(Stacks1122.toModern(stack), x, y);
         } catch (RuntimeException e) {
             org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item in a screen", e);
@@ -298,7 +306,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         var modern = Models1122.modern(bakedmodel);
         gui.pose().pushPose();
         try {
-            gui.pose().translate((float) (x + 8), (float) (y + 8), 150.0F + zLevel);
+            gui.pose().translate((float) (x + 8), (float) (y + 8), 100.0F + zLevel);
             gui.pose().scale(16.0F, -16.0F, 16.0F);
             boolean flat = !modern.usesBlockLight();
             if (flat) com.mojang.blaze3d.platform.Lighting.setupForFlatItems();

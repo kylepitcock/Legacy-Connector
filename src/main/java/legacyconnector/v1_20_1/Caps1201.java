@@ -123,7 +123,17 @@ public final class Caps1201 {
             }
         }
         providers.addAll(event.getCapabilities().values());
+        var saved = new legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher(event.getCapabilities(), List.of());
+        if (saved.hasWriters()) SAVED.put(object, saved);
     }
+
+    /** The serializable providers attached to an object, by their ids (what Forge saved as {@code ForgeCaps}), or null. */
+    static legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher saved(Object object) {
+        return SAVED.get(object);
+    }
+
+    private static final Map<Object, legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher> SAVED =
+            new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     private static boolean warned;
 

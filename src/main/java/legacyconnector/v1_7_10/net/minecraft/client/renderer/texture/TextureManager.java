@@ -41,10 +41,7 @@ public class TextureManager implements ITickable {
         // sheet per part while the chunk's Tessellator is drawing): the captured quads must keep the sheet they were added under
         if (RenderContext.capturing()) {
             var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
-            if (t.isDrawing) {
-                t.draw();
-                t.startDrawingQuads();
-            }
+            t.mcc$flush();
         }
         bindTexture(org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path));
         // a 1.4.7 index sheet: tessellator UVs are tile positions of this image, not atlas UVs (IsbrhQuads maps them to the cut tiles)

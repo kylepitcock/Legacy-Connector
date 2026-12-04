@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 /** Forge 1.20.1's collection of the providers attached to one object: asks them in order, saves the serializable ones by name. */
 public final class CapabilityDispatcher implements ICapabilityProvider, ICapabilitySerializable<CompoundTag> {
     private final List<ICapabilityProvider> caps = new ArrayList<>();
-    private final List<ICapabilitySerializable<Tag>> writers = new ArrayList<>();
+    private final List<legacyconnector.v1_20_1.net.minecraftforge.common.util.INBTSerializable<Tag>> writers = new ArrayList<>();
     private final List<String> names = new ArrayList<>();
     private final List<Runnable> listeners = new ArrayList<>();
 
@@ -21,8 +21,8 @@ public final class CapabilityDispatcher implements ICapabilityProvider, ICapabil
         if (parent != null) caps.add(parent);
         list.forEach((key, value) -> {
             caps.add(value);
-            if (value instanceof ICapabilitySerializable<?> s) {
-                writers.add((ICapabilitySerializable<Tag>) s);
+            if (value instanceof legacyconnector.v1_20_1.net.minecraftforge.common.util.INBTSerializable<?> s) {
+                writers.add((legacyconnector.v1_20_1.net.minecraftforge.common.util.INBTSerializable<Tag>) s);
                 names.add(key.toString());
             }
         });
@@ -43,8 +43,16 @@ public final class CapabilityDispatcher implements ICapabilityProvider, ICapabil
 
     public CompoundTag serializeNBT() {
         CompoundTag nbt = new CompoundTag();
-        for (int x = 0; x < writers.size(); x++) nbt.put(names.get(x), writers.get(x).serializeNBT());
+        for (int x = 0; x < writers.size(); x++) {
+            Tag tag = writers.get(x).serializeNBT();
+            if (tag != null) nbt.put(names.get(x), tag);
+        }
         return nbt;
+    }
+
+    /** True when at least one provider saves data. */
+    public boolean hasWriters() {
+        return !writers.isEmpty();
     }
 
     public void deserializeNBT(CompoundTag nbt) {

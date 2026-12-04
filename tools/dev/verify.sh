@@ -128,8 +128,8 @@ for s in "${names[@]}"; do
   wait $gpid 2>/dev/null
   kill_server
 
-  log="$D/logs/latest.log"; [ -f "$log" ] || : > "$log"
-  "$PY" tools/dev/verify/verify.py parse "$log" "$D/crash-reports" > "build/devtools/verify-$s-metrics.json"
+  # latest.log rotates at midnight; the per-launch capture retains every startup and self-test line.
+  "$PY" tools/dev/verify/verify.py parse "$glog" "$D/crash-reports" > "build/devtools/verify-$s-metrics.json"
   note=""; [ -n "$timedout" ] && note="$timedout"
   "$PY" - "$s" "build/devtools/verify-$s-metrics.json" "$note" > "$RESULTS.tmp" <<'PYEOF'
 import json, sys

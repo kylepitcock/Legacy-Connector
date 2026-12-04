@@ -22,6 +22,22 @@ public class PlayerChunkMapEntry {
         return e.mcc$base$getWatchingPlayers();
     }
 
+    /** Phantom field: reads are redirected to {@code mcc$get$chunk} (the watched chunk, null when not loaded). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk chunk;
+
+    public static legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk mcc$get$chunk(PlayerChunkMapEntry e) {
+        return e.getChunk();
+    }
+
+    /** The watched chunk, null while it is not loaded. */
+    public legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk getChunk() {
+        var level = playerChunkMap.mcc$level();
+        if (level == null) return null;
+        var world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        return world == null ? null : world.getChunkProvider().getLoadedChunk(pos.x, pos.z);
+    }
+
     public ChunkPos getPos() {
         return pos;
     }

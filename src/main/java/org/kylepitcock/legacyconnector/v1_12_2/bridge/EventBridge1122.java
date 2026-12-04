@@ -483,10 +483,18 @@ public final class EventBridge1122 {
         if (player != null) post(new TickEvent.PlayerTickEvent(phase, player));
     }
 
-    /** The END of the render tick of a frame that draws a screen; the caller has begun a GUI render context. */
+    /**
+     * The END of the render tick, posted while the frame's screen or HUD is drawn; the caller has begun a GUI render context. 1.12 posted it after the
+     * whole frame in the overlay's coordinates, and mods draw their HUDs from it (Galacticraft's launch countdown, rocket and lander displays, #336),
+     * which draws nothing once the GUI pass is over.
+     */
     public static void renderTickEnd(float partial) {
+        frameEndPosted = true;
         if (wants(TickEvent.RenderTickEvent.class)) post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, partial));
     }
+
+    /** The current frame's END has been posted from the GUI pass. */
+    private static boolean frameEndPosted;
 
     private static final class Client {
         /** The connection ClientConnectedToServerEvent was posted for: once per connection, before its first world or login, whichever comes first. */
@@ -521,11 +529,12 @@ public final class EventBridge1122 {
                 if (wants(TickEvent.ClientTickEvent.class)) post(new TickEvent.ClientTickEvent(TickEvent.Phase.END));
             });
             bus.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> {
+                frameEndPosted = false;
                 if (wants(TickEvent.RenderTickEvent.class)) post(new TickEvent.RenderTickEvent(TickEvent.Phase.START, e.getPartialTick().getGameTimeDeltaPartialTick(false)));
             });
             bus.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> {
-                // with a screen open the END phase is posted while that screen is drawn (renderTickEnd): 1.12 posted it after the screen, and what mods draw from it needs a GUI context
-                if (wants(TickEvent.RenderTickEvent.class) && net.minecraft.client.Minecraft.getInstance().screen == null) post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, e.getPartialTick().getGameTimeDeltaPartialTick(false)));
+                // normally posted from the GUI pass (renderTickEnd); a frame that drew neither a screen nor the HUD (F1) still ends here
+                if (!frameEndPosted && wants(TickEvent.RenderTickEvent.class) && net.minecraft.client.Minecraft.getInstance().screen == null) post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, e.getPartialTick().getGameTimeDeltaPartialTick(false)));
             });
         }
     }
