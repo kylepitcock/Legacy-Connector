@@ -7,6 +7,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
 public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
     private ResourceLocation registryName;
     private Class<T> registryType;
+    private IForgeRegistry.DummyFactory<T> dummyFactory;
     private final java.util.List<IForgeRegistry.AddCallback<T>> addCallbacks = new java.util.ArrayList<>();
     private final java.util.List<IForgeRegistry.CreateCallback<T>> createCallbacks = new java.util.ArrayList<>();
 
@@ -63,6 +64,7 @@ public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
     }
 
     public RegistryBuilder<T> set(IForgeRegistry.DummyFactory<T> factory) {
+        this.dummyFactory = factory;
         return this;
     }
 
@@ -80,6 +82,7 @@ public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
 
     public IForgeRegistry<T> create() {
         var reg = Registries1122.custom(registryName, registryType);
+        reg.mcc$dummyFactory(dummyFactory);
         for (var c : addCallbacks) reg.mcc$addCallback(c);
         for (var c : createCallbacks) c.onCreate(reg, RegistryManager.ACTIVE);
         return reg;
