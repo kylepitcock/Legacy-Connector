@@ -75,6 +75,44 @@ public final class LegacyMods {
             outgoing.put(mod, new HashSet<>());
             indegree.put(mod, 0);
         }
+        // Forge's wildcard dependencies use before-all / ordinary / after-all groups. Mods in the same
+        // wildcard group are peers, not mutually dependent; literal pairwise edges between them create cycles.
+        Set<LegacyModRecord> beforeAll = new HashSet<>();
+        Set<LegacyModRecord> afterAll = new HashSet<>();
+        Map<LegacyModRecord, Boolean> hasNamedBefore = new HashMap<>();
+        Map<LegacyModRecord, Boolean> hasNamedAfter = new HashMap<>();
+        for (LegacyModRecord mod : nodes) {
+            for (String part : mod.dependencies().split(";")) {
+                int colon = part.indexOf(':');
+                if (colon < 0) continue;
+                String kind = part.substring(0, colon).trim();
+                boolean after = kind.equals("after") || kind.equals("required-after");
+                boolean before = kind.equals("before") || kind.equals("required-before");
+                if (!after && !before) continue;
+                String target = dependencyTarget(part.substring(colon + 1));
+                if ("*".equals(target)) {
+                    if (after) afterAll.add(mod);
+                    if (before) beforeAll.add(mod);
+                } else {
+                    if (after) hasNamedAfter.put(mod, true);
+                    if (before) hasNamedBefore.put(mod, true);
+                }
+            }
+        }
+        for (LegacyModRecord mod : nodes) {
+            for (LegacyModRecord other : nodes) {
+                if (other == mod || !family(mod.version).equals(family(other.version))) continue;
+                if (afterAll.contains(mod) && !afterAll.contains(other) && outgoing.get(other).add(mod))
+                    indegree.put(mod, indegree.get(mod) + 1);
+                if (beforeAll.contains(mod) && !beforeAll.contains(other) && outgoing.get(mod).add(other))
+                    indegree.put(other, indegree.get(other) + 1);
+            }
+            // Forge's before/after sentinel barriers make these mixed declarations cyclic even if the named mod is absent.
+            if ((afterAll.contains(mod) && (beforeAll.contains(mod) || hasNamedBefore.containsKey(mod)))
+                    || (beforeAll.contains(mod) && hasNamedAfter.containsKey(mod))) {
+                if (outgoing.get(mod).add(mod)) indegree.put(mod, indegree.get(mod) + 1);
+            }
+        }
         for (LegacyModRecord mod : nodes) {
             for (String part : mod.dependencies().split(";")) {
                 int colon = part.indexOf(':');

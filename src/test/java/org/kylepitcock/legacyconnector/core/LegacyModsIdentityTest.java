@@ -35,4 +35,54 @@ class LegacyModsIdentityTest {
         var library=mod("1.12.2","library","");
         withMods(List.of(dependent,library),()->assertEquals(List.of(library,dependent),LegacyMods.ordered()));
     }
+    @Test void wildcardGroupsRespectFmlPhasesAndKeepPeers() throws Exception {
+        var middle=mod("1.12.2","zzz_machine","");
+        var earlier=mod("1.12.2","aaa_first","before:*");
+        var late=mod("1.12.2","aaa_late","after:*");
+        var peer=mod("1.12.2","bbb_late","after:*");
+        var peerFirst=mod("1.12.2","bbb_first","before:*");
+        var otherFamily=mod("1.7.10","aaa_17","");
+        withMods(List.of(late,middle,peerFirst,otherFamily,peer,earlier),()->{
+            var order=LegacyMods.ordered();
+            assertTrue(order.indexOf(earlier)<order.indexOf(middle));
+            assertTrue(order.indexOf(peerFirst)<order.indexOf(middle));
+            assertTrue(order.indexOf(middle)<order.indexOf(late));
+            assertTrue(order.indexOf(middle)<order.indexOf(peer));
+            assertEquals(6,order.size());
+            assertTrue(order.indexOf(otherFamily)<order.indexOf(middle), "other runtime family retains independent stable priority");
+        });
+    }
+    @Test void namedEdgesWithinWildcardGroupStillApply() throws Exception {
+        var lateFirst=mod("1.12.2","aaa_late","after:*;after:zzz_late");
+        var lateSecond=mod("1.12.2","zzz_late","after:*");
+        var middle=mod("1.12.2","machine","");
+        withMods(List.of(lateFirst,lateSecond,middle),()->assertEquals(List.of(middle,lateSecond,lateFirst),LegacyMods.ordered()));
+    }
+    @Test void wildcardDoesNotOrderOtherRuntimeFamilies() throws Exception {
+        var late=mod("1.12.2","aaa_late","after:*");
+        var ordinary=mod("1.12.2","zzz_12","");
+        var other=mod("1.7.10","bbb_17","");
+        withMods(List.of(late,ordinary,other),()->assertEquals(List.of(other,ordinary,late),LegacyMods.ordered()));
+    }
+
+    @Test void afterWildcardRunsIntegrationAfterMachineInitialization() throws Exception {
+        var integration=mod("1.12.2","unidict","required-after:wanionlib@[1.12.2-2.5,);after:*");
+        var library=mod("1.12.2","wanionlib","");
+        var machine=mod("1.12.2","industrialforegoing","");
+        withMods(List.of(integration,library,machine),()->{
+            var order=LegacyMods.ordered();
+            assertTrue(order.indexOf(machine)<order.indexOf(integration));
+            assertTrue(order.indexOf(library)<order.indexOf(integration));
+        });
+    }
+    @Test void contradictoryWildcardDeclarationsDoNotDropMods() throws Exception {
+        var conflict=mod("1.12.2","conflict","after:*;before:machine");
+        var machine=mod("1.12.2","machine","");
+        withMods(List.of(conflict,machine),()->{
+            var order=LegacyMods.ordered();
+            assertEquals(2,order.size());
+            assertTrue(order.containsAll(List.of(conflict,machine)));
+        });
+    }
+
 }
