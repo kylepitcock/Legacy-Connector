@@ -145,22 +145,92 @@ public final class LegacyMods {
             }
         }
 
-        // FML tolerates dependency cycles. Keep deterministic startup rather than dropping mods, and make the
-        // unresolved ordering visible so the author can fix the declarations.
-        if (out.size() != nodes.size()) {
-            List<LegacyModRecord> cycle = nodes.stream().filter(mod -> indegree.get(mod) > 0)
-                    .sorted(Comparator.comparingInt(stableIndex::get)).toList();
-            String cycleIds = cycle.stream().map(mod -> mod.legacyId.toLowerCase(Locale.ROOT)).sorted()
-                    .collect(java.util.stream.Collectors.joining(","));
-            if (REPORTED_ORDER_CYCLES.add(cycleIds)) {
-                org.apache.logging.log4j.LogManager.getLogger("LegacyConnector")
-                        .warn("Ignoring cyclic legacy mod dependency ordering among: {}",
-                                cycle.stream().map(mod -> mod.legacyId).toList());
-            }
-            out.addAll(cycle);
-        }
+        // Do not discard valid edges downstream of a cycle: collapse strongly connected components, then sort
+        // that DAG. Only ordering inside a genuinely cyclic component is unknowable, so keep its stable order.
+        if (out.size() != nodes.size()) appendCyclicRemainder(nodes, indegree, outgoing, stableIndex, out);
         return out;
     }
+
+    private static void appendCyclicRemainder(List<LegacyModRecord> nodes, Map<LegacyModRecord, Integer> indegree,
+            Map<LegacyModRecord, Set<LegacyModRecord>> outgoing, Map<LegacyModRecord, Integer> stableIndex,
+            List<LegacyModRecord> out) {
+        List<LegacyModRecord> remaining = nodes.stream().filter(mod -> indegree.get(mod) > 0)
+                .sorted(Comparator.comparingInt(stableIndex::get)).toList();
+        Set<LegacyModRecord> members = new HashSet<>(remaining);
+        // Iterative Kosaraju traversal: mod collections can be large, so do not recurse on the host stack.
+        Map<LegacyModRecord, List<LegacyModRecord>> incomingNodes = new HashMap<>();
+        for (LegacyModRecord mod : remaining) incomingNodes.put(mod, new ArrayList<>());
+        for (LegacyModRecord mod : remaining) {
+            for (LegacyModRecord next : outgoing.get(mod)) if (members.contains(next)) incomingNodes.get(next).add(mod);
+        }
+        Set<LegacyModRecord> visited = new HashSet<>();
+        List<LegacyModRecord> finished = new ArrayList<>(remaining.size());
+        java.util.ArrayDeque<WalkFrame> walk = new java.util.ArrayDeque<>();
+        for (LegacyModRecord mod : remaining) {
+            if (!visited.add(mod)) continue;
+            walk.push(new WalkFrame(mod, outgoing.get(mod).iterator()));
+            while (!walk.isEmpty()) {
+                WalkFrame frame = walk.peek();
+                if (!frame.edges().hasNext()) {
+                    finished.add(walk.pop().mod());
+                    continue;
+                }
+                LegacyModRecord next = frame.edges().next();
+                if (members.contains(next) && visited.add(next)) walk.push(new WalkFrame(next, outgoing.get(next).iterator()));
+            }
+        }
+        visited.clear();
+        List<List<LegacyModRecord>> components = new ArrayList<>();
+        java.util.ArrayDeque<LegacyModRecord> stack = new java.util.ArrayDeque<>();
+        for (int i = finished.size() - 1; i >= 0; i--) {
+            LegacyModRecord mod = finished.get(i);
+            if (!visited.add(mod)) continue;
+            List<LegacyModRecord> component = new ArrayList<>();
+            stack.push(mod);
+            while (!stack.isEmpty()) {
+                LegacyModRecord entry = stack.pop();
+                component.add(entry);
+                for (LegacyModRecord next : incomingNodes.get(entry)) if (visited.add(next)) stack.push(next);
+            }
+            components.add(component);
+        }
+        Map<LegacyModRecord, Integer> componentOf = new HashMap<>();
+        int[] first = new int[components.size()];
+        int[] incoming = new int[components.size()];
+        List<Set<Integer>> edges = new ArrayList<>(components.size());
+        for (int i = 0; i < components.size(); i++) {
+            List<LegacyModRecord> component = components.get(i);
+            component.sort(Comparator.comparingInt(stableIndex::get));
+            first[i] = stableIndex.get(component.get(0));
+            edges.add(new HashSet<>());
+            for (LegacyModRecord mod : component) componentOf.put(mod, i);
+            if (component.size() > 1 || outgoing.get(component.get(0)).contains(component.get(0))) {
+                String cycleIds = component.stream().map(mod -> mod.legacyId.toLowerCase(Locale.ROOT)).sorted()
+                        .collect(java.util.stream.Collectors.joining(","));
+                if (REPORTED_ORDER_CYCLES.add(cycleIds)) {
+                    org.apache.logging.log4j.LogManager.getLogger("LegacyConnector")
+                            .warn("Ignoring cyclic legacy mod dependency ordering among: {}",
+                                    component.stream().map(mod -> mod.legacyId).toList());
+                }
+            }
+        }
+        for (LegacyModRecord from : remaining) {
+            int source = componentOf.get(from);
+            for (LegacyModRecord target : outgoing.get(from)) {
+                Integer dest = componentOf.get(target);
+                if (dest != null && source != dest && edges.get(source).add(dest)) incoming[dest]++;
+            }
+        }
+        PriorityQueue<Integer> ready = new PriorityQueue<>(Comparator.comparingInt(i -> first[i]));
+        for (int i = 0; i < incoming.length; i++) if (incoming[i] == 0) ready.add(i);
+        while (!ready.isEmpty()) {
+            int source = ready.remove();
+            out.addAll(components.get(source));
+            for (int dest : edges.get(source)) if (--incoming[dest] == 0) ready.add(dest);
+        }
+    }
+
+    private record WalkFrame(LegacyModRecord mod, java.util.Iterator<LegacyModRecord> edges) {}
 
     private static String dependencyTarget(String target) {
         String id = target.trim();

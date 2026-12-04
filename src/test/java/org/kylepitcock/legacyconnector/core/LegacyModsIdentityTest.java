@@ -85,4 +85,28 @@ class LegacyModsIdentityTest {
         });
     }
 
+    @Test void wildcardCycleDoesNotDiscardDownstreamNamedOrder() throws Exception {
+        var malformed=mod("1.12.2","aaa_cycle","before:*;after:missing");
+        var target=mod("1.12.2","bbb_target","");
+        var prerequisite=mod("1.12.2","zzz_prerequisite","before:bbb_target");
+        withMods(List.of(target,malformed,prerequisite),()->{
+            var order=LegacyMods.ordered();
+            assertEquals(List.of(malformed,prerequisite,target),order);
+        });
+    }
+    @Test void multiModCyclePreservesOutgoingAndIndependentEdges() throws Exception {
+        var a=mod("1.12.2","aaa_cycle","after:bbb_cycle");
+        var b=mod("1.12.2","bbb_cycle","after:aaa_cycle");
+        var late=mod("1.12.2","ccc_late","after:zzz_middle");
+        var middle=mod("1.12.2","zzz_middle","after:aaa_cycle");
+        var independent=mod("1.12.2","ddd_independent","");
+        withMods(List.of(late,b,independent,middle,a),()->{
+            var order=LegacyMods.ordered();
+            assertEquals(5,order.size());
+            assertTrue(order.indexOf(a)<order.indexOf(middle));
+            assertTrue(order.indexOf(middle)<order.indexOf(late));
+            assertTrue(order.indexOf(a)<order.indexOf(b), "stable order within cyclic component");
+        });
+    }
+
 }
