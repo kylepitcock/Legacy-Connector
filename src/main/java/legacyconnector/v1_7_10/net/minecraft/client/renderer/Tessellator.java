@@ -48,6 +48,14 @@ public class Tessellator {
         return vertices.end();
     }
 
+    /** Forge's texture switch splits the current batch without starting a new legacy draw. */
+    public void mcc$flush() {
+        if (!isDrawing) return;
+        draw();
+        vertices.resume();
+        isDrawing = true;
+    }
+
     /** Leaves a draw that a failed legacy renderer began and never ended, so the next renderer does not hit "Already tesselating!". */
     public void mcc$reset() {
         if (!isDrawing) return;
