@@ -1,0 +1,113 @@
+# #311: each displayed mode removes the original tool's expected number of blocks.
+# The original 5x5 mode shifts its vertical center up one block, so its top row is at y=154.
+mods: 1.12.2 Forgelin-1.8
+mods: 1.12.2 CoFHCore-1.12.2
+mods: 1.12.2 RedstoneFlux-1.12
+mods: 1.12.2 CodeChickenLib-1.12.2
+mods: 1.12.2 ThermalFoundation-1.12.2
+mods: 1.12.2 ThermalExpansion-1.12.2
+mods: 1.12.2 ThermalInnovation-1.12.2
+mods: 1.12.2 CoFHWorld-1.12.2
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/thermal1122-mode.js").normalize().toAbsolutePath())); "loaded"
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /tp @s 0.5 149.5 0.5 0 0
+cmd /clear @s
+cmd /give @s thermalinnovation:drill_4[minecraft:custom_data={Energy:1000000,Mode:0b}]
+slot 0
+wait 20
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect mode 0 synchronized :: thermalMode(0, false)
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 1 blocks broken :: thermalBroken(1)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 1 synchronized :: thermalMode(1, true)
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 2 blocks broken :: thermalBroken(2)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 2 synchronized :: thermalMode(2, true)
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 9 blocks broken :: thermalBroken(9)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 3 synchronized :: thermalMode(3, true)
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 27 blocks broken :: thermalBroken(27)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 4 synchronized :: thermalMode(4, true)
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 25 blocks broken :: thermalBroken(25)
+shot thermal-drill-area-5
+cmd /clear @s
+cmd /give @s thermalinnovation:saw_4[minecraft:custom_data={Energy:1000000,Mode:0b}]
+slot 0
+wait 20
+cmd /fill -2 149 3 2 154 5 minecraft:oak_log
+wait 10
+expect mode 0 synchronized :: thermalMode(0, false)
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 1 blocks broken :: thermalBroken(1)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 1 synchronized :: thermalMode(1, true)
+cmd /fill -2 149 3 2 154 5 minecraft:oak_log
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 3 blocks broken :: thermalBroken(3)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 2 synchronized :: thermalMode(2, true)
+cmd /fill -2 149 3 2 154 5 minecraft:oak_log
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 9 blocks broken :: thermalBroken(9)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 3 synchronized :: thermalMode(3, true)
+cmd /fill -2 149 3 2 154 5 minecraft:oak_log
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 27 blocks broken :: thermalBroken(27)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 4 synchronized :: thermalMode(4, true)
+cmd /fill -2 149 3 2 154 5 minecraft:oak_log
+wait 10
+expect tool attack queued :: thermalAttack()
+wait 10
+expect 25 blocks broken :: thermalBroken(25)
+shot thermal-saw-area-5
+cmd /fill -2 149 3 2 154 5 minecraft:air
+cmd /clear @s
+cmd /tp @s 0.5 149 0.5 0 20
+expect cache filled :: thermalCachePlace()
+wait 40
+expect cache contents synchronized :: thermalCacheCheck()
+expect cache geometry recorded :: thermalCacheGeometry()
+shot thermal-cache-front
+reload
+wait 20
+expect cache contents synchronized :: thermalCacheCheck()
+expect cache geometry recorded :: thermalCacheGeometry()
+shot thermal-cache-after-reload
+logabsent drawing a GUI item in the world|onBlockStartBreak.*failed
