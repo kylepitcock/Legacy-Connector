@@ -1,6 +1,9 @@
 package org.kylepitcock.legacyconnector.compat.mods.railcraft;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +30,16 @@ public final class RailcraftNei {
     private static volatile Class<?> MANAGER;
 
     private RailcraftNei() {}
+
+    /** Formats a non-zero Rock Crusher drop chance without rounding rare drops down to 0%. */
+    static String formatChance(float chance) {
+        BigDecimal percent = new BigDecimal(Float.toString(chance)).movePointRight(2);
+        if (chance >= 0.1F) percent = percent.setScale(0, RoundingMode.HALF_UP);
+        else if (chance >= 0.001F) percent = percent.setScale(1, RoundingMode.HALF_UP);
+        else percent = percent.round(new MathContext(2, RoundingMode.HALF_UP));
+        percent = percent.stripTrailingZeros();
+        return (percent.scale() < 0 ? percent.toPlainString() : percent.toString()) + "%";
+    }
 
     /** Called once when the NEI plugins load. */
     public static void register() {
@@ -133,9 +146,8 @@ public final class RailcraftNei {
 
         @Override
         public void drawExtras(int recipe) {
-            if (recipe < 0 || recipe >= arecipes.size() || !(arecipes.get(recipe) instanceof Cached c) || c.chance < 0.0F || c.chance >= 1.0F) return;
-            String text = (c.chance * 100.0F >= 10.0F ? Math.round(c.chance * 100.0F) : Math.round(c.chance * 1000.0F) / 10.0F) + "%";
-            legacyconnector.v1_7_10.codechicken.lib.gui.GuiDraw.drawString(text, 119, 43, 0xFF404040, false);
+            if (recipe < 0 || recipe >= arecipes.size() || !(arecipes.get(recipe) instanceof Cached c) || !(c.chance >= 0.0F && c.chance < 1.0F)) return;
+            legacyconnector.v1_7_10.codechicken.lib.gui.GuiDraw.drawStringC(formatChance(c.chance), 127, 43, 0xFF404040, false);
         }
 
         private final class Cached extends CachedRecipe {
