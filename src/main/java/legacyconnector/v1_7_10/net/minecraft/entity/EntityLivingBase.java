@@ -272,7 +272,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void setAbsorptionAmount(float amount) {
-        if (mcc$entity != null) mcc$living().setAbsorptionAmount(amount);
+        if (mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyAbsorption.set(mcc$living(), amount);
     }
 
     public Random getRNG() {

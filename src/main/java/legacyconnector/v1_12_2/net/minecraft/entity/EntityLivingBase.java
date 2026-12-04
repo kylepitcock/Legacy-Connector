@@ -819,7 +819,7 @@ public abstract class EntityLivingBase extends Entity {
 
     public void setAbsorptionAmount(float amount) {
         var l = mcc$living();
-        if (l != null) l.setAbsorptionAmount(amount);
+        if (l != null) org.kylepitcock.legacyconnector.core.LegacyAbsorption.set(l, amount);
     }
 
     public int getTotalArmorValue() {
