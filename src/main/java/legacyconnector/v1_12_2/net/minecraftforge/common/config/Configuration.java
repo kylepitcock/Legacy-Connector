@@ -549,7 +549,8 @@ public class Configuration {
                     current.put(listName, prop);
                     list = null;
                     listName = null;
-                } else if (!trimmed.isEmpty()) {
+                } else {
+                    // Forge treats a blank line inside a list as an empty string entry.
                     list.add(trimmed);
                 }
                 continue;
