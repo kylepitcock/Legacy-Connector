@@ -734,8 +734,6 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                         Map<String, ClassInfo> jarPeers = peers.computeIfAbsent(jar.version, v -> scanPeers(transformer, legacy, v, bridges));
                         progress.starting(jar.fileName());
                         long start = System.nanoTime();
-                        if (proofScratch.containsKey(jar) && LoaderFlags.TEST_PROOF_SCRATCH_FAIL.on())
-                            throw new IOException("injected proof scratch failure");
                         LegacyJarTransformer.Result result = pool.take(jar, out, jarPeers);
                         result.demand.write(demandFile);
                         rebuiltCoremodTargets.add(jar.path);
