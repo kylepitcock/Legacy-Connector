@@ -108,7 +108,7 @@ public final class FmlChannelBridge1122 {
     private static void receive(LegacyPayload payload, IPayloadContext context) {
         boolean server = context.player() instanceof ServerPlayer;
         context.enqueueWork(() -> deliver(payload.channel(), payload.data(), server ? Side.SERVER : Side.CLIENT,
-                server ? new NetHandlerPlayServer((EntityPlayerMP) EntityBridge1122.wrap(context.player())) : MessageContext.CLIENT_HANDLER,
+                server ? new NetHandlerPlayServer((EntityPlayerMP) EntityBridge1122.wrap(context.player())) : MessageContext.clientHandler(),
                 legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(context.connection())));
     }
 

@@ -1,0 +1,7 @@
+# Original Inventory Tweaks client codec and handler must receive the concrete legacy client connection.
+mods: 1.12.2 InventoryTweaks-1.63
+wait 40
+expect ^IT_SENT$ :: (function(){var mod=Java.type("invtweaks.forge.InvTweaksMod");var bridge=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122");var ctx=Java.type("legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext");var side=Java.type("legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side");mod.proxy.serverSupportDetected=false;bridge.deliver("InventoryTweaks",Java.to([0,2],"byte[]"),side.CLIENT,ctx.clientHandler());return "IT_SENT";})()
+wait 20
+expect ^IT_HANDLED true$ :: "IT_HANDLED "+Java.type("invtweaks.forge.InvTweaksMod").proxy.serverSupportDetected
+logabsent Legacy channel InventoryTweaks failed to handle a message
