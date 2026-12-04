@@ -45,6 +45,82 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
 
     public MobHost1122(EntityType<? extends MobHost1122> type, Level level, Entity adopted) {
         super(type, level);
+        // Run replacement helpers in the native control phase, after the mob's AI and navigation.
+        moveControl = new net.minecraft.world.entity.ai.control.MoveControl(this) {
+            @Override
+            public void setWantedPosition(double x, double y, double z, double speed) {
+                super.setWantedPosition(x, y, z, speed);
+                if (legacy instanceof EntityLiving l && l.getMoveHelper() != null
+                        && l.getMoveHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityMoveHelper.class) {
+                    l.getMoveHelper().setMoveTo(x, y, z, speed);
+                }
+            }
+
+            @Override
+            public void strafe(float forward, float strafe) {
+                super.strafe(forward, strafe);
+                if (legacy instanceof EntityLiving l && l.getMoveHelper() != null
+                        && l.getMoveHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityMoveHelper.class) {
+                    l.getMoveHelper().strafe(forward, strafe);
+                }
+            }
+
+            @Override
+            public void tick() {
+                if (legacy instanceof EntityLiving l && l.getMoveHelper() != null
+                        && l.getMoveHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityMoveHelper.class) {
+                    try {
+                        l.getMoveHelper().onUpdateMoveHelper();
+                    } finally {
+                        LiveStacks1122.flushAll();
+                    }
+                } else super.tick();
+            }
+        };
+        lookControl = new net.minecraft.world.entity.ai.control.LookControl(this) {
+            @Override
+            public void setLookAt(double x, double y, double z, float yaw, float pitch) {
+                super.setLookAt(x, y, z, yaw, pitch);
+                if (legacy instanceof EntityLiving l && l.getLookHelper() != null
+                        && l.getLookHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityLookHelper.class) {
+                    l.getLookHelper().setLookPosition(x, y, z, yaw, pitch);
+                }
+            }
+
+            @Override
+            public void tick() {
+                if (legacy instanceof EntityLiving l && l.getLookHelper() != null
+                        && l.getLookHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityLookHelper.class) {
+                    try {
+                        l.getLookHelper().onUpdateLook();
+                    } finally {
+                        LiveStacks1122.flushAll();
+                    }
+                } else super.tick();
+            }
+        };
+        jumpControl = new net.minecraft.world.entity.ai.control.JumpControl(this) {
+            @Override
+            public void jump() {
+                super.jump();
+                if (legacy instanceof EntityLiving l && l.getJumpHelper() != null
+                        && l.getJumpHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityJumpHelper.class) {
+                    l.getJumpHelper().setJumping();
+                }
+            }
+
+            @Override
+            public void tick() {
+                if (legacy instanceof EntityLiving l && l.getJumpHelper() != null
+                        && l.getJumpHelper().getClass() != legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityJumpHelper.class) {
+                    try {
+                        l.getJumpHelper().doJump();
+                    } finally {
+                        LiveStacks1122.flushAll();
+                    }
+                } else super.tick();
+            }
+        };
         if (adopted != null) {
             legacy = adopted;
         } else {
@@ -672,8 +748,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
     @Override
     public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(net.minecraft.world.level.ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
             net.minecraft.world.entity.MobSpawnType type, net.minecraft.world.entity.SpawnGroupData data) {
-        if (!(legacy instanceof EntityLiving l) || !Hosts1122.overrides(legacy.getClass(), "onInitialSpawn",
-                legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance.class, legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData.class)) {
+        if (!(legacy instanceof EntityLiving l)) {
             return super.finalizeSpawn(level, difficulty, type, data);
         }
         spawnLevel = level;

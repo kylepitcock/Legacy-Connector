@@ -287,9 +287,6 @@ public abstract class EntityLiving extends EntityLivingBase {
             tasks.onUpdateTasks();
             if (navigator != null && navigator.getClass() != legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround.class) navigator.mcc$tickCustom();
             updateAITasks();
-            if (moveHelper != null && moveHelper.getClass() != EntityMoveHelper.class) moveHelper.onUpdateMoveHelper();
-            if (lookHelper != null && lookHelper.getClass() != EntityLookHelper.class) lookHelper.onUpdateLook();
-            if (jumpHelper != null && jumpHelper.getClass() != EntityJumpHelper.class) jumpHelper.doJump();
         } finally {
             org.kylepitcock.legacyconnector.v1_12_2.entity.LiveStacks1122.flushAll();
         }
