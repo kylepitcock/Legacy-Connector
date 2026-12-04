@@ -683,7 +683,7 @@ public final class MiddleCompat {
 
     /** {@code MinecraftServer.getServerDirectory()} was a File. */
     public static java.io.File getServerDirectory(net.minecraft.server.MinecraftServer server) {
-        return server.getServerDirectory().toFile();
+        return server.getServerDirectory().toAbsolutePath().toFile();
     }
 
     /** {@code MinecraftServer.getFile(String)}. */

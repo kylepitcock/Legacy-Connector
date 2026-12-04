@@ -21,7 +21,8 @@ public class DedicatedServer extends legacyconnector.v1_12_2.net.minecraft.serve
     public static synchronized PropertyManager mcc$get$settings(DedicatedServer s) {
         if (mcc$settings == null) {
             var m = mcc$server();
-            java.io.File dir = m == null ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile() : m.getServerDirectory().toFile();
+            // the server directory is the empty path: as a File parent that would mean the file system root
+            java.io.File dir = m == null ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile() : m.getServerDirectory().toAbsolutePath().toFile();
             mcc$settings = new PropertyManager(new java.io.File(dir, "server.properties"));
         }
         return mcc$settings;
