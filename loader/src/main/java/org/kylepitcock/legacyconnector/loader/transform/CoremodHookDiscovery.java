@@ -49,7 +49,7 @@ public final class CoremodHookDiscovery {
             int at = added.indexOf("invokestatic " + owner + "." + name + desc);
             if (at < 0 || at + 1 >= added.size() || !removed.isEmpty()) return "";
             String next = added.get(at + 1);
-            return next.matches("[ifd](mul|div|add|sub)") ? next : "";
+            return next.matches("[ifd](mul|div|add|sub)|iand|ior|ixor") ? next : "";
         }
 
         @Override

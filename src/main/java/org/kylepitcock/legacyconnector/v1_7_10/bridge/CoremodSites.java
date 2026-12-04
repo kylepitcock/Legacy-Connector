@@ -985,6 +985,15 @@ public final class CoremodSites {
 
     private CoremodSites() {}
 
+    static boolean booleanOperation(String op, boolean current, boolean result) {
+        return switch (op) {
+            case "iand" -> current & result;
+            case "ior" -> current | result;
+            case "ixor" -> current ^ result;
+            default -> result;
+        };
+    }
+
     /** One place of 1.7.10's code on the modern game. */
     public static final class Site {
         private final String label;
@@ -1097,13 +1106,14 @@ public final class CoremodSites {
                 if (b.combiner) continue;
                 Object r = call(b, values);
                 if (r == null) continue;
-                Bound combine = takes(b, index) ? null : combiner(all, b);
-                if (combine != null) {
+                Bound combine = takes(b, index) || !b.op.isEmpty() ? null : combiner(all, b);
+                if (!b.op.isEmpty() && values[index] instanceof Boolean v && r instanceof Boolean n) {
+                    values[index] = booleanOperation(b.op, v, n);
+                } else if (!b.op.isEmpty() && values[index] instanceof Number v && r instanceof Number n) {
+                    values[index] = arithmetic(b.op, v, n);
+                } else if (combine != null) {
                     Object joined = call(combine, new Object[] {values[index], r});
                     if (joined != null) values[index] = joined;
-                } else if (!takes(b, index) && !b.op.isEmpty() && values[index] instanceof Number v && r instanceof Number n) {
-                    // the transformer joined the value and the hook's result with a bare instruction (fmul), not a helper
-                    values[index] = arithmetic(b.op, v, n);
                 } else {
                     values[index] = r;
                 }
@@ -1200,12 +1210,15 @@ public final class CoremodSites {
     }
 
     /** {@code value op result} for the instruction a transformer put after a hook call (fmul, iadd, ddiv...). */
-    private static Object arithmetic(String op, Number a, Number b) {
+    static Object arithmetic(String op, Number a, Number b) {
         char kind = op.charAt(0);
         String what = op.substring(1);
         if (kind == 'i') {
             int x = a.intValue(), y = b.intValue();
-            return switch (what) { case "mul" -> x * y; case "div" -> y == 0 ? x : x / y; case "add" -> x + y; default -> x - y; };
+            return switch (what) {
+                case "mul" -> x * y; case "div" -> y == 0 ? x : x / y; case "add" -> x + y;
+                case "and" -> x & y; case "or" -> x | y; case "xor" -> x ^ y; default -> x - y;
+            };
         }
         if (kind == 'f') {
             float x = a.floatValue(), y = b.floatValue();

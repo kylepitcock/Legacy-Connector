@@ -1161,7 +1161,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: the resistance against an explosion at a position (the block-wide resistance by default). */
     public float getExplosionResistance(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
             legacyconnector.v1_12_2.net.minecraft.entity.Entity exploder, legacyconnector.v1_12_2.net.minecraft.world.Explosion explosion) {
-        return getExplosionResistance(exploder);
+        float value = getExplosionResistance(exploder);
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.blockResistance(value, world, pos);
     }
 
     /** Forge: whether fences, walls and panes beside it connect on that side (decided by the face shape unless overridden). */
