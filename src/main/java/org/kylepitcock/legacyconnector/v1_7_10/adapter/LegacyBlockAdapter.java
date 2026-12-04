@@ -224,7 +224,27 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         else if (material.getMaterialMobility() == 2) p.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK);
         p.friction(legacy.slipperiness);
         p.noLootTable(); // drops are computed by the legacy code in getDrops
+        // The modern default spawns mobs on every full top face, leaves included; legacy blocks answer canCreatureSpawn
+        // (by default: a normal cube, so never on leaves or other see-through materials).
+        p.isValidSpawn((s, g, pos, type) -> s.isFaceSturdy(g, pos, Direction.UP) && s.getLightEmission(g, pos) < 14
+                && legacyAllowsSpawn(legacy, g, pos, type));
         return p;
+    }
+
+    private static boolean legacyAllowsSpawn(Block legacy, BlockGetter level, BlockPos pos, net.minecraft.world.entity.EntityType<?> type) {
+        var creature = switch (type.getCategory()) {
+            case MONSTER -> legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.monster;
+            case AMBIENT -> legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.ambient;
+            case WATER_CREATURE, WATER_AMBIENT, UNDERGROUND_WATER_CREATURE, AXOLOTLS ->
+                    legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature;
+            default -> legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.creature;
+        };
+        try {
+            return legacy.canCreatureSpawn(creature, BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ());
+        } catch (RuntimeException | LinkageError e) {
+            LegacyCall.failed("canCreatureSpawn", legacy, e, null);
+            return true;
+        }
     }
 
     private static SoundType sound(Block.SoundType legacy) {

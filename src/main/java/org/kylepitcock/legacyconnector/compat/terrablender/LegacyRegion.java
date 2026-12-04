@@ -15,22 +15,27 @@ import terrablender.api.RegionType;
 import terrablender.api.Regions;
 
 /**
- * The legacy biomes as a TerraBlender overworld region, the way modern biome mods (Biomes O' Plenty, Regions Unexplored) add
+ * The legacy biomes as TerraBlender overworld regions, the way modern biome mods (Biomes O' Plenty, Regions Unexplored) add
  * theirs: the vanilla climate layout in which each legacy biome takes the parameter points of the vanilla biome it is modelled
- * on (shared by weight when several legacy biomes have the same analog). TerraBlender picks between this region, the vanilla
- * one and other mods' regions by the region weights.
+ * on. Legacy biomes with the same analog are in different regions ({@link BiomePlacement#region}), so each fills whole areas.
+ * TerraBlender picks between these regions, the vanilla one and other mods' regions by the region weights.
  *
  * <p>This bridge is loaded reflectively only when TerraBlender is already installed. The connector-owned multi-noise overlay is the default fallback.
  */
 public final class LegacyRegion extends Region {
     public static final ResourceLocation NAME = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_overworld");
 
-    private LegacyRegion(int weight) {
-        super(NAME, RegionType.OVERWORLD, weight);
+    private final int index;
+    private final int count;
+
+    private LegacyRegion(int index, int count, int weight) {
+        super(index == 0 ? NAME : NAME.withSuffix("_" + index), RegionType.OVERWORLD, weight);
+        this.index = index;
+        this.count = count;
     }
 
-    public static void register(int weight) {
-        Regions.register(new LegacyRegion(weight));
+    public static void register(int index, int count, int weight) {
+        Regions.register(new LegacyRegion(index, count, weight));
     }
 
     @Override
@@ -39,7 +44,7 @@ public final class LegacyRegion extends Region {
             List<BiomePlacement.Entry> entries = BiomePlacement.entries().stream()
                     .filter(e -> registry.containsKey(e.biome()) && registry.containsKey(e.analog())).toList();
             List<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> points =
-                    BiomePlacement.blend(BiomePlacement.vanillaOverworld(), entries, k -> k, k -> k, org.kylepitcock.legacyconnector.core.LegacyConfig.legacyBiomeFrequency());
+                    BiomePlacement.region(BiomePlacement.vanillaOverworld(), entries, index, count, k -> k, k -> k, org.kylepitcock.legacyconnector.core.LegacyConfig.legacyBiomeFrequency());
             points.forEach(mapper);
         } catch (RuntimeException | LinkageError e) {
             // Must never break world loading: fall back to the plain vanilla layout.
