@@ -16,13 +16,29 @@ class CustomModelLocationIdentityTest {
         Location() { super("identityfixture:block/test", "granite"); }
     }
 
+    private static Object previousDist;
+    private static Object previousLoadingModList;
+
     @org.junit.jupiter.api.BeforeAll static void bootstrap() throws Exception {
         var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
         dist.setAccessible(true);
+        previousDist = dist.get(null);
+        var instance = net.neoforged.fml.loading.LoadingModList.class.getDeclaredField("INSTANCE");
+        instance.setAccessible(true);
+        previousLoadingModList = instance.get(null);
         dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
         net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
+    }
+
+    @org.junit.jupiter.api.AfterAll static void restoreLoaderState() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, previousDist);
+        var instance = net.neoforged.fml.loading.LoadingModList.class.getDeclaredField("INSTANCE");
+        instance.setAccessible(true);
+        instance.set(null, previousLoadingModList);
     }
 
     @Test void loaderReceivesMapperLocationAndItsPayload() throws Exception {
