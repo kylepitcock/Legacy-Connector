@@ -76,7 +76,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         if (type == PackType.SERVER_DATA && selfTest != null) {
             // a dedicated server never loads client assets: the self test runs the translation anyway and can write the result to a directory
             Map<String, Supplier<byte[]>> files = new TreeMap<>();
-            translateAll(files);
+            translateAll(files, false);
             if (!selfTest.equals("true") && !selfTest.isEmpty()) {
                 for (var e : files.entrySet()) {
                     try {
@@ -91,7 +91,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             return;
         }
         if (type != PackType.CLIENT_RESOURCES) return;
-        translateAll(out);
+        translateAll(out, true);
     }
 
     /**
@@ -141,26 +141,48 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         }
     }
 
-    private static void translateAll(Map<String, Supplier<byte[]>> out) {
+    /** Translation caches are shared, so serialize builds and discard thread-local file views even on failure. */
+    private static synchronized void translateAll(Map<String, Supplier<byte[]>> out, boolean clientPack) {
+        try {
+            translateAllLocked(out, clientPack);
+        } finally {
+            EXTERNAL_BLOCKSTATES.remove();
+            USED_EXTERNAL_BLOCKSTATES.remove();
+        }
+    }
+
+    private static void translateAllLocked(Map<String, Supplier<byte[]>> out, boolean clientPack) {
         long t0 = System.nanoTime();
+        if (clientPack) org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.setTranslatedBlockstates(java.util.Map.of());
         LOADER_VARIANTS.clear();
         FALLBACK_STATES.clear();
         GENERATED_MODELS.clear();
         RESOURCE_EXISTS.clear();
         JSON_FILES.clear();
+        JSON_EXTERNAL_FILES.clear();
         STATE_MODELS_BUILDING.clear();
         STATE_MODELS_USED.set(0);
+        EXTERNAL_BLOCKSTATES.set(org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.legacyBlockstates(net.neoforged.fml.loading.FMLPaths.GAMEDIR.get()));
         clientProxies();
         vanillaModelAliases(out);
         itemModels(out);
         orphanObjVariants(out);
         long itemsMs = (System.nanoTime() - t0) / 1_000_000;
         Stats stats = new Stats();
+        java.util.Map<net.minecraft.resources.ResourceLocation, org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.ConvertedBlockstate> translatedExternal = new java.util.HashMap<>();
         for (Block block : Registries1122.BLOCKS.getValues()) {
             if (!(block.mcc$modern instanceof Legacy1122Block modern)) continue;
             ResourceLocation id = BuiltInRegistries.BLOCK.getKey(modern);
+            boolean translated = false;
+            var sourceId = legacyFileId(block, id);
+            var externalId = net.minecraft.resources.ResourceLocation.tryBuild(sourceId.getNamespace(), "blockstates/" + sourceId.getPath() + ".json");
+            var selected = externalId == null ? null : EXTERNAL_BLOCKSTATES.get().get(externalId);
+            USED_EXTERNAL_BLOCKSTATES.get().clear();
+            boolean collision = out.containsKey("assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json");
+            String classpathState = "assets/" + sourceId.getNamespace() + "/blockstates/" + sourceId.getPath() + ".json";
+            boolean jarState = Thread.currentThread().getContextClassLoader().getResource(classpathState) != null;
             try {
-                translate(block, id, out, stats);
+                translated = translate(block, id, out, stats);
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("Could not translate the blockstate of {}: {}", id, e.toString());
                 stats.fellBack++;
@@ -173,6 +195,12 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                     // nothing more to do for this block
                 }
             }
+            if (translated && !collision && !jarState && selected != null && USED_EXTERNAL_BLOCKSTATES.get().contains(selected) && !"minecraft".equals(id.getNamespace()) && sourceId.equals(id)) {
+                var contents = out.get("assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json");
+                if (contents != null) {
+                    translatedExternal.put(externalId, new org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.ConvertedBlockstate(selected, contents));
+                }
+            }
         }
         itemFallbackModels(out);
         LOG.info("[LegacyConnector/Perf] 1.12.2 assets: item models {} ms, blockstates {} ms", itemsMs, (System.nanoTime() - t0) / 1_000_000 - itemsMs);
@@ -182,6 +210,12 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         LOG.info("1.12.2 blockstates: {} translated, {} fell back to a plain model{}", stats.translated, stats.fellBack,
                 stats.fallbacks.isEmpty() ? "" : " (" + String.join("; ", stats.fallbacks.subList(0, Math.min(60, stats.fallbacks.size())))
                         + (stats.fallbacks.size() > 60 ? "; ... " + (stats.fallbacks.size() - 60) + " more" : "") + ")");
+        // Publish only after all translation succeeded. The folder serves these states at its own priority;
+        // keep their generated models, but avoid a duplicate blockstate at this pack's priority.
+        if (clientPack) {
+            org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.setTranslatedBlockstates(translatedExternal);
+            for (var id : translatedExternal.keySet()) out.remove("assets/" + id.getNamespace() + "/" + id.getPath());
+        }
     }
 
     /** Vanilla block models the 1.13 flattening renamed (1.12.2 name to 1.21.1 name): mods' models and blockstates still name the old ones as parents. */
@@ -630,7 +664,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         return "minecraft".equals(own.getNamespace()) ? own : id;
     }
 
-    private static void translate(Block block, ResourceLocation id, Map<String, Supplier<byte[]>> out, Stats stats) {
+    private static boolean translate(Block block, ResourceLocation id, Map<String, Supplier<byte[]>> out, Stats stats) {
         boolean debug = Flags.DEBUG_ASSETS.get() != null && id.getPath().equals(Flags.DEBUG_ASSETS.get());
         // a block that replaces a vanilla block is registered under an id of the layer's own (BlockBridge1122) but its mod's blockstate file is
         // named for the 1.12 registry name ("minecraft:redstone_wire")
@@ -769,6 +803,8 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.ASSET_FALLBACK, id.getNamespace(), id.getPath() + " blockstate",
                     () -> reasons.size() + " metadata value(s) fell back to a default model, first: " + reasons.get(0));
         }
+        // Custom mappers can redirect states to another file; do not suppress this source in that case.
+        return original != null && original.has("forge_marker") && reasons.isEmpty() && mapped == null;
     }
 
     /** A block that could not be translated at all: every meta draws a cube. */
@@ -2288,6 +2324,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
 
     /** Parsed mod JSON files by path (callers change what they get, so they receive copies). */
     private static final Map<String, java.util.Optional<JsonObject>> JSON_FILES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, java.nio.file.Path> JSON_EXTERNAL_FILES = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static JsonObject readJson(String path) {
         var cached = JSON_FILES.get(path);
@@ -2296,11 +2333,32 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             cached = java.util.Optional.ofNullable(parsed);
             if (parsed != null || !path.contains("/blockstates/")) JSON_FILES.put(path, cached);
         }
+        var external = JSON_EXTERNAL_FILES.get(path);
+        if (cached.isPresent() && external != null) USED_EXTERNAL_BLOCKSTATES.get().add(external);
         return cached.map(JsonObject::deepCopy).orElse(null);
     }
 
     /** A mod file, or else a file a pack the mod installed at run time serves (GregTech generates its blockstates that way). */
+    private static final ThreadLocal<java.util.Map<net.minecraft.resources.ResourceLocation, java.nio.file.Path>> EXTERNAL_BLOCKSTATES =
+            ThreadLocal.withInitial(java.util.Map::of);
+
+    private static final ThreadLocal<java.util.Set<java.nio.file.Path>> USED_EXTERNAL_BLOCKSTATES =
+            ThreadLocal.withInitial(java.util.HashSet::new);
+
     private static java.io.InputStream openResource(ClassLoader loader, String path) {
+        if (path.startsWith("assets/") && path.contains("/blockstates/")) {
+            int slash = path.indexOf('/', 7);
+            var id = slash < 0 ? null : net.minecraft.resources.ResourceLocation.tryBuild(path.substring(7, slash), path.substring(slash + 1));
+            var file = id == null ? null : EXTERNAL_BLOCKSTATES.get().get(id);
+            if (file != null) {
+                try {
+                    var stream = java.nio.file.Files.newInputStream(file);
+                    JSON_EXTERNAL_FILES.put(path, file);
+                    USED_EXTERNAL_BLOCKSTATES.get().add(file);
+                    return stream;
+                } catch (java.io.IOException | RuntimeException ignored) { /* try the mod resource */ }
+            }
+        }
         java.io.InputStream in = loader.getResourceAsStream(path);
         if (in != null || !path.startsWith("assets/")) return in;
         int slash = path.indexOf('/', 7);

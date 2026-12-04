@@ -57,7 +57,10 @@ public final class GeneratedPack implements PackResources {
         this.location = location;
         this.type = type;
         if (metadataOnly) return;
-        if (type == PackType.CLIENT_RESOURCES) GeneratedTranslations.contribute(files);
+        if (type == PackType.CLIENT_RESOURCES) {
+            GameResourcesFolderPack.setTranslatedBlockstates(Map.of());
+            GeneratedTranslations.contribute(files);
+        }
         List<Contributor> all = new java.util.ArrayList<>(recipes ? RECIPE_CONTRIBUTORS : CONTRIBUTORS);
         if (!recipes) all.addAll(LATE_CONTRIBUTORS);
         BUILDING.incrementAndGet();
