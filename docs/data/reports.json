@@ -1643,6 +1643,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/advanced-lightsabers/files/all?page=1&pageSize=20&sortBy=name&sortOrder=desc",
    "date": "2026-12-04",
    "open": true
+  },
+  {
+   "issue": 405,
+   "mod": "Dungeon Tactics",
+   "mc": "1.12.2",
+   "status": "crashes",
+   "details": "World Generation kept hanging at 0%, causing me to have to restart the game. [latest.log](https://github.com/user-attachments/files/35891932/latest.log) [legacyconnector-report.txt](https://github.com/user-attachments/files/35891931/legacyconnector-report.txt) I saw this error in my prism log related to this: \"[DT] - Attempting Generatiion of Waggon @ X=8 Y=151 Z=8[DT] - Completed Generatiion of …",
+   "lc": "88f45b0",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/dungeon-tactics/download/3008088",
+   "date": "2026-12-04",
+   "open": true
   }
  ]
 }
