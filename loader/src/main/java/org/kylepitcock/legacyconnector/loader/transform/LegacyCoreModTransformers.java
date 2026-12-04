@@ -44,16 +44,25 @@ public final class LegacyCoreModTransformers {
 
     /** @param afterDeobf its plugin sorts after FML's deobfuscation (sorting index above 1000): it saw Minecraft's classes in SRG names */
     /** {@code mc}: the Minecraft version of the jar the transformer comes from (one class loader serves 1.6.4, 1.5.2 and 1.4.7 jars). */
-    private record Transformer(String name, Object instance, boolean afterDeobf, String mc) {}
+    private record Transformer(String name, Object instance, boolean afterDeobf, String mc, Path owner) {}
+
+    /** In-memory observations of actual transformer calls, not proof of cache contents or mixin application. */
+    public record TransformEvidence(Path owner, String transformer, String className, String inputSha256,
+                                    String outputSha256, Status status) {
+        public enum Status { CHANGED, UNCHANGED, FAILED }
+    }
 
     private final List<Transformer> transformers = new ArrayList<>();
     private final Set<String> exclusions;
     private final Method transform;
     private final Map<String, Integer> failures = new HashMap<>();
     private List<StagedMixinRegistrations.Request> mixinRequests = List.of();
+    private boolean captureEvidence;
+    private final List<TransformEvidence> evidence = new ArrayList<>();
 
     /** Requests captured in the isolated staging loader; the host must apply them. */
     public List<StagedMixinRegistrations.Request> mixinRequests() { return mixinRequests; }
+    public synchronized List<TransformEvidence> transformEvidence() { return List.copyOf(evidence); }
 
     private LegacyCoreModTransformers(List<Transformer> transformers, Set<String> exclusions, Method transform) {
         this.transformers.addAll(transformers);
@@ -215,7 +224,7 @@ public final class LegacyCoreModTransformers {
                         if (name == null || name.isBlank()) continue;
                         try {
                             Object instance = Class.forName(name.trim(), true, lcl).getDeclaredConstructor().newInstance();
-                            if (transformerType.isInstance(instance)) created.add(new Transformer(name.trim(), instance, p.index() > 1000, jar.version.id()));
+                            if (transformerType.isInstance(instance)) created.add(new Transformer(name.trim(), instance, p.index() > 1000, jar.version.id(), jar.path));
                         } catch (Throwable e) {
                             LOG.warn("Legacy Connector: class transformer {} of {} could not be created and is skipped: {}", name, jar.fileName(), rootChain(e));
                         }
@@ -273,7 +282,7 @@ public final class LegacyCoreModTransformers {
                                 try {
                                     Object instance = Class.forName(name, true, lcl).getDeclaredConstructor().newInstance();
                                     if (transformerType.isInstance(instance) && out.stream().noneMatch(o -> o.name().equals(name))) {
-                                        out.add(new Transformer(name, instance, false, jar.version.id()));
+                                        out.add(new Transformer(name, instance, false, jar.version.id(), jar.path));
                                         owners.put(name, jar.fileName());
                                     }
                                 } catch (Throwable e) {
@@ -290,6 +299,7 @@ public final class LegacyCoreModTransformers {
             if (!out.isEmpty()) LOG.info("Legacy Connector: applying {} legacy coremod class transformer(s): {}", out.size(), owners);
             LegacyCoreModTransformers result = new LegacyCoreModTransformers(out, exclusions, transform);
             result.mixinRequests = List.copyOf(requests);
+            result.captureEvidence = captureMixinRequests;
             return result;
         } catch (Throwable e) {
             LOG.warn("Legacy Connector: legacy coremod transformers are not applied", e);
@@ -461,15 +471,22 @@ public final class LegacyCoreModTransformers {
         // A jar is read more than once (a scan for the hierarchy, then the translation) and FML ran each transformer once
         // per class: some remember what they patched (Binnie Patcher) and leave the second copy untouched. The first result
         // is therefore reused for the same input.
-        String key = name + ':' + bytes.length + ':' + java.util.Arrays.hashCode(bytes);
+        String key = name + ':' + (captureEvidence ? sha256(bytes) : bytes.length + ":" + java.util.Arrays.hashCode(bytes));
         byte[] remembered = results.get(key);
         if (remembered != null) return remembered;
         byte[] current = bytes;
         for (Transformer t : transformers) {
+            byte[] before = captureEvidence ? current.clone() : null;
             try {
                 byte[] next = (byte[]) transform.invoke(t.instance, name, name, current);
                 if (next != null && next != current) current = recomputeMaxs(next);
+                if (captureEvidence) evidence.add(new TransformEvidence(t.owner, t.name, name, sha256(before), sha256(current),
+                        java.util.Arrays.equals(before, current) ? TransformEvidence.Status.UNCHANGED : TransformEvidence.Status.CHANGED));
             } catch (Throwable e) {
+                if (captureEvidence) {
+                    current = before;
+                    evidence.add(new TransformEvidence(t.owner, t.name, name, sha256(before), null, TransformEvidence.Status.FAILED));
+                }
                 Throwable cause = e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e;
                 int n = failures.merge(t.name, 1, Integer::sum);
                 if (n <= 3) LOG.warn("Legacy Connector: class transformer {} failed on {} (class left as it was): {}", t.name, name, cause.toString());
@@ -478,6 +495,14 @@ public final class LegacyCoreModTransformers {
         }
         if (current != bytes) results.put(key, current);
         return current;
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     /** What one transformer made of a Minecraft class it was shown. */
