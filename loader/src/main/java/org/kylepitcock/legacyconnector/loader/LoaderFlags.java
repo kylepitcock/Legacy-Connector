@@ -11,6 +11,7 @@ public enum LoaderFlags {
     BETA_COMBAT_ARTIFACT("legacyconnector.beta.combatArtifact", Type.PATH, "unset", Category.TEST, "Translated artifact a Beta provenance unit test inspects."),
     /** Compiled shim index a Beta provenance unit test needs. */
     BETA_COMBAT_SHIM_INDEX("legacyconnector.beta.combatShimIndex", Type.PATH, "unset", Category.TEST, "Compiled shim index a Beta provenance unit test needs."),
+    TEST_PROOF_SCRATCH_FAIL("legacyconnector.test.failProofScratch", Type.FLAG, "false", Category.TEST, "Test-only: inject a scratch translation failure to verify cached fallback."),
     /** Set by the loader: legacy libraries replaced by a modern mod (they count as loaded). */
     BRIDGED_MODS("legacyconnector.bridgedMods", Type.STRING, "", Category.INTERNAL, "Set by the loader: legacy libraries replaced by a modern mod (they count as loaded)."),
     /** Set by the loader: ids of the legacy mods and APIs present in the pack. */
