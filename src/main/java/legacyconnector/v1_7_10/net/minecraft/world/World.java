@@ -803,6 +803,7 @@ public class World implements IBlockAccess {
                 boolean placed = region.setBlock(p, state, flags);
                 if (placed) region.getChunk(p).markPosForPostprocessing(p);
                 ensureGeneratedBlockEntity(region, p, state);
+                if (placed) org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.updateRedstoneWhenLoaded(region.getLevel(), p, state);
                 return placed;
             }
             state = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, lvl(), p);
@@ -811,6 +812,7 @@ public class World implements IBlockAccess {
         boolean placed = lvl().setBlock(p, state, flags);
         if (placed && lvl() instanceof net.minecraft.server.level.WorldGenRegion region) {
             ensureGeneratedBlockEntity(region, p, state);
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.updateRedstoneWhenLoaded(region.getLevel(), p, state);
             // an unchanged block is no placement (1.7.10 returned false), and a callback writing itself again would not end
             if (before != state) mcc$generatedBlockAdded(block, x, y, z);
         }
