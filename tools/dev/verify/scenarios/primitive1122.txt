@@ -1,0 +1,24 @@
+# #401: exact jars, configuration restart, spawning, client skin, movement and actual attacks.
+mods: 1.12.2 multimob-1.0.5
+mods: 1.12.2 primitivemobs-1.2.3a
+cmd /gamerule doMobSpawning false
+cmd /difficulty normal
+cmd /time set noon
+cmd /fill -32 148 -8 32 148 40 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/primitive1122.js").normalize().toAbsolutePath())); primitiveSpawn(); "spawned"
+expect library reload passed :: primitiveReload()
+expect primitivemobs:.*miner.* / primitivemobs:.*miner.* / primitivemobs:.* :: primitiveProfession()
+wait 120
+js primitiveDescribe()
+shot primitive-lost-miner
+expect slime and tome moved :: primitiveMovement()
+expect original flying AI moved :: primitiveNaturalFlight()
+expect stone damage gated by pickaxe :: primitiveStoneDamage()
+expect flight paths started :: primitiveFlightStart()
+wait 100
+js primitiveDescribe()
+expect harpy and void eye flew :: primitiveFlight()
+logabsent Legacy mod multimob .* failed during
+logabsent failed while ticking
+logabsent Failed to load texture: minecraft:textures/entity/villager/farmer.png
