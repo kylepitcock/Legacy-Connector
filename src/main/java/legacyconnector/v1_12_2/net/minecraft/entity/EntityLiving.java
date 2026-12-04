@@ -275,7 +275,7 @@ public abstract class EntityLiving extends EntityLivingBase {
 
     protected void despawnEntity() {
         Mob m = mcc$mob();
-        if (m != null) m.checkDespawn();
+        if (m != null && !m.level().isClientSide()) m.checkDespawn();
     }
 
     /** The AI step: the legacy target tasks and tasks, then updateAITasks (the host's server AI step). */
