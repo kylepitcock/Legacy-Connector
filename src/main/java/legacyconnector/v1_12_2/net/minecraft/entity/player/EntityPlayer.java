@@ -590,10 +590,9 @@ public abstract class EntityPlayer extends EntityLivingBase {
         return null;
     }
 
-    /** Baubles' slots, answered from Curios when the Baubles bridge is active (Curios installed). */
+    /** Baubles' slots, answered from Curios; without it a player has empty ones, as every player had slots in Baubles (Super Sound Muffler reads them unchecked). */
     private static boolean mcc$baubles(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability) {
-        return capability == legacyconnector.v1_12_2.baubles.api.cap.BaublesCapabilities.CAPABILITY_BAUBLES
-                && net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("curios");
+        return capability != null && capability == legacyconnector.v1_12_2.baubles.api.cap.BaublesCapabilities.CAPABILITY_BAUBLES;
     }
 
     // ------------------------------------------------------------------ hooks
