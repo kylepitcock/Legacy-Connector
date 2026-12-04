@@ -658,6 +658,35 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, IE
 
     // ------------------------------------------------------------------ despawning, interaction, size
 
+    /** The legacy spawn data of one spawn group, carried between its members through the modern group data. */
+    private record Group(legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData data) implements net.minecraft.world.entity.SpawnGroupData {
+    }
+
+    /**
+     * 1.7.10 ran {@code onSpawnWithEgg} for every mob the game itself spawned (natural spawns, spawners, eggs, /summon): that is
+     * where a mod's mob gets its weapon, armour and variant (Advanced Lightsabers' ghosts came without their lightsabers). Only the
+     * legacy spawn egg item called it.
+     */
+    @Override
+    @SuppressWarnings("deprecation")
+    public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(net.minecraft.world.level.ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
+            net.minecraft.world.entity.MobSpawnType type, net.minecraft.world.entity.SpawnGroupData data) {
+        net.minecraft.world.entity.SpawnGroupData modern = super.finalizeSpawn(level, difficulty, type, data instanceof Group ? null : data);
+        if (!(legacy instanceof EntityLiving l)) return modern;
+        // during chunk generation `level` is the generation region, not the entity's level
+        boolean region = !(level instanceof ServerLevel);
+        if (region) l.mcc$worldOverride = level;
+        try {
+            var group = l.onSpawnWithEgg(data instanceof Group g ? g.data() : null);
+            return group == null ? modern : new Group(group);
+        } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("onSpawnWithEgg", legacy, e, null);
+            return modern;
+        } finally {
+            if (region) l.mcc$worldOverride = null;
+        }
+    }
+
     @Override
     public boolean checkSpawnRules(net.minecraft.world.level.LevelAccessor level, net.minecraft.world.entity.MobSpawnType reason) {
         if (!(legacy instanceof EntityLiving l)) return super.checkSpawnRules(level, reason);
