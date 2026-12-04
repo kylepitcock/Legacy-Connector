@@ -142,16 +142,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         String raw = location.getPath();
         String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(raw);
         for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
-            Path p = null;
-            if (raw.startsWith("models/")) {
-                // data files under models/ that are not models were moved out of the pack, and models whose overrides only the mod's own loader reads
-                // (Tinkers' .tcon.json) keep their original here while the pack has a cleaned copy (the loader's resource converter)
-                p = file.getFile().findResource("legacyconnector_raw", "assets", ns, raw);
-                if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("legacyconnector_raw", "assets", ns, lower);
-            }
-            if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("assets", ns, raw);
-            if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("assets", ns, lower);
-            if (p != null && Files.isRegularFile(p)) {
+            Path p = findModResource(file.getFile()::findResource, ns, raw, lower);
+            if (p != null) {
                 Path meta = p.resolveSibling(p.getFileName() + ".mcmeta");
                 out.add(new Resource(location, Files.readAllBytes(p), Files.isRegularFile(meta) ? Files.readAllBytes(meta) : null, file.getFile().getFileName()));
                 if (first) return out;
@@ -159,6 +151,25 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         }
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Client.find(location, out, first);
         return out;
+    }
+
+    /** Preserves mod-file and raw-model precedence while avoiding duplicate probes for already-normalized paths. */
+    static Path findModResource(java.util.function.Function<String[], Path> resolve, String ns, String raw, String lower) {
+        if (raw.startsWith("models/")) {
+            Path p = regular(resolve.apply(new String[] {"legacyconnector_raw", "assets", ns, raw}));
+            if (p != null) return p;
+            if (!raw.equals(lower)) {
+                p = regular(resolve.apply(new String[] {"legacyconnector_raw", "assets", ns, lower}));
+                if (p != null) return p;
+            }
+        }
+        Path p = regular(resolve.apply(new String[] {"assets", ns, raw}));
+        if (p != null || raw.equals(lower)) return p;
+        return regular(resolve.apply(new String[] {"assets", ns, lower}));
+    }
+
+    private static Path regular(Path path) {
+        return path != null && Files.isRegularFile(path) ? path : null;
     }
 
     /** The game's own packs (vanilla assets, resource packs), client only. */
