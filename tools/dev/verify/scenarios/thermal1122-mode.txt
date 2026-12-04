@@ -1,0 +1,38 @@
+# #311: original CoFH key packets update the held tool and their notice to the same mode.
+mods: 1.12.2 Forgelin-1.8
+mods: 1.12.2 CoFHCore-1.12.2
+mods: 1.12.2 RedstoneFlux-1.12
+mods: 1.12.2 CodeChickenLib-1.12.2
+mods: 1.12.2 ThermalFoundation-1.12.2
+mods: 1.12.2 ThermalExpansion-1.12.2
+mods: 1.12.2 ThermalInnovation-1.12.2
+mods: 1.12.2 CoFHWorld-1.12.2
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/thermal1122-mode.js").normalize().toAbsolutePath())); "loaded"
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 20
+cmd /clear @s
+cmd /give @s thermalinnovation:drill_4[minecraft:custom_data={Energy:1000000,Mode:0b}]
+slot 0
+wait 20
+expect mode 0 synchronized :: thermalMode(0, false)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 1 synchronized :: thermalMode(1, true)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 2 synchronized :: thermalMode(2, true)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 3 synchronized :: thermalMode(3, true)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 4 synchronized :: thermalMode(4, true)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 0 synchronized :: thermalMode(0, true)
+shot thermal-mode-cycle
+expect cache filled :: thermalCachePlace()
+wait 40
+expect cache contents synchronized :: thermalCacheCheck()
+shot thermal-cache-front
+logabsent Legacy.*failed to render|Legacy channel.*failed to handle

@@ -440,6 +440,12 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
     private CompoundTag descriptionTag() {
         TileEntity te = legacy();
         if (te == null) return null;
+        CompoundTag tag = descriptionTag(te);
+        if (tag != null) tag.putString("mcc$tileId", TileEntityBridge.idOrFallback(te.getClass()));
+        return tag;
+    }
+
+    private CompoundTag descriptionTag(TileEntity te) {
         legacyconnector.v1_7_10.net.minecraft.network.Packet p;
         try {
             p = te.getDescriptionPacket();
@@ -557,6 +563,11 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             listenForDescriptions();
             return;
         }
+        // Some blocks create their tile only from a placement callback; the client must have that instance before the mod's packet looks it up.
+        if (tag.contains("mcc$tileId") && legacy() == null) {
+            TileEntity created = TileEntityBridge.create(tag.getString("mcc$tileId"));
+            if (created != null) replaceLegacy(created);
+        }
         if (tag.contains("mcc$fml")) {
             // The mod's handler finds its tile entity in the client's world by coordinates: for a copy of this block in a moving
             // contraption's render world they are contraption-local and would hit an unrelated block of the real world.
@@ -585,6 +596,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
         int type = tag.getInt("mcc$type");
         CompoundTag copy = tag.copy();
         copy.remove("mcc$type");
+        copy.remove("mcc$tileId");
         boolean legacy164 = copy.getBoolean("mcc$164");
         copy.remove("mcc$164");
         try {

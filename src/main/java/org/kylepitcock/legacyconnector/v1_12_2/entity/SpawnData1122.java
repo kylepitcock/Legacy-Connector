@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Spawn data of 1.12.2 hosts: the legacy class name for the fallback types (whose client-side host cannot know it otherwise), then
- * the payload of a legacy {@code IEntityAdditionalSpawnData}, length-prefixed so a mod that reads a different amount than it wrote
+ * the initial legacy data-manager entries, then the payload of a legacy {@code IEntityAdditionalSpawnData}, length-prefixed so a mod that reads a different amount than it wrote
  * cannot corrupt the packet.
  */
 public final class SpawnData1122 {
@@ -17,6 +17,7 @@ public final class SpawnData1122 {
         boolean fallback = Hosts1122.isFallback(host.mcc$self().getType());
         buf.writeBoolean(fallback);
         if (fallback) buf.writeUtf(legacy == null ? "" : legacy.getClass().getName());
+        buf.writeNbt(legacy == null ? null : DataSync1122.encode(legacy));
         if (legacy instanceof IEntityAdditionalSpawnData data) {
             var payload = io.netty.buffer.Unpooled.buffer();
             try {
@@ -43,6 +44,8 @@ public final class SpawnData1122 {
                 if (cls != null) legacy = Hosts1122.construct(cls, host, host.mcc$self().level());
             }
         }
+        var initialData = buf.readNbt();
+        if (legacy != null) DataSync1122.apply(legacy, initialData);
         int length = buf.readVarInt();
         var payload = buf.readBytes(length);
         try {

@@ -82,17 +82,25 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                     ? recipes.get(0).outputs().get(0).stacks().get(0)
                     : new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE);
             IDrawable icon = gui.createDrawableItemStack(iconStack);
-            categories.add(new Category(type, Component.literal(shown.title()), height(handler), icon, recipes, handler, shown.catalysts()));
+            categories.add(new Category(type, Component.literal(shown.title()), height(handler, recipes), icon, recipes, handler, shown.catalysts()));
         }
         if (!categories.isEmpty()) registration.addRecipeCategories(categories.toArray(new IRecipeCategory[0])); // JEI rejects an empty list
     }
 
-    private static int height(TemplateRecipeHandler handler) {
+    private static int height(TemplateRecipeHandler handler, List<NeiBridge.Recipe> recipes) {
+        int height = HEIGHT;
         try {
-            return handler.recipiesPerPage() <= 1 ? 2 * HEIGHT : HEIGHT;
+            if (handler.recipiesPerPage() <= 1) height = 2 * HEIGHT;
         } catch (RuntimeException | LinkageError e) {
-            return HEIGHT;
+            // use the standard recipe height
         }
+        // Extra output rows need room for their slots and the labels a handler draws underneath them.
+        for (NeiBridge.Recipe recipe : recipes) {
+            for (NeiBridge.Slot slot : recipe.inputs()) height = Math.max(height, slot.y() + 28);
+            for (NeiBridge.Slot slot : recipe.outputs()) height = Math.max(height, slot.y() + 28);
+            for (NeiBridge.Slot slot : recipe.others()) height = Math.max(height, slot.y() + 28);
+        }
+        return height;
     }
 
     /** The machines that run each category's recipes (JEI lists them beside the category and under the machine's uses). */

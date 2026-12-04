@@ -1,0 +1,12 @@
+# #323: each crusher operation retains all products, amounts and probabilities in JEI.
+mods: 1.4.7 Railcraft-6.17.0.0
+mods: . jei-1.21.1-neoforge-19.51.0.418
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/railcraft-rock-crusher.js").normalize().toAbsolutePath())); "loaded"
+expect grouped recipes verified :: crusherCheck()
+expect rare recipe shown :: crusherShowRare()
+wait 15
+shot rock-crusher-gravel
+expect ordinary recipes shown :: crusherShowOrdinary()
+wait 15
+shot rock-crusher-ordinary
+logabsent NEI handler .* failed to draw|NEI handler .* failed to give a tooltip

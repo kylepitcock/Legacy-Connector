@@ -102,7 +102,7 @@ public final class Vanilla1122 {
         ResourceLocation id = find(BuiltInRegistries.BLOCK, BLOCK_NAMES.getOrDefault(field, legacy));
         if (id != null) {
             var modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, id);
-            b.mcc$modern = modern;
+            VanillaBlocks1122.bind(b, modern);
             synchronized (Vanilla1122.class) {
                 BLOCK_REVERSE.putIfAbsent(modern, b);
             }
@@ -231,7 +231,7 @@ public final class Vanilla1122 {
         if (!"minecraft".equals(id.getNamespace())) return null;
         Block b = new VanillaBlock(modern == net.minecraft.world.level.block.Blocks.AIR ? Material.AIR : Material.ROCK);
         b.setRegistryName("minecraft", id.getPath());
-        b.mcc$modern = modern;
+        VanillaBlocks1122.bind(b, modern);
         BLOCK_REVERSE.put(modern, b);
         Registries1122.BLOCKS.registerVanilla(b);
         return b;
@@ -249,7 +249,7 @@ public final class Vanilla1122 {
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(modern);
         Block b = new VanillaBlock(Material.ROCK);
         b.setRegistryName(id.getNamespace(), id.getPath());
-        b.mcc$modern = modern;
+        VanillaBlocks1122.bind(b, modern);
         STAND_IN_BLOCKS.put(modern, b);
         return b;
     }

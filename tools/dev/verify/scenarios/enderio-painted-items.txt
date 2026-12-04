@@ -1,0 +1,18 @@
+# #168: unpainted wall and fence-gate icons use the mod's original inventory renderer.
+mods: 1.7.10 EnderIO-1.7.10-2.3.0.429
+mods: 1.7.10 EnderCore-1.7.10-0.2.0.39
+mods: 1.7.10 CoFHCore-[1.7.10]
+mods: 1.7.10 CoFHLib-[1.7.10]
+mods: 1.7.10 CodeChickenLib-1.7.10
+mods: 1.7.10 Baubles-1.7.10
+cmd /give @s enderio:blockpaintedwall
+cmd /give @s enderio:blockpaintedwall[legacyconnector:legacy_meta=3]
+cmd /give @s enderio:blockpaintedfencegate
+cmd /give @s enderio:blockpaintedfencegate[legacyconnector:legacy_meta=7]
+wait 20
+inv
+wait 20
+shot enderio-painted-items
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/enderio-painted-items.js").normalize().toAbsolutePath())); "loaded"
+expect four original item renderers verified :: paintCheck()
+logabsent Legacy item renderer .* failed

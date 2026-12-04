@@ -9,7 +9,12 @@ public class EntityAIWanderAvoidWater extends EntityAIWander {
     }
 
     public EntityAIWanderAvoidWater(legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature, double speed, float probability) {
-        super(creature, speed, 120, pathfinder(m -> new net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal(m, speed, probability)));
+        this(creature, speed, probability, pathfinder(m -> new net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal(m, speed, probability)));
+    }
+
+    protected EntityAIWanderAvoidWater(legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature, double speed, float probability,
+            java.util.function.Function<net.minecraft.world.entity.Mob, net.minecraft.world.entity.ai.goal.Goal> goal) {
+        super(creature, speed, 120, goal);
         this.probability = probability;
     }
 }

@@ -50,6 +50,12 @@ public final class LegacyVertices {
         light = -1;
     }
 
+    /** Continues a draw split by a texture binding, keeping its current vertex attributes and primitive mode. */
+    public void resume() {
+        drawing = true;
+        normalVaried = false;
+    }
+
     /** Drops geometry begun but never ended (a legacy renderer that threw midway). */
     public void cancel() {
         drawing = false;
