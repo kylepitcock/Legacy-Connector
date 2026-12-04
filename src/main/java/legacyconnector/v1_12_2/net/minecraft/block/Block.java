@@ -1279,7 +1279,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     /** The modern blocks a 1.12 vanilla name became (a wrapper made from the modern block is named after it). */
     private static final java.util.Map<String, java.util.List<String>> MCC$MODERN_NAMES = java.util.Map.of("grass", java.util.List.of("grass_block"),
-            "dirt", java.util.List.of("dirt", "coarse_dirt", "podzol"), "sand", java.util.List.of("sand", "red_sand"), "quartz_ore", java.util.List.of("nether_quartz_ore"), "hardened_clay",
+            "dirt", java.util.List.of("dirt", "coarse_dirt", "podzol"), "sand", java.util.List.of("sand", "red_sand"), "hardened_clay",
             java.util.List.of("terracotta"), "stained_hardened_clay", java.util.List.of("*_terracotta"), "reeds", java.util.List.of("sugar_cane"));
 
     /** Forge: whether the plant may grow on this block (cactus on sand, crops on farmland, plains plants on grass and dirt...). */

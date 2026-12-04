@@ -47,6 +47,30 @@ class VanillaOreDrop1122Test {
             assertEquals(0, ore.getExpDrop(ore.getDefaultState(), null, null, 0), name);
         }
     }
+    @Test void quartzRenameDoesNotChangeGenericNamedMatching() {
+        var unrelated = new Vanilla1122.VanillaBlock(legacyconnector.v1_12_2.net.minecraft.block.material.Material.ROCK);
+        unrelated.setRegistryName("example", "nether_quartz_ore");
+        assertFalse(legacyconnector.v1_12_2.net.minecraft.block.Block.mcc$named(unrelated, "quartz_ore"));
+    }
+
+    @Test void defaultDropsCarryLapisMetadataAndSelfDroppingOres() {
+        var lapis = Vanilla1122.block("LAPIS_ORE");
+        var drops = lapis.mcc$defaultDrops(lapis.getDefaultState(), 0);
+        assertTrue(drops.size() >= 4 && drops.size() <= 8);
+        for (var drop : drops) {
+            assertSame(Items.DYE, drop.getItem());
+            assertEquals(4, drop.getMetadata());
+            assertSame(net.minecraft.world.item.Items.LAPIS_LAZULI, Stacks1122.toModern(drop).getItem());
+        }
+        for (String name : new String[]{"IRON_ORE", "GOLD_ORE"}) {
+            var ore = Vanilla1122.block(name);
+            var self = ore.mcc$defaultDrops(ore.getDefaultState(), 3);
+            assertEquals(1, self.size());
+            assertSame(Item.getItemFromBlock(ore), self.get(0).getItem());
+            assertSame(Item.getItemFromBlock(ore), ore.mcc$silkTouchDrop(ore.getDefaultState()).getItem());
+        }
+    }
+
     @Test void redstoneOreUsesDistinctLegacyFortuneRule() {
         for (String name : new String[]{"REDSTONE_ORE", "LIT_REDSTONE_ORE"}) {
             var ore = Vanilla1122.block(name);

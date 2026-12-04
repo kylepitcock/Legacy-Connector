@@ -822,7 +822,9 @@ public final class Vanilla1122 {
         }
         @Override public int quantityDroppedWithBonus(int fortune, java.util.Random random) {
             if (redstoneOre()) return quantityDropped(random) + random.nextInt(fortune + 1);
-            return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreQuantityWithBonus(this, fortune, random) : super.quantityDroppedWithBonus(fortune, random);
+            if (legacyOre()) return legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$vanillaGemOre(this)
+                    ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$gemOreQuantityWithBonus(this, fortune, random) : quantityDropped(random);
+            return super.quantityDroppedWithBonus(fortune, random);
         }
         @Override public int damageDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
             return legacyOre() && mcc$named(this, "lapis_ore") ? 4 : super.damageDropped(state);
@@ -832,8 +834,13 @@ public final class Vanilla1122 {
                 java.util.Random random = world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w ? w.rand : new java.util.Random();
                 return 1 + random.nextInt(5);
             }
-            return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreExp(this, state, world, fortune) : super.getExpDrop(state, world, pos, fortune);
+            if (legacyOre()) {
+                java.util.Random random = world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w ? w.rand : new java.util.Random();
+                return legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$vanillaOreExp(this, random);
+            }
+            return super.getExpDrop(state, world, pos, fortune);
         }
+
         @Override protected legacyconnector.v1_12_2.net.minecraft.item.ItemStack getSilkTouchDrop(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
             if (redstoneOre()) return new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Blocks.REDSTONE_ORE);
             return super.getSilkTouchDrop(state);
