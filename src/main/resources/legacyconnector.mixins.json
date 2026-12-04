@@ -65,6 +65,7 @@
     "LivingEntityEffectParticlesHookMixin",
     "EntityMoveHookMixin",
     "FoodDataHookMixin1122",
+    "LevelDatLegacyKeysMixin1122",
     "PlayerFoodOwnerMixin",
     "PlayerExhaustionHookMixin",
     "BlockHarvestExhaustionHookMixin",

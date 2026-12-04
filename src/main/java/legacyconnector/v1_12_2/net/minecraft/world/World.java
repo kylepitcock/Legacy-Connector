@@ -2540,6 +2540,26 @@ public class World implements IBlockAccess {
         calculateInitialWeatherBody();
     }
 
+    /** Phantom: redirected to {@code mcc$get$unloadedEntityList}: entities a mod adds are taken out of the world. */
+    @Deprecated
+    public List<Entity> unloadedEntityList;
+
+    public static List<Entity> mcc$get$unloadedEntityList(World w) {
+        return new ArrayList<>() {
+            @Override
+            public boolean add(Entity entity) {
+                if (entity != null) w.removeEntity(entity);
+                return entity != null;
+            }
+
+            @Override
+            public boolean addAll(java.util.Collection<? extends Entity> entities) {
+                for (Entity e : entities) add(e);
+                return !entities.isEmpty();
+            }
+        };
+    }
+
     /** Phantom: redirected to {@link #mcc$get$tileEntitiesToBeRemoved}: tile entities a mod adds are removed from the world. */
     @Deprecated
     public List<TileEntity> tileEntitiesToBeRemoved;

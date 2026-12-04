@@ -147,6 +147,15 @@ public class ChunkProviderServer implements IChunkProvider {
     public void flushToDisk() {
     }
 
+    /** Writes a chunk to disk (mods call it by reflection after they replaced chunk data): the chunk is marked for the next save. */
+    private void saveChunkData(Chunk chunk) {
+        if (chunk != null) chunk.setModified(true);
+    }
+
+    /** The extra data of a chunk (empty in the anvil format): saved with the chunk. */
+    private void saveChunkExtraData(Chunk chunk) {
+    }
+
     @Override
     public boolean tick() {
         return false;
