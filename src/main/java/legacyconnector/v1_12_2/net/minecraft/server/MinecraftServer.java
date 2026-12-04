@@ -289,7 +289,7 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
     /** The game's directory (the server directory; the client's game directory in single player). */
     public java.io.File getDataDirectory() {
         var server = modern();
-        return server == null ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile() : server.getServerDirectory().toFile();
+        return server == null ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile() : server.getServerDirectory().toAbsolutePath().toFile();
     }
 
     private static net.minecraft.server.MinecraftServer mcc$modern() {

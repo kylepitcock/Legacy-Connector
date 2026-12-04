@@ -107,6 +107,8 @@ public final class Minecraft1122 {
         var options = new net.minecraft.world.level.levelgen.WorldOptions(settings.getSeed(), settings.isMapFeaturesEnabled(), settings.isBonusChestEnabled());
         var type = settings.getTerrainType();
         var preset = type == legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT ? net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT
+                : type == legacyconnector.v1_12_2.net.minecraft.world.WorldType.AMPLIFIED ? net.minecraft.world.level.levelgen.presets.WorldPresets.AMPLIFIED
+                : type == legacyconnector.v1_12_2.net.minecraft.world.WorldType.LARGE_BIOMES ? net.minecraft.world.level.levelgen.presets.WorldPresets.LARGE_BIOMES
                 : type == null || type.mcc$owner == null ? net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL
                 : net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.WORLD_PRESET, type.mcc$presetId());
         org.kylepitcock.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.forNextWorld(folder,

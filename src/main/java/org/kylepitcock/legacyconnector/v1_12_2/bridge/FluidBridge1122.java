@@ -307,6 +307,11 @@ public final class FluidBridge1122 {
         return name == null ? null : FluidRegistry.getFluid(name);
     }
 
+    /** Whether the fluid type is the one this bridge made for a legacy fluid (its description comes from the legacy fluid). */
+    public static boolean isHostedType(FluidType type) {
+        return type instanceof LegacyFluidType;
+    }
+
     /** The modern source fluid of a legacy one, or null. */
     public static synchronized Fluid modernOf(legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid legacy) {
         return legacy == null ? null : MODERN.get(legacy.getName());

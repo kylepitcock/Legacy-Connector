@@ -874,9 +874,9 @@ net/minecraft/client/renderer/chunk/RenderChunk world renderGlobal renderChunksU
 net/minecraft/client/renderer/chunk/SetVisibility COUNT_FACES bitSet
 net/minecraft/client/renderer/chunk/VisGraph DX DZ DY bitSet INDEX_OF_EDGES empty
 net/minecraft/client/renderer/chunk/VisGraph$1 field_178617_a
-net/minecraft/client/renderer/color/BlockColors mapBlockColors
+net/minecraft/client/renderer/color/BlockColors blockColorMap
 net/minecraft/client/renderer/color/BlockColors$2 field_186721_a
-net/minecraft/client/renderer/color/ItemColors mapItemColors
+net/minecraft/client/renderer/color/ItemColors itemColorMap
 net/minecraft/client/renderer/color/ItemColors$6 field_191202_a
 net/minecraft/client/renderer/culling/ClippingHelper frustum projectionMatrix modelviewMatrix clippingMatrix
 net/minecraft/client/renderer/culling/ClippingHelperImpl instance projectionMatrixBuffer modelviewMatrixBuffer floatBuffer16
