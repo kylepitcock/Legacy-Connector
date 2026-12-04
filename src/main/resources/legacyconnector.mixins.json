@@ -57,6 +57,8 @@
     "LivingEntityEffectHooks1201Mixin",
     "EntityForgeCapsMixin",
     "BlockEntityForgeCapsMixin",
+    "ItemStackForgeCapsMixin",
+    "LevelChunkForgeCapsMixin",
     "ItemStackSaveHolderMixin",
     "EncoderCacheErrorsMixin",
     "AnvilMenuCostHookMixin",

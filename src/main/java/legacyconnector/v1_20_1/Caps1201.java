@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.Capability;
+import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher;
 import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.ICapabilityProvider;
 import legacyconnector.v1_20_1.net.minecraftforge.common.util.LazyOptional;
 import legacyconnector.v1_20_1.net.minecraftforge.event.AttachCapabilitiesEvent;
@@ -32,8 +33,28 @@ public final class Caps1201 {
     private Caps1201() {
     }
 
-    /** Providers per object, by identity (entities compare equal by id, across the client and server side). */
-    private static final Map<Object, List<ICapabilityProvider>> ATTACHED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    /** The providers attached to an object, with the dispatcher that saves the serializable ones (null without any). */
+    private static final class Attached {
+        final List<ICapabilityProvider> providers = new java.util.concurrent.CopyOnWriteArrayList<>();
+        CapabilityDispatcher saved;
+    }
+
+    /**
+     * Implemented (by mixins) by entities, block entities, chunks and stacks: they carry their providers themselves. A provider usually refers back to
+     * its object, so a map keyed weakly by the object kept every one of them alive for the rest of the session.
+     */
+    public interface Holder1201 {
+        Object legacyconnector$caps();
+
+        void legacyconnector$caps(Object caps);
+    }
+
+    /** Providers of the other objects (levels), by identity. */
+    private static final Map<Object, Attached> ATTACHED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    private static Attached state(Object object) {
+        return object instanceof Holder1201 h ? (Attached) h.legacyconnector$caps() : ATTACHED.get(object);
+    }
 
     /** {@code obj.getCapability(cap, side)}. */
     public static <T> LazyOptional<T> getCapability(Object recv, Capability<T> cap, Direction side) {
@@ -92,12 +113,12 @@ public final class Caps1201 {
     /** The providers of an object, attaching them on the first query (Forge did it when the object was created; stacks and block entities are too many to hook). */
     private static List<ICapabilityProvider> attached(Object recv) {
         if (recv == null || recv instanceof ItemStack stack && stack.isEmpty()) return null;
-        List<ICapabilityProvider> list = ATTACHED.get(recv);
-        if (list == null) {
+        Attached a = state(recv);
+        if (a == null) {
             attach(recv);
-            list = ATTACHED.get(recv);
+            a = state(recv);
         }
-        return list;
+        return a == null ? null : a.providers;
     }
 
     /**
@@ -106,9 +127,12 @@ public final class Caps1201 {
      * translator puts an {@code instanceof} guard at the head of such handlers, {@code ForgeApi1201.busAddGenericListener} filters the rest.
      */
     public static <T> void attach(T object) {
-        if (ATTACHED.containsKey(object)) return;
-        List<ICapabilityProvider> providers = new java.util.concurrent.CopyOnWriteArrayList<>();
-        ATTACHED.put(object, providers);   // before the event: a handler asking for a capability of the object must not attach again
+        if (state(object) != null) return;
+        Attached attached = new Attached();
+        List<ICapabilityProvider> providers = attached.providers;
+        // before the event: a handler asking for a capability of the object must not attach again
+        if (object instanceof Holder1201 h) h.legacyconnector$caps(attached);
+        else ATTACHED.put(object, attached);
         if (object instanceof ItemStack stack && stack.getItem() instanceof InitCapabilities1201 init) {
             ICapabilityProvider p = init.initCapabilities(stack, null);
             if (p != null) providers.add(p);
@@ -123,17 +147,15 @@ public final class Caps1201 {
             }
         }
         providers.addAll(event.getCapabilities().values());
-        var saved = new legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher(event.getCapabilities(), List.of());
-        if (saved.hasWriters()) SAVED.put(object, saved);
+        CapabilityDispatcher saved = new CapabilityDispatcher(event.getCapabilities(), List.of());
+        if (saved.hasWriters()) attached.saved = saved;
     }
 
     /** The serializable providers attached to an object, by their ids (what Forge saved as {@code ForgeCaps}), or null. */
-    static legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher saved(Object object) {
-        return SAVED.get(object);
+    static CapabilityDispatcher saved(Object object) {
+        Attached a = state(object);
+        return a == null ? null : a.saved;
     }
-
-    private static final Map<Object, legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher> SAVED =
-            new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     private static boolean warned;
 
