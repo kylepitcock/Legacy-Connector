@@ -147,7 +147,8 @@ public class LanguageMap {
     }
 
     public synchronized boolean isKeyTranslated(String key) {
-        return languageList.containsKey(key) || gameHasKey(key);
+        // The early mod table is also used by translateKey while the game's language is still loading.
+        return languageList.containsKey(key) || gameHasKey(key) || earlyEntry(key) != null;
     }
 
     public long getLastUpdateTimeInMilliseconds() {
