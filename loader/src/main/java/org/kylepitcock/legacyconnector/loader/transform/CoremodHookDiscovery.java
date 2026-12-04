@@ -49,7 +49,11 @@ public final class CoremodHookDiscovery {
             int at = added.indexOf("invokestatic " + owner + "." + name + desc);
             if (at < 0 || at + 1 >= added.size() || !removed.isEmpty()) return "";
             String next = added.get(at + 1);
-            return next.matches("[ifd](mul|div|add|sub)|iand|ior|ixor") ? next : "";
+            if (!next.matches("[ifd](mul|div|add|sub)|iand|ior|ixor")) return "";
+            // Only record the simple proven shape: DUP, reference-argument loads, hook, operation. Other stack edits are not inferred.
+            boolean duplicate = !added.isEmpty() && added.getFirst().equals("dup")
+                    && added.subList(1, at).stream().allMatch(s -> s.matches("aload \\d+"));
+            return duplicate ? next + "_dup" : next;
         }
 
         @Override

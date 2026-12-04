@@ -1106,11 +1106,14 @@ public final class CoremodSites {
                 if (b.combiner) continue;
                 Object r = call(b, values);
                 if (r == null) continue;
-                Bound combine = takes(b, index) || !b.op.isEmpty() ? null : combiner(all, b);
-                if (!b.op.isEmpty() && values[index] instanceof Boolean v && r instanceof Boolean n) {
-                    values[index] = booleanOperation(b.op, v, n);
-                } else if (!b.op.isEmpty() && values[index] instanceof Number v && r instanceof Number n) {
-                    values[index] = arithmetic(b.op, v, n);
+                boolean duplicated = b.op.endsWith("_dup");
+                String op = duplicated ? b.op.substring(0, b.op.length() - 4) : b.op;
+                boolean useOp = !op.isEmpty() && (duplicated || !takes(b, index));
+                Bound combine = takes(b, index) || useOp ? null : combiner(all, b);
+                if (useOp && values[index] instanceof Boolean v && r instanceof Boolean n) {
+                    values[index] = booleanOperation(op, v, n);
+                } else if (useOp && values[index] instanceof Number v && r instanceof Number n) {
+                    values[index] = arithmetic(op, v, n);
                 } else if (combine != null) {
                     Object joined = call(combine, new Object[] {values[index], r});
                     if (joined != null) values[index] = joined;

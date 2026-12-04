@@ -68,6 +68,18 @@ class Forge1122ScanOverlayTest {
         assertTrue(hooks.getFirst().site().contains("#after:invokevirtual net/minecraft/block/Block.isFlammable"));
     }
 
+    @Test void recordsDuplicateBeforeCombiningAConsumedValue() {
+        var h = new CoremodHookDiscovery.Hook("site", "example/Hooks", "change", "(I)I",
+                java.util.List.of("dup", "invokestatic example/Hooks.change(I)I", "iand"), java.util.List.of());
+        assertEquals("iand_dup", h.combineOp());
+        var other = new CoremodHookDiscovery.Hook("site", "example/Hooks", "change", "(I)I",
+                java.util.List.of("invokestatic example/Hooks.change(I)I", "iand"), java.util.List.of());
+        assertEquals("iand", other.combineOp());
+        var complex = new CoremodHookDiscovery.Hook("site", "example/Hooks", "change", "(I)I",
+                java.util.List.of("dup", "iconst_1", "iadd", "invokestatic example/Hooks.change(I)I", "iand"), java.util.List.of());
+        assertEquals("iand", complex.combineOp());
+    }
+
     @Test void patchesVanillaFireExpressionsAndCopiesBurnBody() {
         String fire = "net/minecraft/block/BlockFire", block = "net/minecraft/block/Block";
         String worldPos = "(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)I";
