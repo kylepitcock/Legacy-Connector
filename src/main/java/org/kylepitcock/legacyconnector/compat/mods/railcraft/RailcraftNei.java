@@ -31,6 +31,8 @@ public final class RailcraftNei {
 
     private RailcraftNei() {}
 
+    private record Drop(ItemStack stack, float chance) {}
+
     /** Formats a non-zero Rock Crusher drop chance without rounding rare drops down to 0%. */
     static String formatChance(float chance) {
         BigDecimal percent = new BigDecimal(Float.toString(chance)).movePointRight(2);
@@ -136,44 +138,58 @@ public final class RailcraftNei {
         }
 
         final void add(List<PositionedStack> in, ItemStack out) {
-            arecipes.add(new Cached(in, out, -1.0F));
+            add(in, List.of(new Drop(out, -1.0F)));
         }
 
-        /** An entry whose result drops with a chance (0 to 1), written under the result slot. */
-        final void add(List<PositionedStack> in, ItemStack out, float chance) {
-            arecipes.add(new Cached(in, out, chance));
+        final void add(List<PositionedStack> in, List<Drop> drops) {
+            arecipes.add(new Cached(in, drops));
         }
 
         @Override
         public void drawExtras(int recipe) {
-            if (recipe < 0 || recipe >= arecipes.size() || !(arecipes.get(recipe) instanceof Cached c) || !(c.chance >= 0.0F && c.chance < 1.0F)) return;
-            legacyconnector.v1_7_10.codechicken.lib.gui.GuiDraw.drawStringC(formatChance(c.chance), 127, 43, 0xFF404040, false);
+            if (recipe < 0 || recipe >= arecipes.size() || !(arecipes.get(recipe) instanceof Cached c)) return;
+            for (int i = 0; i < c.drops.size(); i++) {
+                float chance = c.drops.get(i).chance();
+                if (!(chance >= 0.0F && chance < 1.0F)) continue;
+                PositionedStack slot = c.outputs.get(i);
+                legacyconnector.v1_7_10.codechicken.lib.gui.GuiDraw.drawStringC(formatChance(chance), slot.relx + 8, slot.rely + 19, 0xFF404040, false);
+            }
         }
 
         private final class Cached extends CachedRecipe {
             private final List<PositionedStack> inputs;
-            private final PositionedStack output;
-            final float chance;
+            private final List<PositionedStack> outputs;
+            private final List<Drop> drops;
 
-            Cached(List<PositionedStack> in, ItemStack out, float chance) {
-                this.chance = chance;
+            Cached(List<PositionedStack> in, List<Drop> drops) {
                 this.inputs = in;
-                this.output = new PositionedStack(out.copy(), 119, 24, false);
+                this.drops = List.copyOf(drops);
+                this.outputs = new ArrayList<>();
+                for (int i = 0; i < drops.size(); i++) {
+                    int x = drops.size() == 1 ? 119 : 82 + i % 2 * 50;
+                    int y = drops.size() == 1 ? 24 : 8 + i / 2 * 32;
+                    outputs.add(new PositionedStack(drops.get(i).stack().copy(), x, y, false));
+                }
             }
 
             @Override
             public PositionedStack getResult() {
-                return output;
+                return outputs.get(0);
             }
 
             @Override
             public List<PositionedStack> getIngredients() {
                 return inputs;
             }
+
+            @Override
+            public List<PositionedStack> getOtherStacks() {
+                return outputs.subList(1, outputs.size());
+            }
         }
     }
 
-    /** Rock Crusher: one entry per input and possible output. */
+    /** Rock Crusher: one entry per operation, including every possible output. */
     public static final class RockCrusher extends ListHandler {
         public RockCrusher() {
             super("rockCrusher", "getRecipes");
@@ -187,10 +203,16 @@ public final class RailcraftNei {
                     Map<?, ?> outputs = (Map<?, ?>) call(r, "getOutputs");
                     if (in == null || outputs == null) continue;
                     if (focus != null && usage && !same(in, focus)) continue;
+                    List<Drop> drops = new ArrayList<>();
+                    boolean match = focus == null || usage;
                     for (Map.Entry<?, ?> e : outputs.entrySet()) {
                         if (!(e.getKey() instanceof ItemStack out)) continue;
-                        if (focus != null && !usage && !same(out, focus)) continue;
-                        add(List.of(new PositionedStack(in.copy(), 30, 24, false)), out, e.getValue() instanceof Number n ? n.floatValue() : -1.0F);
+                        if (focus != null && !usage && same(out, focus)) match = true;
+                        drops.add(new Drop(out, e.getValue() instanceof Number n ? n.floatValue() : -1.0F));
+                    }
+                    if (match && !drops.isEmpty()) {
+                        int inputY = drops.size() == 1 ? 24 : 8 + (drops.size() - 1) / 2 * 16;
+                        add(List.of(new PositionedStack(in.copy(), 24, inputY, false)), drops);
                     }
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     // a recipe of another shape
