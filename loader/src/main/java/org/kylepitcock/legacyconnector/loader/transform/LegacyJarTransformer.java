@@ -447,6 +447,12 @@ public final class LegacyJarTransformer {
     }
 
     private static void notchLocals(Map<String, byte[]> classes, LegacyRemapper remapper, Map<String, ClassInfo> peers) {
+        if (remapper.version() == LegacyVersion.V1_12_2) {
+            java.util.Set<String> bare = new java.util.HashSet<>();
+            for (String name : classes.keySet()) if (name.indexOf('/') < 0) bare.add(name);
+            for (String name : peers.keySet()) if (name.indexOf('/') < 0) bare.add(name);
+            remapper.bareLocals(bare);
+        }
         if (!remapper.version().numericIds()) return;
         dropBundledVanilla(classes, remapper.version());
         Map<String, String[]> locals = new java.util.HashMap<>();
