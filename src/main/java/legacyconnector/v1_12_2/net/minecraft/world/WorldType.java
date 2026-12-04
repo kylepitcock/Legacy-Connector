@@ -194,7 +194,15 @@ public class WorldType {
         }
         if (!(generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise)) return null;
         var key = noise.generatorSettings().unwrapKey();
-        if (key.isEmpty() || "minecraft".equals(key.get().location().getNamespace())) return null;
+        if (key.isEmpty()) return null;
+        if ("minecraft".equals(key.get().location().getNamespace())) {
+            // 1.12's amplified and large biomes types are noise settings of the same name here
+            return switch (key.get().location().getPath()) {
+                case "amplified" -> AMPLIFIED;
+                case "large_biomes" -> LARGE_BIOMES;
+                default -> null;
+            };
+        }
         var map = byPreset;
         int count = countMod();
         if (map == null || byPresetCount != count) {
