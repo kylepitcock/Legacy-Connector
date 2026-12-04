@@ -68,6 +68,7 @@ public class ModelBiped extends ModelBase {
         // 1.7.10 coremods hooked the start and the end of this method (CoremodSites)
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_PRE.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_PRE.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
         setRotationAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POSED.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POSED.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
         mcc$renderParts(scale);
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POST.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
     }

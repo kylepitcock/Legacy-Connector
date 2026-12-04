@@ -45,6 +45,8 @@ public final class LegacyPlayerPose {
             // both start from the same state: a hook may move a part the vanilla pose never resets
             reset(hooked, plain);
             hooked.setRotationAngles(swing, amount, age, yaw, pitch, 0.0625F, legacy);
+            // and what a coremod does in render() once the pose is set (Advanced Lightsabers' two-handed grip)
+            if (CoremodSites.Client.RENDER_POSED.active()) CoremodSites.Client.RENDER_POSED.fire(hooked, legacy, swing, amount, age, yaw, pitch, 0.0625F);
             plain.mcc$poseWithoutHooks(swing, amount, age, yaw, pitch, 0.0625F, legacy);
             boolean moved = copy(hooked.bipedHead, plain.bipedHead, body.head);
             moved |= copy(hooked.bipedBody, plain.bipedBody, body.body);
@@ -67,7 +69,7 @@ public final class LegacyPlayerPose {
 
     /** A coremod patched the pose method, or the player wears legacy armor (whose mod may animate its wearer). */
     private static boolean wanted(Player player) {
-        if (CoremodSites.Client.ANGLES_PRE.listed() || CoremodSites.Client.ANGLES_POST.listed()) return true;
+        if (CoremodSites.Client.ANGLES_PRE.listed() || CoremodSites.Client.ANGLES_POST.listed() || CoremodSites.Client.RENDER_POSED.listed()) return true;
         for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             if (LegacyArmorLayer.legacyArmor(player, slot)) return true;
         }

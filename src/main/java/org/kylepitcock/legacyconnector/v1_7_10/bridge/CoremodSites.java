@@ -402,6 +402,9 @@ public final class CoremodSites {
         public static final Site RENDER_PRE = site("biped model render (start)", MODEL, BIPED + "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V#after:aload 0",
                 BIPED + "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V#head");
         public static final Site RENDER_POST = site("biped model render (end)", MODEL, BIPED + "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V#tail");
+        /** ModelBiped.render, right after its setRotationAngles call (a pose applied over the vanilla one, before the parts are drawn). */
+        public static final Site RENDER_POSED = site("biped model render (after the pose)", MODEL,
+                BIPED + "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V#after:invokevirtual net/minecraft/client/model/ModelBiped.func_78087_a(FFFFFFLnet/minecraft/entity/Entity;)V");
         /** ModelBiped.setRotationAngles, first and last thing. */
         public static final Site ANGLES_PRE = site("biped model pose (start)", MODEL, BIPED + "func_78087_a(FFFFFFLnet/minecraft/entity/Entity;)V#after:aload 0",
                 BIPED + "func_78087_a(FFFFFFLnet/minecraft/entity/Entity;)V#head");
