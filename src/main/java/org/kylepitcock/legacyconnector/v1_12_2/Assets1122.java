@@ -240,6 +240,11 @@ public final class Assets1122 implements GeneratedPack.Contributor {
 
     /** Vanilla block models the 1.13 flattening renamed (1.12.2 name to 1.21.1 name): mods' models and blockstates still name the old ones as parents. */
     private static final String[][] VANILLA_MODEL_ALIASES = {
+            // These names occur directly in legacy model registrations, including generated model parents.
+            {"lit_furnace", "furnace_on"}, {"cauldron_empty", "cauldron"},
+            {"orchid", "blue_orchid"}, {"houstonia", "azure_bluet"}, {"daisy", "oxeye_daisy"},
+            {"half_slab", "slab"}, {"wall_side", "template_wall_side"}, {"wall_post", "template_wall_post"},
+            {"mob_spawner_cage", "spawner"},
             {"lit_redstone_torch", "redstone_torch"}, {"lit_redstone_torch_wall", "redstone_wall_torch"},
             {"unlit_redstone_torch", "redstone_torch_off"}, {"unlit_redstone_torch_wall", "redstone_wall_torch_off"},
             {"comparator_unlit", "comparator"}, {"comparator_unlit_subtract", "comparator_subtract"},
@@ -261,6 +266,10 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             byte[] bytes = ("{\"parent\":\"minecraft:block/" + r[1] + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
             out.putIfAbsent("assets/minecraft/models/block/" + r[0] + ".json", () -> bytes);
         }
+        // The old all-sides mushroom model was a cube, not the modern single-face model.
+        byte[] mushroomInside = ("{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"minecraft:block/mushroom_block_inside\"}}")
+                .getBytes(StandardCharsets.UTF_8);
+        out.putIfAbsent("assets/minecraft/models/block/brown_mushroom_block_inside_all.json", () -> mushroomInside);
     }
 
     /**
@@ -1925,6 +1934,12 @@ public final class Assets1122 implements GeneratedPack.Contributor {
      * model file (modern blockstate variants have no texture overrides). Returns null when the model does not exist.
      */
     private static final Map<String, String> VANILLA_MODEL_RENAMES = Map.ofEntries(
+            Map.entry("block/lit_furnace", "block/furnace_on"),
+            Map.entry("block/cauldron_empty", "block/cauldron"),
+            Map.entry("block/orchid", "block/blue_orchid"),
+            Map.entry("block/houstonia", "block/azure_bluet"),
+            Map.entry("block/daisy", "block/oxeye_daisy"),
+            Map.entry("block/mob_spawner_cage", "block/spawner"),
             Map.entry("block/portal_ew", "block/nether_portal_ew"),
             Map.entry("block/portal_ns", "block/nether_portal_ns"),
             Map.entry("block/stone_pressure_plate_up", "block/stone_pressure_plate"),
