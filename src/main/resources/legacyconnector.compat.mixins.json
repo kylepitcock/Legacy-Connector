@@ -19,6 +19,7 @@
     "UniDictIeIntegrationGuardMixin"
   ],
   "client": [
+    "BetterQuestingStencilBootstrapMixin",
     "DataComponentHolderGuardMixin",
     "RocketnauticsStarPlasmaMixin",
     "AurorasIrisStateMixin",

@@ -24,6 +24,8 @@ public class Framebuffer {
     public int framebufferFilter = 9728;
     private RenderTarget mcc$target;
     private final boolean mcc$isMain;
+    private final java.util.concurrent.atomic.AtomicBoolean mcc$stencilQueued = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.concurrent.atomic.AtomicBoolean mcc$stencilFailureLogged = new java.util.concurrent.atomic.AtomicBoolean();
 
     public Framebuffer(int width, int height, boolean useDepthIn) {
         this.useDepth = useDepthIn;
@@ -95,7 +97,29 @@ public class Framebuffer {
 
     public boolean enableStencil() {
         if (mcc$target == null) return false;
-        if (!mcc$target.isStencilEnabled() && renderThread()) mcc$target.enableStencil();
+        if (!mcc$target.isStencilEnabled()) {
+            if (renderThread()) {
+                mcc$target.enableStencil();
+                mcc$sync();
+            } else if (mcc$stencilQueued.compareAndSet(false, true)) {
+                // Registration runs on a worker while the render thread waits inside client loading.
+                // Waiting here would deadlock: the render queue is drained only after loading ends.
+                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
+                    try {
+                        if (mcc$target != null && !mcc$target.isStencilEnabled()) {
+                            mcc$target.enableStencil();
+                            mcc$sync();
+                        }
+                    } catch (Throwable t) {
+                        if (mcc$stencilFailureLogged.compareAndSet(false, true))
+                            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Framebuffer")
+                                    .warn("Could not enable the requested legacy stencil buffer", t);
+                    } finally {
+                        mcc$stencilQueued.set(false);
+                    }
+                });
+            }
+        }
         return mcc$target.isStencilEnabled();
     }
 
