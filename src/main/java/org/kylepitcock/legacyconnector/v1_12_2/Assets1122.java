@@ -852,9 +852,10 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     /**
      * Most such models of all blocks together: a colour times a facing/delay property is hundreds per block (Colored Redstone's repeaters:
      * 16 colours x 4 delays x 4 facings x 2 locked, 496 states beyond the metadata, each its own textures and rotation); the budget keeps a pack
-     * of many such blocks from baking without bound. A block past either cap keeps the models of its metadata (all or nothing per block).
+     * of many such blocks from baking without bound. Large packs can exceed the old 16384-model budget; 32768 gives them more room
+     * while keeping a bound on baking. A block past either cap keeps the models of its metadata (all or nothing per block).
      */
-    private static final int STATE_MODEL_BUDGET = 16384;
+    private static final int STATE_MODEL_BUDGET = 32768;
     private static final java.util.concurrent.atomic.AtomicInteger STATE_MODELS_USED = new java.util.concurrent.atomic.AtomicInteger();
     /** Most states beyond the metadata of one block whose variants are resolved at all. */
     private static final int MAX_STATE_MODEL_STATES = 32768;
