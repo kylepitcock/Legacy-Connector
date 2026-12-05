@@ -73,7 +73,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     public boolean isEmpty() {
         if (mcc$backing != null) stackSize = mcc$backing.getCount();
-        return this == EMPTY || item == null || stackSize <= 0;
+        return this == EMPTY || item == null || item == legacyconnector.v1_12_2.net.minecraft.init.Items.AIR || stackSize <= 0;
     }
 
     /** Binds this stack as a live view of a modern stack (see {@link #mcc$backing}). */
