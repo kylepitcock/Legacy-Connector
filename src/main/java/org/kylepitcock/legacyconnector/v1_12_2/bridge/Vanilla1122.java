@@ -181,7 +181,8 @@ public final class Vanilla1122 {
         // a stand-in made earlier for this modern item (a stack converted before the name was looked up) is the wrapper: one object per item
         Item stand = modern == null ? null : STAND_INS.get(modern);
         Item i = stand != null ? stand : wrap(modern);
-        Item existing = isVanillaSeed(modern) ? ITEM_REVERSE.get(modern) : null;
+        Item existing = isVanillaSeed(modern) || modern != null && modern == net.minecraft.world.item.Items.ENCHANTED_BOOK
+                ? ITEM_REVERSE.get(modern) : null;
         if (existing != null) return existing;
         if (i.getRegistryName() == null) i.setRegistryName("minecraft", legacy);
         if (hasVanillaItemSubtypes(legacy)) i.setHasSubtypes(true);
@@ -221,6 +222,9 @@ public final class Vanilla1122 {
 
     /** Block items become {@code ItemBlock}s over the legacy block (mods cast them: Thermal Expansion's tapper). */
     private static Item wrap(net.minecraft.world.item.Item modern) {
+        // Legacy mods cast the vanilla book before calling its enchantment helpers.
+        if (modern != null && modern == net.minecraft.world.item.Items.ENCHANTED_BOOK)
+            return new legacyconnector.v1_12_2.net.minecraft.item.ItemEnchantedBook();
         Item seed = vanillaSeed(modern);
         if (seed != null) return seed;
         if (modern instanceof net.minecraft.world.item.BlockItem blockItem) {
