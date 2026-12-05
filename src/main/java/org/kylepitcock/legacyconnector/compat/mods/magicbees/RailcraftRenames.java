@@ -11,7 +11,7 @@ public final class RailcraftRenames {
 
     public static Object resolve(Object existing, String namespace, String name) {
         if (existing != null || !"railcraft".equals(namespace)) return existing;
-        var mod = LegacyMods.find(namespace);
+        var mod = LegacyMods.byLegacyId(namespace, "1.12.2");
         if (mod == null || mod.mainClass == null) return null;
         try {
             Class<?> remapper = Class.forName("mods.railcraft.common.core.Remapper", true, mod.mainClass.getClassLoader());
