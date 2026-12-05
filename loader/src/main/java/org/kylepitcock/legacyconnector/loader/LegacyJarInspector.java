@@ -958,6 +958,10 @@ public final class LegacyJarInspector {
             }
         }
         if (refs17 > 0 || refs112 > 0) {
+            if (refs17 == refs112 && org.kylepitcock.legacyconnector.loader.transform.compat.SerializationIsBadFamily1122.matches(jar)) {
+                jar.versionEvidence = "audited dual-FML core plugin in the 1.12.2 folder";
+                return LegacyVersion.V1_12_2;
+            }
             jar.versionEvidence = "mixed FML references, majority wins";
             return refs17 >= refs112 ? LegacyVersion.V1_7_10 : LegacyVersion.V1_12_2;
         }
