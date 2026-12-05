@@ -375,6 +375,14 @@ public final class Platform1122 implements LegacyPlatform {
             retry.mcc$useConfigDir(own);
             dispatch(mod, retry);
         }
+        if (org.kylepitcock.legacyconnector.core.flags.Flags.DEBUG_ASM.get() != null
+                && mod.platformData instanceof LegacyModContainer1122 container) {
+            try {
+                legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get().mcc$debugFields(container);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Cannot inspect annotation fields for {}: {}", mod.legacyId, e.toString());
+            }
+        }
     }
 
     private static boolean configParseFailure(Throwable e) {

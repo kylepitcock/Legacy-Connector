@@ -179,6 +179,34 @@ public class ASMDataTable {
         return out;
     }
 
+    /** Opt-in diagnosis of indexed annotations and public static field values after a mod's preInit. */
+    public void mcc$debugFields(org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 container) {
+        String filter = Flags.DEBUG_ASM.get();
+        Class<?> owner = container.record().mainClass;
+        if (filter == null || owner == null || !owner.getName().contains(filter)) return;
+        var log = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Asm");
+        var local = getAnnotationsFor(container);
+        log.info("Annotation ownership for {}: loader={}, source={}, translated={}, local annotations={}",
+                owner.getName(), owner.getClassLoader(), container.getSource(), container.record().sourceFile(), local.size());
+        for (var entry : byAnnotation.entrySet()) for (ASMData data : entry.getValue()) {
+            if (!owner.getName().equals(data.getClassName())) continue;
+            File candidate = data.getCandidate() == null ? null : data.getCandidate().getModContainer();
+            try {
+                var field = owner.getField(data.getObjectName());
+                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                Object value = field.get(null);
+                log.info("Annotation {} on {}.{} candidate={} local={} valueType={} valueLoader={}",
+                        entry.getKey(), owner.getName(), field.getName(), candidate,
+                        local.containsEntry(entry.getKey(), data), value == null ? null : value.getClass().getName(),
+                        value == null ? null : value.getClass().getClassLoader());
+            } catch (NoSuchFieldException ignored) {
+                // Annotation belongs to a method, class, or non-public field.
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                log.info("Cannot inspect annotation {} on {}.{}: {}", entry.getKey(), owner.getName(), data.getObjectName(), e.toString());
+            }
+        }
+    }
+
     public Set<ModCandidate> getCandidatesFor(String pkg) {
         return new LinkedHashSet<>(byPackage.getOrDefault(pkg, Set.of()));
     }
