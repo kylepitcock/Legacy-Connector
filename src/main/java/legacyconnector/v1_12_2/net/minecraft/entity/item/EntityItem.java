@@ -125,12 +125,12 @@ public class EntityItem extends Entity {
 
             @Override
             public void set(net.minecraft.world.item.ItemStack stack) {
-                if (stack.isEmpty()) i.discard();
-                else i.setItem(stack);
+                i.setItem(stack);
             }
         });
     }
 
+    // Vanilla keeps an empty stack until the entity ticks; constructors and mods can fill it before spawning.
     public void setItem(ItemStack stack) {
         var i = mcc$item();
         if (i == null) {
@@ -145,8 +145,7 @@ public class EntityItem extends Entity {
 
             @Override
             public void set(net.minecraft.world.item.ItemStack s) {
-                if (s.isEmpty()) i.discard();
-                else i.setItem(s);
+                i.setItem(s);
             }
         }, stack == null ? ItemStack.EMPTY : stack);
     }
