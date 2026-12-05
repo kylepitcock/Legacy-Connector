@@ -18,7 +18,9 @@ public abstract class InventoryAdvancementHook1122Mixin {
     private void legacyconnector$legacyInventory(ServerPlayer player, Inventory inventory, ItemStack stack, CallbackInfo ci) {
         try {
             legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.mcc$nativeInventoryChanged(player, inventory);
-        } catch (RuntimeException | LinkageError failure) {
+        } catch (Throwable failure) {
+            if (failure instanceof VirtualMachineError fatal) throw fatal;
+            if (failure instanceof ThreadDeath fatal) throw fatal;
             if (legacyconnector$reported.compareAndSet(false, true))
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory advancement dispatch failed", failure);
         }
