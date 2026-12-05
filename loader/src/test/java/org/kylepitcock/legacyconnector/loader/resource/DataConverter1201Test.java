@@ -364,6 +364,17 @@ class DataConverter1201Test {
     }
 
     @Test
+    void nestedBareIntProvidersBecomeFlat() {
+        JsonElement converted = one("data/m/worldgen/configured_feature/tree.json", """
+                {"config":{"radius":{"type":"uniform","value":{"min_inclusive":0,"max_inclusive":3}},
+                            "branch_count":{"type":"minecraft:uniform","value":{"min_inclusive":1,"max_inclusive":3}}}}
+                """, "data/m/worldgen/configured_feature/tree.json");
+        JsonObject config = converted.getAsJsonObject().getAsJsonObject("config");
+        same("{\"type\":\"uniform\",\"min_inclusive\":0,\"max_inclusive\":3}", config.get("radius"));
+        same("{\"type\":\"minecraft:uniform\",\"min_inclusive\":1,\"max_inclusive\":3}", config.get("branch_count"));
+    }
+
+    @Test
     void worldgenForgeConditionsMoveToNeoForgeAndMergeWithoutLoss() {
         JsonElement migrated = one("data/palladium/worldgen/structure/example.json", """
                 {
