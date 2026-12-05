@@ -746,6 +746,10 @@ public final class LegacyJarTransformer {
         result.links.synthesizedClasses.addAll(result.demand.classes);
         if (!modernLibraries.isEmpty()) result.links.checkBridgedLibraries(hierarchy);
 
+        if (version == LegacyVersion.V1_12_2) {
+            int moved = org.kylepitcock.legacyconnector.loader.transform.compat.CellsMixinPackages.apply(jar, outResources, outClasses);
+            if (moved > 0) result.notes.add("Moved " + moved + " mixin class(es) to keep ordinary classes in their original package loadable");
+        }
         outClasses = sanitizePackages(outClasses);
         Manifest outManifest = cleanManifest(manifest, jar);
         // Provenance watermark (docs/wiki/Cache-and-Redistribution.md): hashing the original costs a few ms per translated jar only.
