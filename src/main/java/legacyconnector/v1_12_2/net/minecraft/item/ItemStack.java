@@ -619,7 +619,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** Bounded snapshot for read-only diagnostics. Returns null when an exact lightweight copy cannot be made. */
     public ItemStack mcc$diagnosticCopy(int maxTagBytes) {
-        if (isEmpty() || mcc$backing != null || mcc$modernExtra != null || mcc$capNbt != null || mcc$capabilitiesMade) return null;
+        if (isEmpty() || mcc$backing != null || mcc$modernExtra != null || mcc$capNbt != null || mcc$capKey != null || mcc$capabilitiesMade) return null;
         NBTTagCompound tag = getTagCompound();
         if (tag != null && tag.mcc$modern().sizeInBytes() > maxTagBytes) return null;
         ItemStack snapshot = new ItemStack(item, stackSize, mcc$rawDamage());

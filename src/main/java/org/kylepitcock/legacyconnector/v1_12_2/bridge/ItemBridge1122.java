@@ -31,7 +31,7 @@ public final class ItemBridge1122 {
     /** Incomplete listings may depend on mod state that is populated only after item registration. */
     private static final java.util.Set<Item> DEFERRED_ENUMERATION = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
-    // Temporary creative-stack samples for name diagnostics: one per item/meta, bounded both by count and tag size.
+    // Creative-stack samples for name diagnostics: one per item/meta, bounded both by count and estimated size.
     // These are populated from the subtype enumeration already performed at registration, never by an extra mod callback.
     private static final int MAX_NAME_SAMPLES = 16384;
     private static final int MAX_NAME_SAMPLE_BYTES = 8 * 1024 * 1024;

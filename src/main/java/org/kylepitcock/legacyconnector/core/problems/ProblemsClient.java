@@ -235,6 +235,7 @@ final class ProblemsClient {
 
     private static void scanItems(Map<ModelResourceLocation, BakedModel> models, BakedModel missing) {
         Map<String, long[]> perMod = new java.util.HashMap<>();
+        int checkedNames = 0, skippedNames = 0, failedNames = 0;
         for (var entry : BuiltInRegistries.ITEM.entrySet()) {
             ResourceLocation id = entry.getKey().location();
             if (!LegacyProblems.isLegacyNamespace(id.getNamespace())) continue;
@@ -246,13 +247,20 @@ final class ProblemsClient {
             else c[1]++;
             try {
                 ItemStack sample = nameScanStack(item);
-                if (sample != null && sample.getHoverName().getString().equals(item.getDescriptionId())) {
-                    LegacyProblems.record(Kind.NO_LANG_NAME, id, "item shows its translation key " + item.getDescriptionId());
+                if (sample == null) {
+                    skippedNames++;
+                } else {
+                    String description = item.getDescriptionId();
+                    boolean missingName = sample.getHoverName().getString().equals(description);
+                    if (missingName) LegacyProblems.record(Kind.NO_LANG_NAME, id, "item shows its translation key " + description);
+                    checkedNames++;
                 }
-            } catch (RuntimeException ex) {
-                // a name that throws is not a missing name
+            } catch (RuntimeException | LinkageError ex) {
+                failedNames++; // a name that throws is not a missing name
             }
         }
+        if (skippedNames > 0 || failedNames > 0) LOG.info("Item name diagnostics checked {} items, skipped {} without a safe sample, and failed on {}",
+                checkedNames, skippedNames, failedNames);
         perMod.forEach((ns, c) -> {
             LegacyProblems.census(ns, "items", c[0]);
             LegacyProblems.census(ns, "items_with_model", c[1]);
