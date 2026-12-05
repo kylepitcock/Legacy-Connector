@@ -12,6 +12,7 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
     private static final ResourceLocation ID = new ResourceLocation("inventory_changed");
     // Key by the native object, not the short-lived legacy wrapper returned by getAdvancements().
     private static final java.util.Set<String> REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final ThreadLocal<Boolean> SUPPRESS_NATIVE = new ThreadLocal<>();
     private final java.util.Map<net.minecraft.server.PlayerAdvancements, java.util.Set<ICriterionTrigger.Listener<Instance>>> listeners =
             new java.util.WeakHashMap<>();
 
@@ -65,24 +66,43 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
         var modernInventory = inventory.player.mcc$player().getInventory();
         // 1.12 re-evaluates the complete inventory. 1.21 optimizes one-item predicates by testing
         // only the changed stack, which the legacy two-argument API does not provide.
-        forEachCandidate(modernInventory, stack -> net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack));
+        Boolean previous = SUPPRESS_NATIVE.get();
+        SUPPRESS_NATIVE.set(Boolean.TRUE);
+        try {
+            forEachCandidate(modernInventory, stack -> net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack));
+        } finally {
+            if (previous == null) SUPPRESS_NATIVE.remove();
+            else SUPPRESS_NATIVE.set(previous);
+        }
     }
 
-    /** Re-evaluate the legacy listeners on a native inventory change, without recursively firing the native trigger. */
-    public void mcc$nativeInventoryChanged(net.minecraft.server.level.ServerPlayer player) {
-        if (player == null) return;
+    /** Re-evaluate legacy listeners against the supplied native inventory without re-firing its trigger. */
+    public void mcc$nativeInventoryChanged(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.entity.player.Inventory inventory) {
+        if (player == null || inventory == null || Boolean.TRUE.equals(SUPPRESS_NATIVE.get())) return;
+        synchronized (listeners) {
+            var set = listeners.get(player.getAdvancements());
+            if (set == null || set.isEmpty()) return;
+        }
         var wrapped = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player);
         if (!(wrapped instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP legacy)) return;
-        triggerListeners(legacy.getAdvancements(), legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(legacy));
+        java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks = new java.util.ArrayList<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++)
+            stacks.add(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(inventory.getItem(i)));
+        triggerListeners(legacy.getAdvancements(), new InventorySnapshot(stacks));
     }
 
     void triggerListeners(PlayerAdvancements advancements, legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
+        java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks = new java.util.ArrayList<>();
+        for (int i = 0; i < inventory.getSizeInventory(); i++) stacks.add(inventory.getStackInSlot(i));
+        triggerListeners(advancements, new InventorySnapshot(stacks));
+    }
+
+    private void triggerListeners(PlayerAdvancements advancements, InventorySnapshot inventory) {
         java.util.List<ICriterionTrigger.Listener<Instance>> snapshot;
         synchronized (listeners) {
             var set = listeners.get(advancements.mcc$modern());
             snapshot = set == null ? java.util.List.of() : java.util.List.copyOf(set);
         }
-        // Match every listener before granting: a grant callback can itself change the inventory.
         java.util.List<ICriterionTrigger.Listener<Instance>> matched = new java.util.ArrayList<>();
         for (var listener : snapshot) {
             try {
@@ -94,6 +114,20 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
         for (var listener : matched) {
             try { listener.grantCriterion(advancements); }
             catch (Throwable failure) { reportFailure(failure); }
+        }
+    }
+
+    private static final class InventorySnapshot {
+        final java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> present = new java.util.ArrayList<>();
+        int full, empty;
+        InventorySnapshot(java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks) {
+            for (var stack : stacks) {
+                if (stack == null || stack.isEmpty()) empty++;
+                else {
+                    present.add(stack);
+                    if (stack.getCount() >= stack.getMaxStackSize()) full++;
+                }
+            }
         }
     }
 
@@ -131,19 +165,25 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
 
         /** Whether the inventory meets the slot counts and holds every listed item. */
         public boolean test(legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
-            int fullSlots = 0, emptySlots = 0, occupiedSlots = 0;
-            java.util.List<ItemPredicate> missing = new java.util.ArrayList<>(java.util.Arrays.asList(items));
-            for (int i = 0; i < inventory.getSizeInventory(); i++) {
-                var stack = inventory.getStackInSlot(i);
-                if (stack.isEmpty()) {
-                    emptySlots++;
-                } else {
-                    occupiedSlots++;
-                    if (stack.getCount() >= stack.getMaxStackSize()) fullSlots++;
-                    missing.removeIf(p -> p.test(stack));
-                }
+            java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks = new java.util.ArrayList<>();
+            for (int i = 0; i < inventory.getSizeInventory(); i++) stacks.add(inventory.getStackInSlot(i));
+            return test(new InventorySnapshot(stacks));
+        }
+
+        private boolean test(InventorySnapshot inventory) {
+            if (!full.test(inventory.full) || !empty.test(inventory.empty) || !occupied.test(inventory.present.size())) return false;
+            if (items.length == 0) return true;
+            if (inventory.present.isEmpty()) return false;
+            if (items.length == 1) {
+                for (var stack : inventory.present) if (items[0].test(stack)) return true;
+                return false;
             }
-            return full.test(fullSlots) && empty.test(emptySlots) && occupied.test(occupiedSlots) && missing.isEmpty();
+            java.util.List<ItemPredicate> missing = new java.util.ArrayList<>(java.util.Arrays.asList(items));
+            for (var stack : inventory.present) {
+                missing.removeIf(p -> p.test(stack));
+                if (missing.isEmpty()) return true;
+            }
+            return false;
         }
     }
 }
