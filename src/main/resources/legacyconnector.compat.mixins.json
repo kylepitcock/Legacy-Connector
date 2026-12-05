@@ -18,7 +18,8 @@
     "KubeJSItemModificationLegacyBuilderMixin",
     "KubeJSBlockEntityTickLegacyViewMixin",
     "KubeJSConsoleExecutorShutdownRaceMixin",
-    "UniDictIeIntegrationGuardMixin"
+    "UniDictIeIntegrationGuardMixin",
+    "UniversalTweaksDimensionUnloadMixin"
   ],
   "client": [
     "BetterQuestingStencilBootstrapMixin",
