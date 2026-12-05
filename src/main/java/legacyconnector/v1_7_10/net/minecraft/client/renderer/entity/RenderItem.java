@@ -56,7 +56,24 @@ public class RenderItem extends Render {
     }
 
     public void renderItemIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {
-        drawInGui(stack, x, y, renderWithColor, zLevel);
+        raised(() -> drawInGui(stack, x, y, renderWithColor));
+    }
+
+    /** A GUI drew its slot items at {@code zLevel} 100; anything it raised above that (the stack on the mouse: 200) goes in front of them. */
+    private void raised(Runnable draw) {
+        var gui = RenderContext.gui();
+        float lift = zLevel - 100.0F;
+        if (gui == null || lift <= 0.0F) {
+            draw.run();
+            return;
+        }
+        gui.pose().pushPose();
+        try {
+            gui.pose().translate(0.0F, 0.0F, lift);
+            draw.run();
+        } finally {
+            gui.pose().popPose();
+        }
     }
 
     /**
@@ -64,44 +81,10 @@ public class RenderItem extends Render {
      * left by earlier text does not tint it (Tinkers' manual drew its recipe items black after its black captions).
      */
     public static void drawInGui(ItemStack stack, int x, int y, boolean inColor) {
-        drawInGui(stack, x, y, inColor, 0.0F);
-    }
-
-    private static void drawInGui(ItemStack stack, int x, int y, boolean inColor, float depth) {
-        if (stack == null) return;
-        if (inColor) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
         var gui = RenderContext.gui();
-        if (gui != null) gui.renderItem(stack.mcc$displayStack(), x, y);
-        else drawGuiIconInWorld(stack, x, y, depth);
-    }
-
-    /** Nesting of {@link #drawGuiIconInWorld}: an item renderer drawing its own stack this way must not recurse. */
-    private static int mcc$worldIconDepth;
-
-    /**
-     * A GUI item drawn outside a screen: tile entity renderers scaled the matrix down to pixels and drew the slot icon flat onto a
-     * block face (Thermal Expansion's Cache showed nothing, #293). The slot transform of a screen, applied to the current matrix;
-     * the model is moved in front of the origin so a flattened block icon does not sink into the face.
-     */
-    private static void drawGuiIconInWorld(ItemStack stack, int x, int y, float depth) {
-        var pose = RenderContext.pose();
-        var buffers = RenderContext.buffers();
-        if (pose == null || buffers == null || mcc$worldIconDepth > 1) return;
-        var modern = stack.mcc$displayStack();
-        if (modern.isEmpty()) return;
-        pose.pushPose();
-        mcc$worldIconDepth++;
-        try {
-            var minecraft = Minecraft.getInstance();
-            var renderer = minecraft.getItemRenderer();
-            var model = renderer.getModel(modern, minecraft.level, null, 0);
-            pose.translate(x + 8.0F, y + 8.0F, 8.5F + Math.max(0.0F, depth));
-            pose.scale(16.0F, -16.0F, 16.0F);
-            renderer.render(modern, ItemDisplayContext.GUI, false, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay(), model);
-        } finally {
-            mcc$worldIconDepth--;
-            pose.popPose();
-        }
+        if (gui == null || stack == null) return;
+        if (inColor) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
+        gui.renderItem(stack.mcc$displayStack(), x, y);
     }
 
     public void renderItemAndEffectIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {
@@ -110,12 +93,12 @@ public class RenderItem extends Render {
 
     public void renderItemOverlayIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {
         var gui = RenderContext.gui();
-        if (gui != null && stack != null) gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y);
+        if (gui != null && stack != null) raised(() -> gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y));
     }
 
     public void renderItemOverlayIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y, String text) {
         var gui = RenderContext.gui();
-        if (gui != null && stack != null) gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y, text);
+        if (gui != null && stack != null) raised(() -> gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y, text));
     }
 
     /** Forge hooks that custom renderers override. */
