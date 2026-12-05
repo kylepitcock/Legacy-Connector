@@ -66,6 +66,7 @@ public final class WorldEvents1122 {
         var b = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         b.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof Level l)) return;
+            if (l.isClientSide()) legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$releaseClientLevel(l);
             World w = world(l);
             // WorldEvent.Load/Unload/Save, BlockEvent.BreakEvent and HarvestDropsEvent are posted by EventBridge1122
             legacyconnector.v1_12_2.net.minecraftforge.common.ForgeChunkManager.mcc$unloadWorld(w);
@@ -84,8 +85,12 @@ public final class WorldEvents1122 {
             }
         });
         b.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Unload e) -> {
-            if (!listens(ChunkEvent.Unload.class) || !(e.getLevel() instanceof Level l)) return;
-            post(new ChunkEvent.Unload(legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(world(l), e.getChunk())));
+            if (!(e.getLevel() instanceof Level l)) return;
+            try {
+                if (listens(ChunkEvent.Unload.class)) post(new ChunkEvent.Unload(legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(world(l), e.getChunk())));
+            } finally {
+                if (l.isClientSide()) legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$releaseClientChunk(e.getChunk());
+            }
         });
         // like Save: a modern ChunkDataEvent listener is a hook other mods see (ByePregen and C2ME check for one), so hook it once a 1.12.2 mod listens
         bus().mcc$whenListened(ChunkDataEvent.Load.class, () -> b.addListener((net.neoforged.neoforge.event.level.ChunkDataEvent.Load e) -> {
