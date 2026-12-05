@@ -128,6 +128,30 @@ public final class Round10ClientCompat {
         return camera.getMaxZoom((float) distance);
     }
 
+    /**
+     * {@code Camera.rotation()}: 1.21 turned the camera's local frame by half a turn (it now looks along -Z, 1.20.1 along +Z), so a 1.20.1 billboard built
+     * from the new quaternion winds backwards and is culled (Photon's particles). Answers the 1.20.1 orientation, as a copy.
+     */
+    public static org.joml.Quaternionf cameraRotation(Camera camera) {
+        return legacyOrientation(camera.rotation());
+    }
+
+    /** {@code EntityRenderDispatcher.cameraOrientation()} in the 1.20.1 frame (name tags and other billboards), see {@link #cameraRotation}. */
+    public static org.joml.Quaternionf cameraOrientation(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher) {
+        org.joml.Quaternionf orientation = dispatcher.cameraOrientation();
+        return orientation == null ? null : legacyOrientation(orientation);
+    }
+
+    /** {@code EntityRenderDispatcher.overrideCameraOrientation}: a 1.20.1 orientation turned into the 1.21.1 frame, see {@link #cameraRotation}. */
+    public static void overrideCameraOrientation(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher, org.joml.Quaternionf orientation) {
+        dispatcher.overrideCameraOrientation(orientation == null ? null : legacyOrientation(orientation));
+    }
+
+    /** Half a turn about the local Y axis: converts between the 1.20.1 and the 1.21.1 camera frame, in both directions. */
+    static org.joml.Quaternionf legacyOrientation(org.joml.Quaternionf orientation) {
+        return orientation.rotateY((float) Math.PI, new org.joml.Quaternionf());
+    }
+
     // ---- vertex formats -----------------------------------------------------------------------------------------------------------------------
 
     /**
