@@ -112,7 +112,7 @@ final class LegacyMixinConfigs {
                     if ("@env(INIT)".equalsIgnoreCase(phase) || "@env(PREINIT)".equalsIgnoreCase(phase)) cfg.remove("target");
                 }
                 cfg.remove("refmap");
-                cfg.remove("plugin");
+                if (!org.kylepitcock.legacyconnector.loader.transform.compat.ZenUtilsPlugin1122.admit(jar, name, cfg)) cfg.remove("plugin");
                 JsonObject injectors = cfg.has("injectors") && cfg.get("injectors").isJsonObject() ? cfg.getAsJsonObject("injectors") : new JsonObject();
                 injectors.addProperty("defaultRequire", 0);
                 cfg.add("injectors", injectors);
