@@ -17,6 +17,8 @@ public final class StencilBootstrap {
             if (target != null && target.isStencilEnabled())
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Framebuffer")
                         .info("Prepared the legacy quest GUI stencil buffer");
+        } catch (ThreadDeath | VirtualMachineError fatal) {
+            throw fatal;
         } catch (Throwable t) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Framebuffer")
                     .warn("Could not prepare the legacy quest GUI stencil buffer", t);
