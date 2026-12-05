@@ -18,6 +18,18 @@ public final class LegacyMods {
     private static final Map<String, LegacyModRecord> BY_LEGACY_ID = new HashMap<>();
     private static final Map<String, LegacyPlatform> PLATFORMS = new LinkedHashMap<>();
     private static final Set<String> REPORTED_ORDER_CYCLES = new HashSet<>();
+    private static OrderCache orderCache;
+
+    private record OrderCache(long aliasRevision, String[] dependencies, boolean[] coreMods, List<LegacyModRecord> order) {
+        boolean matches() {
+            if (aliasRevision != LegacyConfig.modAliasRevision() || dependencies.length != MODS.size()) return false;
+            for (int i = 0; i < dependencies.length; i++) {
+                LegacyModRecord mod = MODS.get(i);
+                if (coreMods[i] != mod.inCoreModJar() || !dependencies[i].equals(mod.dependencies())) return false;
+            }
+            return true;
+        }
+    }
 
     private LegacyMods() {}
 
@@ -49,6 +61,7 @@ public final class LegacyMods {
             return;
         }
         MODS.add(mod);
+        orderCache = null;
         BY_LEGACY_ID.put(mod.legacyId.toLowerCase(Locale.ROOT), mod);
     }
 
@@ -58,6 +71,8 @@ public final class LegacyMods {
      * historical order: coremod jars first, then by id.
      */
     public static synchronized List<LegacyModRecord> ordered() {
+        if (orderCache != null && orderCache.matches()) return new ArrayList<>(orderCache.order());
+        long aliasRevision = LegacyConfig.modAliasRevision();
         Map<String, LegacyModRecord> byId = new LinkedHashMap<>();
         List<LegacyModRecord> stable = MODS.stream().sorted(Comparator.comparing((LegacyModRecord m) -> !m.inCoreModJar())
                         .thenComparing(m -> m.legacyId, String.CASE_INSENSITIVE_ORDER))
@@ -148,6 +163,13 @@ public final class LegacyMods {
         // Do not discard valid edges downstream of a cycle: collapse strongly connected components, then sort
         // that DAG. Only ordering inside a genuinely cyclic component is unknowable, so keep its stable order.
         if (out.size() != nodes.size()) appendCyclicRemainder(nodes, indegree, outgoing, stableIndex, out);
+        String[] dependencies = new String[MODS.size()];
+        boolean[] coreMods = new boolean[MODS.size()];
+        for (int i = 0; i < MODS.size(); i++) {
+            dependencies[i] = MODS.get(i).dependencies();
+            coreMods[i] = MODS.get(i).inCoreModJar();
+        }
+        orderCache = new OrderCache(aliasRevision, dependencies, coreMods, List.copyOf(out));
         return out;
     }
 
