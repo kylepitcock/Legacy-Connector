@@ -164,6 +164,10 @@ public class WorldServer extends World implements legacyconnector.v1_12_2.net.mi
         if (s != null && mcc$liveLevel() != null) s.save(null, true, false);
     }
 
+    public void flushToDisk() {
+        getChunkProvider().flushToDisk();
+    }
+
     public void flush() {
     }
 
