@@ -76,13 +76,13 @@ public final class ScreenEvents1122 {
         GuiScreen view = legacyOf(screen);
         if (view == null) return false;
         boolean outer = org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching;
-        int ob = InputEvent1122.eventButton, ow = InputEvent1122.eventDWheel, ox = InputEvent1122.guiX, oy = InputEvent1122.guiY;
+        int ob = InputEvent1122.eventButton, ow = legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$getEventWheel(), ox = InputEvent1122.guiX, oy = InputEvent1122.guiY;
         int opx = InputEvent1122.eventX, opy = InputEvent1122.eventY;
         boolean os = InputEvent1122.eventButtonState;
         InputEvent1122.mouseDispatching = true;
         InputEvent1122.eventButton = button;
         InputEvent1122.eventButtonState = pressed;
-        InputEvent1122.eventDWheel = wheel;
+        legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$setEventWheel(wheel);
         InputEvent1122.guiX = (int) mouseX;
         InputEvent1122.guiY = (int) mouseY;
         try {
@@ -100,7 +100,7 @@ public final class ScreenEvents1122 {
             InputEvent1122.mouseDispatching = outer;
             InputEvent1122.eventButton = ob;
             InputEvent1122.eventButtonState = os;
-            InputEvent1122.eventDWheel = ow;
+            legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$setEventWheel(ow);
             InputEvent1122.guiX = ox;
             InputEvent1122.guiY = oy;
             InputEvent1122.eventX = opx;

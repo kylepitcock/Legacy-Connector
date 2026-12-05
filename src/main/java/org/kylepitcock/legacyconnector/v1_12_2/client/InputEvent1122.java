@@ -12,8 +12,6 @@ public final class InputEvent1122 {
     /** The button of the event (-1 for a move or wheel event). */
     public static int eventButton = -1;
     public static boolean eventButtonState;
-    /** Wheel movement of the event, 120 per notch, positive away from the user. */
-    public static int eventDWheel;
     /** Position of the event in GUI coordinates (top-left origin). */
     public static int guiX;
     public static int guiY;

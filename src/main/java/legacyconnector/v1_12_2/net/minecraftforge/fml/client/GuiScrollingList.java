@@ -131,7 +131,7 @@ public abstract class GuiScrollingList {
     public void handleMouseInput(int mouseX, int mouseY) throws IOException {
         boolean isHovering = mouseX >= left && mouseX <= left + listWidth && mouseY >= top && mouseY <= bottom;
         if (!isHovering) return;
-        int scroll = InputEvent1122.eventDWheel;
+        int scroll = legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$getEventWheel();
         if (scroll != 0) scrollDistance += (float) (-1 * scroll / 120.0F * slotHeight / 2);
     }
 

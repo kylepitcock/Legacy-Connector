@@ -4,6 +4,18 @@ package legacyconnector.v1_12_2.org.lwjgl.input;
 public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
     private static Cursor nativeCursor;
 
+    /** LWJGL 2's wheel delta for the current event. Legacy code may reflectively change it. */
+    private static volatile int event_dwheel;
+
+    public static int mcc$getEventWheel() {
+        return event_dwheel;
+    }
+
+    public static void mcc$setEventWheel(int wheel) {
+        event_dwheel = wheel;
+    }
+
+
     /** The modern window keeps its own cursor: the legacy one is only remembered, so getNativeCursor answers consistently. */
     public static Cursor setNativeCursor(Cursor cursor) {
         Cursor old = nativeCursor;
@@ -62,6 +74,6 @@ public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
 
     public static int getEventDWheel() {
         return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
-                ? org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.eventDWheel : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventDWheel();
+                ? event_dwheel : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventDWheel();
     }
 }
