@@ -131,7 +131,12 @@ public class LaunchClassLoader extends URLClassLoader {
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);
         }
-        if (bytes == null) throw new ClassNotFoundException(name);
+        if (bytes == null) {
+            // LaunchWrapper's findClass did all loading: a plugin asking it for a JDK, Minecraft or Forge class got that class. OpenComputers
+            // asks so for every type of its own members and strips those it is told are missing (its enum constructors took a String)
+            if (mcc$isolated.stream().noneMatch(name::startsWith)) return getParent().loadClass(name);
+            throw new ClassNotFoundException(name);
+        }
         bytes = mcc$definer.apply(bytes);
         int dot = name.lastIndexOf('.');
         if (dot > 0) {
