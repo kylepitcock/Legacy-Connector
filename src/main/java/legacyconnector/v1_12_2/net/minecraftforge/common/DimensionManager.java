@@ -50,10 +50,11 @@ public class DimensionManager {
         var loaded = new java.util.TreeSet<Integer>();
         for (var level : server.getAllLevels()) {
             var key = level.dimension();
-            Integer id = key == net.minecraft.world.level.Level.OVERWORLD ? 0
-                    : key == net.minecraft.world.level.Level.NETHER ? -1
-                    : key == net.minecraft.world.level.Level.END ? 1
-                    : org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+            Integer id;
+            if (key == net.minecraft.world.level.Level.OVERWORLD) id = 0;
+            else if (key == net.minecraft.world.level.Level.NETHER) id = -1;
+            else if (key == net.minecraft.world.level.Level.END) id = 1;
+            else id = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
             // Only 1.12-registered worlds were exposed here before. Native-only worlds use a
             // separate ID bridge, so enumerating them would introduce incompatible synthetic IDs.
             if (id != null && DIMENSIONS.containsKey(id)) loaded.add(id);
@@ -140,9 +141,10 @@ public class DimensionManager {
         if (id == 0) return server.overworld();
         for (var level : server.getAllLevels()) {
             var key = level.dimension();
-            Integer known = key == net.minecraft.world.level.Level.NETHER ? -1
-                    : key == net.minecraft.world.level.Level.END ? 1
-                    : org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+            Integer known;
+            if (key == net.minecraft.world.level.Level.NETHER) known = -1;
+            else if (key == net.minecraft.world.level.Level.END) known = 1;
+            else known = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
             if (known == null) {
                 synchronized (DimensionManager.class) {
                     known = MODERN_IDS.get(key);
