@@ -30,7 +30,9 @@ public final class PatchouliBooks1122 {
 
     /** Whether the bridge is on: the modern Patchouli is loaded and {@code bridges.patchouli.enabled} is not false. */
     public static boolean active() {
-        return net.neoforged.fml.ModList.get().isLoaded("patchouli") && LegacyConfig.bridgeEnabled("patchouli");
+        // A translated 1.12 Patchouli also has the NeoForge mod id "patchouli", but it
+        // exposes the old instance field, not the modern PatchouliAPI.get() method.
+        return LegacyConfig.bridgeEnabled("patchouli") && LegacyMods.sharedWithModernMod("patchouli");
     }
 
     /** Makes the modern guide book usable by legacy code (called before any mod's preInit when the bridge is on). */
