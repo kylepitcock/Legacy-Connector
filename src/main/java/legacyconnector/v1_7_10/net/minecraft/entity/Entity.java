@@ -1106,17 +1106,20 @@ public abstract class Entity implements ICommandSender {
         }
     }
 
+    /** {@code y} is where the entity stands (the modern y): 1.7.10 added {@code yOffset} to it to get posY. */
     public void setLocationAndAngles(double x, double y, double z, float yaw, float pitch) {
-        if (mcc$entity != null) mcc$entity.moveTo(x, y - mcc$yShift(), z, yaw, pitch);
+        if (mcc$entity != null) mcc$entity.moveTo(x, y, z, yaw, pitch);
         else {
-            setPosition(x, y, z);
+            setPosition(x, y + mcc$yShift(), z);
             mcc$set$rotationYaw(this, yaw);
             mcc$set$rotationPitch(this, pitch);
         }
     }
 
+    /** Unlike {@link #setLocationAndAngles}, {@code y} is the legacy posY. */
     public void setPositionAndRotation(double x, double y, double z, float yaw, float pitch) {
-        setLocationAndAngles(x, y, z, yaw, pitch);
+        if (mcc$entity != null) mcc$entity.moveTo(x, y - mcc$yShift(), z, yaw, pitch);
+        else setLocationAndAngles(x, y, z, yaw, pitch);
     }
 
     public void setRotation(float yaw, float pitch) {
