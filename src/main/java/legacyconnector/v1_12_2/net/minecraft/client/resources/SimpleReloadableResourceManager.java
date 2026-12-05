@@ -200,8 +200,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
             }
             if (out.isEmpty() && id != null) {
                 // while the resource packs are being built (a mod making sprites from vanilla textures), the game's manager has no packs yet
-                var supplier = manager.getResourceStack(id).isEmpty() ? net.minecraft.client.Minecraft.getInstance().getVanillaPackResources()
-                        .getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id) : null;
+                // An empty output here means the resource stack above was empty; do not query every pack a second time.
+                var supplier = net.minecraft.client.Minecraft.getInstance().getVanillaPackResources()
+                        .getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id);
                 if (supplier != null) {
                     try (var in = supplier.get()) {
                         out.add(new Resource(location, in.readAllBytes(), null, "vanilla"));
