@@ -28,6 +28,8 @@ public final class ItemBridge1122 {
     private static final Map<Block, Item> BLOCK_ITEMS = new IdentityHashMap<>();
     private static final List<Item> MOD_ITEMS = new ArrayList<>();
     private static final java.util.Set<Item> SUBTYPE_FAILURES = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Incomplete listings may depend on mod state that is populated only after item registration. */
+    private static final java.util.Set<Item> DEFERRED_ENUMERATION = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     private ItemBridge1122() {}
 
@@ -136,11 +138,12 @@ public final class ItemBridge1122 {
      * Items are registered (and their subtypes listed) when Forge posts the item registry event, before mods' own registries: an item
      * whose {@code getSubItems} reads one (Electroblob's Wizardry spell books: one subtype per registered spell) listed nothing but meta 0
      * then. After postInit (when mods have filled their registries) the subtypes are listed again and the missing variants registered.
+     * Also retry failed or empty listings, even for an item that did not set the subtype flag; some mods still list metadata variants.
      */
     public static synchronized void completeSubtypes() {
         int added = 0;
         for (Item item : new ArrayList<>(MOD_ITEMS)) {
-            if (!hasSubtypes(item)) continue;
+            if (!hasSubtypes(item) && !SUBTYPE_FAILURES.contains(item) && !DEFERRED_ENUMERATION.contains(item)) continue;
             Map<Integer, net.minecraft.world.item.Item> variants = VARIANTS.get(item);
             if (variants == null || item.getRegistryName() == null) continue;
             ResourceLocation base = BlockBridge1122.modernId(item.getRegistryName());
@@ -164,6 +167,7 @@ public final class ItemBridge1122 {
                 added++;
             }
         }
+        DEFERRED_ENUMERATION.clear();
         if (added > 0) LOG.info("{} item subtype(s) that depend on mod registries registered after them", added);
     }
 
@@ -216,7 +220,11 @@ public final class ItemBridge1122 {
                 boolean tagged = false;
                 if (!subtypes) for (var s : list) if (!s.isEmpty() && s.getItem() == item && s.hasTagCompound()) tagged = true;
                 if (!tagged) for (var s : list) if (!s.isEmpty() && s.getItem() == item && s.getMetadata() >= 0 && !out.contains(s.getMetadata())) out.add(s.getMetadata());
+                // Empty listings may be waiting for a mod registry; an NBT-only item intentionally has no metadata variants.
+                if (out.isEmpty() && !tagged) DEFERRED_ENUMERATION.add(item);
+                else DEFERRED_ENUMERATION.remove(item);
             } catch (RuntimeException | LinkageError e) {
+                DEFERRED_ENUMERATION.add(item);
                 LOG.warn("Could not list the subtypes of {}: {}", item.getRegistryName(), e.toString());
             }
         }
