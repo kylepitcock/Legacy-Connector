@@ -12,8 +12,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Delivers native inventory changes to the original 1.12 advancement predicates. */
 @Mixin(InventoryChangeTrigger.class)
 public abstract class InventoryAdvancementHook1122Mixin {
+    private static final java.util.concurrent.atomic.AtomicBoolean legacyconnector$reported = new java.util.concurrent.atomic.AtomicBoolean();
+
     @Inject(method = "trigger(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/ItemStack;)V", at = @At("HEAD"))
     private void legacyconnector$legacyInventory(ServerPlayer player, Inventory inventory, ItemStack stack, CallbackInfo ci) {
-        legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.mcc$nativeInventoryChanged(player, inventory);
+        try {
+            legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.mcc$nativeInventoryChanged(player, inventory);
+        } catch (RuntimeException | LinkageError failure) {
+            if (legacyconnector$reported.compareAndSet(false, true))
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory advancement dispatch failed", failure);
+        }
     }
 }
