@@ -831,6 +831,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 model.addProperty("parent", "minecraft:item/generated");
                 JsonObject tex = new JsonObject();
                 tex.addProperty("layer0", icon != null ? nameOf(icon) : iconName(ib.mcc$block(), 1, item.getMetadata(meta) & 15));
+                passLayers(item, meta, tex);
                 model.add("textures", tex);
             } else if (item instanceof ItemBlock ib && ib.mcc$block().getRenderType() == 22) {
                 // builtin/entity + chest display transforms; the BEWLR registered in Client1710 draws the legacy model.
@@ -844,6 +845,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 model.addProperty("parent", "minecraft:item/generated");
                 JsonObject tex = new JsonObject();
                 tex.addProperty("layer0", nameOf(icon));
+                passLayers(item, meta, tex);
                 model.add("textures", tex);
             } else if (item instanceof ItemBlock ib && (icon == null || ib.mcc$block().getItemIconName() == null)) {
                 Block block = ib.mcc$block();
@@ -866,25 +868,35 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 model.addProperty("parent", item.isFull3D() ? "minecraft:item/handheld" : "minecraft:item/generated");
                 JsonObject tex = new JsonObject();
                 tex.addProperty("layer0", nameOf(icon));
-                if (item.requiresMultipleRenderPasses()) {
-                    // One layer per render pass; item/generated tints layer N with tint index N (the legacy pass).
-                    int passes = 2;
-                    try {
-                        passes = Math.max(1, Math.min(8, item.getRenderPasses(meta)));
-                    } catch (RuntimeException ignored) {
-                    }
-                    for (int pass = 0; pass < passes; pass++) {
-                        try {
-                            IIcon layer = item.getIconFromDamageForRenderPass(meta, pass);
-                            if (layer != null) tex.addProperty("layer" + pass, nameOf(layer));
-                        } catch (RuntimeException ignored) {
-                        }
-                    }
-                }
+                passLayers(item, meta, tex);
                 model.add("textures", tex);
             }
             put(out, "assets/" + id.getNamespace() + "/models/item/" + id.getPath() + ".json", model);
             if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_7_10.client.SharedItemModels.note(id, model.toString());
+        }
+    }
+
+    /**
+     * One layer per render pass of an item drawn as a flat icon (item/generated tints layer N with tint index N, the legacy pass). A block
+     * item without a block shape was drawn this way too (Thaumcraft's mirrors: frame and pane are two passes of the ItemBlock, #144).
+     */
+    private static void passLayers(Item item, int meta, JsonObject tex) {
+        try {
+            if (!item.requiresMultipleRenderPasses()) return;
+        } catch (RuntimeException | LinkageError e) {
+            return;
+        }
+        int passes = 2;
+        try {
+            passes = Math.max(1, Math.min(8, item.getRenderPasses(meta)));
+        } catch (RuntimeException ignored) {
+        }
+        for (int pass = 0; pass < passes; pass++) {
+            try {
+                IIcon layer = item.getIconFromDamageForRenderPass(meta, pass);
+                if (layer != null && !placeholder(nameOf(layer))) tex.addProperty("layer" + pass, nameOf(layer));
+            } catch (RuntimeException | LinkageError ignored) {
+            }
         }
     }
 
