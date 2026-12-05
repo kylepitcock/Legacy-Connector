@@ -1153,6 +1153,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     // ------------------------------------------------------------------ capabilities
 
     private java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, ICapabilityProvider> mcc$caps;
+    private static final java.util.concurrent.atomic.AtomicBoolean MCC_CAP_SIDE_REPORTED = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.concurrent.atomic.AtomicBoolean MCC_PLAYER_CAP_SIDE_REPORTED = new java.util.concurrent.atomic.AtomicBoolean();
 
     /** Posts AttachCapabilitiesEvent for this entity (once). */
     public final void mcc$attachCapabilities() {
@@ -1160,6 +1162,16 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         mcc$caps = new java.util.LinkedHashMap<>();
         var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         if (!bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.class)) return;
+        if (mcc$entity != null && mcc$entity.level() != null) {
+            var actualSide = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().getEffectiveSide();
+            var reported = mcc$entity instanceof net.minecraft.world.entity.player.Player ? MCC_PLAYER_CAP_SIDE_REPORTED : MCC_CAP_SIDE_REPORTED;
+            if (actualSide.isClient() != mcc$entity.level().isClientSide() && reported.compareAndSet(false, true)) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn(
+                        "Capability attachment side mismatch: {} on thread {} reports {} for {} world",
+                        getClass().getName(), Thread.currentThread().getName(), actualSide,
+                        mcc$entity.level().isClientSide() ? "client" : "server", new Throwable("Attachment origin"));
+            }
+        }
         try {
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent<>(Entity.class, this);
             bus.post(event);
