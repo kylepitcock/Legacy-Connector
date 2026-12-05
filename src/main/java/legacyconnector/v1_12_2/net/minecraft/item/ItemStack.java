@@ -87,6 +87,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     /** The tag as last read or written, so an unchanged tag is not written back. */
     private net.minecraft.nbt.CompoundTag mcc$seenTag;
     private net.minecraft.world.item.enchantment.ItemEnchantments mcc$seenStored;
+    private boolean mcc$storedPending;
 
     public net.minecraft.world.item.ItemStack mcc$backing() {
         return mcc$backing;
@@ -121,7 +122,15 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         var b = mcc$backing;
         if (b == null || b.isEmpty()) return;
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
-        if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) return;
+        if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) {
+            if (mcc$storedPending) {
+                var pending = now == null ? new net.minecraft.nbt.CompoundTag() : now.copy();
+                if (!pending.contains("StoredEnchantments", 9)) pending.put("StoredEnchantments", new net.minecraft.nbt.ListTag());
+                mcc$storedPending = !org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.toModern(pending, b);
+                mcc$seenStored = b.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+            }
+            return;
+        }
         var before = mcc$seenTag;
         mcc$seenTag = now == null ? null : now.copy();
         if (stackTagCompound == null || stackTagCompound.isEmpty()) b.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
@@ -143,7 +152,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 now = now == null ? new net.minecraft.nbt.CompoundTag() : now.copy();
                 now.put("StoredEnchantments", new net.minecraft.nbt.ListTag());
             }
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.toModern(now, b);
+            mcc$storedPending = !org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.toModern(now, b);
         }
         mcc$seenStored = b.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
         mcc$seenData = b.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);

@@ -33,16 +33,17 @@ public final class StoredEnchantments1122 {
     }
 
     /** Converts an explicit legacy list, retaining native enchantments with no legacy representation. */
-    public static void toModern(CompoundTag tag, net.minecraft.world.item.ItemStack stack) {
-        if (tag == null || !tag.contains(KEY, 9)) return;
+    public static boolean toModern(CompoundTag tag, net.minecraft.world.item.ItemStack stack) {
+        if (tag == null || !tag.contains(KEY, 9)) return true;
         var registry = org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries().registry(Registries.ENCHANTMENT).orElse(null);
-        if (registry == null) return; // the data-driven registry does not exist before a world or connection
+        if (registry == null) return false; // the data-driven registry does not exist before a world or connection
         var old = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
         var result = new ItemEnchantments.Mutable(old);
         // Replace representable entries; keep newer enchantments that 1.12 cannot name.
         for (var entry : old.entrySet()) {
             var id = entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
-            if (legacy(id) != null) result.set(entry.getKey(), 0);
+            if (legacy(id) != null && registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, id)).isPresent())
+                result.set(entry.getKey(), 0);
         }
         ListTag list = tag.getList(KEY, 10);
         for (int i = 0; i < list.size(); i++) {
@@ -55,12 +56,11 @@ public final class StoredEnchantments1122 {
             if (holder.isPresent() && level > 0) result.set(holder.get(), level);
         }
         stack.set(DataComponents.STORED_ENCHANTMENTS, result.toImmutable());
+        return true;
     }
 
     /** Adds representable native entries to the old tag while retaining unrecognized legacy entries. */
     public static void fromModern(net.minecraft.world.item.ItemStack stack, ItemStack out) {
-        ItemEnchantments component = stack.get(DataComponents.STORED_ENCHANTMENTS);
-        if (component == null) return;
         NBTTagCompound tag = out.getTagCompound();
         CompoundTag data = mergeFromModern(stack, tag == null ? null : tag.mcc$modern());
         if (data != null && !data.isEmpty()) out.setTagCompound(new NBTTagCompound(data));
@@ -70,18 +70,29 @@ public final class StoredEnchantments1122 {
     /** Builds a view of native enchantments without modifying the backing stack. */
     public static CompoundTag mergeFromModern(net.minecraft.world.item.ItemStack stack, CompoundTag existing) {
         ItemEnchantments component = stack.get(DataComponents.STORED_ENCHANTMENTS);
-        if (component == null || component.isEmpty() && stack.getComponentsPatch().get(DataComponents.STORED_ENCHANTMENTS) == null)
+        var patch = stack.getComponentsPatch().get(DataComponents.STORED_ENCHANTMENTS);
+        if ((component == null || component.isEmpty()) && patch == null)
             return existing == null ? null : existing.copy();
+        if (component == null) component = ItemEnchantments.EMPTY;
         CompoundTag data = existing == null ? new CompoundTag() : existing.copy();
         ListTag result = new ListTag();
+        java.util.Map<Integer, CompoundTag> originals = new java.util.HashMap<>();
         if (data.contains(KEY, 9)) {
             ListTag old = data.getList(KEY, 10);
             for (int i = 0; i < old.size(); i++) {
                 CompoundTag entry = old.getCompound(i);
+                if (entry.contains("id", 99)) originals.put((int) entry.getShort("id"), entry);
                 var oldEnchant = entry.contains("id", 99) ? Enchantment.getEnchantmentByID(entry.getShort("id")) : null;
                 var oldId = modernId(oldEnchant);
                 var registry = org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries().registry(Registries.ENCHANTMENT).orElse(null);
-                if (oldId == null || registry == null || registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, oldId)).isEmpty())
+                boolean represented = false;
+                for (var nativeEntry : component.entrySet()) {
+                    if (nativeEntry.getKey().unwrapKey().map(ResourceKey::location).filter(id -> id.equals(oldId)).isPresent()) {
+                        represented = true;
+                        break;
+                    }
+                }
+                if (!represented && (oldId == null || registry == null || registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, oldId)).isEmpty()))
                     result.add(entry.copy());
             }
         }
@@ -90,7 +101,8 @@ public final class StoredEnchantments1122 {
             Enchantment enchantment = legacy(id);
             int numeric = enchantment == null ? -1 : Enchantment.getEnchantmentID(enchantment);
             if (numeric < 0 || numeric > Short.MAX_VALUE || entry.getIntValue() > Short.MAX_VALUE) continue;
-            CompoundTag e = new CompoundTag();
+            CompoundTag previous = originals.get(numeric);
+            CompoundTag e = previous == null ? new CompoundTag() : previous.copy();
             e.putShort("id", (short) numeric);
             e.putShort("lvl", (short) entry.getIntValue());
             result.add(e);
