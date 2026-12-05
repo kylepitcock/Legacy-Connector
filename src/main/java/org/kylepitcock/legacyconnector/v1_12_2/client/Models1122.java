@@ -186,7 +186,7 @@ public final class Models1122 {
         String variant = location.getVariant();
         if (variant.equals("inventory")) return null;
         try {
-            var block = Registries1122.BLOCKS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location.getNamespace(), location.getPath()));
+            var block = Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location.getNamespace(), location.getPath()));
             if (block == null || !(block.mcc$modern instanceof Legacy1122Block modern)) return null;
             var mapper = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stateMapper(block);
             if (mapper == null) return null;

@@ -69,7 +69,7 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
         String variant = key.getVariant();
         if (variant == null || variant.equals("inventory")) return List.of();
         try {
-            var block = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.getValue(
+            var block = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(
                     new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(key.getNamespace(), key.getPath()));
             if (block == null || !(block.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)) return List.of();
             var byName = named.get(block);

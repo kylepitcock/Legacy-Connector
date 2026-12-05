@@ -477,7 +477,10 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             libraryNotes = libraries.notes();
             liteNotes = liteLoaderNotes(List.of(modsDir, modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
             LegacyVersion.setBridgedRoots(bridges.stream().map(LibraryBridges.Bridge::apiRoot).toList());
-            List<String> present = new ArrayList<>(legacy.stream().flatMap(j -> j.mods.stream()).map(m -> m.legacyId).toList());
+            // a mod that is never loaded (an engine mod, one the pack switched off) is not there: integrations would call its missing classes
+            // (Slab Machines extended FastWorkbench's container). Dependencies on it still count as satisfied (obsoleteIds).
+            List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null).flatMap(j -> j.mods.stream())
+                    .map(m -> m.legacyId).toList());
             for (LibraryBridges.Bridge b : bridges) if (b.legacyModId() != null) present.add(b.legacyModId());
             // APIs a jar declares (@API in a package-info) were mods to FML: @Optional and dependencies name them
             // (Forestry's BuildCraft pipe code is @Optional.Method(modid = "BuildCraftAPI|transport")).

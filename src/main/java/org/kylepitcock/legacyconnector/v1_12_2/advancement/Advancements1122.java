@@ -88,7 +88,7 @@ public final class Advancements1122 {
         @Override
         public String block(String id) {
             try {
-                var block = Registries1122.BLOCKS.getValue(new ResourceLocation(id));
+                var block = Registries1122.BLOCKS.find(new ResourceLocation(id));
                 var modern = block == null ? null : Ids1122.modern(block);
                 return modern == null ? null : BuiltInRegistries.BLOCK.getKey(modern).toString();
             } catch (RuntimeException | LinkageError e) {

@@ -424,6 +424,11 @@ public final class LegacyRemapper extends Remapper {
             String mcp = notch.mcpClass(internalName);
             if (mcp != null) return map(mcp);
         }
+        if (version == LegacyVersion.V1_12_2 && !mappingString && internalName.indexOf('/') < 0 && !bareLocals.contains(internalName)) {
+            // FML's runtime remapper also renamed obfuscated class names a mod's bytecode used (Mouse Tweaks' "bmg.class" is GuiContainer)
+            String mcp = NotchNames.get(version.id()).mcpClass(internalName);
+            if (mcp != null) return map(mcp);
+        }
         if (internalName.indexOf('/') < 0 && MODLOADER_CLASSES.contains(internalName) && !notchLocals.containsKey(internalName)) {
             // ModLoader's classes are not obfuscated; a reobfuscated jar names them in the default package (mod_X extends BaseMod)
             return map("net/minecraft/src/" + internalName);
@@ -441,6 +446,13 @@ public final class LegacyRemapper extends Remapper {
     }
 
     private boolean mappingString;
+
+    /** The default-package classes of a 1.12.2 jar and its peers: they are the mods' own, whatever their names. */
+    private java.util.Set<String> bareLocals = java.util.Set.of();
+
+    public void bareLocals(java.util.Set<String> names) {
+        this.bareLocals = names;
+    }
 
     /** The ModLoader emulation classes a reobfuscated 1.4.x jar references by their bare names (see {@code legacyconnector/v1_6_4/net/minecraft/src}). */
     private static final java.util.Set<String> MODLOADER_CLASSES = java.util.Set.of("BaseMod", "ModLoader", "MLProp", "TradeEntry", "ModTextureStatic",

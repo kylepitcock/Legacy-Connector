@@ -135,7 +135,7 @@ public final class Registries1122 {
         return new legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespacedDefaultedByKey<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, V>(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(defaultKey)) {
             @Override
             public synchronized V getObject(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
-                V v = reg.getValue(name);
+                V v = reg.find(name);
                 if (v != null) return v;
                 V fallback = super.getObject(name);
                 return fallback != null ? fallback : reg.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(defaultKey));
@@ -336,7 +336,7 @@ public final class Registries1122 {
 
         @Override
         public synchronized boolean containsKey(ResourceLocation key) {
-            return getValue(key) != null;
+            return find(key) != null;
         }
 
         @Override
@@ -344,9 +344,16 @@ public final class Registries1122 {
             return byValue.containsKey(value);
         }
 
-        @SuppressWarnings("unchecked")
+        /** The block registry has a default: an unknown name gave air in 1.12, never null (Bonsai Trees builds states from missing blocks). */
         @Override
         public synchronized V getValue(ResourceLocation key) {
+            V v = find(key);
+            return v == null && key != null && type == Block.class ? find(new ResourceLocation("minecraft", "air")) : v;
+        }
+
+        /** What is registered under the name, or null. */
+        @SuppressWarnings("unchecked")
+        public synchronized V find(ResourceLocation key) {
             ensureVanilla();
             Vanilla1122.ensureLoaded();
             V v = byName.get(key);

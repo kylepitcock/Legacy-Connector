@@ -105,7 +105,7 @@ public final class Ids1122 {
             name = parts[0] + ":" + parts[1];
         }
         try {
-            Block block = Registries1122.BLOCKS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
+            Block block = Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
             if (block == null) return spec;
             IBlockState state = meta >= 0 ? block.getStateFromMeta(meta) : block.getDefaultState();
             if (props != null && !props.isBlank()) {
