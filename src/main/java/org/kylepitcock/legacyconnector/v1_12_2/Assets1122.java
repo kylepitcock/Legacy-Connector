@@ -155,6 +155,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         long t0 = System.nanoTime();
         if (clientPack) org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.setTranslatedBlockstates(java.util.Map.of());
         LOADER_VARIANTS.clear();
+        LOADER_SUBS.clear();
         FALLBACK_STATES.clear();
         GENERATED_MODELS.clear();
         RESOURCE_EXISTS.clear();
@@ -162,6 +163,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         JSON_EXTERNAL_FILES.clear();
         STATE_MODELS_BUILDING.clear();
         STATE_MODELS_USED.set(0);
+        STATE_WORK_USED.set(0);
         EXTERNAL_BLOCKSTATES.set(org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack.legacyBlockstates(net.neoforged.fml.loading.FMLPaths.GAMEDIR.get()));
         clientProxies();
         vanillaModelAliases(out);
