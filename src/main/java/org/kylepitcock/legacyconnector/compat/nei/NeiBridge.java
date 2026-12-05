@@ -178,6 +178,7 @@ public final class NeiBridge {
         org.kylepitcock.legacyconnector.compat.mods.buildcraft.RefineryNei.register();
         org.kylepitcock.legacyconnector.compat.mods.forestry.ForestryNei.register();
         org.kylepitcock.legacyconnector.compat.mods.railcraft.RailcraftNei.register();
+        org.kylepitcock.legacyconnector.compat.mods.redpower.RedPowerNei.register();
         org.kylepitcock.legacyconnector.compat.mods.appliedenergistics.AppliedEnergisticsNei.register();
         LOG.info("Ran {} NEI plugin(s): {} recipe handler(s), {} hidden item(s)", n, CRAFTING.size(), HIDDEN.size());
     }
