@@ -84,6 +84,8 @@ public final class Client1122 {
                 MinecraftForge.EVENT_BUS.post(new TextureStitchEvent.Post(TextureMap.mcc$blocks()));
             } catch (RuntimeException | LinkageError ex) {
                 RenderErrors1122.report("posting TextureStitchEvent.Post", ex);
+            } finally {
+                AfterFirstAtlas1122.complete();
             }
         });
         modBus.addListener(Client1122::onRegisterRenderers);
