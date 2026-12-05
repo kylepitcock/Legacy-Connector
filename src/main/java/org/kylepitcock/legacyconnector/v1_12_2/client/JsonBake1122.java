@@ -114,7 +114,10 @@ public final class JsonBake1122 {
                         if (method.getReturnType() == boolean.class) return false;
                         return null;
                     });
-            var baked = model.bake(baker, sprites, rotation);
+            var baked = model.getRootModel() == net.minecraft.client.resources.model.ModelBakery.GENERATION_MARKER
+                    ? new net.minecraft.client.renderer.block.model.ItemModelGenerator().generateBlockModel(sprites, model)
+                            .bake(baker, model, sprites, rotation, false)
+                    : model.bake(baker, sprites, rotation);
             return baked == null ? null : Models1122.legacy(baked);
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("baking the json model " + location + " with a mod's textures", e);
