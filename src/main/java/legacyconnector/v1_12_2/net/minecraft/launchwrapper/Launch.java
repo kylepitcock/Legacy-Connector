@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import net.neoforged.fml.loading.FMLPaths;
+import org.spongepowered.asm.launch.GlobalProperties;
 
 /**
  * LaunchWrapper's entry point, as far as mods observe it: the shared blackboard, the class loader and the game
@@ -22,5 +23,17 @@ public class Launch {
         blackboard.put("Tweaks", new ArrayList<>());
         blackboard.put("TweakClasses", new ArrayList<String>());
         blackboard.put("ArgumentList", new ArrayList<String>());
+        // The LaunchWrapper Mixin service used this same blackboard for global properties.
+        // ModLauncher's service has its own store, so share the launch lists without
+        // overwriting a value another launch component may already have supplied.
+        for (String name : new String[] {"Tweaks", "TweakClasses", "ArgumentList"}) {
+            GlobalProperties.Keys key = GlobalProperties.Keys.of(name);
+            Object existing = GlobalProperties.get(key);
+            if (existing == null) {
+                GlobalProperties.put(key, blackboard.get(name));
+            } else if (existing instanceof java.util.List<?>) {
+                blackboard.put(name, existing);
+            }
+        }
     }
 }
