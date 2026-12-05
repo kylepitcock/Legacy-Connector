@@ -64,6 +64,9 @@ public final class WorldEvents1122 {
 
     public static void register() {
         var b = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        b.addListener(net.neoforged.bus.api.EventPriority.LOWEST, net.neoforged.neoforge.event.level.LevelEvent.Unload.class, e -> {
+            if (e.getLevel() instanceof Level l && l.isClientSide()) legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$clientLevelUnloaded(l);
+        });
         b.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof Level l)) return;
             World w = world(l);

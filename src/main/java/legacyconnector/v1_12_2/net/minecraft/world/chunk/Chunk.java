@@ -56,6 +56,14 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         this.loaded = access instanceof net.minecraft.world.level.chunk.LevelChunk;
     }
 
+    /** Client levels are marked after legacy unload callbacks; weak keys do not retain worlds. */
+    private static final java.util.Set<net.minecraft.world.level.Level> UNLOADED_CLIENT_LEVELS =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    public static void mcc$clientLevelUnloaded(net.minecraft.world.level.Level level) {
+        synchronized (UNLOADED_CLIENT_LEVELS) { UNLOADED_CLIENT_LEVELS.add(level); }
+    }
+
     /** A view of a modern chunk of the world. Client views live with their native chunk. */
     public static Chunk mcc$of(World world, net.minecraft.world.level.chunk.ChunkAccess access) {
         if (access == null) return null;
@@ -395,11 +403,15 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     public boolean isLoaded() {
+        if (!loaded) return false;
         if (access != null && world != null && world.mcc$access() instanceof net.minecraft.world.level.Level level && level.isClientSide()) {
+            synchronized (UNLOADED_CLIENT_LEVELS) {
+                if (UNLOADED_CLIENT_LEVELS.contains(level)) return false;
+            }
             // Client cache slots can be replaced without a Forge ChunkEvent.Unload.
             return level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false) == access;
         }
-        return loaded;
+        return true;
     }
 
     public void markLoaded(boolean value) {
