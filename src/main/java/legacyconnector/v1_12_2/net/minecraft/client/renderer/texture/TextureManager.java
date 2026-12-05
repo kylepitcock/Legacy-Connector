@@ -59,10 +59,16 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         flush();
         var modern = mcc$modern(resource);
         // 1.12 registered a SimpleTexture for a location bound for the first time; mods ask getTexture(location).getGlTextureId() right after binding
+        boolean first;
         synchronized (this) {
-            if (!mapTextureObjects.containsKey(resource) && !(resource.getPath().equals("textures/atlas/blocks.png") || ATLAS_ALIASES.contains(resource))) {
-                mapTextureObjects.put(resource, new BoundTexture(modern));
-            }
+            first = !mapTextureObjects.containsKey(resource) && !(resource.getPath().equals("textures/atlas/blocks.png") || ATLAS_ALIASES.contains(resource));
+        }
+        if (first && legacyRuntimeTextureAvailable(resource, modern)) {
+            // Register the original SimpleTexture through the modern texture manager. It reads through the
+            // legacy pack callback and reloads normally alongside the other registered textures.
+            loadTexture(resource, new SimpleTexture(resource));
+        } else if (first) {
+            synchronized (this) { mapTextureObjects.putIfAbsent(resource, new BoundTexture(modern)); }
         }
         // 1.12's HUD sheet (hearts, armor, food) is gone since 1.20.2: composed from the modern sprites the first time it is bound
         // (Tinkers' Mantle cancels the vanilla hearts and draws its own from it; nothing showed)
@@ -71,6 +77,17 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         if (modern.equals(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyWidgets.LOCATION)) org.kylepitcock.legacyconnector.v1_7_10.client.LegacyWidgets.ensure();
         if (modern.equals(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyCreativeTabs.LOCATION)) org.kylepitcock.legacyconnector.v1_7_10.client.LegacyCreativeTabs.ensure();
         RenderContext.bindTexture(modern);
+    }
+
+    private static boolean legacyRuntimeTextureAvailable(ResourceLocation resource, net.minecraft.resources.ResourceLocation modern) {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        if (client == null || client.getResourceManager().getResource(modern).isPresent()
+                || client.getTextureManager().getTexture(modern, null) != null) return false;
+        try (var stream = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimePackStream(resource)) {
+            return stream != null;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
     }
 
     public boolean loadTickableTexture(ResourceLocation textureLocation, ITickableTextureObject textureObj) {
