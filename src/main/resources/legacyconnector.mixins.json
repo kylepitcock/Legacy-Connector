@@ -129,6 +129,7 @@
     "CollisionContextOfNullMixin"
   ],
   "client": [
+    "MinecraftEarlyPackProgressMixin",
     "ItemColorsAccess",
     "InventoryScreenLegacyLayoutMixin",
     "BetaEntityShadowMixin",
