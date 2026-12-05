@@ -246,6 +246,29 @@ public final class Platform1122 implements LegacyPlatform {
         }
     }
 
+    /** FML also scanned addon and shared-library classes, which have no mod-file scan of their own. */
+    private static void injectLibraryCapabilities(ClassLoader loader) {
+        var table = legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get();
+        String annotation = legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityInject.class.getName();
+        for (var a : table.getAll(annotation)) {
+            try {
+                Class<?> owner = Class.forName(a.getClassName(), false, loader);
+                String member = a.getObjectName();
+                java.lang.reflect.Member target = null;
+                if (member.contains("(")) {
+                    for (Method m : owner.getDeclaredMethods()) if ((m.getName() + Type.getMethodDescriptor(m)).equals(member)) target = m;
+                } else {
+                    target = owner.getDeclaredField(member);
+                }
+                Object value = a.getAnnotationInfo().get("value");
+                if (target != null && value instanceof Type t)
+                    legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityManager.INSTANCE.mcc$addInjection(t.getClassName(), target);
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                LOG.warn("Cannot prepare capability injection {}.{}: {}", a.getClassName(), a.getObjectName(), e.toString());
+            }
+        }
+    }
+
     /** {@code @Config} classes: their static fields are filled from the config file before preInit. */
     private static void registerConfigs(LegacyModRecord mod, ClassLoader loader) {
         var scan = mod.container.getModInfo().getOwningFile().getFile().getScanResult();
@@ -339,6 +362,7 @@ public final class Platform1122 implements LegacyPlatform {
     @Override
     public void beforePreInit() {
         Loader.mcc$buildPackageOwners();
+        injectLibraryCapabilities(Thread.currentThread().getContextClassLoader());
         // Forge populated the vanilla registries before mods indexed them during preInit.
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.ensureLoaded();
         org.kylepitcock.legacyconnector.compat.groovyscript.GroovyScript1122Compat.prepareLegacyDecompiler();
