@@ -245,7 +245,8 @@ final class ProblemsClient {
             if (m == null || m == missing) LegacyProblems.record(Kind.NO_ITEM_MODEL, id, "no item model, or the missing model");
             else c[1]++;
             try {
-                if (new ItemStack(item).getHoverName().getString().equals(item.getDescriptionId())) {
+                ItemStack sample = nameScanStack(item);
+                if (sample != null && sample.getHoverName().getString().equals(item.getDescriptionId())) {
                     LegacyProblems.record(Kind.NO_LANG_NAME, id, "item shows its translation key " + item.getDescriptionId());
                 }
             } catch (RuntimeException ex) {
@@ -258,6 +259,20 @@ final class ProblemsClient {
         });
     }
 
+
+    /** Inspect only a real legacy creative example; a missing example is unknown, not an untagged stack. */
+    private static ItemStack nameScanStack(net.minecraft.world.item.Item item) {
+        legacyconnector.v1_12_2.net.minecraft.item.Item legacy;
+        int meta;
+        if (item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Item legacyItem) {
+            legacy = legacyItem.legacy();
+            meta = legacyItem.meta();
+        } else if (item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem legacyItem) {
+            legacy = legacyItem.legacy();
+            meta = legacyItem.meta();
+        } else return new ItemStack(item);
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.nameSample(legacy, meta, item);
+    }
 
     /** First world join: renderers are registered by now. Counts the entity and block entity types that have one. */
     private static void onJoin() {

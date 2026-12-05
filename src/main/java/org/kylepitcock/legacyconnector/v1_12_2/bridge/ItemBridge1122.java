@@ -31,6 +31,64 @@ public final class ItemBridge1122 {
     /** Incomplete listings may depend on mod state that is populated only after item registration. */
     private static final java.util.Set<Item> DEFERRED_ENUMERATION = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
+    // Temporary creative-stack samples for name diagnostics: one per item/meta, bounded both by count and tag size.
+    // These are populated from the subtype enumeration already performed at registration, never by an extra mod callback.
+    private static final int MAX_NAME_SAMPLES = 16384;
+    private static final int MAX_NAME_SAMPLE_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_NAME_SAMPLE_TAG_BYTES = 8192;
+    private record NameSample(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack, int bytes) {}
+    private static final Map<Item, Map<Integer, NameSample>> NAME_SAMPLES = new IdentityHashMap<>();
+    private static int nameSampleCount;
+    private static int nameSampleBytes;
+
+    /** One actual creative stack for this precise modern variant, or null when no safe sample was retained. */
+    public static synchronized net.minecraft.world.item.ItemStack nameSample(Item item, int meta, net.minecraft.world.item.Item modern) {
+        Map<Integer, NameSample> byMeta = NAME_SAMPLES.get(item);
+        NameSample sample = byMeta == null ? null : byMeta.get(meta);
+        if (sample == null) return null;
+        try {
+            var copy = sample.stack().mcc$diagnosticCopy(MAX_NAME_SAMPLE_TAG_BYTES);
+            if (copy == null) return null;
+            var stack = Stacks1122.toModern(copy);
+            return !stack.isEmpty() && stack.getItem() == modern ? stack : null;
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static synchronized void rememberNameSamples(Item item, List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return;
+        Map<Integer, NameSample> previous = NAME_SAMPLES.get(item);
+        int previousBytes = 0;
+        if (previous != null) for (NameSample sample : previous.values()) previousBytes += sample.bytes();
+        int baseCount = nameSampleCount - (previous == null ? 0 : previous.size());
+        int baseBytes = nameSampleBytes - previousBytes;
+        int stagedBytes = 0;
+        Map<Integer, NameSample> samples = new LinkedHashMap<>();
+        for (var stack : stacks) {
+            try {
+                if (stack == null || stack.isEmpty() || stack.getItem() != item || stack.getMetadata() < 0) continue;
+                int meta = stack.getMetadata();
+                NameSample old = samples.get(meta);
+                if (old != null && (old.stack().hasTagCompound() || !stack.hasTagCompound())) continue;
+                if (old == null && baseCount + samples.size() >= MAX_NAME_SAMPLES) break;
+                var snapshot = stack.mcc$diagnosticCopy(MAX_NAME_SAMPLE_TAG_BYTES);
+                if (snapshot == null) continue;
+                int bytes = 128 + (snapshot.hasTagCompound() ? snapshot.getTagCompound().mcc$modern().sizeInBytes() : 0);
+                int replacedBytes = old == null ? 0 : old.bytes();
+                if (baseBytes + stagedBytes - replacedBytes + bytes > MAX_NAME_SAMPLE_BYTES) continue;
+                samples.put(meta, new NameSample(snapshot, bytes));
+                stagedBytes += bytes - replacedBytes;
+            } catch (RuntimeException | LinkageError ignored) {
+                // A diagnostic sample must never prevent subtype registration.
+            }
+        }
+        if (samples.isEmpty()) NAME_SAMPLES.remove(item);
+        else NAME_SAMPLES.put(item, samples);
+        nameSampleCount = baseCount + samples.size();
+        nameSampleBytes = baseBytes + stagedBytes;
+    }
+
     private ItemBridge1122() {}
 
     public static synchronized Item itemOf(Block block) {
@@ -223,6 +281,11 @@ public final class ItemBridge1122 {
                 // Empty listings may be waiting for a mod registry; an NBT-only item intentionally has no metadata variants.
                 if (out.isEmpty() && !tagged) DEFERRED_ENUMERATION.add(item);
                 else DEFERRED_ENUMERATION.remove(item);
+                try {
+                    rememberNameSamples(item, list);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Diagnostics cannot change the result of mod subtype discovery.
+                }
             } catch (RuntimeException | LinkageError e) {
                 DEFERRED_ENUMERATION.add(item);
                 LOG.warn("Could not list the subtypes of {}: {}", item.getRegistryName(), e.toString());
