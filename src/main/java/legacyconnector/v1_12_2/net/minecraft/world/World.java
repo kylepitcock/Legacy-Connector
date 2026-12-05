@@ -495,6 +495,22 @@ public class World implements IBlockAccess {
     private static final ThreadLocal<java.util.HashMap<Long, BlockState>> OUTSIDE_WRITES = new ThreadLocal<>();
     private static final int OUTSIDE_WRITES_MAX = 1 << 18;
 
+    /** A legacy removal and harvest are separate calls; flattening cannot recover the original native variant after removal. */
+    public record RemovedBlock(Block block, EntityPlayer player, BlockState state, net.minecraft.world.level.block.entity.BlockEntity tile) {}
+
+    private final java.util.LinkedHashMap<Long, RemovedBlock> mcc$removedBlocks = new java.util.LinkedHashMap<>();
+    private long mcc$removedBlocksTick = Long.MIN_VALUE;
+
+    private boolean prepareRemovedBlocks() {
+        if (!(mcc$liveLevel() instanceof ServerLevel sl) || !sl.getServer().isSameThread() || shifted()) return false;
+        long tick = mcc$tickKey(sl);
+        if (mcc$removedBlocksTick != tick) {
+            mcc$removedBlocks.clear();
+            mcc$removedBlocksTick = tick;
+        }
+        return true;
+    }
+
     /** The modern state at a position as legacy code may read it (air where it is not available). */
     public BlockState mcc$state(net.minecraft.core.BlockPos p) {
         var outside = OUTSIDE_WRITES.get();
@@ -515,6 +531,26 @@ public class World implements IBlockAccess {
             return chunk == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : chunk.getBlockState(p);
         }
         return acc().getBlockState(p);
+    }
+
+    /** Saves the native state before a 1.12 block's {@code removedByPlayer} replaces it with air. */
+    public boolean mcc$rememberRemovedBlock(BlockPos pos, Block block, EntityPlayer player) {
+        if (pos == null || !prepareRemovedBlocks()) return false;
+        mcc$removedBlocks.remove(pos.toLong());
+        BlockState state = mcc$state(pos.mcc$modern());
+        if (state.isAir() || StatesBridge1122.legacyBlock(state) != block) return false;
+        // Bound abandoned removals, even if a mod removes many blocks without ever harvesting them.
+        if (mcc$removedBlocks.size() >= 256) mcc$removedBlocks.pollFirstEntry();
+        var tile = state.hasBlockEntity() ? mcc$liveLevel().getBlockEntity(pos.mcc$modern()) : null;
+        mcc$removedBlocks.put(pos.toLong(), new RemovedBlock(block, player, state, tile));
+        return true;
+    }
+
+    /** Only the same block and player may consume a removal, once and during the same server tick. */
+    public RemovedBlock mcc$takeRemovedBlock(BlockPos pos, Block block, EntityPlayer player) {
+        if (pos == null || !prepareRemovedBlocks()) return null;
+        RemovedBlock removed = mcc$removedBlocks.remove(pos.toLong());
+        return removed != null && removed.block() == block && removed.player() == player && mcc$state(pos.mcc$modern()).isAir() ? removed : null;
     }
 
     /** Legacy generators spill past the chunk being decorated; a generation region only accepts writes within one chunk of its centre. */

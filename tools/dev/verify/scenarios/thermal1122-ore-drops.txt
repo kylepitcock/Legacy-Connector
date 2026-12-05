@@ -1,0 +1,71 @@
+# #311: real survival mining must retain native loot, variants, enchantments, XP and drop events.
+mods: 1.12.2 Forgelin-1.8
+mods: 1.12.2 CoFHCore-1.12.2
+mods: 1.12.2 RedstoneFlux-1.12
+mods: 1.12.2 CodeChickenLib-1.12.2
+mods: 1.12.2 ThermalFoundation-1.12.2
+mods: 1.12.2 ThermalExpansion-1.12.2
+mods: 1.12.2 ThermalInnovation-1.12.2
+mods: 1.12.2 CoFHWorld-1.12.2
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/thermal1122-mode.js").normalize().toAbsolutePath())); "loaded"
+js load(String(mc.gameDirectory.toPath().resolve("../../tools/dev/verify/scenarios/thermal1122-ore-drops.js").normalize().toAbsolutePath())); "loaded"
+cmd /gamerule doMobSpawning false
+cmd /difficulty peaceful
+cmd /fill -4 147 -3 4 147 6 minecraft:stone
+cmd /fill -4 148 -3 4 148 1 minecraft:stone
+cmd /gamemode survival @s
+cmd /tp @s 0.5 149 0.5 0 0
+expect native loot observer ready :: thermalOreWatch()
+expect ore fixture prepared :: thermalOrePrepare(2, "minecraft:deepslate_iron_ore", null, false)
+wait 10
+expect mode 2 synchronized :: thermalMode(2, false)
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:raw_iron", 9, 9, false)
+expect legacy drops and removal isolation passed :: thermalOreLegacyDrops()
+expect ore fixture prepared :: thermalOrePrepare(3, "minecraft:deepslate_iron_ore", null, false)
+wait 10
+expect mode 3 synchronized :: thermalMode(3, false)
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:raw_iron", 27, 27, false)
+expect ore fixture prepared :: thermalOrePrepare(4, "minecraft:deepslate_iron_ore", null, false)
+wait 10
+expect mode 4 synchronized :: thermalMode(4, false)
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:raw_iron", 25, 25, false)
+shot thermal-drill-survival-5x5
+expect ore fixture prepared :: thermalOrePrepare(2, "minecraft:iron_ore", null, false)
+wait 10
+expect mode 2 synchronized :: thermalMode(2, false)
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:raw_iron", 9, 9, false)
+expect ore fixture prepared :: thermalOrePrepare(2, "minecraft:deepslate_copper_ore", null, false)
+wait 10
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:raw_copper", 18, 45, false)
+expect ore fixture prepared :: thermalOrePrepare(2, "minecraft:deepslate_diamond_ore", "silk", false)
+wait 10
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:deepslate_diamond_ore", 9, 9, false)
+expect ore fixture prepared :: thermalOrePrepare(3, "minecraft:deepslate_diamond_ore", "fortune", false)
+wait 10
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:diamond", 28, 108, true)
+expect ore fixture prepared :: thermalOrePrepare(2, "minecraft:deepslate_diamond_ore", null, false)
+wait 10
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:diamond", 9, 9, true)
+expect ore fixture prepared :: thermalOrePrepare(2, "minecraft:deepslate_diamond_ore", null, true)
+wait 10
+expect survival attack queued :: thermalOreAttack()
+wait 40
+expect ore drops passed :: thermalOreDrops("minecraft:diamond", 0, 0, false)
+expect loot observer removed :: thermalOreUnwatch()
+logabsent onBlockStartBreak.*failed

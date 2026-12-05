@@ -685,15 +685,40 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** What a player who breaks the block gets: the silk touch stack or the drops (the modern block handles harvesting itself). */
     public void harvestBlock(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
             legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
-        int fortune = 0;
-        boolean silk = false;
-        if (stack != null && !stack.isEmpty()) {
-            fortune = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("fortune"), stack);
-            silk = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("silk_touch"), stack) > 0;
-        }
-        if (player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p) p.causeFoodExhaustion(0.005F);
         harvesters.set(player);
         try {
+            if (mcc$modern instanceof net.minecraft.world.level.block.Block
+                    && !(mcc$modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)
+                    && world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level
+                    && level.getServer().isSameThread()) {
+                var removed = world.mcc$takeRemovedBlock(pos, this, player);
+                var nativeState = removed == null ? world.mcc$state(pos.mcc$modern()) : removed.state();
+                if (removed == null && org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.legacyBlock(nativeState) != this) {
+                    nativeState = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+                }
+                var nativeTool = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+                var nativeTile = removed == null ? (te == null ? null : te.mcc$host) : removed.tile();
+                var nativePlayer = player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p : null;
+                if (captureDrops.get()) {
+                    // Legacy callers may be collecting stacks rather than actually harvesting into the level.
+                    if (nativePlayer != null) nativePlayer.causeFoodExhaustion(0.005F);
+                    for (var drop : net.minecraft.world.level.block.Block.getDrops(nativeState, level, pos.mcc$modern(), nativeTile, nativePlayer, nativeTool)) {
+                        spawnAsEntity(world, pos, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(drop));
+                    }
+                } else if (nativePlayer != null) {
+                    nativeState.getBlock().playerDestroy(level, nativePlayer, pos.mcc$modern(), nativeState, nativeTile, nativeTool);
+                } else {
+                    net.minecraft.world.level.block.Block.dropResources(nativeState, level, pos.mcc$modern(), nativeTile, null, nativeTool);
+                }
+                return;
+            }
+            int fortune = 0;
+            boolean silk = false;
+            if (stack != null && !stack.isEmpty()) {
+                fortune = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("fortune"), stack);
+                silk = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("silk_touch"), stack) > 0;
+            }
+            if (player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p) p.causeFoodExhaustion(0.005F);
             if (silk && canSilkHarvest(world, pos, state, player)) {
                 legacyconnector.v1_12_2.net.minecraft.item.ItemStack drop = getSilkTouchDrop(state);
                 if (!drop.isEmpty()) spawnAsEntity(world, pos, drop);
@@ -734,8 +759,18 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: breaking by a player; true when the block was removed. */
     public boolean removedByPlayer(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
             boolean willHarvest) {
-        onBlockHarvested(world, pos, state, player);
-        return world.setBlockState(pos, legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState(), world.isRemote ? 11 : 3);
+        if (world != null) world.mcc$takeRemovedBlock(pos, this, player);
+        boolean remembered = willHarvest && world != null && mcc$modern instanceof net.minecraft.world.level.block.Block
+                && !(mcc$modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)
+                && world.mcc$rememberRemovedBlock(pos, this, player);
+        boolean removed = false;
+        try {
+            onBlockHarvested(world, pos, state, player);
+            removed = world.setBlockState(pos, legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState(), world.isRemote ? 11 : 3);
+            return removed;
+        } finally {
+            if (remembered && !removed) world.mcc$takeRemovedBlock(pos, this, player);
+        }
     }
 
     public boolean rotateBlock(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing axis) {
