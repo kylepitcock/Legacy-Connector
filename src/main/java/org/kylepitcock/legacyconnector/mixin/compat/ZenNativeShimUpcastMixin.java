@@ -1,6 +1,5 @@
 package org.kylepitcock.legacyconnector.mixin.compat;
 
-import org.objectweb.asm.Type;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
@@ -21,11 +20,11 @@ public abstract class ZenNativeShimUpcastMixin {
         Object source = this;
         if (!legacyconnector$isZenNative(source) && !legacyconnector$isZenNative(target)) return;
         try {
-            Type from = (Type) source.getClass().getMethod("toASMType").invoke(source);
-            Type to = (Type) target.getClass().getMethod("toASMType").invoke(target);
-            if (from.getSort() != Type.OBJECT || to.getSort() != Type.OBJECT) return;
-            String fromName = from.getClassName();
-            String toName = to.getClassName();
+            String fromDesc = String.valueOf(source.getClass().getMethod("toASMType").invoke(source));
+            String toDesc = String.valueOf(target.getClass().getMethod("toASMType").invoke(target));
+            if (!fromDesc.startsWith("L") || !fromDesc.endsWith(";") || !toDesc.startsWith("L") || !toDesc.endsWith(";")) return;
+            String fromName = fromDesc.substring(1, fromDesc.length() - 1).replace('/', '.');
+            String toName = toDesc.substring(1, toDesc.length() - 1).replace('/', '.');
             if (!fromName.startsWith("legacyconnector.v1_12_2.") || !toName.startsWith("legacyconnector.v1_12_2.")) return;
             ClassLoader loader = source.getClass().getClassLoader();
             Class<?> fromClass = Class.forName(fromName, false, loader);
