@@ -62,6 +62,13 @@ public class CommandHandler implements ICommandManager {
     }
 
     public ICommand registerCommand(ICommand command) {
+        mcc$addCommand(command);
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CommandBridge1122.registered(this, command);
+        return command;
+    }
+
+    /** Add an existing native command's legacy view without re-registering it with Brigadier. */
+    protected final void mcc$addCommand(ICommand command) {
         String name = command.getName();
         synchronized (this) {
             commandMap.put(name, command);
@@ -74,8 +81,6 @@ public class CommandHandler implements ICommandManager {
                 }
             }
         }
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CommandBridge1122.registered(this, command);
-        return command;
     }
 
     @Override
