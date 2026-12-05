@@ -2,6 +2,7 @@ package legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat;
 
 /**
  * Forge's reflection helper: members are looked up by a list of names (deobfuscated first, then SRG). Translated mods use MCP names; a member the
@@ -88,8 +89,10 @@ public class ReflectionHelper {
         for (Class<?> c = clazz; c != null; c = c.getSuperclass()) {
             for (String name : fieldNames) {
                 try {
-                    Field f = c.getDeclaredField(name);
-                    f.setAccessible(true);
+                    // This helper runs in the shim, so legacy call-site rewrites cannot intercept
+                    // its own lookups. Keep Java 8's Field.modifiers access and SRG mapping.
+                    Field f = ReflectionCompat.getDeclaredField(c, name);
+                    ReflectionCompat.setAccessible(f, true);
                     return f;
                 } catch (NoSuchFieldException | RuntimeException e) {
                     // try the next name or class
