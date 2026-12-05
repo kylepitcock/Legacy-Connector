@@ -669,6 +669,11 @@ public class GameSettings {
 
     /** Whether the binding's key (or mouse button) is held right now. */
     public static boolean isKeyDown(KeyBinding key) {
+        return mcc$isKeyDown(key);
+    }
+
+    /** The underlying key poll, also usable when a legacy mixin's overwrite cannot handle a binding. */
+    public static boolean mcc$isKeyDown(KeyBinding key) {
         int code = key.getKeyCode();
         if (code == 0 || code < 0 && org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code) < 0) return false;
         try {
