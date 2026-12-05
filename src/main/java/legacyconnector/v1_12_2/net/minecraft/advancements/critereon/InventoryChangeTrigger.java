@@ -12,7 +12,7 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
     private static final ResourceLocation ID = new ResourceLocation("inventory_changed");
     // Key by the native object, not the short-lived legacy wrapper returned by getAdvancements().
     private static final java.util.Set<String> REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static final ThreadLocal<Boolean> SUPPRESS_NATIVE = new ThreadLocal<>();
+    private static final ThreadLocal<net.minecraft.server.level.ServerPlayer> SUPPRESS_NATIVE = new ThreadLocal<>();
     private final java.util.Map<net.minecraft.server.PlayerAdvancements, java.util.Set<ICriterionTrigger.Listener<Instance>>> listeners =
             new java.util.WeakHashMap<>();
 
@@ -55,19 +55,26 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
         var modernInventory = inventory.player.mcc$player().getInventory();
         // 1.12 re-evaluates the complete inventory. 1.21 optimizes one-item predicates by testing
         // only the changed stack, which the legacy two-argument API does not provide.
-        Boolean previous = SUPPRESS_NATIVE.get();
-        SUPPRESS_NATIVE.set(Boolean.TRUE);
-        try {
-            forEachCandidate(modernInventory, stack -> net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack));
-        } finally {
-            if (previous == null) SUPPRESS_NATIVE.remove();
-            else SUPPRESS_NATIVE.set(previous);
-        }
+        forEachCandidate(modernInventory, stack -> {
+            var previous = SUPPRESS_NATIVE.get();
+            SUPPRESS_NATIVE.set(sp);
+            try {
+                net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack);
+            } finally {
+                if (previous == null) SUPPRESS_NATIVE.remove();
+                else SUPPRESS_NATIVE.set(previous);
+            }
+        });
     }
 
     /** Re-evaluate legacy listeners against the supplied native inventory without re-firing its trigger. */
     public void mcc$nativeInventoryChanged(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.entity.player.Inventory inventory) {
-        if (player == null || inventory == null || Boolean.TRUE.equals(SUPPRESS_NATIVE.get())) return;
+        if (player == null || inventory == null) return;
+        if (SUPPRESS_NATIVE.get() == player) {
+            // Consume only this forwarded invocation; nested genuine changes still reach listeners.
+            SUPPRESS_NATIVE.remove();
+            return;
+        }
         synchronized (listeners) {
             var set = listeners.get(player.getAdvancements());
             if (set == null || set.isEmpty()) return;
