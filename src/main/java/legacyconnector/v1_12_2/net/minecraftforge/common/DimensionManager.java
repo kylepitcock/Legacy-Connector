@@ -45,11 +45,15 @@ public class DimensionManager {
     }
 
     public static synchronized Integer[] getIDs() {
-        return DIMENSIONS.keySet().toArray(new Integer[0]);
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return new Integer[0];
+        var loaded = new java.util.TreeSet<Integer>();
+        for (var level : server.getAllLevels()) loaded.add(mcc$idOf(level.dimension()));
+        return loaded.toArray(new Integer[0]);
     }
 
     public static synchronized Integer[] getStaticDimensionIDs() {
-        return getIDs();
+        return DIMENSIONS.keySet().toArray(new Integer[0]);
     }
 
     public static synchronized int[] getDimensions(DimensionType type) {
@@ -120,24 +124,33 @@ public class DimensionManager {
         return id;
     }
 
-    /** The modern level of a legacy dimension id, or null. */
-    public static net.minecraft.server.level.ServerLevel mcc$level(int id) {
+    /** A loaded modern level, without causing a registered dimension to load. */
+    public static net.minecraft.server.level.ServerLevel mcc$loadedLevel(int id) {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return null;
         if (id == 0) return server.overworld();
         for (var level : server.getAllLevels()) {
             if (mcc$idOf(level.dimension()) == id) return level;
         }
+        return null;
+    }
+
+    /** Resolve a destination, creating a registered runtime dimension when needed. */
+    public static net.minecraft.server.level.ServerLevel mcc$level(int id) {
+        var loaded = mcc$loadedLevel(id);
+        if (loaded != null) return loaded;
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return null;
         // a dimension a mod registered while the server runs (Galacticraft's planets, at server start): its world is made on first use
         return org.kylepitcock.legacyconnector.v1_12_2.dimension.RuntimeDimensions1122.getOrCreate(server, id);
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.world.WorldServer getWorld(int id) {
-        var level = mcc$level(id);
+        var level = mcc$loadedLevel(id);
         return level == null ? null : (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
     }
 
-    /** The world, created if needed: modern levels exist from server start, so this is {@link #getWorld}. */
+    /** Forge's reset-unload-delay overload also only returns an already loaded world. */
     public static legacyconnector.v1_12_2.net.minecraft.world.WorldServer getWorld(int id, boolean resetUnloadDelay) {
         return getWorld(id);
     }
@@ -191,7 +204,7 @@ public class DimensionManager {
     }
 
     public static boolean isDimensionLoaded(int dim) {
-        return mcc$level(dim) != null;
+        return mcc$loadedLevel(dim) != null;
     }
 
     /** Every registered dimension type with the ids registered for it. */

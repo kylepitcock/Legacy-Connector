@@ -54,7 +54,7 @@ public final class Dimensions1122 {
     /** The mod dimensions: registered ids whose type has a provider class of a mod. */
     public static Map<Integer, DimensionType> modDimensions() {
         Map<Integer, DimensionType> out = new java.util.TreeMap<>();
-        for (int id : DimensionManager.getIDs()) {
+        for (int id : DimensionManager.getStaticDimensionIDs()) {
             if (id >= -1 && id <= 1) continue;
             DimensionType type = DimensionManager.getProviderType(id);
             if (type != null && type.mcc$providerClass() != null) out.put(id, type);
