@@ -165,7 +165,7 @@ public final class AdvancementConverter1122 {
             JsonObject cond = c.has("conditions") ? c.getAsJsonObject("conditions") : new JsonObject();
             // Vanilla 1.12 inventory criteria can contain Forge/custom item predicates and NBT.
             // Run their original deserializers on native inventory changes instead of widening them.
-            if ((trigger.equals("minecraft:inventory_changed") && needsLegacyInventory(cond)) || !trigger.startsWith("minecraft:")) {
+            if (trigger.equals("minecraft:inventory_changed") || !trigger.startsWith("minecraft:")) {
                 JsonObject wrapped = new JsonObject();
                 wrapped.addProperty("trigger", trigger);
                 wrapped.add("conditions", cond);
@@ -180,21 +180,6 @@ public final class AdvancementConverter1122 {
             }
             if (converted == null) return trig("minecraft:impossible", new JsonObject());
             return trig(trigger, converted);
-        }
-
-        /** Preserve native handling for simple predicates; defer Forge/custom/NBT predicates to their 1.12 parser. */
-        static boolean needsLegacyInventory(JsonObject conditions) {
-            for (String key : conditions.keySet()) if (!key.equals("items") && !key.equals("slots")) return true;
-            if (!conditions.has("items")) return false;
-            if (!conditions.get("items").isJsonArray()) return true;
-            for (JsonElement element : conditions.getAsJsonArray("items")) {
-                if (!element.isJsonObject()) return true;
-                JsonObject item = element.getAsJsonObject();
-                for (String key : item.keySet()) {
-                    if (!java.util.Set.of("item", "items", "data", "count", "durability", "enchantments").contains(key)) return true;
-                }
-            }
-            return false;
         }
 
         static JsonObject trig(String trigger, JsonObject conditions) {
@@ -476,6 +461,8 @@ public final class AdvancementConverter1122 {
                 }
             }
             if (i.has("item") && (!i.get("item").isJsonPrimitive() || !i.getAsJsonPrimitive("item").isString())) return null;
+            if (i.has("data") && (!i.get("data").isJsonPrimitive() || !i.getAsJsonPrimitive("data").isNumber())) return null;
+            if (i.has("enchantments") && !i.get("enchantments").isJsonArray()) return null;
             if (i.has("items")) {
                 if (!i.get("items").isJsonArray() || i.has("item")) return null;
                 JsonArray ids = new JsonArray();

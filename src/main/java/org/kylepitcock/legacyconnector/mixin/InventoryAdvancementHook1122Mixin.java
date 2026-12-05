@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class InventoryAdvancementHook1122Mixin {
     @Inject(method = "trigger(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/ItemStack;)V", at = @At("HEAD"))
     private void legacyconnector$legacyInventory(ServerPlayer player, Inventory inventory, ItemStack stack, CallbackInfo ci) {
-        legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.mcc$nativeInventoryChanged(player);
+        legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.mcc$nativeInventoryChanged(player, inventory);
     }
 }
