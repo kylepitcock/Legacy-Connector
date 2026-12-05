@@ -69,6 +69,26 @@ class CallRewrites1201Test {
     }
 
     @Test
+    void removedEquipmentSlotLookupCallsCompatibilityHelper() {
+        String type = "net/minecraft/world/entity/EquipmentSlot$Type";
+        String slot = "net/minecraft/world/entity/EquipmentSlot";
+        String descriptor = "(L" + type + ";I)L" + slot + ";";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "lookup", descriptor, null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1));
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, slot, "byTypeAndIndex", descriptor, false));
+        method.instructions.add(new InsnNode(Opcodes.ARETURN));
+        ClassNode node = node("example/EquipmentSlotLookup", method);
+
+        assertEquals(1, CallRewrites1201.apply(node));
+        MethodInsnNode rewritten = (MethodInsnNode) method.instructions.get(2);
+        assertEquals(Opcodes.INVOKESTATIC, rewritten.getOpcode());
+        assertEquals(CallRewrites1201.HELPERS, rewritten.owner);
+        assertEquals("equipmentSlotByTypeAndIndex", rewritten.name);
+        assertEquals(descriptor, rewritten.desc);
+    }
+
+    @Test
     void amethystClusterIntegerDimensionsAreWidenedToFloat() {
         String properties = "net/minecraft/world/level/block/state/BlockBehaviour$Properties";
         MethodNode method = new MethodNode(
