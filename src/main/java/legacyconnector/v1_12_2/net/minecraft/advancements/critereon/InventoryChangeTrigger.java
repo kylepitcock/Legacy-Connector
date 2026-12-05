@@ -30,7 +30,14 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
+        for (String key : json.keySet()) {
+            if (!key.equals("slots") && !key.equals("items")) throw new com.google.gson.JsonSyntaxException("Unsupported inventory condition " + key);
+        }
         com.google.gson.JsonObject slots = json.has("slots") ? json.getAsJsonObject("slots") : new com.google.gson.JsonObject();
+        for (String key : slots.keySet()) {
+            if (!key.equals("occupied") && !key.equals("full") && !key.equals("empty"))
+                throw new com.google.gson.JsonSyntaxException("Unsupported inventory slot condition " + key);
+        }
         return new Instance(MinMaxBounds.deserialize(slots.get("occupied")), MinMaxBounds.deserialize(slots.get("full")),
                 MinMaxBounds.deserialize(slots.get("empty")), ItemPredicate.deserializeArray(json.get("items")));
     }
@@ -38,8 +45,59 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player,
             legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
         var sp = player == null ? null : player.mcc$serverPlayer();
-        if (sp == null) return;
-        net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, sp.getInventory(), net.minecraft.world.item.ItemStack.EMPTY);
+        if (sp == null || inventory == null || inventory.player == null || inventory.player.mcc$player() == null) return;
+        triggerListeners(player.getAdvancements(), inventory);
+        var modernInventory = inventory.player.mcc$player().getInventory();
+        // 1.12 re-evaluates the complete inventory. 1.21 optimizes one-item predicates by testing
+        // only the changed stack, which the legacy two-argument API does not provide.
+        forEachCandidate(modernInventory, stack -> net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack));
+    }
+
+    /** Re-evaluate the legacy listeners on a native inventory change, without recursively firing the native trigger. */
+    public void mcc$nativeInventoryChanged(net.minecraft.server.level.ServerPlayer player) {
+        if (player == null) return;
+        var wrapped = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player);
+        if (!(wrapped instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP legacy)) return;
+        triggerListeners(legacy.getAdvancements(), legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(legacy));
+    }
+
+    void triggerListeners(PlayerAdvancements advancements, legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
+        java.util.List<ICriterionTrigger.Listener<Instance>> snapshot;
+        synchronized (listeners) {
+            var set = listeners.get(advancements.mcc$modern());
+            snapshot = set == null ? java.util.List.of() : java.util.List.copyOf(set);
+        }
+        // Match every listener before granting: a grant callback can itself change the inventory.
+        java.util.List<ICriterionTrigger.Listener<Instance>> matched = new java.util.ArrayList<>();
+        for (var listener : snapshot) {
+            try {
+                if (listener.getCriterionInstance().test(inventory)) matched.add(listener);
+            } catch (Throwable failure) {
+                reportFailure(failure);
+            }
+        }
+        for (var listener : matched) {
+            try { listener.grantCriterion(advancements); }
+            catch (Throwable failure) { reportFailure(failure); }
+        }
+    }
+
+    private static void reportFailure(Throwable failure) {
+        if (failure instanceof VirtualMachineError fatal) throw fatal;
+        if (failure instanceof ThreadDeath fatal) throw fatal;
+        if (REPORTED.add(failure.getClass().getName()))
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122").warn("Legacy inventory criterion failed", failure);
+    }
+
+    static void forEachCandidate(net.minecraft.world.entity.player.Inventory inventory,
+            java.util.function.Consumer<net.minecraft.world.item.ItemStack> trigger) {
+        java.util.List<net.minecraft.world.item.ItemStack> candidates = new java.util.ArrayList<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!stack.isEmpty()) candidates.add(stack.copy());
+        }
+        if (candidates.isEmpty()) candidates.add(net.minecraft.world.item.ItemStack.EMPTY);
+        candidates.forEach(trigger);
     }
 
     public static class Instance extends AbstractCriterionInstance {
