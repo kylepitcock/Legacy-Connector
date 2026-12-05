@@ -175,9 +175,12 @@ public final class LegacyEnchantments {
 
     /** A vanilla entry as the legacy type. */
     public static LegacyEnchantment legacy(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder) {
-        return holder.unwrapKey().map(k -> {
-            LegacyEnchantment mine = REGISTRY.get(k.location());
-            return mine != null ? mine : LegacyEnchantment.of(holder);
-        }).orElseGet(() -> LegacyEnchantment.of(holder));
+        return holder.unwrapKey().map(LegacyEnchantments::legacy).orElseGet(() -> LegacyEnchantment.of(holder));
+    }
+
+    /** Resolves translated entries by id and wraps other keys without requiring the dynamic registry to be loaded. */
+    public static LegacyEnchantment legacy(ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key) {
+        LegacyEnchantment mine = REGISTRY.get(key.location());
+        return mine != null ? mine : LegacyEnchantment.of(key);
     }
 }

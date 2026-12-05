@@ -48,6 +48,7 @@ public class LegacyEnchantment {
     private final EquipmentSlot[] slots;
     private String descriptionId;
     private Holder<Enchantment> vanilla;
+    private ResourceKey<Enchantment> vanillaKey;
 
     protected LegacyEnchantment(Rarity rarity, LegacyEnchantmentCategory category, EquipmentSlot[] slots) {
         this.rarity = rarity;
@@ -57,53 +58,70 @@ public class LegacyEnchantment {
 
     /** Wrapper of an entry of the data-driven registry. */
     public static LegacyEnchantment of(Holder<Enchantment> holder) {
+        return of(holder.unwrapKey().orElse(null), holder);
+    }
+
+    /** Wrapper of a registry entry when only its key is available, such as while generating data-pack files. */
+    public static LegacyEnchantment of(ResourceKey<Enchantment> key) {
+        return of(key, null);
+    }
+
+    private static LegacyEnchantment of(ResourceKey<Enchantment> key, Holder<Enchantment> existingHolder) {
         LegacyEnchantment e = new LegacyEnchantment(Rarity.COMMON, null, new EquipmentSlot[0]) {
+            private Holder<Enchantment> backingHolder() {
+                return existingHolder != null ? existingHolder : super.holder();
+            }
+
             @Override
             public int getMaxLevel() {
-                return holder.value().getMaxLevel();
+                return backingHolder().value().getMaxLevel();
             }
 
             @Override
             public boolean canEnchant(ItemStack stack) {
-                return stack.is(holder.value().definition().supportedItems());
+                return stack.is(backingHolder().value().definition().supportedItems());
             }
 
             @Override
             public boolean isCurse() {
-                return holder.is(net.minecraft.tags.EnchantmentTags.CURSE);
+                return backingHolder().is(net.minecraft.tags.EnchantmentTags.CURSE);
             }
 
             @Override
             public int getMinCost(int level) {
-                return holder.value().getMinCost(level);
+                return backingHolder().value().getMinCost(level);
             }
 
             @Override
             public int getMaxCost(int level) {
-                return holder.value().getMaxCost(level);
+                return backingHolder().value().getMaxCost(level);
             }
 
             @Override
             public boolean isTreasureOnly() {
-                return holder.is(net.minecraft.tags.EnchantmentTags.TREASURE);
+                return backingHolder().is(net.minecraft.tags.EnchantmentTags.TREASURE);
             }
 
             @Override
             public String getDescriptionId() {
-                return Util.makeDescriptionId("enchantment", holder.unwrapKey().map(ResourceKey::location).orElse(null));
+                return Util.makeDescriptionId("enchantment", key != null ? key.location() : existingHolder.unwrapKey().map(ResourceKey::location).orElse(null));
             }
 
             @Override
             public boolean equals(Object o) {
-                return o instanceof LegacyEnchantment other && holder.equals(other.vanilla);
+                if (!(o instanceof LegacyEnchantment other)) return false;
+                if (key != null && other.vanillaKey != null) return key.equals(other.vanillaKey);
+                return existingHolder != null && existingHolder.equals(other.vanilla);
             }
 
             @Override
             public int hashCode() {
-                return holder.hashCode();
+                if (key != null) return key.hashCode();
+                return existingHolder.hashCode();
             }
         };
-        e.vanilla = holder;
+        e.vanilla = existingHolder;
+        e.vanillaKey = key;
         return e;
     }
 
@@ -257,6 +275,7 @@ public class LegacyEnchantment {
     /** The holder of this enchantment in the running game's data-driven registry. */
     public Holder<Enchantment> holder() {
         if (vanilla != null) return vanilla;
+        if (vanillaKey != null) return MigrateContext.registries().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(vanillaKey);
         ResourceLocation id = LegacyEnchantments.idOf(this);
         if (id == null) throw new IllegalStateException("enchantment " + getClass().getName() + " is not registered");
         return MigrateContext.registries().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(ResourceKey.create(Registries.ENCHANTMENT, id));
