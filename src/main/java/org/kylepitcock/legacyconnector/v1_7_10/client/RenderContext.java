@@ -965,6 +965,11 @@ public final class RenderContext {
         st().lighting = on;
     }
 
+    /** The legacy GL_LIGHTING state, including screen renderers that deliberately disable item shading. */
+    public static boolean isLightingEnabled() {
+        return st().lighting;
+    }
+
     /** Light set through OpenGlHelper.setLightmapTextureCoords / Tessellator.setBrightness (-1 = context light). */
     public static void setForcedLight(int packed) {
         st().forcedLight = packed;
