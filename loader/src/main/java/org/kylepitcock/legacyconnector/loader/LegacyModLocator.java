@@ -296,6 +296,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     @Override
     public void findCandidates(ILaunchContext context, IDiscoveryPipeline pipeline) {
         Path gameDir = FMLPaths.GAMEDIR.get();
+        org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.configure(gameDir);
         Path modsDir = FMLPaths.MODSDIR.get();
         Path cacheDir = gameDir.resolve(".legacyconnector").resolve("cache");
         Path coremodEvidence = gameDir.resolve(".legacyconnector").resolve("coremod-transform-evidence.tsv");
@@ -1539,6 +1540,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         if (indexDigest != null) md.update(indexDigest);
         if (modSet != null) md.update(modSet);
         translationSwitches(md, jar);
+        org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.updateDigest(md, jar);
         return md.digest();
     }
 

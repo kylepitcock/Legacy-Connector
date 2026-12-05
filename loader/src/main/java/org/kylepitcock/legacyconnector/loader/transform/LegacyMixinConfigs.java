@@ -55,6 +55,10 @@ final class LegacyMixinConfigs {
                 if (parsed == null || !parsed.isJsonObject()) continue;
                 JsonObject cfg = parsed.getAsJsonObject();
                 if (!cfg.has("package") || !cfg.get("package").isJsonPrimitive()) continue;
+                if (!org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.admit(jar, name)) {
+                    notes.add("Mixin config " + name + ": disabled by its legacy configuration or the configuration could not be read; not applied");
+                    continue;
+                }
                 String pkg = cfg.get("package").getAsString().replace('.', '/') + "/";
                 int total = 0, kept = 0;
                 List<String> dropped = new ArrayList<>();
