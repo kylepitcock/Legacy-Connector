@@ -10,6 +10,28 @@ import legacyconnector.v1_12_2.net.minecraft.world.chunk.storage.ExtendedBlockSt
 public final class SchematicSections {
     private SchematicSections() {}
 
+    /** Refuse unsupported footprints before the schematic has written any blocks. */
+    public static void preflight(World world, int x, int y, int z, int width, int height, int length) {
+        var access = world.mcc$access();
+        long maxX = (long) x + width - 1, maxY = (long) y + height - 1, maxZ = (long) z + length - 1;
+        if (access == null || width <= 0 || height <= 0 || length <= 0 || x < -30000000 || maxX >= 30000000
+                || z < -30000000 || maxZ >= 30000000 || y < 0 || y < access.getMinBuildHeight()
+                || maxY >= access.getMaxBuildHeight() || (y >> 4) + (height >> 4) + 1 >= 16) {
+            throw new IllegalStateException("Dimensional Doors schematic outside supported world or legacy section bounds");
+        }
+        int minChunkX = x >> 4, maxChunkX = (int) (maxX >> 4), minChunkZ = z >> 4, maxChunkZ = (int) (maxZ >> 4);
+        if (access instanceof net.minecraft.server.level.WorldGenRegion region) {
+            var center = region.getCenter();
+            if (minChunkX != center.x || maxChunkX != center.x || minChunkZ != center.z || maxChunkZ != center.z)
+                throw new IllegalStateException("Dimensional Doors schematic extends beyond its safe generation chunk");
+        } else {
+            for (int cx = minChunkX; cx <= maxChunkX; cx++) for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                if (world.getChunkProvider().getLoadedChunk(cx, cz) == null)
+                    throw new IllegalStateException("Dimensional Doors schematic touches an unloaded chunk");
+            }
+        }
+    }
+
     public static ExtendedBlockStorage[] forChunk(Chunk chunk) {
         World world = chunk.getWorld();
         if (world == null) return chunk.getBlockStorageArray();
