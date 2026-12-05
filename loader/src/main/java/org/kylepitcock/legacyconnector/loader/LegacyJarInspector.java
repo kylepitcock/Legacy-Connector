@@ -988,8 +988,8 @@ public final class LegacyJarInspector {
         }
     }
 
-    /** A pre-1.13 FML mod may include a 1.13 template TOML even though its actual entrypoint and mcmod.info
-     * explicitly identify the same 1.12.2 mod. Require all three facts before disregarding the TOML. */
+    /** A pre-1.13 FML mod may include an early template TOML even though its actual entrypoint and mcmod.info
+     * identify the same 1.12.2 mod. Require corroborating legacy evidence before disregarding the TOML. */
     static boolean mismatchedEarlyModsToml(ZipFile zip, Path path) throws IOException {
         ZipEntry toml = zip.getEntry("META-INF/mods.toml");
         if (toml == null || zip.getEntry("mcmod.info") == null || zip.getEntry("META-INF/neoforge.mods.toml") != null
@@ -1019,8 +1019,11 @@ public final class LegacyJarInspector {
                 dependencyOwner = block.substring("dependencies.".length(), end);
             }
         }
-        if (tomlId == null || !tomlId.equals(dependencyOwner) || minecraftRange == null
-                || !minecraftRange.matches("\\[1\\.13(?:\\.\\d+)?\\]")) return false;
+        // Old jars sometimes ship an early template with no Minecraft dependency at all.
+        // A declared modern range remains authoritative; only an absent range or the known
+        // 1.13 template can be overridden by the corroborating 1.12 evidence below.
+        if (tomlId == null || (minecraftRange != null && (!tomlId.equals(dependencyOwner)
+                || !minecraftRange.matches("\\[1\\.13(?:\\.\\d+)?\\]")))) return false;
         Map<String, JsonObject> info = readMcModInfo(zip, new LegacyJar(path));
         boolean foundLegacy = false;
         for (var entries = zip.entries(); entries.hasMoreElements();) {
@@ -1047,9 +1050,11 @@ public final class LegacyJarInspector {
                     }
                 }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
                 if (modernMod[0]) return false;
+                if (minecraftRange == null && !pool.contains("net/minecraftforge/fml/common/event/FML")) continue;
                 LegacyModDecl decl = readModAnnotation(reader);
                 if (decl == null || decl.legacyId == null || decl.acceptedMinecraftVersions == null
-                        || !(decl.acceptedMinecraftVersions.equals("[1.12.2]") || decl.acceptedMinecraftVersions.equals("1.12.2"))) continue;
+                        || !(decl.acceptedMinecraftVersions.equals("1.12.2")
+                                || rangeContains(decl.acceptedMinecraftVersions, new int[] {1, 12, 2}))) continue;
                 if (!tomlId.equals(decl.legacyId)) continue;
                 JsonObject item = info.get(decl.legacyId);
                 if (item == null || !"1.12.2".equals(str(item, "mcversion", null))) continue;
