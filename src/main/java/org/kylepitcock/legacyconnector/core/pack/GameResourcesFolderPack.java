@@ -61,6 +61,8 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
     }
 
     private IoSupplier<InputStream> resource(ResourceLocation id, Path file) {
+        if (id.getPath().startsWith("models/") && id.getPath().endsWith(".json"))
+            return () -> new ByteArrayInputStream(modelWithLegacyReferences(file));
         if (!id.getPath().startsWith("blockstates/") || !id.getPath().endsWith(".json")) return open(file);
         ConvertedBlockstate translated = conversionSnapshot().get(id);
         if (translated != null && file.equals(translated.source()))
@@ -113,8 +115,8 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
                     walk.filter(Files::isRegularFile).forEach(f -> {
                         String rel = d.relativize(f).toString().replace('\\', '/').toLowerCase(Locale.ROOT);
                         if (rel.startsWith("lang/") && rel.endsWith(".lang")) rel = rel.substring(0, rel.length() - ".lang".length()) + ".json";
-                        // a real .json next to a .lang wins
-                        if (!out.containsKey(rel) || f.toString().endsWith(".json")) out.put(rel, f);
+                        Path previous = out.get(rel);
+                        if (previous == null || preferFile(root, rel, f, previous)) out.put(rel, f);
                     });
                 } catch (IOException ignored) {
                     // an unreadable folder offers nothing
@@ -123,6 +125,54 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
         } catch (IOException ignored) {
             // nothing to serve
         }
+    }
+
+    /** A real JSON beats a converted lang file; otherwise use the exact lowercase file if one exists. */
+    private static boolean preferFile(Path root, String normalized, Path candidate, Path previous) {
+        String a = root.relativize(candidate).toString().replace('\\', '/');
+        String b = root.relativize(previous).toString().replace('\\', '/');
+        if (normalized.startsWith("lang/") && normalized.endsWith(".json")) {
+            boolean aJson = a.toLowerCase(Locale.ROOT).endsWith(".json");
+            boolean bJson = b.toLowerCase(Locale.ROOT).endsWith(".json");
+            if (aJson != bJson) return aJson;
+        }
+        boolean aLower = a.equals(a.toLowerCase(Locale.ROOT));
+        boolean bLower = b.equals(b.toLowerCase(Locale.ROOT));
+        if (aLower != bLower) return aLower;
+        return a.compareTo(b) < 0; // stable when the folder contains multiple case variants
+    }
+
+    /** 1.12 ResourceLocation lowercased model and texture paths; modern model parsing rejects uppercase. */
+    private static byte[] modelWithLegacyReferences(Path file) throws IOException {
+        byte[] source = Files.readAllBytes(file);
+        try {
+            var json = com.google.gson.JsonParser.parseString(new String(source, StandardCharsets.UTF_8));
+            if (!json.isJsonObject()) return source;
+            JsonObject model = json.getAsJsonObject();
+            boolean changed = normalizeModelReference(model, "parent");
+            var textures = model.get("textures");
+            if (textures != null && textures.isJsonObject()) {
+                for (String key : textures.getAsJsonObject().keySet()) changed |= normalizeModelReference(textures.getAsJsonObject(), key);
+            }
+            var overrides = model.get("overrides");
+            if (overrides != null && overrides.isJsonArray()) {
+                for (var override : overrides.getAsJsonArray())
+                    if (override.isJsonObject()) changed |= normalizeModelReference(override.getAsJsonObject(), "model");
+            }
+            return changed ? json.toString().getBytes(StandardCharsets.UTF_8) : source;
+        } catch (RuntimeException e) {
+            return source;
+        }
+    }
+
+    private static boolean normalizeModelReference(JsonObject object, String key) {
+        var value = object.get(key);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) return false;
+        String text = value.getAsString();
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (text.startsWith("#") || text.equals(lower) || ResourceLocation.tryParse(lower) == null) return false;
+        object.addProperty(key, lower);
+        return true;
     }
 
     /** The resource manager requests filters on the opening thread before asynchronous resource reads begin. */
