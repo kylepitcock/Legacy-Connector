@@ -56,37 +56,12 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         this.loaded = access instanceof net.minecraft.world.level.chunk.LevelChunk;
     }
 
-    // A client LevelChunk is a stable object while loaded. Keep its legacy view alive for the same lifetime:
-    // legacy listeners may retain a weak reference to the chunk, just as they did to 1.12's world-owned chunks.
-    private static final java.util.Map<net.minecraft.world.level.chunk.ChunkAccess, Chunk> CLIENT_VIEWS = new java.util.IdentityHashMap<>();
-
-    /** A view of a modern chunk of the world. Generation regions keep their own short-lived views. */
+    /** A view of a modern chunk of the world. Client views live with their native chunk. */
     public static Chunk mcc$of(World world, net.minecraft.world.level.chunk.ChunkAccess access) {
         if (access == null) return null;
         if (world == null || !(world.mcc$access() instanceof net.minecraft.world.level.Level level)
                 || !level.isClientSide() || !(access instanceof net.minecraft.world.level.chunk.LevelChunk)) return new Chunk(world, access);
-        synchronized (CLIENT_VIEWS) {
-            return CLIENT_VIEWS.computeIfAbsent(access, c -> new Chunk(world, c));
-        }
-    }
-
-    /** Called after client chunk-unload listeners have seen their still-loaded chunk. */
-    public static void mcc$releaseClientChunk(net.minecraft.world.level.chunk.ChunkAccess access) {
-        synchronized (CLIENT_VIEWS) {
-            Chunk removed = CLIENT_VIEWS.remove(access);
-            if (removed != null) removed.onUnload();
-        }
-    }
-
-    /** Client level teardown need not deliver an unload event for every retained chunk. */
-    public static void mcc$releaseClientLevel(net.minecraft.world.level.Level level) {
-        synchronized (CLIENT_VIEWS) {
-            CLIENT_VIEWS.values().removeIf(view -> {
-                if (view.world == null || view.world.mcc$level() != level) return false;
-                view.onUnload();
-                return true;
-            });
-        }
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.clientView(access, () -> new Chunk(world, access));
     }
 
     /** The modern chunk this one views, or null for a chunk built from a primer. */
@@ -420,6 +395,10 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     public boolean isLoaded() {
+        if (access != null && world != null && world.mcc$access() instanceof net.minecraft.world.level.Level level && level.isClientSide()) {
+            // Client cache slots can be replaced without a Forge ChunkEvent.Unload.
+            return level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false) == access;
+        }
         return loaded;
     }
 

@@ -47,6 +47,11 @@ public final class ChunkCapabilities1122 {
         return data;
     }
 
+    /** The client wrapper is transient and owned by the native chunk, avoiding a global retention cycle. */
+    public static Chunk clientView(net.minecraft.world.level.chunk.ChunkAccess chunk, java.util.function.Supplier<Chunk> factory) {
+        return chunk.getData(DATA).clientView(factory);
+    }
+
     private static void failed(String operation, ResourceLocation key, Throwable problem) {
         if (REPORTED.add(operation + key))
             LoggerFactory.getLogger("LegacyConnector/ChunkCapabilities").warn("1.12.2 chunk provider {} failed to {}", key, operation, problem);
@@ -55,6 +60,12 @@ public final class ChunkCapabilities1122 {
     public static final class Data {
         private CompoundTag saved = new CompoundTag();
         private Map<ResourceLocation, ICapabilityProvider> providers;
+        private Chunk clientView; // not serialized
+
+        private synchronized Chunk clientView(java.util.function.Supplier<Chunk> factory) {
+            if (clientView == null) clientView = factory.get();
+            return clientView;
+        }
 
         private synchronized void attach(Chunk view) {
             if (providers != null) return;
