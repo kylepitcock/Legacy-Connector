@@ -128,4 +128,10 @@ public class EntityChicken extends EntityAnimal {
         var m = mcc$self();
         if (m != null) m.setChickenJockey(jockey);
     }
+
+    /** The hosted legacy flag, or the backing vanilla chicken's live flag for a vanilla view. */
+    public boolean isChickenJockey() {
+        var m = mcc$self();
+        return m == null ? chickenJockey : m.isChickenJockey();
+    }
 }
