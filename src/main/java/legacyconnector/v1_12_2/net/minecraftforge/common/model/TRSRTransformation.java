@@ -43,7 +43,9 @@ public final class TRSRTransformation implements IModelState, ITransformation {
     }
 
     public TRSRTransformation(ModelRotation rotation) {
-        this(rotation.getMatrix());
+        // ModelRotation.getMatrix may itself delegate to TRSRTransformation.from(rotation)
+        // (as some legacy model-loader mixins do). Read its stored rotation instead.
+        this(toVecmath(rotation.matrix()));
     }
 
     public TRSRTransformation(EnumFacing facing) {
