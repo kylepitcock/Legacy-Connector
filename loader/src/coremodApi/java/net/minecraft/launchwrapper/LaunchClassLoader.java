@@ -37,6 +37,23 @@ public class LaunchClassLoader extends URLClassLoader {
     private final Set<String> invalidClasses = new HashSet<>();
     private final Set<String> negativeResourceCache = new HashSet<>();
     private final Map<String, byte[]> resourceCache = new HashMap<>();
+    private java.util.function.Predicate<String> mcc$knownParentClass = name -> false;
+
+    public void mcc$setKnownParentClass(java.util.function.Predicate<String> known) {
+        mcc$knownParentClass = java.util.Objects.requireNonNull(known);
+    }
+
+    /** For a boolean-only existence probe; does not load or define a parent class. */
+    public boolean mcc$knownClass(String name) {
+        if (mcc$cache().containsKey(name)) return true;
+        boolean isolated = mcc$isolated.stream().anyMatch(name::startsWith);
+        if (!isolated && mcc$knownParentClass.test(name)) return true;
+        try {
+            return findClass(name) != null;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
 
     /** The class cache; FML 1.5.2's RelaunchClassLoader declared its own {@code cachedClasses} (CodeChickenCore reaches it by reflection). */
     protected Map<String, Class<?>> mcc$cache() {

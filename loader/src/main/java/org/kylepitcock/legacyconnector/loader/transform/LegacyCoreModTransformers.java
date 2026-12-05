@@ -192,13 +192,15 @@ public final class LegacyCoreModTransformers {
             Class<?> lclClass = apiLoader.loadClass("net.minecraft.launchwrapper.LaunchClassLoader");
             LegacyVersion renameVersion = api == LegacyVersion.V1_6_4 ? coremods.get(0).version : null;
             lclClass.getField("mcc$definer").set(null, (UnaryOperator<byte[]>) b -> {
-                byte[] transformed = forwardRenames(modernizeApi(b), renameVersion);
+                byte[] transformed = CoremodPresenceProbe.rewrite(forwardRenames(modernizeApi(b), renameVersion));
                 return captureMixinRequests && captureClass.test(new ClassReader(transformed).getClassName())
                         ? StagedMixinRegistrations.redirect(transformed) : transformed;
             });
             Class<?> lclImpl = api == LegacyVersion.V1_6_4 ? apiLoader.loadClass("cpw.mods.fml.relauncher.RelaunchClassLoader") : lclClass;
             URLClassLoader lcl = (URLClassLoader) lclImpl.getConstructor(URL[].class, ClassLoader.class)
                     .newInstance(urls.toArray(URL[]::new), fml);
+            lclClass.getMethod("mcc$setKnownParentClass", java.util.function.Predicate.class).invoke(lcl,
+                    (java.util.function.Predicate<String>) name -> fml instanceof ShimLoader shim && shim.canProbe(name));
             // Forge 1.12 plugins bootstrap SpongePowered Mixin (MixinBooter and mixin-only coremods): their copy lives in the isolated loader, the game's own is not theirs to drive
             if (api == LegacyVersion.V1_12_2) lclClass.getMethod("mcc$isolate", String.class).invoke(lcl, "org.spongepowered.");
             openLegacyReflectionPackages(lcl);
@@ -671,6 +673,23 @@ public final class LegacyCoreModTransformers {
             try (InputStream in = jar.getInputStream(e)) {
                 return in.readAllBytes();
             }
+        }
+
+        /** Verify a class exists without defining it or exposing the host's Minecraft classes. */
+        boolean canProbe(String name) {
+            String internal = name.replace('.', '/');
+            // The parent's real shared libraries are part of the launch classpath; only
+            // legacy platform names must avoid accidentally probing the modern host.
+            if (!LegacyVersion.isRelocatedRoot(internal) || name.startsWith("net.minecraft.launchwrapper."))
+                return getParent().getResource(internal + ".class") != null;
+            try {
+                for (String prefix : prefixes) {
+                    String entry = prefix + internal + ".class";
+                    if (dir != null ? Files.isRegularFile(dir.resolve(entry)) : jar.getEntry(entry) != null) return true;
+                }
+            } catch (RuntimeException ignored) { return false; }
+            return org.kylepitcock.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(hierarchy).get(internal) != null
+                    || ownHierarchy != null && org.kylepitcock.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(ownHierarchy).get(internal) != null;
         }
 
         @Override
