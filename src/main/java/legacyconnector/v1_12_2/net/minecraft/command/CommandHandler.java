@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.command;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +17,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting;
  * command of the same name ({@code CommandBridge1122}); other handlers (Forge's client command handler) only keep them.
  */
 public class CommandHandler implements ICommandManager {
-    private final Map<String, ICommand> commandMap = new HashMap<>();
+    // Keep builtin commands before later registrations when mods snapshot, clear and rebuild the map.
+    private final Map<String, ICommand> commandMap = new LinkedHashMap<>();
     private final Set<ICommand> commandSet = new LinkedHashSet<>();
 
     @Override
