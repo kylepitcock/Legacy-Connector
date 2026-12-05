@@ -805,6 +805,19 @@ public final class Vanilla1122 {
                     : m.canOcclude() && m.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
         }
 
+        /**
+         * The light the vanilla block stops, in 1.12 terms (opaque cubes 255). The constructor's answer was 255 for every wrapper, air included
+         * (the modern block is bound later): mod grass under a tree "was covered by an opaque block" and died as soon as it got dark.
+         */
+        @Override
+        public int getLightOpacity(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+            var m = modernState();
+            if (m == null) return super.getLightOpacity(state);
+            if (m.is(net.minecraft.world.level.block.Blocks.WATER) || m.is(net.minecraft.world.level.block.Blocks.ICE)) return 3;
+            int block = m.getLightBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
+            return block >= 15 ? 255 : block;
+        }
+
         @Override
         public boolean isFullCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
             var m = modernState();
