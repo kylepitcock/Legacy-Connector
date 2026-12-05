@@ -59,6 +59,15 @@ public class GameRegistry {
         String value();
     }
 
+    /** A named item stack populated after registry events and again before post-initialization. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.FIELD)
+    public @interface ItemStackHolder {
+        String value();
+        int meta() default 0;
+        String nbt() default "";
+    }
+
     public static void addShapedRecipe(ResourceLocation name, ResourceLocation group, legacyconnector.v1_12_2.net.minecraft.item.ItemStack output, Object... params) {
         var recipe = new legacyconnector.v1_12_2.net.minecraftforge.oredict.ShapedOreRecipe(group, output, params);
         recipe.setRegistryName(name);
@@ -152,8 +161,8 @@ public class GameRegistry {
     /** A stack of a named item ("modid:name"), with metadata, size and an NBT tag in JSON form (null or empty for none). */
     public static legacyconnector.v1_12_2.net.minecraft.item.ItemStack makeItemStack(String itemName, int meta, int stackSize, String nbtString) {
         if (itemName == null) throw new IllegalArgumentException("The itemName cannot be null");
-        Item item = Item.getByNameOrId(itemName);
-        if (item == null) throw new IllegalArgumentException("Unable to find item with name " + itemName);
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(itemName));
+        if (item == null) return legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
         var stack = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item, stackSize, meta);
         if (nbtString != null && !nbtString.isEmpty()) {
             try {
