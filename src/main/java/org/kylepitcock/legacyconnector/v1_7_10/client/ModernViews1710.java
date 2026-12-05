@@ -191,6 +191,20 @@ public final class ModernViews1710 {
         Screen screen = e.getScreen();
         if (screen instanceof LegacyScreen || screen instanceof LegacyContainerScreen) return;
         if (!ScreenEvents1710.wants(GuiScreenEvent.InitGuiEvent.Post.class) && !ScreenEvents1710.wants(GuiScreenEvent.InitGuiEvent.Pre.class)) return;
+        List<ButtonWidget> widgets = new ArrayList<>();
+        Placed placed = placeButtons(screen);
+        for (GuiButton b : placed.added()) {
+            ButtonWidget widget = new ButtonWidget(placed.view(), b);
+            widgets.add(widget);
+            e.addListener(widget);
+        }
+        org.kylepitcock.legacyconnector.client.ResizedScreens.watch(screen, resized -> replaceButtons(resized, widgets));
+    }
+
+    private record Placed(GuiScreen view, List<GuiButton> added) {}
+
+    /** Posts the InitGuiEvents for a game screen at its current size: the buttons the handlers added, placed. */
+    private static Placed placeButtons(Screen screen) {
         GuiScreen view = of(screen);
         var buttons = view.mcc$buttons();
         buttons.clear();
@@ -215,6 +229,7 @@ public final class ModernViews1710 {
             m.syncBack(buttons.contains(m));
             if (buttons.contains(m) && m.visible) taken.add(new int[] {m.xPosition, m.yPosition, m.width, m.height});
         }
+        List<GuiButton> added = new ArrayList<>();
         for (Object o : new ArrayList<>(buttons)) {
             if (!(o instanceof GuiButton b) || b instanceof Mirror) continue;
             if (b.visible) {
@@ -224,7 +239,29 @@ public final class ModernViews1710 {
                 b.yPosition = spot[1];
                 taken.add(spot);
             }
-            e.addListener(new ButtonWidget(view, b));
+            added.add(b);
+        }
+        return new Placed(view, added);
+    }
+
+    /** The screen was resized without a new init: the handlers place their buttons again, and the widgets take over the new ones. */
+    private static void replaceButtons(Screen screen, List<ButtonWidget> widgets) {
+        List<GuiButton> fresh = new ArrayList<>(placeButtons(screen).added());
+        for (ButtonWidget widget : widgets) {
+            GuiButton match = null;
+            for (GuiButton b : fresh) {
+                if (b.getClass() == widget.button.getClass() && b.id == widget.button.id) {
+                    match = b;
+                    break;
+                }
+            }
+            if (match == null) {
+                widget.button.visible = false;
+                continue;
+            }
+            fresh.remove(match);
+            widget.button = match;
+            widget.setPosition(match.xPosition, match.yPosition);
         }
     }
 
@@ -297,7 +334,7 @@ public final class ModernViews1710 {
     /** A legacy button added to a game screen: drawn by the legacy code, its press announced as ActionPerformedEvent. */
     private static final class ButtonWidget extends AbstractWidget {
         private final GuiScreen view;
-        private final GuiButton button;
+        private GuiButton button;
 
         ButtonWidget(GuiScreen view, GuiButton button) {
             super(button.xPosition, button.yPosition, button.width, button.height, Component.literal(button.displayString == null ? "" : button.displayString));
