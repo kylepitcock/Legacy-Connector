@@ -216,7 +216,8 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         }
         for (Path path : split.jars()) {
             if (keep != null) keep.add(path);
-            pipeline.addPath(path, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR);
+            pipeline.addPath(path, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR)
+                    .ifPresent(file -> SingleArchiveResources.record(file, path));
         }
     }
 

@@ -142,6 +142,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         String raw = location.getPath();
         String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(raw);
         for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
+            if (!archiveMayContain(file.getFile(), ns)) continue;
             Path p = findModResource(file.getFile()::findResource, ns, raw, lower);
             if (p != null) {
                 Path meta = p.resolveSibling(p.getFileName() + ".mcmeta");
@@ -151,6 +152,27 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         }
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Client.find(location, out, first);
         return out;
+    }
+
+    /** The loader proves its own single-archive files; if unavailable, keep the full lookup. */
+    private static final java.lang.reflect.Method ARCHIVE_NAMESPACE_CHECK = archiveNamespaceCheck();
+
+    private static java.lang.reflect.Method archiveNamespaceCheck() {
+        try {
+            return Class.forName("org.kylepitcock.legacyconnector.loader.SingleArchiveResources")
+                    .getMethod("mayContain", Object.class, String.class);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return null;
+        }
+    }
+
+    private static boolean archiveMayContain(Object file, String namespace) {
+        if (ARCHIVE_NAMESPACE_CHECK == null) return true;
+        try {
+            return (boolean) ARCHIVE_NAMESPACE_CHECK.invoke(null, file, namespace);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return true;
+        }
     }
 
     /** Preserves mod-file and raw-model precedence while avoiding duplicate probes for already-normalized paths. */
