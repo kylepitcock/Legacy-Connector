@@ -34,6 +34,7 @@ public final class Stacks1122 {
             var data = tag.mcc$modern().copy();
             if (isPotionItem(modern)) potionToModern(data, out);
             displayToModern(data, out);
+            bookToModern(data, out);
             if (item.mcc$vanillaModern != null) restoreComponents(data, out);
             else if (data.contains(COMPONENTS)) data.remove(COMPONENTS);
             if (!data.isEmpty()) out.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
@@ -121,6 +122,43 @@ public final class Stacks1122 {
             for (int i = 0; i < list.size(); i++) lines.add(legacyText(list.getString(i)));
             if (!lines.isEmpty()) out.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lines));
         }
+    }
+
+    /**
+     * 1.12's book tags (title, author, generation, pages) as the modern book components: a book a mod writes or hands out (Thaumcraft's
+     * dream journal) opened empty. Signed pages are JSON text components or plain strings. The tag itself stays for legacy code.
+     */
+    public static void bookToModern(net.minecraft.nbt.CompoundTag data, net.minecraft.world.item.ItemStack out) {
+        if (!data.contains("pages", 9)) return;
+        var pages = data.getList("pages", 8);
+        if (out.is(net.minecraft.world.item.Items.WRITABLE_BOOK)) {
+            java.util.List<net.minecraft.server.network.Filterable<String>> text = new java.util.ArrayList<>();
+            for (int i = 0; i < pages.size() && i < 100; i++) {
+                String page = pages.getString(i);
+                text.add(net.minecraft.server.network.Filterable.passThrough(page.length() > 1024 ? page.substring(0, 1024) : page));
+            }
+            out.set(DataComponents.WRITABLE_BOOK_CONTENT, new net.minecraft.world.item.component.WritableBookContent(text));
+        } else if (out.is(net.minecraft.world.item.Items.WRITTEN_BOOK) && data.contains("title", 8)) {
+            java.util.List<net.minecraft.server.network.Filterable<net.minecraft.network.chat.Component>> text = new java.util.ArrayList<>();
+            for (int i = 0; i < pages.size(); i++) text.add(net.minecraft.server.network.Filterable.passThrough(bookPage(pages.getString(i))));
+            String title = data.getString("title");
+            if (title.length() > 32) title = title.substring(0, 32);
+            out.set(DataComponents.WRITTEN_BOOK_CONTENT, new net.minecraft.world.item.component.WrittenBookContent(
+                    net.minecraft.server.network.Filterable.passThrough(title), data.getString("author"),
+                    Math.max(0, Math.min(3, data.getInt("generation"))), text, true));
+        }
+    }
+
+    private static net.minecraft.network.chat.Component bookPage(String page) {
+        if (page.startsWith("{") || page.startsWith("[") || page.startsWith("\"")) {
+            try {
+                var parsed = net.minecraft.network.chat.Component.Serializer.fromJsonLenient(page, net.minecraft.core.RegistryAccess.EMPTY);
+                if (parsed != null) return parsed;
+            } catch (RuntimeException e) {
+                // not JSON after all: the text itself, as 1.12 showed it
+            }
+        }
+        return net.minecraft.network.chat.Component.literal(page);
     }
 
     /** A string with section-sign formatting codes as a styled component. */
