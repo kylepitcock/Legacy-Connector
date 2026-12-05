@@ -961,12 +961,20 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             }
             if (model != null) byName.put(name, model);
         }
-        if (STATE_MODELS_USED.addAndGet(byContent.size()) > STATE_MODEL_BUDGET) {
-            LOG.info("1.12.2 state models: the budget of {} models is used up; {} keeps the models of its metadata", STATE_MODEL_BUDGET, id);
+        // Account only for a block whose additional models we actually publish. Charging a
+        // rejected block would keep increasing the counter and report later blocks (even
+        // those with no additional models) as over budget too. translateAll is serialized.
+        int additionalModels = byContent.size();
+        int usedModels = STATE_MODELS_USED.get();
+        if ((long) usedModels + additionalModels > STATE_MODEL_BUDGET) {
+            LOG.info("1.12.2 state models: {} needs {} additional models with {} of {} already used; it keeps the models of its metadata",
+                    id, additionalModels, usedModels, STATE_MODEL_BUDGET);
             org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.ASSET_CAP, id.getNamespace(), id.getPath() + " STATE_MODEL_BUDGET",
-                    "the budget of " + STATE_MODEL_BUDGET + " state models is used up; the metadata models draw its extra states");
+                    additionalModels + " additional models exceed the state model budget (" + usedModels + " of " + STATE_MODEL_BUDGET
+                            + " used); the metadata models draw its extra states");
             return;
         }
+        STATE_MODELS_USED.addAndGet(additionalModels);
         STATE_MODELS_BUILDING.putAll(byName);
     }
 
