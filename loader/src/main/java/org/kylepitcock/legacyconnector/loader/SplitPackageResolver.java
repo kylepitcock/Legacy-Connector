@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -179,7 +180,10 @@ final class SplitPackageResolver {
         Map<Path, Map<Path, List<String>>> extras = new HashMap<>(); // owner jar -> donor jar -> class entries to add
         for (String pkg : shared) {
             List<Path> candidates = owners.get(pkg);
-            if (candidates == null || candidates.size() < 2 || dropped(pkg) || !ownerKeeping.containsAll(candidates)) continue;
+            if (candidates == null || candidates.size() < 2 || dropped(pkg)) continue;
+            // Copies that share no class are not a shaded library but two mods using one package name (Apotheosis and a plane fix both put classes
+            // in "shadows"): in the shared library neither mod's annotation scan would see them (@ObjectHolder, @SidedProxy, @EventBusSubscriber)
+            if (!ownerKeeping.containsAll(candidates) && !(disjoint(pkg, candidates, classNames) && Collections.disjoint(candidates, contentHashed))) continue;
             Path owner = ownerOf(candidates, packageSizes, pkg);
             if (owner == null) continue;
             keptBy.put(pkg, owner);
@@ -316,6 +320,17 @@ final class SplitPackageResolver {
                 Files.write(entry, e.getValue());
             }
         }
+    }
+
+    /** Whether no class file of the package is in two of the jars ({@code package-info} aside). */
+    private static boolean disjoint(String pkg, List<Path> candidates, Map<Path, Map<String, Set<String>>> classNames) {
+        Set<String> seen = new HashSet<>();
+        for (Path jar : candidates) {
+            for (String name : classNames.get(jar).get(pkg)) {
+                if (!name.equals("package-info.class") && !seen.add(name)) return false;
+            }
+        }
+        return true;
     }
 
     /** The packages of {@code jar} that are shared and not kept by it: the ones its translated copy loses. */

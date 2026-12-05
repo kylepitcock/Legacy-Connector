@@ -130,4 +130,18 @@ class SplitPackageResolverTest {
         assertTrue(kept.contains("b.kept.Other"));
         assertNull(SplitPackageResolver.withoutProviders("a.moved.Impl".getBytes(java.nio.charset.StandardCharsets.UTF_8), Set.of("a/moved")));
     }
+
+    @Test
+    void packagesWithoutACommonClassStayInTheOwnersJar(@TempDir Path dir) throws IOException {
+        Path big = jar(dir, "big.jar", "shadows/Main.class", "shadows/Holders.class", "shadows/ench/Module.class", "api/shared/Api.class");
+        Path small = jar(dir, "small.jar", "shadows/Fix.class", "api/shared/Api.class");
+        Path cache = Files.createDirectory(dir.resolve("cache"));
+        SplitPackageResolver.Outcome out = SplitPackageResolver.resolve(List.of(big, small), cache);
+        assertEquals(Set.of("api/shared"), out.sharedPackages());
+        try (ZipFile owner = new ZipFile(out.jars().get(0).toFile()); ZipFile donor = new ZipFile(out.jars().get(1).toFile())) {
+            assertNotNull(owner.getEntry("shadows/Holders.class"));
+            assertNotNull(owner.getEntry("shadows/Fix.class"));
+            assertNull(donor.getEntry("shadows/Fix.class"));
+        }
+    }
 }
