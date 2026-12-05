@@ -168,7 +168,7 @@ public class ResourcePackRepository {
     }
 
     /** A pack of the game (a resource pack the player chose, the vanilla assets) as a legacy pack. */
-    static final class ModernPack implements IResourcePack {
+    public static final class ModernPack implements IResourcePack {
         private final net.minecraft.server.packs.repository.Pack pack;
         private net.minecraft.server.packs.PackResources resources;
 
