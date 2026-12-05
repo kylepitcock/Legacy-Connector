@@ -56,7 +56,24 @@ public class RenderItem extends Render {
     }
 
     public void renderItemIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {
-        drawInGui(stack, x, y, renderWithColor);
+        raised(() -> drawInGui(stack, x, y, renderWithColor));
+    }
+
+    /** A GUI drew its slot items at {@code zLevel} 100; anything it raised above that (the stack on the mouse: 200) goes in front of them. */
+    private void raised(Runnable draw) {
+        var gui = RenderContext.gui();
+        float lift = zLevel - 100.0F;
+        if (gui == null || lift <= 0.0F) {
+            draw.run();
+            return;
+        }
+        gui.pose().pushPose();
+        try {
+            gui.pose().translate(0.0F, 0.0F, lift);
+            draw.run();
+        } finally {
+            gui.pose().popPose();
+        }
     }
 
     /**
@@ -76,12 +93,12 @@ public class RenderItem extends Render {
 
     public void renderItemOverlayIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {
         var gui = RenderContext.gui();
-        if (gui != null && stack != null) gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y);
+        if (gui != null && stack != null) raised(() -> gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y));
     }
 
     public void renderItemOverlayIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y, String text) {
         var gui = RenderContext.gui();
-        if (gui != null && stack != null) gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y, text);
+        if (gui != null && stack != null) raised(() -> gui.renderItemDecorations(Minecraft.getInstance().font, stack.mcc$modern(), x, y, text));
     }
 
     /** Forge hooks that custom renderers override. */
