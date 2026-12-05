@@ -21,9 +21,16 @@ public final class SchematicSections {
         }
         int minChunkX = x >> 4, maxChunkX = (int) (maxX >> 4), minChunkZ = z >> 4, maxChunkZ = (int) (maxZ >> 4);
         if (access instanceof net.minecraft.server.level.WorldGenRegion region) {
-            var center = region.getCenter();
-            if (minChunkX != center.x || maxChunkX != center.x || minChunkZ != center.z || maxChunkZ != center.z)
-                throw new IllegalStateException("Dimensional Doors schematic extends beyond its safe generation chunk");
+            for (int cx = minChunkX; cx <= maxChunkX; cx++) for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                // The actual feature step defines its write radius; do not infer it from the region's readable extent.
+                var center = region.getCenter();
+                if (Math.abs(cx - center.x) > 1 || Math.abs(cz - center.z) > 1 || !region.hasChunk(cx, cz))
+                    throw new IllegalStateException("Dimensional Doors schematic extends beyond the generation region");
+                int px = Math.max(x, cx << 4), pz = Math.max(z, cz << 4);
+                if (!region.ensureCanWrite(new net.minecraft.core.BlockPos(px, y, pz))
+                        || !region.ensureCanWrite(new net.minecraft.core.BlockPos(px, (int) maxY, pz)))
+                    throw new IllegalStateException("Dimensional Doors schematic extends beyond the generation write radius");
+            }
         } else {
             for (int cx = minChunkX; cx <= maxChunkX; cx++) for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
                 if (world.getChunkProvider().getLoadedChunk(cx, cz) == null)
