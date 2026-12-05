@@ -272,6 +272,11 @@ public final class LegacyCoreModTransformers {
                             LOG.warn("Legacy Connector: class transformer {} of {} could not be created and is skipped: {}", name, jar.fileName(), rootChain(e));
                         }
                     }
+                    if (api == LegacyVersion.V1_12_2) {
+                        Class<?> manager = apiLoader.loadClass(fmlPkg + ".relauncher.CoreModManager");
+                        manager.getMethod("mcc$recordTransformers", pluginType, java.io.File.class, List.class)
+                                .invoke(null, p.instance(), jar.path.toFile(), created.stream().map(Transformer::name).toList());
+                    }
                     Map<String, Object> data = new HashMap<>();
                     data.put("mcLocation", gameDir.toFile());
                     data.put("coremodList", coremodNames);
