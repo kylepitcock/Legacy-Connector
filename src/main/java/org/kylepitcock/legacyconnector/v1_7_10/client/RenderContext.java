@@ -377,53 +377,72 @@ public final class RenderContext {
         Frame f = s.frames.pop();
         GuiMatrices guiMatrices = f.isolated ? s.guiMatrices.pop() : null;
         try {
-            if (s.frames.isEmpty()) {
-                // a legacy projection left in place must not outlive the frame (restored while the frame's target is current)
-                s.frames.push(f);
-                try {
-                    resetMatrixModes(s);
-                } finally {
-                    s.frames.pop();
+            try {
+                if (s.frames.isEmpty()) {
+                    // Restore the projection while this frame's draw target is still current.
+                    try {
+                        s.frames.push(f);
+                        try {
+                            resetMatrixModes(s);
+                        } finally {
+                            s.frames.pop();
+                        }
+                    } finally {
+                        try {
+                            legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance().mcc$reset();
+                        } finally {
+                            try {
+                                resetState();
+                            } finally {
+                                if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+                                    try {
+                                        com.mojang.blaze3d.systems.RenderSystem.depthFunc(515);
+                                    } finally {
+                                        s.gl.restore();
+                                    }
+                                } else {
+                                    s.gl.clear();
+                                }
+                            }
+                        }
+                    }
                 }
-                legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance().mcc$reset();
-                resetState();
-                // a depth function legacy code left set must not leak into modern rendering, nor the depth test, depth and colour
-                // writes, culling, blending, polygon offset or scissor it changed (LegacyGlState)
-                if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-                    com.mojang.blaze3d.systems.RenderSystem.depthFunc(515);
-                    s.gl.restore();
-                } else {
-                    s.gl.clear();
+                if (guiMatrices != null && !s.frames.isEmpty()) {
+                    // Flush and restore a nested callback's projection on its own target.
+                    s.frames.push(f);
+                    try {
+                        if (guiMatrices.projection == null && s.projection != null) endProjection(s);
+                        else if (guiMatrices.projection != null && s.projection != null) setProjection(s, guiMatrices.projection);
+                    } finally {
+                        s.frames.pop();
+                    }
                 }
-            }
-            if (guiMatrices != null && !s.frames.isEmpty()) {
-                // Restore a nested callback's projection while its frame is still current for buffered draws.
-                s.frames.push(f);
-                try {
-                    if (guiMatrices.projection == null && s.projection != null) endProjection(s);
-                    else if (guiMatrices.projection != null && s.projection != null) setProjection(s, guiMatrices.projection);
+            } finally {
+                if (guiMatrices != null) {
+                    s.matrixMode = guiMatrices.mode;
                     s.projectionStack.clear();
                     for (int i = guiMatrices.projectionStack.size() - 1; i >= 0; i--) s.projectionStack.push(guiMatrices.projectionStack.get(i));
-                } finally {
-                    s.frames.pop();
+                    s.textureMatrix = guiMatrices.texture;
+                    s.textureStack.clear();
+                    for (int i = guiMatrices.textureStack.size() - 1; i >= 0; i--) s.textureStack.push(guiMatrices.textureStack.get(i));
                 }
             }
-            if (guiMatrices != null) {
-                s.matrixMode = guiMatrices.mode;
-                s.textureMatrix = guiMatrices.texture;
-                s.textureStack.clear();
-                for (int i = guiMatrices.textureStack.size() - 1; i >= 0; i--) s.textureStack.push(guiMatrices.textureStack.get(i));
-            }
-            // Legacy code that pushed more matrices than it popped (or threw midway) must not corrupt the caller's stack.
-            // (a legacy renderer that popped too much can leave the stack empty: last() would throw, so check clear() first)
-            // Only what this frame itself left pushed: popping 'until the base is reached' emptied the whole stack when the base was already gone
-            // (a legacy renderer that popped the caller's matrix), and the next entity of the frame crashed in EntityRenderDispatcher.render
-            for (int guard = 0; guard < f.open[0] && !f.pose.clear() && f.pose.last() != f.base && guard < 64; guard++) f.pose.popPose();
-            if (f.isolated && !f.pose.clear() && f.pose.last() == f.base) f.pose.popPose();
-            if (f.gui != null) f.gui.setColor(1, 1, 1, 1);
-            resetColor(s);
         } finally {
-            if (f.locked) CAPTURE_LOCK.unlock();
+            try {
+                // open counts successful pushes owned by this frame. Unwind all of them, including after an exception.
+                while (f.open[0] > 0 && !f.pose.clear() && f.pose.last() != f.base) {
+                    f.pose.popPose();
+                    f.open[0]--;
+                }
+                if (f.isolated && !f.pose.clear() && f.pose.last() == f.base) f.pose.popPose();
+            } finally {
+                try {
+                    if (f.gui != null) f.gui.setColor(1, 1, 1, 1);
+                    resetColor(s);
+                } finally {
+                    if (f.locked) CAPTURE_LOCK.unlock();
+                }
+            }
         }
     }
 
@@ -1803,25 +1822,35 @@ public final class RenderContext {
     }
 
     private static void setProjection(State s, org.joml.Matrix4f m) {
-        flushBatch(s);
-        s.projection = new org.joml.Matrix4f(m);
-        RenderSystem.setProjectionMatrix(s.projection, s.savedSorting);
+        try {
+            flushBatch(s);
+        } finally {
+            s.projection = new org.joml.Matrix4f(m);
+            RenderSystem.setProjectionMatrix(s.projection, s.savedSorting);
+        }
     }
 
     /** Puts the modern projection and model-view back (the legacy code popped its projection, or the frame ended). */
     private static void endProjection(State s) {
         if (s.projection == null) return;
-        flushBatch(s);
-        RenderSystem.setProjectionMatrix(s.savedProjection, s.savedSorting);
-        RenderSystem.getModelViewStack().popMatrix();
-        RenderSystem.applyModelViewMatrix();
-        // The folded base pose is un-folded wherever it sits in the stack: legacy code may pop its projection BEFORE its
-        // model-view (a panorama menu pushes both and pops GL_PROJECTION first), so the base
-        // is not the top pose yet; leaving it folded shifts everything the screen draws afterwards out of view.
-        if (s.foldedPose != null) s.foldedPose.pose().mulLocal(new org.joml.Matrix4f(s.savedModelView).invert());
-        s.projection = null;
-        s.projectionStack.clear();
-        s.foldedPose = null;
+        try {
+            flushBatch(s);
+        } finally {
+            try {
+                RenderSystem.setProjectionMatrix(s.savedProjection, s.savedSorting);
+            } finally {
+                try {
+                    RenderSystem.getModelViewStack().popMatrix();
+                    RenderSystem.applyModelViewMatrix();
+                } finally {
+                    // The folded base may sit below the top pose when legacy code pops projection first.
+                    if (s.foldedPose != null) s.foldedPose.pose().mulLocal(new org.joml.Matrix4f(s.savedModelView).invert());
+                    s.projection = null;
+                    s.projectionStack.clear();
+                    s.foldedPose = null;
+                }
+            }
+        }
     }
 
     /** Draws the geometry batched so far, before the projection it was meant for changes. */
