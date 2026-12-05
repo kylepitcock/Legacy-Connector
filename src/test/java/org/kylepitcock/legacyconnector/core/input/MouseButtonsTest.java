@@ -22,6 +22,11 @@ class MouseButtonsTest {
         assertFalse(legacyconnector.v1_12_2.org.lwjgl.input.Mouse.isButtonDown(-1));
         assertFalse(legacyconnector.v1_12_2.org.lwjgl.input.Mouse.isButtonDown(8));
         assertEquals(7, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON7"));
-        assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON8"));
+        assertEquals(8, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON8"));
+        assertEquals(15, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON15"));
+        assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON16"));
+        assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON00"));
+        assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON+1"));
+        assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("button1"));
     }
 }
