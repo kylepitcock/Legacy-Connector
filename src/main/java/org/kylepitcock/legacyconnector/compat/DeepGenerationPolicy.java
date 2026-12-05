@@ -5,6 +5,7 @@ public final class DeepGenerationPolicy {
     private DeepGenerationPolicy() {}
 
     public static boolean permitsShiftedPass(Object generator) {
-        return org.kylepitcock.legacyconnector.compat.mods.thaumcraft.DeepAuraFinalizer.permitsShiftedPass(generator);
+        return org.kylepitcock.legacyconnector.compat.mods.thaumcraft.DeepAuraFinalizer.permitsShiftedPass(generator)
+                && org.kylepitcock.legacyconnector.compat.mods.dimdoors.DeepGatewayGeneration.permitsShiftedPass(generator);
     }
 }
