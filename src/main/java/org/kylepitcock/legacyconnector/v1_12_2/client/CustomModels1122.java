@@ -47,6 +47,12 @@ public final class CustomModels1122 {
             models++;
             try {
                 registerTextures(model, new java.util.HashSet<>());
+                var child = childOf(key);
+                if (child == null) continue;
+                for (String other : LoaderChildModel1122.overrideKeys(child)) {
+                    IModel overridden = load(other);
+                    if (overridden != null) registerTextures(overridden, new java.util.HashSet<>());
+                }
             } catch (RuntimeException | LinkageError e) {
                 RenderErrors1122.report("listing the textures of the model " + key, e);
             }
@@ -187,13 +193,35 @@ public final class CustomModels1122 {
             IModel model = load(e.getKey());
             if (model == null) continue;
             try {
-                IBakedModel baked = model.bake(model.getDefaultState(), DefaultVertexFormats.ITEM, ModelLoader.defaultTextureGetter());
-                if (baked == null) continue;
-                BakedModel modern = Models1122.modern(baked);
+                BakedModel modern = bakeItem(model);
+                if (modern == null) continue;
+                modern = LoaderChildModel1122.wrap(modern, childOf(e.getKey()), key -> {
+                    IModel other = load(key);
+                    BakedModel overridden = other == null ? null : bakeItem(other);
+                    return overridden == null ? null : LoaderChildModel1122.wrap(overridden, childOf(key), none -> null);
+                });
                 for (var location : e.getValue()) models.put(location, modern);
             } catch (RuntimeException | LinkageError ex) {
                 RenderErrors1122.report("baking the model " + e.getKey(), ex);
             }
+        }
+    }
+
+    private static BakedModel bakeItem(IModel model) {
+        IBakedModel baked = model.bake(model.getDefaultState(), DefaultVertexFormats.ITEM, ModelLoader.defaultTextureGetter());
+        return baked == null ? null : Models1122.modern(baked);
+    }
+
+    /** The item json of a legacy location whose parent a loader makes (the loader model was taken for it), or null. */
+    private static com.google.gson.JsonObject childOf(String key) {
+        try {
+            ModelResourceLocation mrl = new ModelResourceLocation(key);
+            if (!"inventory".equals(mrl.getVariant()) || ModelLoaderRegistry.mcc$loaderFor(mrl) != null) return null;
+            ResourceLocation item = new ResourceLocation(mrl.getNamespace(), "models/item/" + mrl.getPath());
+            if (ModelLoaderRegistry.mcc$loaderFor(item) != null || loaderParent(item) == null) return null;
+            return LoaderChildModel1122.childJson(item);
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
