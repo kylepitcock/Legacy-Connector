@@ -797,6 +797,15 @@ public class World implements IBlockAccess {
         return mcc$outsideBuildHeight(pos);
     }
 
+    /** Bound a legacy feature's directional air scan without changing normal out-of-world reads. */
+    public static boolean mcc$boundedAirScan(boolean air, World world, BlockPos pos, int direction) {
+        if (!air || world == null || pos == null) return air;
+        LevelAccessor view = world.acc();
+        if (view == null) return true;
+        long y = (long) pos.getY() + SHIFT.get()[0];
+        return direction < 0 ? y >= view.getMinBuildHeight() : y < view.getMaxBuildHeight();
+    }
+
     private boolean mcc$outsideBuildHeight(BlockPos pos) {
         // 1.12's world started at y=0: the modern overworld goes down to -64, but mods index chunk section arrays with y>>4 (AbyssalCraft's explosions threw on -2)
         // (legacy.deepWorld1122, on by default: machines such as quarries reach the deepslate layers; off keeps 1.12's floor at y=0)

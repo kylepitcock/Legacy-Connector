@@ -655,6 +655,8 @@ public final class LegacyJarTransformer {
             if (org.kylepitcock.legacyconnector.loader.transform.compat.Ic2MinerDepth.apply(node, version) > 0) result.notes.add("The mining machine digs down to the bottom of the world, not only to y=0");
             floorClamps += WorldFloorClampRewriter.apply(node, hierarchy, version);
             EntityHeightAbsRewriter.apply(node, version);
+            int boundedScans = WorldGenHeightScan1122.apply(node, hierarchy, version);
+            if (boundedScans > 0) result.notes.add(boundedScans + " legacy feature air scan(s) bounded to the live world height");
             BetaActorTargets.apply(node,hierarchy,version);
             BetaMenuConstructors.apply(node,hierarchy,version);
             BetaClassForName.apply(node,version);
