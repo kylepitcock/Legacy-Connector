@@ -175,7 +175,14 @@ public final class WorldGenBridge1122 {
         try {
             // 1.12 decorated one chunk at a time on the server thread; a mod's generators keep state in plain fields
             long g0 = TIMING ? System.nanoTime() : 0;
-            org.kylepitcock.legacyconnector.core.LegacyModLocks.generation(lock, () -> g.generate(fmlRandom, chunkX, chunkZ, world, GeneratorProviders1122.forWorld(world, DUMMY), provider));
+            org.kylepitcock.legacyconnector.core.LegacyModLocks.generation(lock, () -> {
+                boolean previousScope = org.kylepitcock.legacyconnector.compat.WorldGenerationScope.enter(g);
+                try {
+                    g.generate(fmlRandom, chunkX, chunkZ, world, GeneratorProviders1122.forWorld(world, DUMMY), provider);
+                } finally {
+                    org.kylepitcock.legacyconnector.compat.WorldGenerationScope.leave(previousScope);
+                }
+            });
             if (TIMING) time(g.getClass().getName(), System.nanoTime() - g0);
         } catch (RuntimeException | LinkageError e) {
             int n = FAILURES.incrementAndGet();
