@@ -176,7 +176,9 @@ public class InventoryPlayer implements IInventory {
 
     @Override
     public int getInventoryStackLimit() {
-        return mcc$inv.getMaxStackSize();
+        // 64 as before 1.21: the modern player inventory answers 99, and a legacy container that asks only the inventory (Forestry's shift-click)
+        // made stacks of 99
+        return Math.min(64, mcc$inv.getMaxStackSize());
     }
 
     @Override

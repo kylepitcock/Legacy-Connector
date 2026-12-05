@@ -110,7 +110,7 @@ public class TileEntityDispenser extends TileEntity implements IInventory {
 
     @Override
     public int getInventoryStackLimit() {
-        return mcc$dispenser != null ? mcc$dispenser.getMaxStackSize() : 64;
+        return mcc$dispenser != null ? Math.min(64, mcc$dispenser.getMaxStackSize()) : 64;
     }
 
     @Override

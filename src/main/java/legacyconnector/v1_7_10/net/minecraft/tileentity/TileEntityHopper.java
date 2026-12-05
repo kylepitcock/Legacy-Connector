@@ -106,7 +106,7 @@ public class TileEntityHopper extends TileEntity implements IHopper {
 
     @Override
     public int getInventoryStackLimit() {
-        return mcc$hopper != null ? mcc$hopper.getMaxStackSize() : 64;
+        return mcc$hopper != null ? Math.min(64, mcc$hopper.getMaxStackSize()) : 64;
     }
 
     @Override
