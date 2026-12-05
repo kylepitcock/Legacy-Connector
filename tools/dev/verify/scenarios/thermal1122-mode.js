@@ -67,7 +67,9 @@ function thermalAttack() {
         log.info("THERMAL311 target=" + target + " hardness=" + hardness + " canHarvest=" + held.getItem().canHarvestBlock(state, held));
     });
     log.info("THERMAL311 held=" + mc.player.getMainHandItem().get(thermalData.CUSTOM_DATA));
-    Java.type("net.minecraft.client.KeyMapping").click(mc.options.keyAttack.getKey());
+    mc.options.keyAttack.setDown(false);
+    while (mc.options.keyAttack.consumeClick()) {}
+    if (!mc.gameMode.startDestroyBlock(target, mc.hitResult.getDirection())) throw new Error("Client refused mining");
     return "tool attack queued";
 }
 
