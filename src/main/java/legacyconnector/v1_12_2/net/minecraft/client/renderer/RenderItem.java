@@ -27,7 +27,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
 
     public RenderItem(TextureManager p_i46552_1_, ModelManager p_i46552_2_, ItemColors p_i46552_3_) {
         textureManager = p_i46552_1_;
-        itemModelMesher = new ItemModelMesher(p_i46552_2_);
+        itemModelMesher = new legacyconnector.v1_12_2.net.minecraftforge.client.ItemModelMesherForge(p_i46552_2_);
         itemColors = p_i46552_3_;
     }
 
