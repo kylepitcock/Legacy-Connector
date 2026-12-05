@@ -343,9 +343,12 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
         // as in Forge 1.12 the array is empty while the server is about to start: its levels do not exist yet
         if (server == null || server.overworld() == null) return new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0];
         java.util.List<legacyconnector.v1_12_2.net.minecraft.world.WorldServer> out = new java.util.ArrayList<>();
-        out.add((legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(server.overworld()));
+        // Forge's server-about-to-start event runs before levels are made, when worlds is empty.
+        var overworld = server.overworld();
+        if (overworld != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(overworld)
+                instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w) out.add(w);
         for (var level : server.getAllLevels()) {
-            if (level == server.overworld()) continue;
+            if (level == overworld) continue;
             if (org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w) out.add(w);
         }
         return out.toArray(new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0]);
