@@ -48,7 +48,16 @@ public class DimensionManager {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return new Integer[0];
         var loaded = new java.util.TreeSet<Integer>();
-        for (var level : server.getAllLevels()) loaded.add(mcc$idOf(level.dimension()));
+        for (var level : server.getAllLevels()) {
+            var key = level.dimension();
+            Integer id = key == net.minecraft.world.level.Level.OVERWORLD ? 0
+                    : key == net.minecraft.world.level.Level.NETHER ? -1
+                    : key == net.minecraft.world.level.Level.END ? 1
+                    : org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+            // Only 1.12-registered worlds were exposed here before. Native-only worlds use a
+            // separate ID bridge, so enumerating them would introduce incompatible synthetic IDs.
+            if (id != null && DIMENSIONS.containsKey(id)) loaded.add(id);
+        }
         return loaded.toArray(new Integer[0]);
     }
 
@@ -130,7 +139,16 @@ public class DimensionManager {
         if (server == null) return null;
         if (id == 0) return server.overworld();
         for (var level : server.getAllLevels()) {
-            if (mcc$idOf(level.dimension()) == id) return level;
+            var key = level.dimension();
+            Integer known = key == net.minecraft.world.level.Level.NETHER ? -1
+                    : key == net.minecraft.world.level.Level.END ? 1
+                    : org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+            if (known == null) {
+                synchronized (DimensionManager.class) {
+                    known = MODERN_IDS.get(key);
+                }
+            }
+            if (known != null && known == id) return level;
         }
         return null;
     }
