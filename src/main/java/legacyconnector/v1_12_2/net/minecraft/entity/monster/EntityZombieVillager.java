@@ -30,10 +30,28 @@ public class EntityZombieVillager extends EntityZombie {
     public java.util.UUID converstionStarter;
     private java.util.UUID mcc$local_converstionStarter;
     private static final java.lang.reflect.Field MCC$STARTER = mcc$starterField();
+    private static final java.lang.reflect.Field MCC$CONVERSION_TIME = mcc$conversionTimeField();
+    private static final java.lang.reflect.Method MCC$START_CONVERTING = mcc$startConvertingMethod();
 
     private static java.lang.reflect.Field mcc$starterField() {
         try {
             return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.monster.ZombieVillager.class, "conversionStarter");
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static java.lang.reflect.Field mcc$conversionTimeField() {
+        try {
+            return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.monster.ZombieVillager.class, "villagerConversionTime");
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static java.lang.reflect.Method mcc$startConvertingMethod() {
+        try {
+            return net.neoforged.fml.util.ObfuscationReflectionHelper.findMethod(net.minecraft.world.entity.monster.ZombieVillager.class, "startConverting", java.util.UUID.class, int.class);
         } catch (RuntimeException e) {
             return null;
         }
@@ -71,11 +89,19 @@ public class EntityZombieVillager extends EntityZombie {
     private int mcc$conversionTime;
 
     public static int mcc$get$conversionTime(EntityZombieVillager e) {
+        var m = e.mcc$self();
+        if (m != null && !e.mcc$hosted() && MCC$CONVERSION_TIME != null) {
+            try { return MCC$CONVERSION_TIME.getInt(m); } catch (IllegalAccessException ignored) { }
+        }
         return e.mcc$conversionTime;
     }
 
     public static void mcc$set$conversionTime(EntityZombieVillager e, int v) {
         e.mcc$conversionTime = v;
+        var m = e.mcc$self();
+        if (m != null && !e.mcc$hosted() && MCC$CONVERSION_TIME != null) {
+            try { MCC$CONVERSION_TIME.setInt(m, v); } catch (IllegalAccessException ignored) { }
+        }
     }
 
     @Override
@@ -106,12 +132,77 @@ public class EntityZombieVillager extends EntityZombie {
         return m != null ? m.isConverting() : Boolean.TRUE.equals(dataManager.get(CONVERTING));
     }
 
+    /** Forge 1.12's cure entry point, including its original conversion starter. */
+    private void startConverting(java.util.UUID starter, int ticks) {
+        var modern = mcc$self();
+        if (modern != null && !mcc$hosted()) {
+            if (MCC$START_CONVERTING == null) throw new IllegalStateException("Modern zombie-villager conversion method is unavailable");
+            try {
+                MCC$START_CONVERTING.invoke(modern, starter, ticks);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Cannot start zombie-villager conversion", e);
+            }
+            return;
+        }
+        mcc$set$converstionStarter(this, starter);
+        mcc$conversionTime = ticks;
+        dataManager.set(CONVERTING, true);
+        removePotionEffect(legacyconnector.v1_12_2.net.minecraft.init.MobEffects.WEAKNESS);
+        var world = mcc$get$world(this);
+        int difficulty = world == null ? 2 : world.getDifficulty().getDifficultyId();
+        addPotionEffect(new legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect(
+                legacyconnector.v1_12_2.net.minecraft.init.MobEffects.STRENGTH, ticks, Math.min(difficulty - 1, 0)));
+        if (world != null) world.setEntityState(this, (byte) 16);
+    }
+
+    /** Hosted subclasses do not have a native ZombieVillager tick, so advance their cure here. */
+    @Override public void onUpdate() {
+        if (mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.Mob mob
+                && mob.level() instanceof net.minecraft.server.level.ServerLevel level && mob.isAlive() && isConverting()) {
+            mcc$conversionTime -= mcc$conversionProgress(mob);
+            if (mcc$conversionTime <= 0 && net.neoforged.neoforge.event.EventHooks.canLivingConvert(
+                    mob, net.minecraft.world.entity.EntityType.VILLAGER, timer -> mcc$conversionTime = timer)) {
+                int profession = getProfession();
+                var villager = mob.convertTo(net.minecraft.world.entity.EntityType.VILLAGER, false);
+                if (villager != null) {
+                    villager.setVillagerData(villager.getVillagerData().setProfession(
+                            legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager.mcc$modernProfession(profession)));
+                    villager.finalizeSpawn(level, level.getCurrentDifficultyAt(villager.blockPosition()), net.minecraft.world.entity.MobSpawnType.CONVERSION, null);
+                    villager.refreshBrain(level);
+                    villager.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.CONFUSION, 200));
+                    if (!mob.isSilent()) level.levelEvent(null, 1027, mob.blockPosition(), 0);
+                    net.neoforged.neoforge.event.EventHooks.onLivingConvert(mob, villager);
+                    return;
+                }
+            }
+        }
+        super.onUpdate();
+    }
+
+    private int mcc$conversionProgress(net.minecraft.world.entity.Mob mob) {
+        int progress = 1;
+        if (rand.nextFloat() >= 0.01F) return progress;
+        int found = 0;
+        var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int x = (int) mob.getX() - 4; x < (int) mob.getX() + 4 && found < 14; x++)
+            for (int y = (int) mob.getY() - 4; y < (int) mob.getY() + 4 && found < 14; y++)
+                for (int z = (int) mob.getZ() - 4; z < (int) mob.getZ() + 4 && found < 14; z++) {
+                    var state = mob.level().getBlockState(pos.set(x, y, z));
+                    if (state.is(net.minecraft.world.level.block.Blocks.IRON_BARS) || state.getBlock() instanceof net.minecraft.world.level.block.BedBlock) {
+                        if (rand.nextFloat() < 0.3F) progress++;
+                        found++;
+                    }
+                }
+        return progress;
+    }
+
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         if (mcc$self() != null) return;
         tag.setInteger("Profession", getProfession());
         tag.setInteger("ConversionTime", isConverting() ? mcc$conversionTime : -1);
+        if (mcc$local_converstionStarter != null) tag.setUniqueId("ConversionPlayer", mcc$local_converstionStarter);
     }
 
     @Override
@@ -122,6 +213,7 @@ public class EntityZombieVillager extends EntityZombie {
         if (tag.hasKey("ConversionTime", 99) && tag.getInteger("ConversionTime") > -1) {
             mcc$conversionTime = tag.getInteger("ConversionTime");
             dataManager.set(CONVERTING, true);
+            mcc$local_converstionStarter = tag.hasUniqueId("ConversionPlayer") ? tag.getUniqueId("ConversionPlayer") : null;
         }
     }
 
