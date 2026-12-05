@@ -473,6 +473,17 @@ public final class LegacyRemapper extends Remapper {
         this.bareLocals = names;
     }
 
+    /** Map a Scala package owner without treating the package itself as a required class. */
+    String mapScalaPackage(String internalName) {
+        boolean wasRecording = recording;
+        recording = false;
+        try {
+            return map(internalName);
+        } finally {
+            recording = wasRecording;
+        }
+    }
+
     /** The ModLoader emulation classes a reobfuscated 1.4.x jar references by their bare names (see {@code legacyconnector/v1_6_4/net/minecraft/src}). */
     private static final java.util.Set<String> MODLOADER_CLASSES = java.util.Set.of("BaseMod", "ModLoader", "MLProp", "TradeEntry", "ModTextureStatic",
             "ModTextureAnimation", "EntityRendererProxy");

@@ -571,7 +571,7 @@ public final class LegacyJarTransformer {
                 result.notes.add("Skipped unreadable class " + e.getKey() + ": " + ex);
                 continue;
             }
-            ScalaSigRelocator.apply(node, name -> remapper.map(name));
+            ScalaSigRelocator.apply(node, remapper::map, remapper::mapScalaPackage);
             nodes.put(node.name, node);
             hierarchy.addLocal(ClassInfo.of(node));
         }
