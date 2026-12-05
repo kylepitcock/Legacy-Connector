@@ -614,6 +614,8 @@ public final class LegacyJarTransformer {
             if (org.kylepitcock.legacyconnector.loader.transform.compat.Nae2Bootstrap1122.eligible(jar))
                 for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.Nae2Bootstrap1122.apply(node))
                     result.notes.add("Original feature configuration initializes before constructing definitions");
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.StellarCoreStringPoolFallback.apply(node))
+                result.notes.add("Optional string pool unavailable: string canonicalization keeps values unchanged instead of failing");
         }
         if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProviderGate1122.eligible(jar)) {
             for (ClassNode node : nodes.values()) {
