@@ -22,9 +22,13 @@ public class EnchantmentHelper {
 
     public static int getEnchantmentLevel(Enchantment enchantment, ItemStack stack) {
         if (stack.isEmpty() || enchantment == null) return 0;
-        int modern = mcc$modernLevel(enchantment, stack);
-        if (modern > 0) return modern;
-        NBTTagList list = stack.getEnchantmentTagList();
+        NBTTagCompound tag = isBook(stack) ? stack.getTagCompound() : null;
+        boolean storedList = tag != null && tag.hasKey("StoredEnchantments", 9);
+        if (!storedList) {
+            int modern = mcc$modernLevel(enchantment, stack);
+            if (modern > 0) return modern;
+        }
+        NBTTagList list = list(stack);
         int id = Enchantment.getEnchantmentID(enchantment);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);

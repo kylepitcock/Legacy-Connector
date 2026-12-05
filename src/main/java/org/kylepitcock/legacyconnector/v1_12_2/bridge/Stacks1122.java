@@ -48,6 +48,8 @@ public final class Stacks1122 {
         }
         var backing = stack.mcc$backing();
         addModernOnly(backing != null && !backing.isEmpty() ? modernOnly(backing) : stack.mcc$modernExtra, out);
+        if (modern == net.minecraft.world.item.Items.ENCHANTED_BOOK && tag != null)
+            StoredEnchantments1122.toModern(tag.mcc$modern(), out);
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
         return out;
     }
@@ -372,6 +374,7 @@ public final class Stacks1122 {
         if (dataTag != null) out.setTagCompound(new NBTTagCompound(dataTag));
         var potion = stack.get(DataComponents.POTION_CONTENTS);
         if (potion != null && isPotionItem(stack.getItem())) potionFromModern(potion, out);
+        if (stack.getItem() == net.minecraft.world.item.Items.ENCHANTED_BOOK) StoredEnchantments1122.fromModern(stack, out);
         if (standIn) keepComponents(stack, out);
         else out.mcc$modernExtra = modernOnly(stack);
         out.mcc$capKey(stack);
