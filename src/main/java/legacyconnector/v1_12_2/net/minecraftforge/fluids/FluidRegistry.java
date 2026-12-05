@@ -13,6 +13,8 @@ public abstract class FluidRegistry {
     private static final Map<String, String> OWNERS = new HashMap<>();
     private static boolean universalBucket;
     private static final java.util.Set<Fluid> BUCKET_FLUIDS = new java.util.LinkedHashSet<>();
+    // Keep the snapshot stable for callers while avoiding a full copy for every membership check.
+    private static java.util.Set<Fluid> bucketSnapshot = java.util.Set.of();
 
     public static final Fluid WATER = new Fluid("water", new ResourceLocation("blocks/water_still"), new ResourceLocation("blocks/water_flow")) {
         @Override
@@ -129,7 +131,9 @@ public abstract class FluidRegistry {
     public static synchronized boolean addBucketForFluid(Fluid fluid) {
         if (fluid == null) return false;
         if (!isFluidRegistered(fluid.getName())) registerFluid(fluid);
-        return BUCKET_FLUIDS.add(fluid);
+        boolean added = BUCKET_FLUIDS.add(fluid);
+        if (added) bucketSnapshot = null;
+        return added;
     }
 
     public static synchronized boolean hasBucket(Fluid fluid) {
@@ -138,7 +142,10 @@ public abstract class FluidRegistry {
 
     /** The fluids that have a universal bucket. */
     public static synchronized java.util.Set<Fluid> getBucketFluids() {
-        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(BUCKET_FLUIDS));
+        if (bucketSnapshot == null) {
+            bucketSnapshot = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(BUCKET_FLUIDS));
+        }
+        return bucketSnapshot;
     }
 
     public static synchronized void registerFluidName(String name) {

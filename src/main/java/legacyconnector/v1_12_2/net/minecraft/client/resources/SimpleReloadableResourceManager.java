@@ -64,6 +64,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
      * once the game has reloaded ({@link #mcc$reloaded}).
      */
     public void mcc$reloading() {
+        ARCHIVE_INDEX = null;
         for (var l : reloadListeners) {
             synchronized (toldBeforeStitch) {
                 toldBeforeStitch.add(l);
@@ -141,8 +142,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         String ns = location.getNamespace();
         String raw = location.getPath();
         String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(raw);
-        for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
-            if (!archiveMayContain(file.getFile(), ns)) continue;
+        for (var file : archivesForNamespace(ns)) {
             Path p = findModResource(file.getFile()::findResource, ns, raw, lower);
             if (p != null) {
                 Path meta = p.resolveSibling(p.getFileName() + ".mcmeta");
@@ -156,6 +156,32 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     /** The loader proves its own single-archive files; if unavailable, keep the full lookup. */
     private static final java.lang.reflect.Method ARCHIVE_NAMESPACE_CHECK = archiveNamespaceCheck();
+
+    /** Cache only the proven archive namespace filter, never resource data or pack results. */
+    private record ArchiveIndex(
+            List<net.neoforged.neoforgespi.language.IModFileInfo> files,
+            java.util.concurrent.ConcurrentMap<String, List<net.neoforged.neoforgespi.language.IModFileInfo>> namespaces) {}
+
+    private static volatile ArchiveIndex ARCHIVE_INDEX;
+
+    private static List<net.neoforged.neoforgespi.language.IModFileInfo> archivesForNamespace(String namespace) {
+        var files = net.neoforged.fml.ModList.get().getModFiles();
+        ArchiveIndex index = ARCHIVE_INDEX;
+        if (index == null || !sameFiles(index.files(), files)) {
+            index = new ArchiveIndex(List.copyOf(files), new java.util.concurrent.ConcurrentHashMap<>());
+            ARCHIVE_INDEX = index;
+        }
+        final ArchiveIndex snapshot = index;
+        return index.namespaces().computeIfAbsent(namespace, name -> snapshot.files().stream()
+                .filter(file -> archiveMayContain(file.getFile(), name)).toList());
+    }
+
+    private static boolean sameFiles(List<net.neoforged.neoforgespi.language.IModFileInfo> a,
+            List<net.neoforged.neoforgespi.language.IModFileInfo> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (a.get(i) != b.get(i)) return false;
+        return true;
+    }
 
     private static java.lang.reflect.Method archiveNamespaceCheck() {
         try {
