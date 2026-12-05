@@ -563,11 +563,23 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             listenForDescriptions();
             return;
         }
-        // Some blocks create their tile only from a placement callback; the client must have that instance before the mod's packet looks it up.
+        // Some blocks create their tile only from a placement callback, so the client has none. A mod's own packet handler may create it from what the
+        // packet says (Railcraft's tracks: a stand-in made with the default constructor has no track and the handler fails on it), so the packet goes
+        // to the handler first; only when that left the block without a tile entity is one made and the packet delivered again.
         if (tag.contains("mcc$tileId") && legacy() == null) {
+            boolean ownHandler = tag.contains("mcc$fml") || tag.contains("mcc$wire");
+            if (ownHandler) {
+                deliverPayload(tag);
+                if (isRemoved() || legacy() != null) return;
+            }
             TileEntity created = TileEntityBridge.create(tag.getString("mcc$tileId"));
-            if (created != null) replaceLegacy(created);
+            if (created == null) return;
+            replaceLegacy(created);
         }
+        deliverPayload(tag);
+    }
+
+    private void deliverPayload(CompoundTag tag) {
         if (tag.contains("mcc$fml")) {
             // The mod's handler finds its tile entity in the client's world by coordinates: for a copy of this block in a moving
             // contraption's render world they are contraption-local and would hit an unrelated block of the real world.
