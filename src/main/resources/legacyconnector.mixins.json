@@ -130,6 +130,7 @@
     "CollisionContextOfNullMixin"
   ],
   "client": [
+    "KeyboardCharacterPostMixin",
     "MinecraftEarlyPackProgressMixin",
     "ItemColorsAccess",
     "InventoryScreenLegacyLayoutMixin",
