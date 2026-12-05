@@ -475,6 +475,10 @@ public final class LegacyRemapper extends Remapper {
 
     /** Map a Scala package owner without treating the package itself as a required class. */
     String mapScalaPackage(String internalName) {
+        if (localClasses.contains(internalName) || localClasses.contains(internalName + "$")
+                || !org.kylepitcock.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(version).isPackageOnly(internalName)) {
+            return map(internalName);
+        }
         boolean wasRecording = recording;
         recording = false;
         try {
