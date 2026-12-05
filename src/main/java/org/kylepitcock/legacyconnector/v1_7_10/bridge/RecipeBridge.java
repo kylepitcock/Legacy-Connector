@@ -336,6 +336,7 @@ public final class RecipeBridge {
                 String path = uniquePath(ns, spec, used);
                 byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
                 out.put("data/" + ns + "/recipe/" + path + ".json", () -> bytes);
+                if (spec instanceof Smelting) keepModernSmelt(out, json);
                 ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ns, path);
                 ids.put(source, id);
                 jsons.put(id, json);
@@ -512,6 +513,34 @@ public final class RecipeBridge {
         return o;
     }
 
+    /** Blocks the modern game smelts from a block the legacy game never smelted, and what it gets. */
+    private static final Map<String, String> MODERN_ONLY_SMELTS = Map.of("minecraft:stone", "minecraft:smooth_stone", "minecraft:sandstone",
+            "minecraft:smooth_sandstone", "minecraft:red_sandstone", "minecraft:smooth_red_sandstone", "minecraft:quartz_block",
+            "minecraft:smooth_quartz", "minecraft:stone_bricks", "minecraft:cracked_stone_bricks", "minecraft:nether_bricks",
+            "minecraft:cracked_nether_bricks");
+
+    /**
+     * A mod that gave a block its own smelting result takes the furnace for that block; where the modern game smelts it into another block (stone
+     * into smooth stone, which RedPower turns into stone wafers, and smooth stone slabs are made of smooth stone) that block is cut on the
+     * stonecutter instead, which no legacy mod knows.
+     */
+    private static void keepModernSmelt(Map<String, Supplier<byte[]>> out, JsonObject legacy) {
+        JsonElement in = legacy.get("ingredient");
+        if (in == null || !in.isJsonObject() || !in.getAsJsonObject().has("item")) return;
+        String input = in.getAsJsonObject().get("item").getAsString();
+        String modern = MODERN_ONLY_SMELTS.get(input);
+        if (modern == null || String.valueOf(legacy.get("result")).contains("\"" + modern + "\"")) return;
+        JsonObject cut = new JsonObject();
+        cut.addProperty("type", "minecraft:stonecutting");
+        cut.add("ingredient", in.deepCopy());
+        JsonObject result = new JsonObject();
+        result.addProperty("id", modern);
+        result.addProperty("count", 1);
+        cut.add("result", result);
+        byte[] bytes = GSON.toJson(cut).getBytes(StandardCharsets.UTF_8);
+        out.put("data/legacyconnector/recipe/stonecutting/" + modern.substring(modern.indexOf(':') + 1) + "_for_taken_smelt.json", () -> bytes);
+    }
+
     private static JsonObject smelting(Smelting s) {
         JsonObject o = new JsonObject();
         o.addProperty("type", "minecraft:smelting");
@@ -616,21 +645,32 @@ public final class RecipeBridge {
             }
         }
         for (String name : TAG_NAMES) tags.computeIfAbsent(name, k -> new LinkedHashSet<>());
+        Set<String> wood = BlockTagMirror.woodBlocks();
+        if (!wood.isEmpty()) tags.computeIfAbsent("logWood", k -> new LinkedHashSet<>()).addAll(BlockTagMirror.itemsOf(wood));
         for (var e : tags.entrySet()) {
             var tag = OreDictBridge.tagFor(e.getKey());
-            JsonObject json = new JsonObject();
-            json.addProperty("replace", false);
-            JsonArray values = new JsonArray();
-            for (String id : e.getValue()) {
-                JsonObject v = new JsonObject();
-                v.addProperty("id", id);
-                v.addProperty("required", false);
-                values.add(v);
+            putTag(out, "item", tag, e.getValue());
+            if (BlockTagMirror.mirrored(tag)) {
+                Set<String> blocks = BlockTagMirror.blocksOf(e.getValue());
+                if (tag.toString().equals("minecraft:logs")) blocks.addAll(wood);
+                if (!blocks.isEmpty()) putTag(out, "block", tag, blocks);
             }
-            json.add("values", values);
-            byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
-            out.merge("data/" + tag.getNamespace() + "/tags/item/" + tag.getPath() + ".json", () -> bytes, (a, b) -> a);
         }
+    }
+
+    private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
+        JsonObject json = new JsonObject();
+        json.addProperty("replace", false);
+        JsonArray values = new JsonArray();
+        for (String id : ids) {
+            JsonObject v = new JsonObject();
+            v.addProperty("id", id);
+            v.addProperty("required", false);
+            values.add(v);
+        }
+        json.add("values", values);
+        byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
+        out.merge("data/" + tag.getNamespace() + "/tags/" + kind + "/" + tag.getPath() + ".json", () -> bytes, (a, b) -> a);
     }
 
     private static void collectIds(JsonElement ing, Set<String> into) {
