@@ -75,9 +75,10 @@ public final class WorldGenBridge1122 {
     private static List<org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator> features() {
         List<org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator> out = new java.util.ArrayList<>();
         for (IWorldGenerator g : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.mcc$worldGenerators()) {
+            boolean shiftedPass = org.kylepitcock.legacyconnector.compat.DeepGenerationPolicy.permitsShiftedPass(g);
             out.add(new org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator(g, modIdOf(g),
                     (level, chunkX, chunkZ) -> generateOne(level, chunkX, chunkZ, g),
-                    (level, chunkX, chunkZ, bottomY) -> generateShifted(level, chunkX, chunkZ, g, bottomY)));
+                    shiftedPass ? (level, chunkX, chunkZ, bottomY) -> generateShifted(level, chunkX, chunkZ, g, bottomY) : null));
         }
         return out;
     }
@@ -94,7 +95,8 @@ public final class WorldGenBridge1122 {
             set = new java.util.HashSet<>();
             for (IWorldGenerator g : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.mcc$worldGenerators()) {
                 String id = modIdOf(g);
-                if (id != null && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(id, g.getClass().getName())
+                if (id != null && org.kylepitcock.legacyconnector.compat.DeepGenerationPolicy.permitsShiftedPass(g)
+                        && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(id, g.getClass().getName())
                         == org.kylepitcock.legacyconnector.core.LegacyConfig.DeepMode.SHIFTED) set.add(id);
             }
             shiftedMods = set;
@@ -126,7 +128,8 @@ public final class WorldGenBridge1122 {
         World world = WorldBridge1122.wrap(level);
         legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$beginPopulating(chunkX, chunkZ);
         // a generator with a shifted pass leaves its ores to it (the normal pass refuses ore writes)
-        boolean shifted = level.getMinBuildHeight() < 0 && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(modIdOf(g), g.getClass().getName())
+        boolean shifted = level.getMinBuildHeight() < 0 && org.kylepitcock.legacyconnector.compat.DeepGenerationPolicy.permitsShiftedPass(g)
+                && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(modIdOf(g), g.getClass().getName())
                 == org.kylepitcock.legacyconnector.core.LegacyConfig.DeepMode.SHIFTED;
         if (shifted) World.mcc$setRefuseOres(true);
         try {
