@@ -114,7 +114,11 @@ public class CreativeTabs {
 
     public void displayAllRelevantItems(NonNullList<ItemStack> items) {
         for (Item item : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValues()) {
-            if (item.getCreativeTab() == this) item.getSubItems(this, items);
+            try {
+                if (java.util.Arrays.asList(item.getCreativeTabs()).contains(this)) item.getSubItems(this, items);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Item {} failed to list its stacks", item.getRegistryName(), e);
+            }
         }
     }
 
