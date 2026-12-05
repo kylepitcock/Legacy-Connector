@@ -682,8 +682,21 @@ public final class LegacyCoreModTransformers {
             String internal = name.replace('.', '/');
             // The parent's real shared libraries are part of the launch classpath; only
             // legacy platform names must avoid accidentally probing the modern host.
-            if (!LegacyVersion.isRelocatedRoot(internal) || name.startsWith("net.minecraft.launchwrapper."))
-                return getParent().getResource(internal + ".class") != null;
+            if (!LegacyVersion.isRelocatedRoot(internal) || name.startsWith("net.minecraft.launchwrapper.")) {
+                if (getParent().getResource(internal + ".class") != null) return true;
+                // In the module layer ASM classes can be loadable while their class files
+                // are hidden from the launch loader's parent resource lookup. This is the
+                // same trusted library the coremod staging pipeline already links against.
+                if (name.startsWith("org.objectweb.asm.")) {
+                    try {
+                        Class.forName(name, false, org.objectweb.asm.ClassReader.class.getClassLoader());
+                        return true;
+                    } catch (ClassNotFoundException | LinkageError ignored) {
+                        return false;
+                    }
+                }
+                return false;
+            }
             try {
                 for (String prefix : prefixes) {
                     String entry = prefix + internal + ".class";
