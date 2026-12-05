@@ -702,6 +702,18 @@ public final class ItemBridge {
             try {
                 try {
                     item.getSubItems(item, item.getCreativeTab(), list);
+                    if (!listsBeyondFirst(list, item)) {
+                        // a listing that skips the icons it does not have yet answers with the first subtype only (or nothing), without
+                        // failing (Ars Magica 2's ores, essences and runes had one variant, #143): ask again with the icons registered
+                        registerIconsForDiscovery(item);
+                        List<Object> again = new ArrayList<>();
+                        try {
+                            item.getSubItems(item, item.getCreativeTab(), again);
+                            list.addAll(again);
+                        } catch (RuntimeException | LinkageError e) {
+                            LOG.debug("getSubItems of {} failed once its icons were registered", item, e);
+                        }
+                    }
                 } catch (RuntimeException firstFailure) {
                     // Many getSubItems read arrays that registerIcons fills (icons.length), which only runs on the client in
                     // 1.7.10; run it against a detached register and ask again.
@@ -723,6 +735,12 @@ public final class ItemBridge {
             }
         }
         return new ArrayList<>(metas);
+    }
+
+    /** Whether a {@code getSubItems} listing names a subtype of the item other than the first. */
+    private static boolean listsBeyondFirst(List<Object> list, Item item) {
+        for (Object o : list) if (o instanceof ItemStack s && s.getItem() == item && (s.getItemDamage() & 0x7FFF) != 0) return true;
+        return false;
     }
 
     /**
