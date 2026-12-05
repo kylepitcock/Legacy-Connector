@@ -10,6 +10,7 @@
     "BetterP2POptionalTunnelMixin",
     "MantleBlockDropsAttributeGuardMixin",
     "HbmTagStackDisplayMixin",
+    "ZenNativeShimUpcastMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
     "KubeJSItemBuilderLegacyGlowMixin",
