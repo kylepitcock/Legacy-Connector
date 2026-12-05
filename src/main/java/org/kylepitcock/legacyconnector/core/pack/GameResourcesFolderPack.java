@@ -136,8 +136,17 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
             boolean bJson = b.toLowerCase(Locale.ROOT).endsWith(".json");
             if (aJson != bJson) return aJson;
         }
-        boolean aLower = a.equals(a.toLowerCase(Locale.ROOT));
-        boolean bLower = b.equals(b.toLowerCase(Locale.ROOT));
+        int aSlash = a.indexOf('/');
+        int bSlash = b.indexOf('/');
+        String aNamespace = a.substring(0, aSlash);
+        String bNamespace = b.substring(0, bSlash);
+        boolean aNamespaceLower = aNamespace.equals(aNamespace.toLowerCase(Locale.ROOT));
+        boolean bNamespaceLower = bNamespace.equals(bNamespace.toLowerCase(Locale.ROOT));
+        if (aNamespaceLower != bNamespaceLower) return aNamespaceLower;
+        String aPath = a.substring(aSlash + 1);
+        String bPath = b.substring(bSlash + 1);
+        boolean aLower = aPath.equals(aPath.toLowerCase(Locale.ROOT));
+        boolean bLower = bPath.equals(bPath.toLowerCase(Locale.ROOT));
         if (aLower != bLower) return aLower;
         return a.compareTo(b) < 0; // stable when the folder contains multiple case variants
     }
