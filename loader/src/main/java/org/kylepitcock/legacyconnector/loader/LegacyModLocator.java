@@ -599,10 +599,11 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                         if (captureThaumcraftFix && api == LegacyVersion.V1_12_2) {
                             transformers = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.load(loading, cacheDir, gameDir, side, runtimeJar, api,
                                     null, true, org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence::captureClass,
-                                    (plugin, loader) -> org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.captureLate(plugin, loader, present));
+                                    (plugin, loader) -> org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.captureLate(plugin, loader, present), libraryKeep);
                             transformers.observeOnly(org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.select(loading));
                         } else {
-                            transformers = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.load(loading, cacheDir, gameDir, side, runtimeJar, api);
+                            transformers = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.load(loading, cacheDir, gameDir, side, runtimeJar, api,
+                                    null, false, className -> true, null, libraryKeep);
                         }
                         coremods.put(api, transformers);
                         // Coremods' hooks in Minecraft's own classes: listed once per translation for the run time (CoremodSites)

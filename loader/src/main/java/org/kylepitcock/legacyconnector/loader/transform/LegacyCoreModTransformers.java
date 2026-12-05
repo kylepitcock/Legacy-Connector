@@ -86,11 +86,17 @@ public final class LegacyCoreModTransformers {
     }
 
     /**
-     * Bundled libraries (BundledLibraries) the coremod plugins' own classes use: argo (CodeChickenCore's DepLoader), trove (CoFH Core's ASMCore builds its
-     * method tables with gnu.trove maps in a static initializer; without it the whole CoFH class transformer was skipped and none of its hooks ran).
+     * Launcher-provided libraries that legacy coremods may use. Scala 2.10 and 2.11 are not binary compatible;
+     * only expose the family corresponding to this isolated loader's Forge API.
      */
-    static boolean isCoremodLibrary(String fileName) {
-        return fileName.startsWith("argo-") || fileName.startsWith("trove4j-");
+    static boolean isCoremodLibrary(String fileName, LegacyVersion api) {
+        if (fileName.startsWith("scala-")) {
+            boolean scala210 = fileName.startsWith("scala-library-2.10") || fileName.startsWith("scala-reflect-2.10");
+            return api == LegacyVersion.V1_6_4 ? scala210 : !scala210;
+        }
+        return fileName.startsWith("argo-") || fileName.startsWith("trove4j-") || fileName.startsWith("lzma-")
+                || fileName.startsWith("akka-actor") || fileName.startsWith("config-")
+                || fileName.startsWith("vecmath-") || fileName.startsWith("jakarta.activation-");
     }
 
     /** The coremod API flavour a version's plugins link against: 1.7.10's, or Forge 1.6.4's (java.util.logging, getLibraryRequestClass; also 1.5.2). */
@@ -138,6 +144,13 @@ public final class LegacyCoreModTransformers {
     public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api,
             BiConsumer<List<Object>, ClassLoader> earlyHook, boolean captureMixinRequests, java.util.function.Predicate<String> captureClass,
             java.util.function.BiFunction<Object, ClassLoader, List<String>> completedHook) {
+        return load(jars, cacheDir, gameDir, side, runtimeJar, api, earlyHook, captureMixinRequests, captureClass, completedHook, null);
+    }
+
+    /** The selected bundled library paths are those actually admitted for this launch; null is for standalone probes. */
+    public static LegacyCoreModTransformers load(List<LegacyJar> jars, Path cacheDir, Path gameDir, String side, Path runtimeJar, LegacyVersion api,
+            BiConsumer<List<Object>, ClassLoader> earlyHook, boolean captureMixinRequests, java.util.function.Predicate<String> captureClass,
+            java.util.function.BiFunction<Object, ClassLoader, List<String>> completedHook, Set<Path> selectedLibraries) {
         java.util.Objects.requireNonNull(captureClass);
         List<StagedMixinRegistrations.Request> requests = new ArrayList<>();
         List<LegacyJar> legacy = jars.stream().filter(j -> supports(j.version) && apiFor(j.version) == api).toList();
@@ -162,11 +175,17 @@ public final class LegacyCoreModTransformers {
             ClassLoader fml = runtimeClasses == null ? apiLoader : new ShimLoader(runtimeClasses, apiLoader, api);
             List<URL> urls = new ArrayList<>();
             for (LegacyJar j : legacy) urls.add(j.path.toUri().toURL());
-            // Libraries the old launcher put on the class path that coremod plugins use (argo: CodeChickenCore's DepLoader; trove: CoFH Core's ASMCore), extracted by BundledLibraries
-            try (var dirs = Files.list(cacheDir)) {
-                for (Path dir : dirs.filter(d -> Files.isDirectory(d) && d.getFileName().toString().startsWith("libs-")).toList()) {
-                    try (var libs = Files.list(dir)) {
-                        for (Path lib : libs.filter(f -> isCoremodLibrary(f.getFileName().toString()) && f.toString().endsWith(".jar")).toList()) urls.add(lib.toUri().toURL());
+            // Only admit selected files in a game launch: stale libraries in the cache need not
+            // have been chosen by BundledLibraries for the current mod set.
+            if (selectedLibraries != null) {
+                for (Path lib : selectedLibraries.stream().sorted().toList())
+                    if (isCoremodLibrary(lib.getFileName().toString(), api) && Files.isRegularFile(lib)) urls.add(lib.toUri().toURL());
+            } else {
+                try (var dirs = Files.list(cacheDir)) {
+                    for (Path dir : dirs.filter(d -> Files.isDirectory(d) && d.getFileName().toString().startsWith("libs-")).toList()) {
+                        try (var libs = Files.list(dir)) {
+                            for (Path lib : libs.filter(f -> isCoremodLibrary(f.getFileName().toString(), api) && f.toString().endsWith(".jar")).toList()) urls.add(lib.toUri().toURL());
+                        }
                     }
                 }
             }
