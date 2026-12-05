@@ -40,13 +40,27 @@ public final class RenderContext {
 
     /** {@code open}: the matrices this frame's legacy code pushed and has not popped yet (what the frame may still pop at its end). */
     private record Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked,
-            int kind, boolean exactDepthState, int[] open) {
+            int kind, boolean exactDepthState, int[] open, boolean isolated) {
         Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind) {
-            this(gui, pose, buffers, light, overlay, base, locked, kind, false, new int[1]);
+            this(gui, pose, buffers, light, overlay, base, locked, kind, false, new int[1], false);
         }
         Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind, boolean exactDepthState) {
-            this(gui, pose, buffers, light, overlay, base, locked, kind, exactDepthState, new int[1]);
+            this(gui, pose, buffers, light, overlay, base, locked, kind, exactDepthState, new int[1], false);
         }
+    }
+
+    /** Matrix state owned by the caller of a GUI frame, including a surrounding legacy projection. */
+    private record GuiMatrices(int mode, org.joml.Matrix4f projection, java.util.List<org.joml.Matrix4f> projectionStack,
+            org.joml.Matrix4f texture, java.util.List<org.joml.Matrix4f> textureStack) {}
+
+    private static void beginMatrixScope(State s, PoseStack pose) {
+        s.guiMatrices.push(new GuiMatrices(s.matrixMode, s.projection == null ? null : new org.joml.Matrix4f(s.projection),
+                copyMatrices(s.projectionStack), s.textureMatrix == null ? null : new org.joml.Matrix4f(s.textureMatrix), copyMatrices(s.textureStack)));
+        pose.pushPose();
+    }
+
+    private static java.util.List<org.joml.Matrix4f> copyMatrices(Deque<org.joml.Matrix4f> stack) {
+        return stack.stream().map(org.joml.Matrix4f::new).toList();
     }
 
     /** What a world context draws: objects (tile entities, entities, overlays), a sky, or particles (see {@link #geometryBuffer}). */
@@ -98,6 +112,7 @@ public final class RenderContext {
         /** glLineWidth as the mod last set it, 0 if it set none. */
         float lineWidth;
         final Deque<Frame> frames = new ArrayDeque<>();
+        final Deque<GuiMatrices> guiMatrices = new ArrayDeque<>();
         Capture capture;
         final Deque<float[]> itemBrightness = new ArrayDeque<>();
         /** The 1.4.7 sprite sheet path last bound by string (null when a texture was bound by location). */
@@ -287,8 +302,10 @@ public final class RenderContext {
         boolean locked = lockRender();
         State s = st();
         if (s.frames.isEmpty()) legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance().mcc$reset();
+        // Isolate both the model-view pose and any surrounding legacy projection from this callback.
+        beginMatrixScope(s, gui.pose());
         s.frames.push(new Frame(gui, gui.pose(), gui.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, gui.pose().last(), locked,
-                KIND_WORLD));
+                KIND_WORLD, false, new int[1], true));
         resetColor(s);
     }
 
@@ -312,7 +329,9 @@ public final class RenderContext {
         legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX = light & 0xFFFF;
         legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY = (light >>> 16) & 0xFFFF;
         s.itemBrightness.push(saved);
-        s.frames.push(new Frame(null, pose, buffers, light, overlay, pose.last(), locked, KIND_WORLD, false));
+        boolean isolated = !s.guiMatrices.isEmpty();
+        if (isolated) beginMatrixScope(s, pose);
+        s.frames.push(new Frame(null, pose, buffers, light, overlay, pose.last(), locked, KIND_WORLD, false, new int[1], isolated));
         resetColor(s);
     }
 
@@ -347,13 +366,16 @@ public final class RenderContext {
             legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX = light & 0xFFFF;
             legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY = (light >>> 16) & 0xFFFF;
         }
-        s.frames.push(new Frame(null, pose, buffers, light, overlay, pose.last(), locked, kind, exactDepthState));
+        boolean isolated = !s.guiMatrices.isEmpty();
+        if (isolated) beginMatrixScope(s, pose);
+        s.frames.push(new Frame(null, pose, buffers, light, overlay, pose.last(), locked, kind, exactDepthState, new int[1], isolated));
         resetColor(s);
     }
 
     public static void end() {
         State s = st();
         Frame f = s.frames.pop();
+        GuiMatrices guiMatrices = f.isolated ? s.guiMatrices.pop() : null;
         try {
             if (s.frames.isEmpty()) {
                 // a legacy projection left in place must not outlive the frame (restored while the frame's target is current)
@@ -374,11 +396,30 @@ public final class RenderContext {
                     s.gl.clear();
                 }
             }
+            if (guiMatrices != null && !s.frames.isEmpty()) {
+                // Restore a nested callback's projection while its frame is still current for buffered draws.
+                s.frames.push(f);
+                try {
+                    if (guiMatrices.projection == null && s.projection != null) endProjection(s);
+                    else if (guiMatrices.projection != null && s.projection != null) setProjection(s, guiMatrices.projection);
+                    s.projectionStack.clear();
+                    for (int i = guiMatrices.projectionStack.size() - 1; i >= 0; i--) s.projectionStack.push(guiMatrices.projectionStack.get(i));
+                } finally {
+                    s.frames.pop();
+                }
+            }
+            if (guiMatrices != null) {
+                s.matrixMode = guiMatrices.mode;
+                s.textureMatrix = guiMatrices.texture;
+                s.textureStack.clear();
+                for (int i = guiMatrices.textureStack.size() - 1; i >= 0; i--) s.textureStack.push(guiMatrices.textureStack.get(i));
+            }
             // Legacy code that pushed more matrices than it popped (or threw midway) must not corrupt the caller's stack.
             // (a legacy renderer that popped too much can leave the stack empty: last() would throw, so check clear() first)
             // Only what this frame itself left pushed: popping 'until the base is reached' emptied the whole stack when the base was already gone
             // (a legacy renderer that popped the caller's matrix), and the next entity of the frame crashed in EntityRenderDispatcher.render
             for (int guard = 0; guard < f.open[0] && !f.pose.clear() && f.pose.last() != f.base && guard < 64; guard++) f.pose.popPose();
+            if (f.isolated && !f.pose.clear() && f.pose.last() == f.base) f.pose.popPose();
             if (f.gui != null) f.gui.setColor(1, 1, 1, 1);
             resetColor(s);
         } finally {
@@ -1638,13 +1679,17 @@ public final class RenderContext {
     public static void pop() {
         State s = st();
         if (s.matrixMode == GL_TEXTURE) {
-            s.textureMatrix = s.textureStack.isEmpty() ? null : s.textureStack.pop();
+            GuiMatrices scope = s.guiMatrices.peek();
+            int floor = scope == null ? 0 : scope.textureStack.size();
+            if (s.textureStack.size() > floor) s.textureMatrix = s.textureStack.pop();
             return;
         }
         if (s.matrixMode == GL_PROJECTION) {
-            if (s.projection == null || s.projectionStack.isEmpty()) return;
+            GuiMatrices scope = s.guiMatrices.peek();
+            int floor = scope == null ? 0 : scope.projectionStack.size();
+            if (s.projection == null || s.projectionStack.size() <= floor) return;
             org.joml.Matrix4f previous = s.projectionStack.pop();
-            if (s.projectionStack.isEmpty() && previous.equals(s.savedProjection)) endProjection(s);
+            if (s.projectionStack.isEmpty() && previous.equals(s.savedProjection) && (scope == null || scope.projection == null)) endProjection(s);
             else setProjection(s, previous);
             return;
         }
