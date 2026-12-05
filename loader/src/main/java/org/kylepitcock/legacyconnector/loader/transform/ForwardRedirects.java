@@ -35,6 +35,22 @@ public final class ForwardRedirects {
 
     private ForwardRedirects() {}
 
+    private static final String MINECART = "legacyconnector/v1_7_10/net/minecraft/entity/item/EntityMinecart";
+    private static final String INVENTORY = "legacyconnector/v1_7_10/net/minecraft/inventory/IInventory";
+
+    /**
+     * Before 1.6, {@code EntityMinecart} implemented {@code IInventory} itself (the 27 slots of the chest cart), so a mod's chest cart hands
+     * {@code this} to {@code displayGUIChest} without declaring the interface. The 1.7.10 cart has the methods but not the interface, which
+     * would make every 1.7.10 cart an inventory; carts of the older versions get it on their own class.
+     */
+    static boolean minecartIsInventory(ClassNode node, LegacyVersion version) {
+        if (version != LegacyVersion.V1_2_5 && version != LegacyVersion.V1_4_7 && version != LegacyVersion.V1_5_2) return false;
+        if (!MINECART.equals(node.superName) || node.interfaces.contains(INVENTORY)) return false;
+        node.interfaces.add(INVENTORY);
+        node.signature = null; // a generic signature would list the interfaces too
+        return true;
+    }
+
     /** Number of calls redirected in {@code node}. */
     public static int apply(ClassNode node, LegacyVersion version) {
         if (version.forward() == null) return 0;

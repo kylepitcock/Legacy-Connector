@@ -556,6 +556,9 @@ public final class LegacyJarTransformer {
             optionalStripped += n;
         }
         if (optionalStripped > 0) result.notes.add("Stripped " + optionalStripped + " @Optional interface(s)/method(s) for absent mods");
+        for (ClassNode node : nodes.values()) {
+            if (ForwardRedirects.minecartIsInventory(node, version)) hierarchy.addLocal(ClassInfo.of(node));
+        }
         for (ClassNode node : nodes.values()) CustomMainMenuVersionFix.apply(node);
         if (version == LegacyVersion.V1_12_2) for (ClassNode node : nodes.values()) LegacyMixinConfigs.relaxInjectors(node);
         for (ClassNode node : nodes.values()) {
