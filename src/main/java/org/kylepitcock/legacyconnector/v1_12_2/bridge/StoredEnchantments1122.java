@@ -73,38 +73,49 @@ public final class StoredEnchantments1122 {
         var patch = stack.getComponentsPatch().get(DataComponents.STORED_ENCHANTMENTS);
         if ((component == null || component.isEmpty()) && patch == null)
             return existing == null ? null : existing.copy();
+        boolean removed = component == null && patch != null && patch.isEmpty();
         if (component == null) component = ItemEnchantments.EMPTY;
         CompoundTag data = existing == null ? new CompoundTag() : existing.copy();
         ListTag result = new ListTag();
-        java.util.Map<Integer, CompoundTag> originals = new java.util.HashMap<>();
-        if (data.contains(KEY, 9)) {
-            ListTag old = data.getList(KEY, 10);
-            for (int i = 0; i < old.size(); i++) {
-                CompoundTag entry = old.getCompound(i);
-                if (entry.contains("id", 99)) originals.put((int) entry.getShort("id"), entry);
-                var oldEnchant = entry.contains("id", 99) ? Enchantment.getEnchantmentByID(entry.getShort("id")) : null;
-                var oldId = modernId(oldEnchant);
-                var registry = org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries().registry(Registries.ENCHANTMENT).orElse(null);
-                boolean represented = false;
-                for (var nativeEntry : component.entrySet()) {
-                    if (nativeEntry.getKey().unwrapKey().map(ResourceKey::location).filter(id -> id.equals(oldId)).isPresent()) {
-                        represented = true;
-                        break;
-                    }
-                }
-                if (!represented && (oldId == null || registry == null || registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, oldId)).isEmpty()))
-                    result.add(entry.copy());
-            }
-        }
+        java.util.Map<Integer, Integer> nativeLevels = new java.util.HashMap<>();
         for (var entry : component.entrySet()) {
             var id = entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
             Enchantment enchantment = legacy(id);
             int numeric = enchantment == null ? -1 : Enchantment.getEnchantmentID(enchantment);
-            if (numeric < 0 || numeric > Short.MAX_VALUE || entry.getIntValue() > Short.MAX_VALUE) continue;
-            CompoundTag previous = originals.get(numeric);
-            CompoundTag e = previous == null ? new CompoundTag() : previous.copy();
-            e.putShort("id", (short) numeric);
-            e.putShort("lvl", (short) entry.getIntValue());
+            if (numeric >= 0 && numeric <= Short.MAX_VALUE && entry.getIntValue() <= Short.MAX_VALUE)
+                nativeLevels.put(numeric, entry.getIntValue());
+        }
+        java.util.Set<Integer> emitted = new java.util.HashSet<>();
+        var registry = org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries().registry(Registries.ENCHANTMENT).orElse(null);
+        if (data.contains(KEY, 9)) {
+            ListTag old = data.getList(KEY, 10);
+            java.util.Map<Integer, Integer> lastLevels = new java.util.HashMap<>();
+            for (int i = 0; i < old.size(); i++) {
+                CompoundTag entry = old.getCompound(i);
+                if (entry.contains("id", 99)) lastLevels.put((int) entry.getShort("id"), (int) entry.getShort("lvl"));
+            }
+            for (int i = 0; i < old.size(); i++) {
+                CompoundTag entry = old.getCompound(i);
+                int numeric = entry.getShort("id");
+                var oldEnchant = entry.contains("id", 99) ? Enchantment.getEnchantmentByID(numeric) : null;
+                var oldId = modernId(oldEnchant);
+                Integer level = oldId == null ? null : nativeLevels.get(numeric);
+                if (level != null) {
+                    CompoundTag copy = entry.copy();
+                    if (!level.equals(lastLevels.get(numeric))) copy.putShort("lvl", level.shortValue());
+                    result.add(copy);
+                    emitted.add(numeric);
+                } else if (oldId == null || !removed && (registry == null
+                        || registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, oldId)).isEmpty())) {
+                    result.add(entry.copy());
+                }
+            }
+        }
+        for (var entry : nativeLevels.entrySet()) {
+            if (emitted.contains(entry.getKey())) continue;
+            CompoundTag e = new CompoundTag();
+            e.putShort("id", entry.getKey().shortValue());
+            e.putShort("lvl", entry.getValue().shortValue());
             result.add(e);
         }
         if (!result.isEmpty()) data.put(KEY, result);
