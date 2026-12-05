@@ -35,6 +35,11 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     }
 
     @Override
+    public net.minecraft.world.food.FoodProperties getFoodProperties(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
+        return LegacyFood1122.properties(legacy, stack);
+    }
+
+    @Override
     public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
         return cb().use ? cb().use(context) : super.useOn(context);
     }

@@ -25,6 +25,11 @@ public class ItemFood extends Item {
         return saturationModifier;
     }
 
+    /** Constructor defaults, available before a subclass's other registrations are initialized. */
+    public final int mcc$rawHealAmount() { return healAmount; }
+
+    public final float mcc$rawSaturationModifier() { return saturationModifier; }
+
     public boolean isWolfsFavoriteMeat() {
         return isWolfsFavoriteMeat;
     }
