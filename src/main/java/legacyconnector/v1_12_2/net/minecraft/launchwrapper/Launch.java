@@ -36,4 +36,7 @@ public class Launch {
             }
         }
     }
+
+    /** Ensure the LaunchWrapper blackboard and its Mixin global-property aliases exist. */
+    public static void ensureInitialized() { }
 }
