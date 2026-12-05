@@ -42,8 +42,8 @@ public class FallbackResourceManager implements IResourceManager {
         ResourceLocation meta = getLocationMcmeta(location);
         for (int i = resourcePacks.size() - 1; i >= 0; --i) {
             IResourcePack pack = resourcePacks.get(i);
-            if (metaPack == null && pack.resourceExists(meta)) metaPack = pack;
-            if (pack.resourceExists(location)) {
+            if (metaPack == null && RuntimePackGuard.exists(pack, meta)) metaPack = pack;
+            if (RuntimePackGuard.exists(pack, location)) {
                 InputStream mcmeta = metaPack == null ? null : getInputStream(meta, metaPack);
                 return new SimpleResource(pack.getPackName(), location, getInputStream(location, pack), mcmeta, frmMetadataSerializer);
             }
@@ -52,7 +52,7 @@ public class FallbackResourceManager implements IResourceManager {
     }
 
     protected InputStream getInputStream(ResourceLocation location, IResourcePack pack) throws IOException {
-        return pack.getInputStream(location);
+        return RuntimePackGuard.open(pack, location);
     }
 
     private void checkResourcePath(ResourceLocation location) throws IOException {
@@ -65,8 +65,8 @@ public class FallbackResourceManager implements IResourceManager {
         List<IResource> out = new ArrayList<>();
         ResourceLocation meta = getLocationMcmeta(location);
         for (IResourcePack pack : resourcePacks) {
-            if (pack.resourceExists(location)) {
-                InputStream mcmeta = pack.resourceExists(meta) ? getInputStream(meta, pack) : null;
+            if (RuntimePackGuard.exists(pack, location)) {
+                InputStream mcmeta = RuntimePackGuard.exists(pack, meta) ? getInputStream(meta, pack) : null;
                 out.add(new SimpleResource(pack.getPackName(), location, getInputStream(location, pack), mcmeta, frmMetadataSerializer));
             }
         }

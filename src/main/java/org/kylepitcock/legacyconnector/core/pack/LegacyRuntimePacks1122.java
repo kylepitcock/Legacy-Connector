@@ -44,9 +44,9 @@ public final class LegacyRuntimePacks1122 extends AbstractPackResources {
     @Override public IoSupplier<InputStream> getResource(PackType type, ResourceLocation location) {
         if (type != PackType.CLIENT_RESOURCES) return null;
         var legacy = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location.getNamespace(), location.getPath());
-        try (InputStream in = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackStream(legacy)) {
-            if (in == null) return null;
-        } catch (IOException | RuntimeException | LinkageError e) { return null; }
+        try {
+            if (!legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackExists(legacy)) return null;
+        } catch (RuntimeException | LinkageError e) { return null; }
         return () -> {
             InputStream in = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackStream(legacy);
             if (in == null) throw new java.io.FileNotFoundException(location.toString());

@@ -509,12 +509,25 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     /** Newest runtime pack with this resource, excluding mod jar packs already present in the modern stack. */
+    public boolean mcc$runtimeExtraPackExists(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location) {
+        var packs = mcc$runtimeExtraPacks(location.getResourceDomain());
+        for (int i = packs.size() - 1; i >= 0; i--) {
+            try {
+                if (legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.exists(packs.get(i), location)) return true;
+            } catch (RuntimeException | LinkageError ignored) {
+                // Continue to the next registered pack.
+            }
+        }
+        return false;
+    }
+
     public java.io.InputStream mcc$runtimeExtraPackStream(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location) {
         var packs = mcc$runtimeExtraPacks(location.getResourceDomain());
         for (int i = packs.size() - 1; i >= 0; i--) {
             var pack = packs.get(i);
             try {
-                if (pack.resourceExists(location)) return pack.getInputStream(location);
+                if (legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.exists(pack, location))
+                    return legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.open(pack, location);
             } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
                 // Continue to the next registered pack.
             }
@@ -565,7 +578,8 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
                     }
                     if (first) l.onResourceManagerReload(resourceManager);
                 }
-                if (pack.resourceExists(location)) return pack.getInputStream(location);
+                if (legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.exists(pack, location))
+                    return legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.open(pack, location);
             } catch (java.io.IOException | RuntimeException | LinkageError e) {
                 // a broken pack serves nothing
             }
