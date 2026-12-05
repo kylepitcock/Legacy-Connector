@@ -1172,12 +1172,18 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                         mcc$entity.level().isClientSide() ? "client" : "server", new Throwable("Attachment origin"));
             }
         }
+        legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side side = mcc$entity == null || mcc$entity.level() == null ? null
+                : mcc$entity.level().isClientSide() ? legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
+                : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER;
+        var previousSide = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$enterEffectiveSide(side);
         try {
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent<>(Entity.class, this);
             bus.post(event);
             mcc$caps.putAll(event.getCapabilities());
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Attaching capabilities to {} failed: {}", getClass().getName(), e.toString());
+        } finally {
+            legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$restoreEffectiveSide(previousSide);
         }
     }
 
