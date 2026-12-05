@@ -907,8 +907,11 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     protected void writeEntityToNBT(NBTTagCompound tag) {
     }
 
+    private NBTTagCompound mcc$loadingLegacyTag;
+
     public final void mcc$readEntityFromNBT(NBTTagCompound tag) {
-        readEntityFromNBT(tag);
+        // The native host calls back synchronously during load; give the legacy entity the original tag.
+        readEntityFromNBT(mcc$loadingLegacyTag == null ? tag : mcc$loadingLegacyTag);
     }
 
     public final void mcc$writeEntityToNBT(NBTTagCompound tag) {
@@ -917,7 +920,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     /** The whole entity as NBT (the modern save of the entity, plus the legacy data of a view). */
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-        if (mcc$entity != null) mcc$entity.saveWithoutId(tag.mcc$modern());
+        if (mcc$entity != null) {
+            mcc$entity.saveWithoutId(tag.mcc$modern());
+            // 1.12 stored entity names as plain text; the modern save stores a JSON component.
+            var name = mcc$entity.getCustomName();
+            if (name != null) tag.setString("CustomName", name.getString());
+        }
         if (!mcc$hosted()) {
             writeEntityToNBT(tag);
             mcc$writeCaps(tag);
@@ -926,7 +934,24 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public void readFromNBT(NBTTagCompound tag) {
-        if (mcc$entity != null) mcc$entity.load(tag.mcc$modern());
+        if (mcc$entity != null) {
+            var modernTag = tag.mcc$modern().copy();
+            boolean emptyName = tag.hasKey("CustomName", 8) && tag.getString("CustomName").isEmpty();
+            if (emptyName) {
+                modernTag.remove("CustomName");
+                mcc$entity.setCustomName(null);
+            } else if (tag.hasKey("CustomName", 8)) {
+                // A JSON-looking legacy name is still literal text. Never modify the caller's tag.
+                modernTag.putString("CustomName", new com.google.gson.JsonPrimitive(tag.getString("CustomName")).toString());
+            }
+            var previousTag = mcc$loadingLegacyTag;
+            mcc$loadingLegacyTag = tag;
+            try {
+                mcc$entity.load(modernTag);
+            } finally {
+                mcc$loadingLegacyTag = previousTag;
+            }
+        }
         if (!mcc$hosted()) {
             readEntityFromNBT(tag);
             mcc$readCaps(tag);
