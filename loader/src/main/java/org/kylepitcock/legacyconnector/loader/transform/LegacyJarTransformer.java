@@ -665,6 +665,9 @@ public final class LegacyJarTransformer {
             if (org.kylepitcock.legacyconnector.loader.transform.compat.Ic2MinerDepth.apply(node, version) > 0) result.notes.add("The mining machine digs down to the bottom of the world, not only to y=0");
             org.kylepitcock.legacyconnector.loader.transform.compat.AtumKilnRecipeIds.apply(node, version);
             org.kylepitcock.legacyconnector.loader.transform.compat.AoaParticleAtlas1122.apply(node, version);
+    }
+
+            org.kylepitcock.legacyconnector.loader.transform.compat.RailcraftOriginalCertificate.apply(node, version);
             floorClamps += WorldFloorClampRewriter.apply(node, hierarchy, version);
             EntityHeightAbsRewriter.apply(node, version);
             int boundedScans = WorldGenHeightScan1122.apply(node, hierarchy, version);
