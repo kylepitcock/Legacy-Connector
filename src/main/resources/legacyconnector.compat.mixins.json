@@ -12,6 +12,7 @@
     "HbmTagStackDisplayMixin",
     "ZenNativeShimUpcastMixin",
     "ZenNativePackageTraversalMixin",
+    "ZenNativeWrapperCasterMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
     "KubeJSItemBuilderLegacyGlowMixin",
