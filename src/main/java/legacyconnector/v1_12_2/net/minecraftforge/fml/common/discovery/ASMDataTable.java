@@ -92,8 +92,13 @@ public class ASMDataTable {
             if (!file.isFile()) continue;
             try (java.util.jar.JarFile jar = new java.util.jar.JarFile(file)) {
                 java.util.jar.Manifest manifest = jar.getManifest();
-                if (manifest == null || !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))
-                        || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))) continue;
+                if (manifest == null || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))) continue;
+                // Split-package resolution moves classes from translated mods into this generated
+                // library, which does not have a single legacy-version manifest attribute. Its
+                // annotations still belong in FML's global scan, just like the originals did.
+                boolean shared = "legacyconnector.shared.apis".equals(module.getName())
+                        && "legacyconnector.shared.apis".equals(manifest.getMainAttributes().getValue("Automatic-Module-Name"));
+                if (!shared && !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))) continue;
                 ModCandidate candidate = new ModCandidate(file);
                 var entries = jar.entries();
                 while (entries.hasMoreElements()) {
