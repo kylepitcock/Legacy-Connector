@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
+    "InventoryAdvancementHook1122Mixin",
     "LootPoolProvenanceMixin",
     "Varint21FrameDecoderMixin",
     "Varint21LengthFieldPrependerMixin",

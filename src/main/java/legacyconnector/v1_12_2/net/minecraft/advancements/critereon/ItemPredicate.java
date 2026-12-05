@@ -21,6 +21,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 public class ItemPredicate {
     public static final ItemPredicate ANY = new ItemPredicate();
     private final Item item;
+    private java.util.Set<Item> alternatives;
     private final Integer data;
     private final MinMaxBounds count;
     private final MinMaxBounds durability;
@@ -45,6 +46,7 @@ public class ItemPredicate {
 
     public boolean test(ItemStack stack) {
         if (item != null && stack.getItem() != item) return false;
+        if (alternatives != null && !alternatives.contains(stack.getItem())) return false;
         if (data != null && stack.getMetadata() != data) return false;
         if (!count.test(stack.getCount())) return false;
         if (durability != MinMaxBounds.UNBOUNDED && !stack.isItemStackDamageable()) return false;
@@ -65,6 +67,11 @@ public class ItemPredicate {
             if (factory != null) return factory.apply(json);
             throw new JsonSyntaxException("There is no ItemPredicate of type " + rl);
         }
+        for (String key : json.keySet()) {
+            if (!java.util.Set.of("item", "items", "data", "count", "durability", "enchantments", "potion", "nbt").contains(key))
+                throw new JsonSyntaxException("Unsupported item predicate field " + key);
+        }
+        if (json.has("item") && json.has("items")) throw new JsonSyntaxException("Item predicate cannot specify both item and items");
         MinMaxBounds count = MinMaxBounds.deserialize(json.get("count"));
         MinMaxBounds durability = MinMaxBounds.deserialize(json.get("durability"));
         Integer data = json.has("data") ? JsonUtils.getInt(json, "data") : null;
@@ -82,7 +89,20 @@ public class ItemPredicate {
             potion = PotionType.REGISTRY.getObject(id);
             if (potion == null) throw new JsonSyntaxException("Unknown potion '" + id + "'");
         }
-        return new ItemPredicate(item, data, count, durability, enchantments, potion, nbt);
+        ItemPredicate result = new ItemPredicate(item, data, count, durability, enchantments, potion, nbt);
+        if (json.has("items")) {
+            JsonArray ids = JsonUtils.getJsonArray(json.get("items"), "items");
+            java.util.Set<Item> choices = new java.util.HashSet<>();
+            for (JsonElement value : ids) {
+                if (!value.isJsonPrimitive()) throw new JsonSyntaxException("Invalid item id in items");
+                ResourceLocation id = new ResourceLocation(value.getAsString());
+                Item choice = Item.REGISTRY.getObject(id);
+                if (choice == null) throw new JsonSyntaxException("Unknown item id '" + id + "'");
+                choices.add(choice);
+            }
+            result.alternatives = java.util.Set.copyOf(choices);
+        }
+        return result;
     }
 
     public static ItemPredicate[] deserializeArray(JsonElement element) {

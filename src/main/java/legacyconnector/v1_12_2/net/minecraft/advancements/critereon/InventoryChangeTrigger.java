@@ -45,7 +45,14 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
+        for (String key : json.keySet()) {
+            if (!key.equals("slots") && !key.equals("items")) throw new com.google.gson.JsonSyntaxException("Unsupported inventory condition " + key);
+        }
         com.google.gson.JsonObject slots = json.has("slots") ? json.getAsJsonObject("slots") : new com.google.gson.JsonObject();
+        for (String key : slots.keySet()) {
+            if (!key.equals("occupied") && !key.equals("full") && !key.equals("empty"))
+                throw new com.google.gson.JsonSyntaxException("Unsupported inventory slot condition " + key);
+        }
         return new Instance(MinMaxBounds.deserialize(slots.get("occupied")), MinMaxBounds.deserialize(slots.get("full")),
                 MinMaxBounds.deserialize(slots.get("empty")), ItemPredicate.deserializeArray(json.get("items")));
     }
@@ -59,6 +66,14 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
         // 1.12 re-evaluates the complete inventory. 1.21 optimizes one-item predicates by testing
         // only the changed stack, which the legacy two-argument API does not provide.
         forEachCandidate(modernInventory, stack -> net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(sp, modernInventory, stack));
+    }
+
+    /** Re-evaluate the legacy listeners on a native inventory change, without recursively firing the native trigger. */
+    public void mcc$nativeInventoryChanged(net.minecraft.server.level.ServerPlayer player) {
+        if (player == null) return;
+        var wrapped = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player);
+        if (!(wrapped instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP legacy)) return;
+        triggerListeners(legacy.getAdvancements(), legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(legacy));
     }
 
     void triggerListeners(PlayerAdvancements advancements, legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inventory) {
