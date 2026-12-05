@@ -177,6 +177,7 @@ public final class Vanilla1122 {
         Item stand = modern == null ? null : STAND_INS.get(modern);
         Item i = stand != null ? stand : wrap(modern);
         if (i.getRegistryName() == null) i.setRegistryName("minecraft", legacy);
+        if (hasVanillaItemSubtypes(legacy)) i.setHasSubtypes(true);
         if (modern != null) {
             i.mcc$modern = modern;
             ITEM_REVERSE.putIfAbsent(modern, i);
@@ -973,10 +974,27 @@ public final class Vanilla1122 {
         }
     }
 
+    /** Item registrations whose 1.12 constructors set the subtype flag, independent of modern flattening. */
+    private static boolean hasVanillaItemSubtypes(String path) {
+        return switch (path) {
+            case "stone", "dirt", "planks", "sapling", "sand", "log", "log2", "leaves", "leaves2", "sponge",
+                    "sandstone", "tallgrass", "wool", "yellow_flower", "red_flower", "stone_slab", "purpur_slab",
+                    "monster_egg", "stonebrick", "wooden_slab", "cobblestone_wall", "quartz_block", "stained_hardened_clay",
+                    "carpet", "double_plant", "stained_glass", "stained_glass_pane", "prismarine", "red_sandstone",
+                    "stone_slab2", "concrete", "concrete_powder", "coal", "golden_apple", "fish", "cooked_fish", "dye",
+                    "bed", "skull", "banner" -> true;
+            default -> false;
+        };
+    }
+
     /** A vanilla block item as a legacy object. */
     public static final class VanillaItemBlock extends legacyconnector.v1_12_2.net.minecraft.item.ItemBlock {
         VanillaItemBlock(Block block) {
             super(block);
+            var id = block.getRegistryName();
+            if (id != null && "minecraft".equals(id.getNamespace()) && hasVanillaItemSubtypes(id.getPath())) {
+                setHasSubtypes(true);
+            }
         }
 
         /**
