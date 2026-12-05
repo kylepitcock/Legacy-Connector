@@ -114,7 +114,10 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (stackTagCompound == null || stackTagCompound.isEmpty()) b.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         else b.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(stackTagCompound.mcc$modern()));
         // the display tag's name and lore are the modern components too (removed again when legacy code removed them)
-        if (now != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.displayToModern(now, b);
+        if (now != null) {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.displayToModern(now, b);
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.bookToModern(now, b);
+        }
         if (before != null && before.contains("display", 10)) {
             var was = before.getCompound("display");
             var is = now != null && now.contains("display", 10) ? now.getCompound("display") : new net.minecraft.nbt.CompoundTag();
