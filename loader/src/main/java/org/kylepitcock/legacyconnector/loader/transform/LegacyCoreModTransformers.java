@@ -334,7 +334,9 @@ public final class LegacyCoreModTransformers {
                     for (Transformer transformer : l.transformers()) bootstrapAdd.invoke(lcl, transformer.instance());
                 } else bootstrapCancel.invoke(lcl, bootstrapPermit);
             }
-            Ae2CoremodConfig.prepare(lcl, gameDir);
+            // This bootstrap reproduces the 1.7.10 AE2 rv3 integration transformer's
+            // pre-init config, not the unrelated 1.12.2 AE2 coremod API.
+            if (api == LegacyVersion.V1_7_10) Ae2CoremodConfig.prepare(lcl, gameDir);
             @SuppressWarnings("unchecked")
             Set<Object> busyBootstrap = (Set<Object>) bootstrapBusy.invoke(lcl);
             List<Transformer> out = new ArrayList<>();
