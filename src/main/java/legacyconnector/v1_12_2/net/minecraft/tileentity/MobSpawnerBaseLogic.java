@@ -115,6 +115,16 @@ public abstract class MobSpawnerBaseLogic {
         return w == null ? null : w.mcc$level();
     }
 
+    /**
+     * The level handed to the modern spawner when its data changes: none off the server thread (a structure placed during chunk
+     * generation), because the spawner's block update then asks the real level for the chunk that is still being generated and the
+     * generator waits for itself (Atum's tombs, Dungeon Tactics' waggons: world creation stopped for good).
+     */
+    private net.minecraft.world.level.Level mcc$spawnerLevel() {
+        var level = mcc$level();
+        return level instanceof net.minecraft.server.level.ServerLevel server && !server.getServer().isSameThread() ? null : level;
+    }
+
     private net.minecraft.core.BlockPos mcc$pos() {
         BlockPos p = getSpawnerPosition();
         return p == null ? net.minecraft.core.BlockPos.ZERO : new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ());
@@ -132,10 +142,7 @@ public abstract class MobSpawnerBaseLogic {
         var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id.mcc$modern());
         if (type.isPresent()) {
             var level = mcc$level();
-            // off the server thread (a structure placed during chunk generation) the modern spawner must not read the level: its block
-            // update asks the real level for a chunk that is still being generated, and the generator waits for itself (Atum's tombs)
-            var spawnerLevel = level instanceof net.minecraft.server.level.ServerLevel server && !server.getServer().isSameThread() ? null : level;
-            mcc$spawner.setEntityId(type.get(), spawnerLevel, level == null ? net.minecraft.util.RandomSource.create() : level.getRandom(), mcc$pos());
+            mcc$spawner.setEntityId(type.get(), mcc$spawnerLevel(), level == null ? net.minecraft.util.RandomSource.create() : level.getRandom(), mcc$pos());
         }
         cachedEntity = null;
     }
@@ -170,8 +177,10 @@ public abstract class MobSpawnerBaseLogic {
         broadcastEvent(1);
     }
 
-    public void readFromNBT(NBTTagCompound nbt) {
-        mcc$spawner.load(mcc$level(), mcc$pos(), nbt.mcc$modern());
+    public void readFromNBT(NBTTagCompound compound) {
+        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toModern(compound.mcc$modern());
+        var nbt = new NBTTagCompound(org.kylepitcock.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toLegacy(compound.mcc$modern()));
+        mcc$spawner.load(mcc$spawnerLevel(), mcc$pos(), modern);
         if (nbt.hasKey("SpawnData", 10)) spawnData = new WeightedSpawnerEntity(1, nbt.getCompoundTag("SpawnData"));
         potentialSpawns.clear();
         if (nbt.hasKey("SpawnPotentials", 9)) {
@@ -188,7 +197,7 @@ public abstract class MobSpawnerBaseLogic {
     public NBTTagCompound writeToNBT(NBTTagCompound compound) {
         if (getEntityId() == null) return compound;
         mcc$push();
-        var tag = mcc$spawner.save(new net.minecraft.nbt.CompoundTag());
+        var tag = org.kylepitcock.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toLegacy(mcc$spawner.save(new net.minecraft.nbt.CompoundTag()));
         for (String key : tag.getAllKeys()) compound.mcc$modern().put(key, tag.get(key).copy());
         return compound;
     }

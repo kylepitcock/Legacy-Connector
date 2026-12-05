@@ -17,6 +17,16 @@ public class Loader {
     /** Read by reflection (Custom Main Menu's {@code #mcpversion#} placeholder). */
     private static String mcpversion = "9.42";
 
+    /** Forge's directory fields, read by reflection (Base's resource loader puts its folder into {@code minecraftDir}). */
+    private static File minecraftDir = mcc$dir(null);
+    private final File canonicalConfigDir = mcc$dir("config");
+    private final File canonicalModsDir = mcc$dir("mods");
+
+    private static File mcc$dir(String child) {
+        File game = FMLPaths.GAMEDIR.get() == null ? new File(".").getAbsoluteFile() : FMLPaths.GAMEDIR.get().toAbsolutePath().toFile();
+        return child == null ? game : new File(game, child);
+    }
+
     public static final String MC_VERSION = "1.12.2";
     private static final Loader INSTANCE = new Loader();
 

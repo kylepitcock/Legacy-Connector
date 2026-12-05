@@ -58,6 +58,13 @@ public final class Registries1122 {
             "xp_bottle", "experience_bottle", "ender_crystal", "end_crystal", "evocation_illager", "evoker",
             "vindication_illager", "vindicator", "illusion_illager", "illusioner");
 
+    /** The modern id of a 1.12 entity id (mods' ids and unchanged ones are returned as they are). */
+    static String modernEntityId(String id) {
+        String path = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id.indexOf(':') < 0 ? id : null;
+        String renamed = path == null ? null : ENTITY_RENAMES.get(path);
+        return renamed == null ? id : "minecraft:" + renamed;
+    }
+
     private static final java.util.Set<String> MISC_MOBS = java.util.Set.of("villager", "iron_golem", "snow_golem", "wandering_trader");
 
     /** The legacy base class standing in for a vanilla entity's class: mobs are EntityLiving (EnderIO lists mobs by it). */
