@@ -40,6 +40,16 @@ public final class ThaumicAdditionsJei1122 {
                 if (!(next instanceof FieldInsnNode field) || field.getOpcode() != Opcodes.GETFIELD
                         || !ASPECTS.equals(field.owner) || !"aspects".equals(field.name)
                         || !"Ljava/util/LinkedHashMap;".equals(field.desc)) continue;
+                // The original next compressed frame appends both the builder and iterator.
+                // Our added frame already contains the builder, so preserve the original
+                // full locals by making that frame append only the iterator.
+                FrameNode nextFrame = null;
+                for (AbstractInsnNode p = field.getNext(); p != null; p = p.getNext()) {
+                    if (p instanceof FrameNode frame) { nextFrame = frame; break; }
+                }
+                if (nextFrame == null || nextFrame.type != Opcodes.F_APPEND || nextFrame.local == null
+                        || nextFrame.local.size() != 2 || !"java/lang/StringBuilder".equals(nextFrame.local.get(0))
+                        || !"java/util/Iterator".equals(nextFrame.local.get(1))) continue;
                 // Preserve the returned list on the populated path; the existing lambda also
                 // returns "" for an item with no essentia container.
                 LabelNode populated = new LabelNode();
@@ -53,6 +63,7 @@ public final class ThaumicAdditionsJei1122 {
                 guard.add(new FrameNode(Opcodes.F_FULL, 3, new Object[] {STACK, CONTAINER, "java/lang/StringBuilder"},
                         1, new Object[] {ASPECTS}));
                 method.instructions.insert(call, guard);
+                nextFrame.local.remove(0);
                 method.maxStack = Math.max(method.maxStack, 2);
                 return true;
             }
