@@ -334,6 +334,9 @@ public final class ModernScreens1122 {
 
         CreativeView(CreativeModeInventoryScreen modern) {
             super(player());
+            // Legacy callers may fetch CREATIVE_TAB_ARRAY before asking for the index.
+            // Ensure the sentinel is already present in that array snapshot.
+            UnknownCreativeTab.INSTANCE.getTabIndex();
             this.link = new Link(modern);
             this.link.keepContainer = true;
             this.search = new CreativeSearch(modern);
