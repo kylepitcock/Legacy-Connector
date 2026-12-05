@@ -330,20 +330,24 @@ public final class ModernScreens1122 {
 
     public static final class CreativeView extends GuiContainerCreative implements ScreenEvents1122.Modern {
         private final Link link;
+        private final CreativeSearch search;
 
         CreativeView(CreativeModeInventoryScreen modern) {
             super(player());
             this.link = new Link(modern);
             this.link.keepContainer = true;
+            this.search = new CreativeSearch(modern);
+            mcc$setSearchField(search);
             init(this, modern);
             mcc$attach(link);
             link.sync(this);
         }
 
-        /** The legacy index of the modern screen's selected tab (-1 for a tab no legacy tab stands for, such as the survival inventory). */
+        /** The legacy index of the selected tab, or a distinct stand-in for a modern-only tab. */
         @Override
         public int getSelectedTabIndex() {
-            return legacyIndex(selectedTab());
+            int index = legacyIndex(selectedTab());
+            return index >= 0 ? index : UnknownCreativeTab.INSTANCE.getTabIndex();
         }
 
         @Override
@@ -354,11 +358,61 @@ public final class ModernScreens1122 {
         @Override
         public void mcc$sync() {
             link.sync(this);
+            search.sync();
         }
 
         @Override
         public boolean doesGuiPauseGame() {
             return false;
+        }
+    }
+
+    /** A modern-only creative tab is distinct from every actual 1.12 tab. */
+    private static final class UnknownCreativeTab {
+        static final CreativeTabs INSTANCE = new CreativeTabs("legacyconnector_unknown_modern_tab");
+    }
+
+    /** A 1.12 GuiTextField view of the actual modern creative search widget. */
+    private static final class CreativeSearch extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField {
+        private final java.lang.ref.WeakReference<CreativeModeInventoryScreen> screen;
+        private static volatile java.lang.reflect.Field searchBoxField;
+
+        CreativeSearch(CreativeModeInventoryScreen screen) {
+            super(0, null, 0, 0, 80, 9);
+            this.screen = new java.lang.ref.WeakReference<>(screen);
+        }
+
+        private net.minecraft.client.gui.components.EditBox box() {
+            CreativeModeInventoryScreen current = screen.get();
+            if (current == null) return null;
+            try {
+                var f = searchBoxField;
+                if (f == null) {
+                    f = CreativeModeInventoryScreen.class.getDeclaredField("searchBox");
+                    f.setAccessible(true);
+                    searchBoxField = f;
+                }
+                return (net.minecraft.client.gui.components.EditBox) f.get(current);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        }
+
+        void sync() {
+            var box = box();
+            if (box == null) return;
+            x = box.getX(); y = box.getY(); width = box.getWidth(); height = box.getHeight();
+        }
+
+        @Override public String getText() {
+            var box = box();
+            return box == null ? super.getText() : box.getValue();
+        }
+
+        @Override public void setText(String value) {
+            var box = box();
+            if (box == null) super.setText(value);
+            else box.setValue(value == null ? "" : value);
         }
     }
 

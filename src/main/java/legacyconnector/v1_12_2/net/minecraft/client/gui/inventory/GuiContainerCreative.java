@@ -21,6 +21,8 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
     public static final ResourceLocation CREATIVE_INVENTORY_TABS = new ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
     public static InventoryBasic basicInventory = new InventoryBasic("tmp", true, 45);
     private static int selectedTabIndex = CreativeTabs.BUILDING_BLOCKS.getTabIndex();
+    /** The creative search box (also accessed reflectively by 1.12 mods). */
+    private legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField searchField;
     private float currentScroll;
     private boolean isScrolling;
     private boolean wasClicking;
@@ -31,6 +33,12 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
         this.allowUserInput = true;
         this.ySize = 136;
         this.xSize = 195;
+        this.searchField = new legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField(0, null, 0, 0, 80, 9);
+    }
+
+    /** Connects the legacy view to the native creative screen's search box. */
+    protected final void mcc$setSearchField(legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField field) {
+        this.searchField = java.util.Objects.requireNonNull(field);
     }
 
     public int getSelectedTabIndex() {
