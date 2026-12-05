@@ -38,13 +38,23 @@ public class RenderManager {
     private final class RenderMap extends HashMap<Class<? extends Entity>, Render<? extends Entity>> {
         @Override
         public Render<? extends Entity> get(Object key) {
+            mcc$loadFactories();
             Render<? extends Entity> r = super.get(key);
-            if (r == null && key instanceof Class<?> c && !containsKey(c)) {
+            if (r == null && key instanceof Class<?> c && !super.containsKey(c)) {
                 r = mcc$vanillaExact(c);
                 if (r == null && c.getName().startsWith("legacyconnector.v1_12_2.net.minecraft.")) r = mcc$vanilla(c);
             }
             return r;
         }
+
+        // Forge's manager populated factory renderers before mods could enumerate its map.
+        // Populate before handing out a live view, not from the getter during its iteration.
+        @Override public Set<Class<? extends Entity>> keySet() { mcc$loadFactories(); return super.keySet(); }
+        @Override public java.util.Collection<Render<? extends Entity>> values() { mcc$loadFactories(); return super.values(); }
+        @Override public Set<Map.Entry<Class<? extends Entity>, Render<? extends Entity>>> entrySet() { mcc$loadFactories(); return super.entrySet(); }
+        @Override public boolean containsKey(Object key) { mcc$loadFactories(); return super.containsKey(key); }
+        @Override public int size() { mcc$loadFactories(); return super.size(); }
+        @Override public boolean isEmpty() { mcc$loadFactories(); return super.isEmpty(); }
 
         Render<? extends Entity> raw(Object key) {
             return super.get(key);
