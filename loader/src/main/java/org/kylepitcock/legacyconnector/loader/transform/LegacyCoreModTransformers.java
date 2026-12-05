@@ -222,6 +222,12 @@ public final class LegacyCoreModTransformers {
             @SuppressWarnings("unchecked")
             Set<String> exclusions = (Set<String>) lclClass.getMethod("mcc$transformerExclusions").invoke(lcl);
             Method addExclusion = lclClass.getMethod("addTransformerExclusion", String.class);
+            Method bootstrapTarget = lclClass.getMethod("mcc$bootstrapTarget", String.class);
+            Method bootstrapAdd = lclClass.getMethod("mcc$addBootstrapTransformer", apiLoader.loadClass("net.minecraft.launchwrapper.IClassTransformer"));
+            Method bootstrapBegin = lclClass.getMethod("mcc$beginBootstrap", java.util.concurrent.atomic.AtomicBoolean.class);
+            Method bootstrapEnd = lclClass.getMethod("mcc$endBootstrap");
+            Method bootstrapCancel = lclClass.getMethod("mcc$cancelBootstrap", java.util.concurrent.atomic.AtomicBoolean.class);
+            Method bootstrapBusy = lclClass.getMethod("mcc$busyBootstrapTransformers");
 
             List<String> coremodNames = coremods.stream().map(j -> j.coreModClass.trim()).toList();
             Class<?> transformerType = apiLoader.loadClass("net.minecraft.launchwrapper.IClassTransformer");
@@ -257,17 +263,31 @@ public final class LegacyCoreModTransformers {
             List<Loaded> loaded = new ArrayList<>();
             for (Plugin p : plugins) {
                 LegacyJar jar = p.jar();
+                var bootstrapPermit = new java.util.concurrent.atomic.AtomicBoolean(true);
                 List<StagedMixinRegistrations.Request> pluginRequests = new ArrayList<>();
                 Loaded l = timed(jar.coreModClass.trim(), jar, lcl, () -> {
+                    bootstrapBegin.invoke(lcl, bootstrapPermit);
                     if (captureMixinRequests) StagedMixinRegistrations.begin(jar.path, pluginRequests);
                     try {
-                    String[] names = (String[]) pluginType.getMethod("getASMTransformerClass").invoke(p.instance());
+                    String[] names;
+                    // Some plugins use a class literal in this callback, defining their next
+                    // transformer before they return its name. Earlier transformers must see it.
+                    bootstrapTarget.invoke(lcl, "*");
+                    try { names = (String[]) pluginType.getMethod("getASMTransformerClass").invoke(p.instance()); }
+                    finally { bootstrapTarget.invoke(lcl, (Object) null); }
                     List<Transformer> created = new ArrayList<>();
                     if (names != null) for (String name : names) {
                         if (name == null || name.isBlank()) continue;
                         try {
-                            Object instance = Class.forName(name.trim(), true, lcl).getDeclaredConstructor().newInstance();
-                            if (transformerType.isInstance(instance)) created.add(new Transformer(name.trim(), instance, p.index() > 1000, jar.version.id(), jar.path));
+                            String transformerName = name.trim();
+                            Object instance;
+                            bootstrapTarget.invoke(lcl, transformerName);
+                            try { instance = Class.forName(transformerName, true, lcl).getDeclaredConstructor().newInstance(); }
+                            finally { bootstrapTarget.invoke(lcl, (Object) null); }
+                            if (transformerType.isInstance(instance)) {
+                                created.add(new Transformer(transformerName, instance, p.index() > 1000, jar.version.id(), jar.path));
+                                bootstrapAdd.invoke(lcl, instance);
+                            }
                         } catch (Throwable e) {
                             LOG.warn("Legacy Connector: class transformer {} of {} could not be created and is skipped: {}", name, jar.fileName(), rootChain(e));
                         }
@@ -303,15 +323,26 @@ public final class LegacyCoreModTransformers {
                     return new Loaded(jar.fileName(), created);
                     } finally {
                         if (captureMixinRequests) StagedMixinRegistrations.end();
+                        bootstrapEnd.invoke(lcl);
                     }
                 });
-                if (l != null) { loaded.add(l); requests.addAll(pluginRequests); }
+                if (l != null) {
+                    loaded.add(l);
+                    requests.addAll(pluginRequests);
+                    for (Transformer transformer : l.transformers()) bootstrapAdd.invoke(lcl, transformer.instance());
+                } else bootstrapCancel.invoke(lcl, bootstrapPermit);
             }
             Ae2CoremodConfig.prepare(lcl, gameDir);
+            @SuppressWarnings("unchecked")
+            Set<Object> busyBootstrap = (Set<Object>) bootstrapBusy.invoke(lcl);
             List<Transformer> out = new ArrayList<>();
             Map<String, String> owners = new LinkedHashMap<>();
             for (Loaded l : loaded) {
                 for (Transformer tr : l.transformers()) {
+                    if (busyBootstrap.contains(tr.instance())) {
+                        LOG.warn("Legacy Connector: transformer {} is still preparing a timed-out coremod and is skipped", tr.name());
+                        continue;
+                    }
                     out.add(tr);
                     owners.put(tr.name(), l.jar());
                 }

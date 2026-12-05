@@ -23,6 +23,13 @@ public class LaunchClassLoader extends URLClassLoader {
     public static UnaryOperator<byte[]> mcc$definer = UnaryOperator.identity();
 
     private final List<IClassTransformer> transformers = new ArrayList<>();
+    private final List<IClassTransformer> mcc$bootstrapTransformers = new ArrayList<>();
+    private final ThreadLocal<List<IClassTransformer>> mcc$bootstrapPending = new ThreadLocal<>();
+    private final ThreadLocal<java.util.concurrent.atomic.AtomicBoolean> mcc$bootstrapPermit = new ThreadLocal<>();
+    private final ThreadLocal<String> mcc$bootstrapTarget = new ThreadLocal<>();
+    private final Set<String> mcc$bootstrapFailures = new HashSet<>();
+    private final Map<IClassTransformer, Integer> mcc$bootstrapActive = new java.util.IdentityHashMap<>();
+    private volatile boolean mcc$bootstrapEnabled = true;
     private final Set<String> classLoaderExceptions = new HashSet<>();
     private final Set<String> transformerExceptions = new HashSet<>();
     private final Map<String, Class<?>> cachedClasses = new HashMap<>();
@@ -87,6 +94,38 @@ public class LaunchClassLoader extends URLClassLoader {
         return Collections.unmodifiableList(transformers);
     }
 
+    /** A previously constructed coremod transformer may prepare the next transformer class. */
+    public void mcc$addBootstrapTransformer(IClassTransformer transformer) {
+        List<IClassTransformer> pending = mcc$bootstrapPending.get();
+        if (pending != null) { pending.add(transformer); return; }
+        synchronized (mcc$bootstrapTransformers) { mcc$bootstrapTransformers.add(transformer); }
+    }
+
+    public void mcc$beginBootstrap(java.util.concurrent.atomic.AtomicBoolean permit) { mcc$bootstrapPending.set(new ArrayList<>()); mcc$bootstrapPermit.set(permit); }
+    public void mcc$endBootstrap() { mcc$bootstrapPending.remove(); mcc$bootstrapPermit.remove(); }
+    /** A timed-out plugin can continue running. Revoke its permit; if already inside a transformer,
+     * stop bootstrap globally so another plugin cannot concurrently invoke that instance. */
+    public void mcc$cancelBootstrap(java.util.concurrent.atomic.AtomicBoolean permit) {
+        synchronized (mcc$bootstrapActive) {
+            permit.set(false);
+            if (!mcc$bootstrapActive.isEmpty()) mcc$bootstrapEnabled = false;
+        }
+    }
+
+    /** Transformers still executing on a timed-out staging thread must not enter the normal pipeline. */
+    public Set<IClassTransformer> mcc$busyBootstrapTransformers() {
+        synchronized (mcc$bootstrapActive) {
+            Set<IClassTransformer> busy = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            busy.addAll(mcc$bootstrapActive.keySet());
+            return busy;
+        }
+    }
+
+    /** Restrict bootstrap transforms to transformer discovery or a requested transformer. */
+    public void mcc$bootstrapTarget(String name) {
+        if (name == null) mcc$bootstrapTarget.remove(); else mcc$bootstrapTarget.set(name);
+    }
+
     public void addClassLoaderExclusion(String toExclude) {
         classLoaderExceptions.add(toExclude);
     }
@@ -133,6 +172,42 @@ public class LaunchClassLoader extends URLClassLoader {
         }
         if (bytes == null) throw new ClassNotFoundException(name);
         bytes = mcc$definer.apply(bytes);
+        String target = mcc$bootstrapTarget.get();
+        if (mcc$bootstrapEnabled && (name.equals(target) || "*".equals(target) && mcc$isTransformer(bytes, new HashSet<>()))
+                && transformerExceptions.stream().noneMatch(name::startsWith)) {
+            List<IClassTransformer> preceding;
+            synchronized (mcc$bootstrapTransformers) { preceding = new ArrayList<>(mcc$bootstrapTransformers); }
+            List<IClassTransformer> pending = mcc$bootstrapPending.get();
+            if (pending != null) preceding.addAll(pending);
+            // A transformer can load helpers while it executes: never recursively transform those helpers.
+            mcc$bootstrapTarget.remove();
+            try { for (IClassTransformer transformer : preceding) {
+                synchronized (mcc$bootstrapActive) {
+                    var permit = mcc$bootstrapPermit.get();
+                    if (!mcc$bootstrapEnabled || permit == null || !permit.get()) break;
+                    mcc$bootstrapActive.merge(transformer, 1, Integer::sum);
+                }
+                byte[] candidate = bytes.clone();
+                try {
+                    byte[] changed = transformer.transform(name, name, candidate);
+                    if (changed != null) bytes = changed;
+                } catch (Throwable failure) {
+                    if (failure instanceof ThreadDeath death) throw death;
+                    if (failure instanceof VirtualMachineError fatal) throw fatal;
+                    synchronized (mcc$bootstrapFailures) {
+                        if (mcc$bootstrapFailures.add(transformer.getClass().getName()))
+                            java.util.logging.Logger.getLogger("LegacyConnector/CoremodBootstrap").warning(
+                                    "Transformer " + transformer.getClass().getName() + " failed while preparing " + name + ": " + failure);
+                    }
+                } finally {
+                    synchronized (mcc$bootstrapActive) {
+                        int count = mcc$bootstrapActive.getOrDefault(transformer, 0);
+                        if (count <= 1) mcc$bootstrapActive.remove(transformer);
+                        else mcc$bootstrapActive.put(transformer, count - 1);
+                    }
+                }
+            } } finally { mcc$bootstrapTarget.set(target); }
+        }
         int dot = name.lastIndexOf('.');
         if (dot > 0) {
             String pkg = name.substring(0, dot);
@@ -147,5 +222,27 @@ public class LaunchClassLoader extends URLClassLoader {
         Class<?> c = defineClass(name, bytes, 0, bytes.length);
         mcc$cache().put(name, c);
         return c;
+    }
+
+    /** A class literal in getASMTransformerClass is defined before its name is returned. Only
+     * prepare types whose raw hierarchy proves they implement LaunchWrapper's transformer API. */
+    private boolean mcc$isTransformer(byte[] bytes, Set<String> seen) {
+        try {
+            org.objectweb.asm.ClassReader reader = new org.objectweb.asm.ClassReader(bytes);
+            String name = reader.getClassName();
+            if (!seen.add(name)) return false;
+            if ("net/minecraft/launchwrapper/IClassTransformer".equals(name)) return true;
+            List<String> parents = new ArrayList<>(List.of(reader.getInterfaces()));
+            if (reader.getSuperName() != null) parents.add(reader.getSuperName());
+            for (String parent : parents) {
+                if ("net/minecraft/launchwrapper/IClassTransformer".equals(parent)) return true;
+                if (parent.startsWith("java/") || parent.startsWith("javax/")) continue;
+                byte[] parentBytes = getClassBytes(parent.replace('/', '.'));
+                if (parentBytes != null && mcc$isTransformer(parentBytes, seen)) return true;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // Ambiguous or unreadable hierarchy: keep the original class unchanged.
+        }
+        return false;
     }
 }
