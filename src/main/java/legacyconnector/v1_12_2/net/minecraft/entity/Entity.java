@@ -914,11 +914,14 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         final Entity owner;
         final NBTTagCompound readTag;
         final net.minecraft.nbt.CompoundTag nativeTag;
+        final net.minecraft.nbt.Tag previousName;
         boolean writeCallback;
         EntityNbtContext(Entity owner, NBTTagCompound readTag, net.minecraft.nbt.CompoundTag nativeTag) {
             this.owner = owner;
             this.readTag = readTag;
             this.nativeTag = nativeTag;
+            var oldName = readTag == null ? nativeTag.get("CustomName") : null;
+            this.previousName = oldName == null ? null : oldName.copy();
         }
     }
 
@@ -955,14 +958,18 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var context = mcc$nbtContext(false, tag);
         if (context != null && !context.writeCallback) {
             context.writeCallback = true;
-            mcc$writeLegacyName(tag);
+            mcc$writeLegacyName(tag, context);
         }
         writeEntityToNBT(tag);
     }
 
-    private void mcc$writeLegacyName(NBTTagCompound tag) {
+    private void mcc$writeLegacyName(NBTTagCompound tag, EntityNbtContext context) {
         var name = mcc$entity.getCustomName();
-        if (name != null && !name.getString().isEmpty()) tag.setString("CustomName", name.getString());
+        if (name == null) return;
+        var plain = name.getString();
+        if (!plain.isEmpty()) tag.setString("CustomName", plain);
+        else if (context.previousName == null) tag.mcc$modern().remove("CustomName");
+        else tag.mcc$modern().put("CustomName", context.previousName.copy());
     }
 
     /** The whole entity as NBT (the modern save of the entity, plus the legacy data of a view). */
@@ -977,7 +984,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                 mcc$popNbtContext(stack);
             }
             // Hosted callbacks already received the 1.12 name before they wrote their own NBT.
-            if (!context.writeCallback) mcc$writeLegacyName(tag);
+            if (!context.writeCallback) mcc$writeLegacyName(tag, context);
         }
         if (!mcc$hosted()) {
             writeEntityToNBT(tag);
