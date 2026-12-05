@@ -212,7 +212,10 @@ public class RenderBlocks {
     private static final java.util.regex.Pattern OTHER_SHEET_TILE = java.util.regex.Pattern.compile("^legacy147:(?:blocks/)?[a-z0-9_]+/(\\d+)$");
 
     private static IIcon mcc$inSheet(IIcon icon) {
-        if (icon == null || !(org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing() || mcc$sheetImageBound())) return icon;
+        // outside a capture the same holds while the atlas is bound with a sheet named (quads are mapped from sheet positions, see sheetMapped): a vanilla
+        // furnace drawn into a cart with /terrain.png bound got its atlas UVs mapped as a sheet position, one flat colour (Railcraft's Furnace Cart, #323)
+        if (icon == null || !(org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing() || mcc$sheetImageBound()
+                || org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheetMapped())) return icon;
         String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
         if (sheet == null) return icon;
         // a /terrain.png index drawn while a mod's sheet is bound: the renderer of a block that never named a sheet binds the image its indices are
