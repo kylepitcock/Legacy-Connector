@@ -227,6 +227,25 @@ public final class CreativeTabBridge {
             sb.append("\n  unlisted ").append(e.getKey()).append(": ").append(unlistedContents(e.getValue()).size()).append(" stacks of ").append(e.getValue().size()).append(" items");
         }
         sb.append("\n  all tabs: ").append((System.nanoTime() - total) / 1_000_000).append(" ms");
+        sb.append(modernSelfTest());
+        return sb.toString();
+    }
+
+    /** The modern tabs as the creative screen builds them: one line per legacy tab with the number of stacks the screen shows. */
+    private static String modernSelfTest() {
+        StringBuilder sb = new StringBuilder();
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return "";
+        try {
+            CreativeModeTabs.tryRebuildTabContents(server.getWorldData().enabledFeatures(), true, server.registryAccess());
+        } catch (RuntimeException | LinkageError e) {
+            return "\n  modern tabs: rebuilding threw " + e;
+        }
+        for (var e : TAB_IDS.entrySet()) {
+            CreativeModeTab modern = BuiltInRegistries.CREATIVE_MODE_TAB.get(e.getValue());
+            sb.append("\n  modern ").append(e.getValue()).append(": ")
+                    .append(modern == null ? "not registered" : modern.getDisplayItems().size() + " stacks shown, displayed " + modern.shouldDisplay());
+        }
         return sb.toString();
     }
 

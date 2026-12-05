@@ -314,6 +314,22 @@ public final class BlockSelfTest {
                 }
             }
             pickCheck(level, player, pos, state, name);
+            if (name.startsWith("ic2") && name.toLowerCase().contains("cable")) {
+                try { // TEMPBREAK
+                    player.setPos(pos.getX() + 0.5, pos.getY() + 2, pos.getZ() + 0.5);
+                    player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                    var box = new net.minecraft.world.phys.AABB(pos).inflate(1.0);
+                    level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).forEach(net.minecraft.world.entity.Entity::discard);
+                    boolean ok = player.gameMode.destroyBlock(pos);
+                    var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box);
+                    var lb = BlockBridge.legacyBlock(state);
+                    LOG.info("TEMPBREAK {}: destroyed {} now {} drops {} meta {} legacy {}", name, ok, level.getBlockState(pos), drops.stream().map(d -> d.getItem().toString()).toList(),
+                            state.getValue(LegacyBlockAdapter.META), lb.getDrops(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level), pos.getX(), pos.getY(), pos.getZ(), state.getValue(LegacyBlockAdapter.META), 0));
+                    level.setBlock(pos, state, 3);
+                } catch (RuntimeException | LinkageError ex) {
+                    LOG.info("TEMPBREAK threw", ex);
+                }
+            }
             try {
                 player.setPos(pos.getX() + 0.5, pos.getY() + 2, pos.getZ() + 0.5);
                 var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
@@ -353,7 +369,34 @@ public final class BlockSelfTest {
         StringBuilder ib = new StringBuilder();
         itemProblems.forEach((k, v) -> ib.append("\n  ").append(k).append(": ").append(v));
         LOG.info("ITEM SELF TEST: {} items with problems{}", itemProblems.size(), ib);
-        LOG.info("TAB SELF TEST:{}", org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge.mcc$selfTest());
+        for (var it : BuiltInRegistries.ITEM) { // TEMPBREAK shears
+            var k = BuiltInRegistries.ITEM.getKey(it);
+            if (!k.getNamespace().equals("projecte") || !k.getPath().contains("shear")) continue;
+            try {
+                BlockPos p = new BlockPos(level.getSharedSpawnPos().getX() - 45, level.getMaxBuildHeight() - 80, level.getSharedSpawnPos().getZ() - 45);
+                level.setBlock(p, net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 3);
+                player.setPos(p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5);
+                player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(it));
+                var box = new net.minecraft.world.phys.AABB(p).inflate(2.0);
+                level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).forEach(net.minecraft.world.entity.Entity::discard);
+                var lw = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+                var lb = lw.getBlock(p.getX(), p.getY(), p.getZ());
+                boolean ok = player.gameMode.destroyBlock(p);
+                LOG.info("TEMPBREAK shears {}: legacy leaves {} shearable {} destroyed {} drops {}", k, lb.getClass().getName(), lb instanceof legacyconnector.v1_7_10.net.minecraftforge.common.IShearable, ok,
+                        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).stream().map(d -> d.getItem().toString()).toList());
+            } catch (RuntimeException | LinkageError ex) {
+                LOG.info("TEMPBREAK shears threw", ex);
+            }
+        }
+        for (var it : BuiltInRegistries.ITEM) { // TEMPBREAK
+            var k = BuiltInRegistries.ITEM.getKey(it);
+            if (k.getNamespace().equals("lightsabers") && k.getPath().contains("slab")) {
+                var st = new net.minecraft.world.item.ItemStack(it);
+                LOG.info("TEMPBREAK item {} desc {} name {}", k, st.getDescriptionId(), st.getHoverName().getString());
+            }
+        }
+        LOG.info("TAB SELF TEST:{}",org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge.mcc$selfTest());
     }
 
     /** Placed blocks whose middle-click stack is a vanilla item (a mod's leaves picking stone): name -> picked item. */
