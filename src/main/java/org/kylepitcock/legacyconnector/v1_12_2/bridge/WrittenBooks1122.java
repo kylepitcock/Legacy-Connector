@@ -8,7 +8,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -147,14 +146,4 @@ public final class WrittenBooks1122 {
         return out;
     }
 
-    /** Repair previously saved carried books whose old data was kept but never converted. */
-    public static void repairCarried(ServerPlayer player) {
-        var inventory = player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            var stack = inventory.getItem(i);
-            if (!stack.is(Items.WRITTEN_BOOK) || stack.has(DataComponents.WRITTEN_BOOK_CONTENT)) continue;
-            var data = stack.get(DataComponents.CUSTOM_DATA);
-            if (data != null && toModern(data.copyTag(), stack)) inventory.setChanged();
-        }
-    }
 }
