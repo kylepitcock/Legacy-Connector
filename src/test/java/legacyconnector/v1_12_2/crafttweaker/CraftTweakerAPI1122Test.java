@@ -6,6 +6,11 @@ import org.junit.jupiter.api.Test;
 
 class CraftTweakerAPI1122Test {
     @Test
+    void unsupportedLegacyClassRegistrationIsLoggedAndSkippedWithoutThrowing() {
+        CraftTweakerAPI.registerClass(String.class);
+    }
+
+    @Test
     void scriptPositionUsesTheFirstZenScriptFrame() {
         var stack = new StackTraceElement[] {
                 new StackTraceElement("example.Script", "run", "pack.zs", 17),

@@ -622,6 +622,9 @@ public final class LegacyJarTransformer {
                 }
             }
         }
+        if (version == LegacyVersion.V1_12_2) {
+            for (ClassNode node : nodes.values()) org.kylepitcock.legacyconnector.loader.transform.compat.CraftTweakerSidecar1122.apply(node);
+        }
         for (ClassNode node : nodes.values()) CustomMainMenuVersionFix.apply(node);
         if (version == LegacyVersion.V1_12_2) for (ClassNode node : nodes.values()) LegacyMixinConfigs.relaxInjectors(node);
         for (ClassNode node : nodes.values()) {
