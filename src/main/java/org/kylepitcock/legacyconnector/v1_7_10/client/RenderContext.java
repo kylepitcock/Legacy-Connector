@@ -955,6 +955,9 @@ public final class RenderContext {
         // and a flat screen quad without a normal of its own, lighting or not: GUI item lighting left on by drawing items (the
         // Thaumonomicon's frame after its research icons) made the lit shader draw it black
         if (gui && (!s.lighting || s.flatGuiQuad) && s.texture2d && s.depthTest) return buffers.getBuffer(stated(s, LegacyRenderTypes.guiUnlit(texture)));
+        // Match the unlit GUI path with depth disabled as well, while preserving the blend mode and existing additive paths.
+        if (gui && (!s.lighting || s.flatGuiQuad) && s.texture2d && !s.depthTest && !s.additive)
+            return buffers.getBuffer(stated(s, LegacyRenderTypes.guiUnlitNoDepth(texture, s.blend)));
         if (s.blend && s.additiveAlpha && s.texture2d) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest)));
         if (!s.depthTest && !s.additive) {
             if (!s.texture2d) return buffers.getBuffer(stated(s, LegacyRenderTypes.untexturedNoDepth()));
