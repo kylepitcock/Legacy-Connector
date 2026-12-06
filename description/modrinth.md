@@ -176,7 +176,7 @@ Per version, some items differ; the notes in brackets say where.
 | Tinkers' Construct add-ons (1.12.2) | **Modern Foundry** | Old add-ons that use Tinkers' API (fluids, materials, tool rendering) work with Modern Foundry. They need a personal copy of the original Tinkers jar in `mods/1.12.2/api/` ([how](docs/wiki/Bridges.md#original-1122-apis-alongside-a-native-replacement)) |
 | Tinkers' Construct add-ons (1.7.10) | **Tinkers' Construct** | The melting and casting recipes old add-ons add are added to the modern one |
 | Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
-| Better Questing quest books | **FTB Quests** | Pack authors only: convert a quest book once with [the converter tool](tools/compat/betterquesting/README.md) |
+| Better Questing quest books (1.7.10, 1.12.2) | **FTB Quests** | Install FTB Quests: the quest book in `config/betterquesting` converts automatically on first start (once per change, never over a book you edited) and Better Questing itself is not loaded. Saved player progress is not imported automatically |
 
 Don't want a bridge? Turn it off in `config/legacyconnector.properties` with `bridges.<name>.enabled=false` and the old library loads instead. TerraBlender and Pehkui are embedded in Legacy Connector; a separately installed newer one wins.
 
@@ -204,7 +204,7 @@ Settings are in `config/legacyconnector.properties`. The file is created with co
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `mods.skip` | empty | Legacy mod ids to leave out entirely |
-| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`, `minetweaker1710`, `thaumcraft1710`, `tconstruct1710`) instead of its modern replacement |
+| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`, `betterquesting`, `minetweaker1710`, `thaumcraft1710`, `tconstruct1710`) instead of its modern replacement |
 | `versions.minecraft125`, `experimental.forge1201` | `true` | Turn 1.2.5 or Forge 1.20.1 support off |
 | `deepLayer.enabled` | `true` | Spreads legacy ores down to the modern world bottom, with the same amount per chunk as the original mod |
 | `legacyBiomeFrequency` | `1.0` | How much overworld land legacy biomes take (`0` = none in new chunks) |
