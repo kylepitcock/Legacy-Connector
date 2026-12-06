@@ -188,6 +188,7 @@ public final class CustomModels1122 {
     /** Bakes the loader models and puts them in place of the game's models of the same locations. */
     static void bakeInto(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models) {
         if (!anyLoader()) return;
+        LoaderChildModel1122.clearOverrides();
         bakeVariants(models);
         for (var e : Models1122.allLocations().entrySet()) {
             IModel model = load(e.getKey());

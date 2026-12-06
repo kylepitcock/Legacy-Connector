@@ -24,8 +24,30 @@ import net.neoforged.neoforge.client.model.BakedModelWrapper;
  * blocking pose is both, The Betweenlands).
  */
 final class LoaderChildModel1122 extends BakedModelWrapper<BakedModel> {
-    /** One override: the predicates of the json and the model drawn when all of them hold. */
-    private record Choice(ItemOverride override, BakedModel model) {}
+    /** One override: the predicates of the json and the model drawn when all of them hold (in a slot a ModelBakeEvent may replace it in). */
+    private record Choice(ItemOverride override, BakedModel[] model) {}
+
+    /**
+     * The override models of this bake by the registry key 1.12 looked an override up at: the override's model location as an inventory variant
+     * ({@code mod:item/name_blocking#inventory}). A mod's ModelBakeEvent finds and replaces them there (a loader that only makes the real model
+     * for that key left the override drawing its empty stand-in).
+     */
+    private static final java.util.Map<String, BakedModel[]> OVERRIDES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Forgets the override models of the last bake (called before a bake). */
+    static void clearOverrides() {
+        OVERRIDES.clear();
+    }
+
+    /** The registry keys of this bake's override models. */
+    static java.util.Set<String> overrideRegistryKeys() {
+        return OVERRIDES.keySet();
+    }
+
+    /** The slot of the override model of a registry key, or null when no override has that key. */
+    static BakedModel[] overrideSlot(String registryKey) {
+        return registryKey == null ? null : OVERRIDES.get(registryKey);
+    }
 
     private final ItemTransforms own;
     private final JsonObject display;
@@ -91,7 +113,10 @@ final class LoaderChildModel1122 extends BakedModelWrapper<BakedModel> {
         for (ItemOverride o : parsed.getOverrides()) {
             String key = key(o);
             BakedModel model = key == null ? null : overrideModel.apply(key);
-            if (model != null) choices.add(new Choice(o, model));
+            if (model == null) continue;
+            BakedModel[] slot = OVERRIDES.computeIfAbsent(o.getModel() + "#inventory", k -> new BakedModel[1]);
+            slot[0] = model;
+            choices.add(new Choice(o, slot));
         }
         JsonObject display = json.has("display") && json.get("display").isJsonObject() ? json.getAsJsonObject("display") : new JsonObject();
         return new LoaderChildModel1122(base, parsed.getTransforms(), display, choices);
@@ -132,7 +157,7 @@ final class LoaderChildModel1122 extends BakedModelWrapper<BakedModel> {
             public BakedModel resolve(BakedModel model, ItemStack stack, ClientLevel level, LivingEntity entity, int seed) {
                 // as vanilla: the last override whose predicates all hold wins
                 for (int i = choices.size() - 1; i >= 0; i--) {
-                    if (holds(choices.get(i).override(), stack, level, entity, seed)) return choices.get(i).model();
+                    if (holds(choices.get(i).override(), stack, level, entity, seed)) return choices.get(i).model()[0];
                 }
                 BakedModel resolved = originalModel.getOverrides().resolve(originalModel, stack, level, entity, seed);
                 return resolved == null || resolved == originalModel ? model : resolved;

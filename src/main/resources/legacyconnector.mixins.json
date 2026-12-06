@@ -162,7 +162,8 @@
     "OptionsScreenLegacySettingsMixin",
     "ClientLanguageLegacyKeysMixin",
     "CustomHeadLayerLegacyArmorMixin",
-    "BlockExpressionModelMixin"
+    "BlockExpressionModelMixin",
+    "SoundEngineWrappedSoundMixin"
   ],
   "legacyconnector_guarded": [
     "ConfigValueUnloadedMixin",

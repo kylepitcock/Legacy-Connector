@@ -1872,7 +1872,19 @@ public class World implements IBlockAccess {
         for (IWorldEventListener l : mcc$listeners()) l.playEvent(player, type, pos, data);
         Level live = mcc$liveLevel();
         if (live == null) return;
-        live.levelEvent(player == null ? null : player.mcc$player(), type, modern(pos), eventData(type, data));
+        net.minecraft.world.entity.player.Player except = player == null ? null : player.mcc$player();
+        if (type == 1010) {
+            // 1.12's record event carried the disc's item id (0 stops); the modern one carries the jukebox song's registry id and stops with 1011.
+            // Passed through, the item id named an unrelated song (id 0, the first song, is "11").
+            if (data == 0) {
+                live.levelEvent(except, 1011, modern(pos), 0);
+                return;
+            }
+            int song = org.kylepitcock.legacyconnector.v1_12_2.bridge.Records1122.songId(live, data);
+            if (song >= 0) live.levelEvent(except, 1010, modern(pos), song);
+            return;
+        }
+        live.levelEvent(except, type, modern(pos), eventData(type, data));
     }
 
     public void playBroadcastSound(int id, BlockPos pos, int data) {

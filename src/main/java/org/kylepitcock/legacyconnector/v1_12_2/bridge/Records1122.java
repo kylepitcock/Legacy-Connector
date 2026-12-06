@@ -30,6 +30,43 @@ public final class Records1122 {
         return id == null ? null : ResourceKey.create(Registries.JUKEBOX_SONG, id);
     }
 
+    /**
+     * The registry id of the song of a 1.12 disc item id (the data of its record level event), or -1 when the item is no disc or the
+     * level does not know its song. Vanilla discs resolve to their own songs, mod discs to the generated ones.
+     */
+    public static int songId(net.minecraft.world.level.LevelAccessor level, int legacyItemId) {
+        if (level == null) return -1;
+        try {
+            var item = legacyconnector.v1_12_2.net.minecraft.item.Item.getItemById(legacyItemId);
+            if (!(item instanceof ItemRecord)) return -1;
+            var stack = Stacks1122.toModern(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item));
+            var song = JukeboxSong.fromStack(level.registryAccess(), stack);
+            return song.isPresent() ? level.registryAccess().registryOrThrow(Registries.JUKEBOX_SONG).getId(song.get().value()) : -1;
+        } catch (RuntimeException | LinkageError e) {
+            return -1;
+        }
+    }
+
+    /**
+     * The song's description: the language key the disc's {@code getRecordNameLocal} translates (mods override it with their own key, e.g.
+     * {@code item.<modid>.record.<name>.desc}), so each client shows its own language, with the text it returned as the fallback.
+     */
+    private static JsonObject description(ItemRecord disc) {
+        String key = disc.mcc$descriptionKey();
+        String text = null;
+        try {
+            String[] used = new String[1];
+            text = legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.mcc$firstKey(used, disc::getRecordNameLocal);
+            if (used[0] != null) key = used[0];
+        } catch (RuntimeException | LinkageError e) {
+            // a client-only override: the default key
+        }
+        JsonObject description = new JsonObject();
+        description.addProperty("translate", key);
+        if (text != null && !text.isEmpty() && !text.equals(key)) description.addProperty("fallback", text);
+        return description;
+    }
+
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         for (ItemRecord disc : ItemRecord.mcc$all()) {
             try {
@@ -39,9 +76,7 @@ public final class Records1122 {
                 JsonObject event = new JsonObject();
                 event.addProperty("sound_id", disc.getSound().mcc$event().getLocation().toString());
                 json.add("sound_event", event);
-                JsonObject description = new JsonObject();
-                description.addProperty("translate", disc.mcc$descriptionKey());
-                json.add("description", description);
+                json.add("description", description(disc));
                 json.addProperty("length_in_seconds", 100000000F);
                 json.addProperty("comparator_output", 1);
                 byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);

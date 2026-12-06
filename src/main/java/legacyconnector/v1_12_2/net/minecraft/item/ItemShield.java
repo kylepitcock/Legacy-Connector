@@ -13,6 +13,9 @@ public class ItemShield extends Item {
         this.maxStackSize = 1;
         setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.COMBAT);
         setMaxDamage(336);
+        // 1.12's shield model switches to its raised pose on this property (models of shields that extend this one select on it too)
+        addPropertyOverride(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("blocking"), (stack, world, entity) ->
+                entity != null && entity.isHandActive() && entity.getActiveItemStack() == stack ? 1.0F : 0.0F);
     }
 
     @Override
