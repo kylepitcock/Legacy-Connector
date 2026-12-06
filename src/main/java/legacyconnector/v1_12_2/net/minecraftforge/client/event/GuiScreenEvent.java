@@ -166,6 +166,7 @@ public class GuiScreenEvent extends Event {
             }
         }
 
+        @Cancelable
         public static class Post extends MouseInputEvent {
             public Post(GuiScreen gui) {
                 super(gui);
@@ -185,6 +186,7 @@ public class GuiScreenEvent extends Event {
             }
         }
 
+        @Cancelable
         public static class Post extends KeyboardInputEvent {
             public Post(GuiScreen gui) {
                 super(gui);
