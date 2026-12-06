@@ -594,8 +594,10 @@ public final class Models1122 {
             if (m != null) {
                 org.joml.Matrix4f matrix = new legacyconnector.v1_12_2.net.minecraftforge.common.model.TRSRTransformation(m).mcc$joml();
                 if (leftHand) {
+                    // flip * matrix * flip: JOML's mul changes the receiver, so the chain must not start on (and then multiply by) flip itself,
+                    // which gave (flip * matrix)^2 and drew left-hand items with a perspective handler far off (shields floating beside the offhand)
                     org.joml.Matrix4f flip = new org.joml.Matrix4f().scaling(-1, 1, 1);
-                    matrix = flip.mul(matrix).mul(flip);
+                    matrix = new org.joml.Matrix4f(flip).mul(matrix).mul(flip);
                 }
                 pose.last().pose().mul(matrix);
                 org.joml.Matrix3f normal = new org.joml.Matrix3f(matrix);
