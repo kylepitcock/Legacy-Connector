@@ -70,6 +70,13 @@ public final class WrittenBooks1122 {
         for (int i = 0; i < pages.size(); i++) {
             String json = pages.getString(i);
             Component page;
+            // a page a mod wrote as plain text (Thaumcraft's dream journal) shows as that text, as in 1.12
+            if (!json.startsWith("{") && !json.startsWith("[") && !json.startsWith("\"")) {
+                var previous = existing != null && i < existing.pages().size() ? existing.pages().get(i) : null;
+                Component literal = Component.literal(json);
+                contents.add(previous != null && previous.raw().equals(literal) ? previous : Filterable.passThrough(literal));
+                continue;
+            }
             try {
                 page = Component.Serializer.fromJson(json, RegistryAccess.EMPTY);
                 if (page == null) {
