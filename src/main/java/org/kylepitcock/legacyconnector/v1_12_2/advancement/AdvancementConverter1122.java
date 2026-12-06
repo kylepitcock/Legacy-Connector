@@ -158,8 +158,14 @@ public final class AdvancementConverter1122 {
         JsonObject criterion(JsonObject c) {
             String trigger = c.has("trigger") && c.get("trigger").isJsonPrimitive() ? c.get("trigger").getAsString() : "minecraft:impossible";
             if (trigger.indexOf(':') < 0) trigger = "minecraft:" + trigger;
-            JsonObject cond = c.has("conditions") && c.get("conditions").isJsonObject() ? c.getAsJsonObject("conditions") : new JsonObject();
-            if (!trigger.startsWith("minecraft:")) {
+            if (c.has("conditions") && !c.get("conditions").isJsonObject()) {
+                note("malformed advancement conditions (the criterion can not be met)");
+                return trig("minecraft:impossible", new JsonObject());
+            }
+            JsonObject cond = c.has("conditions") ? c.getAsJsonObject("conditions") : new JsonObject();
+            // Vanilla 1.12 inventory criteria can contain Forge/custom item predicates and NBT.
+            // Run their original deserializers on native inventory changes instead of widening them.
+            if (trigger.equals("minecraft:inventory_changed") || !trigger.startsWith("minecraft:")) {
                 JsonObject wrapped = new JsonObject();
                 wrapped.addProperty("trigger", trigger);
                 wrapped.add("conditions", cond);
@@ -443,9 +449,35 @@ public final class AdvancementConverter1122 {
 
         /** A 1.12 item predicate as the modern one; null when the item does not exist. */
         JsonObject item(JsonElement element) {
-            if (element == null || !element.isJsonObject()) return new JsonObject();
+            if (element == null || element.isJsonNull()) return new JsonObject();
+            if (!element.isJsonObject()) return null;
             JsonObject i = element.getAsJsonObject();
             JsonObject o = new JsonObject();
+            // Unknown Forge/custom predicates and NBT cannot be discarded without granting false positives.
+            for (String key : i.keySet()) {
+                if (!java.util.Set.of("item", "items", "data", "count", "durability", "enchantments").contains(key)) {
+                    note("unsupported item predicate field " + key + " (the criterion can not be met)");
+                    return null;
+                }
+            }
+            if (i.has("item") && (!i.get("item").isJsonPrimitive() || !i.getAsJsonPrimitive("item").isString())) return null;
+            if (i.has("data") && (!i.get("data").isJsonPrimitive() || !i.getAsJsonPrimitive("data").isNumber())) return null;
+            if (i.has("enchantments") && !i.get("enchantments").isJsonArray()) return null;
+            if (i.has("items")) {
+                if (!i.get("items").isJsonArray() || i.has("item")) return null;
+                JsonArray ids = new JsonArray();
+                Integer data = i.has("data") && i.get("data").isJsonPrimitive() && i.get("data").getAsInt() != 32767
+                        ? i.get("data").getAsInt() : null;
+                for (JsonElement id : i.getAsJsonArray("items")) {
+                    if (!id.isJsonPrimitive()) return null;
+                    var resolved = r.items(id.getAsString(), data);
+                    if (resolved.isEmpty()) return null;
+                    resolved.forEach(ids::add);
+                }
+                if (ids.isEmpty()) return null;
+                o.add("items", ids);
+            }
+            if (i.has("data") && !i.has("item") && !i.has("items")) return null;
             if (i.has("item") && i.get("item").isJsonPrimitive()) {
                 Integer data = null;
                 if (i.has("data") && i.get("data").isJsonPrimitive() && i.get("data").getAsInt() != 32767) data = i.get("data").getAsInt();
@@ -477,7 +509,6 @@ public final class AdvancementConverter1122 {
                 if (list.size() > 0) predicates.add("minecraft:enchantments", list);
             }
             if (predicates.size() > 0) o.add("predicates", predicates);
-            if (i.has("nbt") || i.has("potion")) note("item nbt/potion condition dropped");
             return o;
         }
     }
