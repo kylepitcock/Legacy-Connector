@@ -48,6 +48,14 @@ public final class Stacks1122 {
         }
         var backing = stack.mcc$backing();
         addModernOnly(backing != null && !backing.isEmpty() ? modernOnly(backing) : stack.mcc$modernExtra, out);
+        boolean bookChanged = backing != null ? stack.mcc$bookFieldsChanged()
+                : stack.mcc$bookBaseline == null || !WrittenBooks1122.sameFields(stack.mcc$bookBaseline, tag == null ? null : tag.mcc$modern());
+        if (tag != null && (!out.has(DataComponents.WRITTEN_BOOK_CONTENT) || bookChanged))
+            WrittenBooks1122.toModern(tag.mcc$modern(), out);
+        if (bookChanged && out.is(net.minecraft.world.item.Items.WRITTEN_BOOK)
+                && (backing != null || stack.mcc$bookBaseline != null)
+                && WrittenBooks1122.missingRequiredField(tag == null ? null : tag.mcc$modern()))
+            out.remove(DataComponents.WRITTEN_BOOK_CONTENT);
         if (modern == net.minecraft.world.item.Items.ENCHANTED_BOOK && tag != null)
             StoredEnchantments1122.toModern(tag.mcc$modern(), out);
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
@@ -127,7 +135,7 @@ public final class Stacks1122 {
     }
 
     /**
-     * 1.12's book tags (title, author, generation, pages) as the modern book components: a book a mod writes or hands out (Thaumcraft's
+     * 1.12's writable book tags (pages) as the modern book components (written books: WrittenBooks1122): a book a mod writes or hands out (Thaumcraft's
      * dream journal) opened empty. Signed pages are JSON text components or plain strings. The tag itself stays for legacy code.
      */
     public static void bookToModern(net.minecraft.nbt.CompoundTag data, net.minecraft.world.item.ItemStack out) {
@@ -140,27 +148,7 @@ public final class Stacks1122 {
                 text.add(net.minecraft.server.network.Filterable.passThrough(page.length() > 1024 ? page.substring(0, 1024) : page));
             }
             out.set(DataComponents.WRITABLE_BOOK_CONTENT, new net.minecraft.world.item.component.WritableBookContent(text));
-        } else if (out.is(net.minecraft.world.item.Items.WRITTEN_BOOK) && data.contains("title", 8)) {
-            java.util.List<net.minecraft.server.network.Filterable<net.minecraft.network.chat.Component>> text = new java.util.ArrayList<>();
-            for (int i = 0; i < pages.size(); i++) text.add(net.minecraft.server.network.Filterable.passThrough(bookPage(pages.getString(i))));
-            String title = data.getString("title");
-            if (title.length() > 32) title = title.substring(0, 32);
-            out.set(DataComponents.WRITTEN_BOOK_CONTENT, new net.minecraft.world.item.component.WrittenBookContent(
-                    net.minecraft.server.network.Filterable.passThrough(title), data.getString("author"),
-                    Math.max(0, Math.min(3, data.getInt("generation"))), text, true));
         }
-    }
-
-    private static net.minecraft.network.chat.Component bookPage(String page) {
-        if (page.startsWith("{") || page.startsWith("[") || page.startsWith("\"")) {
-            try {
-                var parsed = net.minecraft.network.chat.Component.Serializer.fromJsonLenient(page, net.minecraft.core.RegistryAccess.EMPTY);
-                if (parsed != null) return parsed;
-            } catch (RuntimeException e) {
-                // not JSON after all: the text itself, as 1.12 showed it
-            }
-        }
-        return net.minecraft.network.chat.Component.literal(page);
     }
 
     /** A string with section-sign formatting codes as a styled component. */
@@ -365,6 +353,7 @@ public final class Stacks1122 {
         if (mapId != null) meta = mapId.id();
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         net.minecraft.nbt.CompoundTag dataTag = data == null ? null : data.copyTag();
+        dataTag = WrittenBooks1122.mergeFromModern(stack, dataTag);
         if (dataTag != null && !standIn && dataTag.contains(DAMAGE_VALUE, 3)) {
             meta = dataTag.getInt(DAMAGE_VALUE);
             dataTag.remove(DAMAGE_VALUE);
@@ -372,6 +361,8 @@ public final class Stacks1122 {
         }
         ItemStack out = new ItemStack(legacy, stack.getCount(), meta);
         if (dataTag != null) out.setTagCompound(new NBTTagCompound(dataTag));
+        if (stack.getItem() == net.minecraft.world.item.Items.WRITTEN_BOOK && stack.has(DataComponents.WRITTEN_BOOK_CONTENT))
+            out.mcc$bookBaseline = dataTag == null ? new net.minecraft.nbt.CompoundTag() : dataTag.copy();
         var potion = stack.get(DataComponents.POTION_CONTENTS);
         if (potion != null && isPotionItem(stack.getItem())) potionFromModern(potion, out);
         if (stack.getItem() == net.minecraft.world.item.Items.ENCHANTED_BOOK) StoredEnchantments1122.fromModern(stack, out);

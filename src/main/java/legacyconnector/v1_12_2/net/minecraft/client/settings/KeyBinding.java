@@ -316,6 +316,15 @@ public class KeyBinding implements Comparable<KeyBinding> {
         }
     }
 
+    /** Instance targets for 1.12 accessor mixins; the state remains on the native key mapping. */
+    public int mcc$get$pressTime() { return mcc$get$pressTime(this); }
+
+    public void mcc$set$pressTime(int value) { mcc$set$pressTime(this, value); }
+
+    public void mcc$set$pressed(boolean pressed) {
+        ((net.minecraft.client.KeyMapping) mcc$modern()).setDown(pressed);
+    }
+
     public static void mcc$set$pressTime(KeyBinding k, int v) {
         try {
             mcc$clickCount().setInt(k.mcc$modern(), v);

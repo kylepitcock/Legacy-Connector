@@ -62,6 +62,7 @@ public final class EventBridge1122 {
         if (registered) return;
         registered = true;
         IEventBus bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        WrittenBookRepairCommand1122.register(bus);
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
             if (wants(TickEvent.ServerTickEvent.class)) post(new TickEvent.ServerTickEvent(TickEvent.Phase.START));
         });

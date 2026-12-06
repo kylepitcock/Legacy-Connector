@@ -30,9 +30,24 @@ public final class LegacyHierarchyData {
     }
 
     private final Map<String, Entry> entries;
+    private final java.util.Set<String> packages;
 
     private LegacyHierarchyData(Map<String, Entry> entries) {
         this.entries = entries;
+        java.util.Set<String> paths = new java.util.HashSet<>();
+        for (String name : entries.keySet()) {
+            int slash = name.lastIndexOf('/');
+            while (slash > 0) {
+                paths.add(name.substring(0, slash));
+                slash = name.lastIndexOf('/', slash - 1);
+            }
+        }
+        packages = java.util.Set.copyOf(paths);
+    }
+
+    /** True only for a known package that is not also a known class or Scala module class. */
+    public boolean isPackageOnly(String name) {
+        return packages.contains(name) && !entries.containsKey(name) && !entries.containsKey(name + "$");
     }
 
     public static LegacyHierarchyData forVersion(LegacyVersion version) {

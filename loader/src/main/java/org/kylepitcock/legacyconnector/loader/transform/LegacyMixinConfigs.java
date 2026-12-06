@@ -9,9 +9,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.kylepitcock.legacyconnector.loader.LegacyJar;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 
 /**
  * Mixin configs shipped by a 1.12.2 mod (MixinBooter / Mixin 0.7 style: {@code MixinConfigs} manifest attribute, early and late
@@ -181,15 +183,101 @@ final class LegacyMixinConfigs {
         return changed;
     }
 
-    private static boolean isShimMixin(ClassNode mixin, Hierarchy hierarchy) {
+    static void redirectRegistration(ClassNode node) {
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC
+                        || !call.owner.equals("org/spongepowered/asm/mixin/Mixins")) continue;
+                String argument;
+                if (call.name.equals("addConfiguration")) argument = "Ljava/lang/String;";
+                else if (call.name.equals("addConfigurations")) argument = "[Ljava/lang/String;";
+                else continue;
+                if (call.desc.equals("(" + argument + ")V")
+                        || call.desc.equals("(" + argument + "Lorg/spongepowered/asm/mixin/extensibility/IMixinConfigSource;)V")) {
+                    call.owner = "org/kylepitcock/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                }
+            }
+        }
+    }
+
+    /** ASM relocates annotation class literals, but member selectors store JVM descriptors as ordinary strings. */
+    static void relocateSelectors(ClassNode node, LegacyRemapper remapper) {
+        if (!hasAnnotation(node.invisibleAnnotations, MIXIN_DESC)) return;
+        for (var method : node.methods) {
+            for (var annotation : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (annotation.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/") || annotation.desc.startsWith("Lcom/llamalad7/mixinextras/injector/")) {
+                    relocateSelectorValues(annotation, remapper);
+                }
+            }
+        }
+    }
+
+    private static final java.util.regex.Pattern JVM_OBJECT = java.util.regex.Pattern.compile("L([\\w$/]+);");
+
+    private static void relocateSelectorValues(AnnotationNode annotation, LegacyRemapper remapper) {
+        if (annotation.values == null) return;
+        for (int i = 0; i < annotation.values.size(); i += 2) {
+            String key = (String) annotation.values.get(i);
+            Object value = annotation.values.get(i + 1);
+            if (value instanceof List<?> list) {
+                List<Object> replacements = new ArrayList<>(list.size());
+                for (Object item : list) replacements.add(relocateSelectorValue(key, item, remapper));
+                annotation.values.set(i + 1, replacements);
+            } else {
+                annotation.values.set(i + 1, relocateSelectorValue(key, value, remapper));
+            }
+        }
+    }
+
+    private static Object relocateSelectorValue(String key, Object value, LegacyRemapper remapper) {
+        if (value instanceof AnnotationNode nested) relocateSelectorValues(nested, remapper);
+        if (!(value instanceof String text) || !("method".equals(key) || "target".equals(key)) || text.startsWith("/") || text.startsWith("@")) return value;
+        return JVM_OBJECT.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement("L" + remapper.mapType(match.group(1)) + ";"));
+    }
+
+    /**
+     * A shim implements the same member with different bytecode. Mixin itself compares the locals at the injection site:
+     * matching captures still run, while a mismatch must not prevent the entire target class from loading.
+     */
+    static int softenShimLocalCapture(ClassNode mixin, Hierarchy hierarchy) {
+        if (!targetsOnlyShims(mixin, hierarchy)) return 0;
+        int changed = 0;
+        for (var method : mixin.methods) {
+            for (AnnotationNode a : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (!"Lorg/spongepowered/asm/mixin/injection/Inject;".equals(a.desc) || a.values == null) continue;
+                int locals = -1, require = -1;
+                for (int i = 0; i < a.values.size(); i += 2) {
+                    if ("locals".equals(a.values.get(i))) locals = i + 1;
+                    if ("require".equals(a.values.get(i))) require = i + 1;
+                }
+                if (locals < 0 || !(a.values.get(locals) instanceof String[] capture) || capture.length != 2
+                        || !"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;".equals(capture[0])
+                        || !capture[1].startsWith("CAPTURE_")) continue;
+                boolean required = require >= 0 && a.values.get(require) instanceof Integer n && n > 0;
+                if ("CAPTURE_FAILSOFT".equals(capture[1]) && !required) continue;
+                a.values.set(locals, new String[] {capture[0], "CAPTURE_FAILSOFT"});
+                if (required) a.values.set(require, 0);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private static boolean targetsOnlyShims(ClassNode mixin, Hierarchy hierarchy) {
         if (mixin.invisibleAnnotations == null) return false;
         for (AnnotationNode a : mixin.invisibleAnnotations) {
             if (!MIXIN_DESC.equals(a.desc) || a.values == null) continue;
-            for (int i = 0; i + 1 < a.values.size(); i += 2) {
-                if (a.values.get(i + 1) instanceof List<?> list) {
-                    for (Object o : list) if (o instanceof Type t && hierarchy.isShim(t.getInternalName())) return true;
+            boolean found = false;
+            for (int i = 0; i < a.values.size(); i += 2) {
+                if (!("value".equals(a.values.get(i)) || "targets".equals(a.values.get(i)))) continue;
+                if (!(a.values.get(i + 1) instanceof List<?> targets)) return false;
+                for (Object target : targets) {
+                    String name = target instanceof Type t ? t.getInternalName() : String.valueOf(target).replace('.', '/');
+                    if (!hierarchy.isShim(name)) return false;
+                    found = true;
                 }
             }
+            return found;
         }
         return false;
     }
@@ -319,6 +407,72 @@ final class LegacyMixinConfigs {
     private static final String ACCESSOR_DESC = "Lorg/spongepowered/asm/mixin/gen/Accessor;";
     private static final String INVOKER_DESC = "Lorg/spongepowered/asm/mixin/gen/Invoker;";
 
+    /**
+     * An accessor of a virtual shim field must call its live instance bridge, not the phantom
+     * storage field. Keep the original accessor interface and callers: Mixin adds it to the
+     * actual shim class, including when another jar casts a value to that interface.
+     */
+    static int bridgeVirtualAccessors(ClassNode mixin, Hierarchy hierarchy) {
+        if (mixin.invisibleAnnotations == null) return 0;
+        String target = null;
+        for (AnnotationNode a : mixin.invisibleAnnotations) {
+            if (!MIXIN_DESC.equals(a.desc) || a.values == null) continue;
+            for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                String key = (String) a.values.get(i);
+                if (!("value".equals(key) || "targets".equals(key)) || !(a.values.get(i + 1) instanceof List<?> list)) continue;
+                for (Object value : list) {
+                    String name = value instanceof Type t ? t.getInternalName() : String.valueOf(value).replace('.', '/');
+                    if (target != null && !target.equals(name)) return 0;
+                    target = name;
+                }
+            }
+        }
+        if (target == null || !hierarchy.isShim(target)) return 0;
+        var targetInfo = hierarchy.find(target);
+        if (targetInfo == null) return 0;
+        int changed = 0;
+        for (var method : mixin.methods) {
+            if ((method.access & Opcodes.ACC_STATIC) != 0) continue;
+            AnnotationNode accessor = null;
+            for (AnnotationNode a : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (ACCESSOR_DESC.equals(a.desc)) { accessor = a; break; }
+            }
+            if (accessor == null) continue;
+            Type[] args = Type.getArgumentTypes(method.desc);
+            Type ret = Type.getReturnType(method.desc);
+            String operation;
+            if (args.length == 0 && ret.getSort() != Type.VOID) operation = "get";
+            else if (args.length == 1 && ret.getSort() == Type.VOID) operation = "set";
+            else continue;
+            String field = annotationValue(List.of(accessor));
+            if (field == null || field.isEmpty()) field = accessorName(method.name);
+            if (field == null) continue;
+            String bridge = "mcc$" + operation + "$" + field;
+            Integer access = targetInfo.methods.get(bridge + method.desc);
+            if (access == null || (access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) continue;
+            accessor.desc = INVOKER_DESC;
+            if (accessor.values == null) accessor.values = new ArrayList<>();
+            boolean named = false;
+            for (int i = 0; i + 1 < accessor.values.size(); i += 2) {
+                if ("value".equals(accessor.values.get(i))) { accessor.values.set(i + 1, bridge); named = true; break; }
+            }
+            if (!named) { accessor.values.add("value"); accessor.values.add(bridge); }
+            changed++;
+        }
+        return changed;
+    }
+
+    /** Match Mixin's inflection: an entirely uppercase target, such as getHASH, stays uppercase. */
+    private static String accessorName(String method) {
+        for (String prefix : new String[] {"get", "set", "is", "call", "invoke"}) {
+            if (!method.startsWith(prefix) || method.length() <= prefix.length()) continue;
+            String suffix = method.substring(prefix.length());
+            return suffix.equals(suffix.toUpperCase(java.util.Locale.ROOT)) ? suffix
+                    : Character.toLowerCase(suffix.charAt(0)) + suffix.substring(1);
+        }
+        return null;
+    }
+
     /** True when every @Shadow, @Accessor and @Invoker of the mixin names a member the shim class (or a shim supertype) has. */
     static boolean shadowsExist(ClassNode mixin, String target, Hierarchy hierarchy) {
         for (var f : mixin.fields) {
@@ -330,13 +484,7 @@ final class LegacyMixinConfigs {
             } else if (hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), ACCESSOR_DESC) || hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), INVOKER_DESC)) {
                 String name = annotationValue(anns(m.visibleAnnotations, m.invisibleAnnotations));
                 if (name == null) {
-                    String n = m.name;
-                    for (String prefix : new String[] {"get", "set", "is", "call", "invoke"}) {
-                        if (n.startsWith(prefix) && n.length() > prefix.length()) {
-                            name = Character.toLowerCase(n.charAt(prefix.length())) + n.substring(prefix.length() + 1);
-                            break;
-                        }
-                    }
+                    name = accessorName(m.name);
                     if (name == null) return false;
                 }
                 boolean invoker = hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), INVOKER_DESC);

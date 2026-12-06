@@ -563,6 +563,7 @@ public final class LegacyJarTransformer {
         hierarchy.bundledElsewhere(bundledByOtherVersions.getOrDefault(version, java.util.Set.of()));
         Map<String, ClassNode> nodes = new LinkedHashMap<>();
         java.util.Set<String> serializable = SerialUids.serializable(classes);
+        int optionalCaptures = 0;
         for (var e : classes.entrySet()) {
             ClassNode node = new ClassNode();
             try {
@@ -571,9 +572,27 @@ public final class LegacyJarTransformer {
                 result.notes.add("Skipped unreadable class " + e.getKey() + ": " + ex);
                 continue;
             }
-            ScalaSigRelocator.apply(node, name -> remapper.map(name));
+            if (version == LegacyVersion.V1_12_2) {
+                LegacyMixinConfigs.relocateSelectors(node, remapper);
+                LegacyMixinConfigs.redirectRegistration(node);
+                optionalCaptures += LegacyMixinConfigs.softenShimLocalCapture(node, hierarchy);
+            }
+            ScalaSigRelocator.apply(node, remapper::map, remapper::mapScalaPackage);
             nodes.put(node.name, node);
             hierarchy.addLocal(ClassInfo.of(node));
+        }
+
+        if (optionalCaptures > 0) result.notes.add(optionalCaptures + " local-capturing mixin callback(s) on shim classes skip the injection if the target locals differ");
+
+        if (version == LegacyVersion.V1_12_2) {
+            int bridgedAccessors = 0;
+            for (ClassNode node : nodes.values()) bridgedAccessors += LegacyMixinConfigs.bridgeVirtualAccessors(node, hierarchy);
+            if (bridgedAccessors > 0) result.notes.add(bridgedAccessors + " mixin accessor(s) use live shim field bridges");
+        }
+
+        if (version == LegacyVersion.V1_12_2) {
+            String event = version.linkPrefix() + "net/minecraftforge/fml/common/eventhandler/Event";
+            for (ClassNode node : nodes.values()) ForgeEventConstructors.apply(node, hierarchy, event);
         }
 
         // Pass 2: call-site fixes and link checking, then serialize.
@@ -613,6 +632,15 @@ public final class LegacyJarTransformer {
         if (version == LegacyVersion.V1_12_2) {
             if (org.kylepitcock.legacyconnector.loader.transform.compat.SledgehammerBootstrap1122.eligible(jar))
                 for (ClassNode node : nodes.values()) org.kylepitcock.legacyconnector.loader.transform.compat.SledgehammerBootstrap1122.apply(node);
+            if (org.kylepitcock.legacyconnector.loader.transform.compat.Nae2Bootstrap1122.eligible(jar))
+                for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.Nae2Bootstrap1122.apply(node))
+                    result.notes.add("Original feature configuration initializes before constructing definitions");
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.StellarCoreStringPoolFallback.apply(node))
+                result.notes.add("Optional string pool unavailable: string canonicalization keeps values unchanged instead of failing");
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.KeyBindingPatch1122.apply(node))
+                result.notes.add("Key-binding overwrite falls back to native polling for unpatched bindings");
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumicAdditionsJei1122.apply(node))
+                result.notes.add("Thaumic Additions JEI subtype treats an empty essentia container as having no aspects");
         }
         if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProviderGate1122.eligible(jar)) {
             for (ClassNode node : nodes.values()) {
@@ -621,6 +649,9 @@ public final class LegacyJarTransformer {
                     result.notes.add("ThaumcraftFix checks native mixin preparation and original core transformer evidence");
                 }
             }
+        }
+        if (version == LegacyVersion.V1_12_2) {
+            for (ClassNode node : nodes.values()) org.kylepitcock.legacyconnector.loader.transform.compat.CraftTweakerSidecar1122.apply(node);
         }
         for (ClassNode node : nodes.values()) CustomMainMenuVersionFix.apply(node);
         if (version == LegacyVersion.V1_12_2) for (ClassNode node : nodes.values()) LegacyMixinConfigs.relaxInjectors(node);
@@ -662,12 +693,16 @@ public final class LegacyJarTransformer {
             livingCasts += LivingCasts152.apply(node, hierarchy, version);
             ClassLoaderCasts.apply(node, hierarchy, version);
             intPools += IntArrayPools.apply(node);
+            int entityLookups = EntityInstanceRegistry1122.apply(node, version);
+            if (entityLookups > 0) result.notes.add(entityLookups + " instance-aware entity registry lookup(s)");
             result.virtualFieldRedirects += ShimLinker.apply(node, hierarchy, result.links, shim.size() == 0 ? null : result.demand);
             result.compatRedirects += Wildcard147.apply(node, version);
             buildHeightChecks += BuildHeightRewriter.apply(node, hierarchy, version);
             org.kylepitcock.legacyconnector.loader.transform.compat.BuildCraftChestPairing.apply(node, version);
             if (org.kylepitcock.legacyconnector.loader.transform.compat.Ic2MinerDepth.apply(node, version) > 0) result.notes.add("The mining machine digs down to the bottom of the world, not only to y=0");
             org.kylepitcock.legacyconnector.loader.transform.compat.AtumKilnRecipeIds.apply(node, version);
+            org.kylepitcock.legacyconnector.loader.transform.compat.MagicBeesRailcraftRemaps1122.apply(node);
+            org.kylepitcock.legacyconnector.loader.transform.compat.RailcraftOriginalCertificate.apply(node, version);
             org.kylepitcock.legacyconnector.loader.transform.compat.AoaParticleAtlas1122.apply(node, version);
             floorClamps += WorldFloorClampRewriter.apply(node, hierarchy, version);
             EntityHeightAbsRewriter.apply(node, version);

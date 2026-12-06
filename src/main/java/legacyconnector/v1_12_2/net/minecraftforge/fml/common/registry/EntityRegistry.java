@@ -87,6 +87,22 @@ public class EntityRegistry {
         return null;
     }
 
+    /** Resolve calls made as getEntry(entity.getClass()) with the entity's actual native type. */
+    @SuppressWarnings("unchecked")
+    public static EntityEntry mcc$getEntryForInstance(Object object) {
+        java.util.Objects.requireNonNull(object);
+        if (!(object instanceof Entity entity)) return null;
+        var modern = entity.mcc$entity;
+        if (modern != null && !(modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122)) {
+            var name = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.legacyEntityKey(modern.getType());
+            if (name != null) {
+                EntityEntry entry = ForgeRegistries.ENTITIES.getValue(name);
+                if (entry != null) return entry;
+            }
+        }
+        return getEntry((Class<? extends Entity>) entity.getClass());
+    }
+
     public static ResourceLocation getEntityString(Entity entity) {
         EntityEntry e = getEntry(entity.getClass());
         return e == null ? null : e.getRegistryName();

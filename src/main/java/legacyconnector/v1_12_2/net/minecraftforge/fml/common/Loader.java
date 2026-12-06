@@ -31,6 +31,8 @@ public class Loader {
     private static final Loader INSTANCE = new Loader();
 
     public static Loader instance() {
+        // game paths are initialized after some legacy shims are first touched by config setup
+        if (FMLPaths.GAMEDIR.get() != null) minecraftDir = mcc$dir(null);
         return INSTANCE;
     }
 
@@ -40,6 +42,11 @@ public class Loader {
 
     /** FML's load controller; libraries read its per-mod lifecycle buses by reflection (SuperMartijn642's Core Lib). */
     private final LoadController modController = new LoadController();
+
+    /** Populate Forge's class-package ownership index after mod construction. */
+    public static void mcc$buildPackageOwners() {
+        INSTANCE.modController.mcc$buildPackageOwners();
+    }
 
     /**
      * True for legacy mods (by legacy id), for platform ids legacy code probes for, and for modern NeoForge mods
@@ -60,6 +67,19 @@ public class Loader {
 
     public static boolean mcc$isLoading() {
         return mcc$state.ordinal() >= LoaderState.CONSTRUCTING.ordinal() && mcc$state.ordinal() <= LoaderState.POSTINITIALIZATION.ordinal();
+    }
+
+    /** Legacy mixins intercept this boundary before per-mod handlers run. Reloading a world only resets the state. */
+    public static void mcc$distributeState(LoaderState state, Object... eventData) {
+        if (state == mcc$state) return;
+        mcc$state = state;
+        try {
+            INSTANCE.modController.distributeStateMessage(state, eventData);
+        } catch (Throwable e) {
+            if (e instanceof VirtualMachineError fatal) throw fatal;
+            if (e instanceof ThreadDeath death) throw death;
+            org.slf4j.LoggerFactory.getLogger(LoadController.class).error("Legacy lifecycle hook failed at {}", state, e);
+        }
     }
 
     public static void mcc$setState(LoaderState state) {

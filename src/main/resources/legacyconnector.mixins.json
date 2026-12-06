@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
+    "InventoryAdvancementHook1122Mixin",
     "LootPoolProvenanceMixin",
+    "MobRestrictionAccess",
     "Varint21FrameDecoderMixin",
     "Varint21LengthFieldPrependerMixin",
     "EntityGravityMixin",
@@ -130,6 +132,7 @@
     "CollisionContextOfNullMixin"
   ],
   "client": [
+    "KeyboardCharacterPostMixin",
     "MinecraftEarlyPackProgressMixin",
     "ItemColorsAccess",
     "InventoryScreenLegacyLayoutMixin",

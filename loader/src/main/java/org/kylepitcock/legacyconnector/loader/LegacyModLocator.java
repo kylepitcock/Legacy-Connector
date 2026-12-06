@@ -1142,6 +1142,9 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         for (LegacyJar jar : legacy) {
             MessageDigest md = digests.computeIfAbsent(jar.version, v -> SplitPackageResolver.sha256());
             md.update(fileDigest(jar.existing()));
+            if (jar.version == LegacyVersion.V1_12_2) {
+                md.update((byte) (org.kylepitcock.legacyconnector.loader.transform.compat.CraftTweakerSidecar1122.hasNativeCompiler() ? 1 : 0));
+            }
             md.update(bridges.toString().getBytes(StandardCharsets.UTF_8));
             md.update(side().getBytes(StandardCharsets.UTF_8)); // @SideOnly stripping differs per side
             md.update(jar.droppedClasses.toString().getBytes(StandardCharsets.UTF_8));
