@@ -16,16 +16,17 @@ public enum SoundCategory {
     PLAYERS("player", 7, SoundSource.PLAYERS),
     AMBIENT("ambient", 8, SoundSource.AMBIENT);
 
-    private static final Map<String, SoundCategory> BY_NAME = new HashMap<>();
-    private static final Map<Integer, SoundCategory> BY_ID = new HashMap<>();
+    /** The categories by name and by id (1.7.10's unnamed field_147168_j and field_147169_k): mods that add a category put it in both. */
+    public static final Map<String, SoundCategory> field_147168_j = new HashMap<>();
+    public static final Map<Integer, SoundCategory> field_147169_k = new HashMap<>();
     private final String categoryName;
     private final int categoryId;
     private final SoundSource source;
 
     static {
         for (SoundCategory c : values()) {
-            BY_NAME.put(c.categoryName, c);
-            BY_ID.put(c.categoryId, c);
+            field_147168_j.put(c.categoryName, c);
+            field_147169_k.put(c.categoryId, c);
         }
     }
 
@@ -50,11 +51,16 @@ public enum SoundCategory {
 
     /** The category by its sounds.json name ("master", "block", ...). */
     public static SoundCategory func_147154_a(String name) {
-        SoundCategory c = BY_NAME.get(name);
+        SoundCategory c = field_147168_j.get(name);
         if (c != null) return c;
         // categories mods added at runtime (EnumHelper) are only in values()
         for (SoundCategory v : values()) if (v.categoryName.equals(name)) return v;
         return null;
+    }
+
+    /** Whether the category is one of the game's own sliders (a category a mod added plays as master and keeps its own volume). */
+    public boolean mcc$ownSlider() {
+        return mcc$of(source) == this;
     }
 
     public SoundSource mcc$source() {

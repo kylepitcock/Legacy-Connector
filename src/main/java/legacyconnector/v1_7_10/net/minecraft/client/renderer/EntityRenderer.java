@@ -61,6 +61,14 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
         if (camera != null && camera.isInitialized()) ActiveRenderInfo.mcc$update(camera.getYRot(), camera.getXRot());
     }
 
+    /** One tick of rain splashes and the rain sound around the camera (the modern level renderer's rain tick, which 1.7.10's did). */
+    public void addRainParticles() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level == null || mc.levelRenderer == null || mc.gameRenderer == null) return;
+        var camera = mc.gameRenderer.getMainCamera();
+        if (camera != null && camera.isInitialized()) mc.levelRenderer.tickRain(camera);
+    }
+
     /** How far behind the player the third person camera sits (mods set it by reflection: Legends' giant characters). */
     public float thirdPersonDistance = 4.0F;
     public float thirdPersonDistanceTemp = 4.0F;

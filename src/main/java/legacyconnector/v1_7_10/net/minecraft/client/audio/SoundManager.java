@@ -36,7 +36,10 @@ public class SoundManager {
     }
 
     public void setSoundCategoryVolume(SoundCategory category, float volume) {
-        if (category != null) net.minecraft.client.Minecraft.getInstance().getSoundManager().updateSourceVolume(category.mcc$source(), volume);
+        // a category a mod added plays as master: its level is its own, the master volume stays
+        if (category != null && category.mcc$ownSlider()) {
+            net.minecraft.client.Minecraft.getInstance().getSoundManager().updateSourceVolume(category.mcc$source(), volume);
+        }
     }
 
     /** The volume slider of a category (the master category is always 1: the master volume scales the listener). */

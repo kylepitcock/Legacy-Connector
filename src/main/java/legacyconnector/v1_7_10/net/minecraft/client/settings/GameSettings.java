@@ -104,13 +104,67 @@ public class GameSettings {
         if (v != null && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) modern().chatVisibility().set(v.mcc$modern());
     }
 
+    /**
+     * Volumes of the categories mods added (EnumHelper): they play as master, so they keep their own level here (1 until set, as 1.7.10's
+     * options gave a category without a saved level) instead of moving the master slider.
+     */
+    private static final java.util.Map<legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory, Float> mcc$addedLevels =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     /** The volume of a slider, 0-1. */
     public float getSoundLevel(legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory category) {
-        return category == null ? 1.0F : modern().getSoundSourceVolume(category.mcc$source());
+        if (category == null) return 1.0F;
+        if (!category.mcc$ownSlider()) return mcc$addedLevels.getOrDefault(category, 1.0F);
+        return modern().getSoundSourceVolume(category.mcc$source());
     }
 
     public void setSoundLevel(legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory category, float volume) {
-        if (category != null) modern().getSoundSourceOptionInstance(category.mcc$source()).set((double) volume);
+        if (category == null) return;
+        if (!category.mcc$ownSlider()) mcc$addedLevels.put(category, volume);
+        else modern().getSoundSourceOptionInstance(category.mcc$source()).set((double) volume);
+    }
+
+    /**
+     * Phantom: every category's volume (field_151446_aD). A live view of the sliders: mods that add a category copy it into a map of their own
+     * with the new category and put that back, which sets each volume it holds.
+     */
+    @Deprecated
+    public java.util.Map<legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory, Float> mapSoundLevels;
+
+    public static java.util.Map<legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory, Float> mcc$get$mapSoundLevels(GameSettings s) {
+        return new java.util.AbstractMap<>() {
+            @Override
+            public Float get(Object key) {
+                return key instanceof legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory c ? s.getSoundLevel(c) : null;
+            }
+
+            @Override
+            public boolean containsKey(Object key) {
+                return key instanceof legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory;
+            }
+
+            @Override
+            public Float put(legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory key, Float value) {
+                if (key == null || value == null) return null;
+                Float old = s.getSoundLevel(key);
+                s.setSoundLevel(key, value);
+                return old;
+            }
+
+            @Override
+            public java.util.Set<Entry<legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory, Float>> entrySet() {
+                java.util.Set<Entry<legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory, Float>> out = new java.util.LinkedHashSet<>();
+                for (var c : legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory.values()) out.add(new SimpleEntry<>(c, s.getSoundLevel(c)));
+                return out;
+            }
+        };
+    }
+
+    public static void mcc$set$mapSoundLevels(GameSettings s, java.util.Map<legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory, Float> levels) {
+        if (levels == null) return;
+        for (var e : levels.entrySet()) {
+            if (e.getKey() != null && e.getValue() != null) s.setSoundLevel(e.getKey(), e.getValue());
+        }
     }
 
     public void saveOptions() {

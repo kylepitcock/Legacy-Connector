@@ -51,6 +51,18 @@ public class Minecraft {
     public static java.io.File getMinecraftDir() {
         return minecraftDir;
     }
+    /** The game's own assets, past the player's resource packs (mods read vanilla resources from it). */
+    public final legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack mcDefaultResourcePack =
+            legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack.mcc$INSTANCE;
+    /** The game's .mcmeta reader (mods read it reflectively to build resources of their own). */
+    private final legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer metadataSerializer_ =
+            new legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer();
+
+    /** Environment facts of the machine and the game (no usage data is sent). */
+    public legacyconnector.v1_7_10.net.minecraft.profiler.PlayerUsageSnooper getPlayerUsageSnooper() {
+        return legacyconnector.v1_7_10.net.minecraft.profiler.PlayerUsageSnooper.mcc$CLIENT;
+    }
+
     /** Read reflectively by mods that add a resource pack; what they add is served to the game (see LegacyResourcePacks). */
     private java.util.List defaultResourcePacks = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks.DEFAULT_PACKS;
     /** The achievement popup (mods announce achievements they award themselves). */
