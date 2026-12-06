@@ -229,6 +229,7 @@ public final class LegacyConnector {
         GeneratedPack.addContributor((type, out) -> {
             if (type == net.minecraft.server.packs.PackType.SERVER_DATA) org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.generate(out);
         });
+        org.kylepitcock.legacyconnector.compat.Compat1710.register();
         GeneratedPack.addRecipeContributor(org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710::contribute);
         org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.register();
         org.kylepitcock.legacyconnector.core.worldgen.LegacyStructureIndex.register();
