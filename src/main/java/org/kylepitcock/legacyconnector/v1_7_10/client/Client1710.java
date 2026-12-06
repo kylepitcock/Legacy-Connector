@@ -17,6 +17,7 @@ public final class Client1710 {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(ClientGui::onRegisterScreens);
+        modBus.addListener(LegacyDepthMaskShader::register);
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent e) -> {
             for (var key : legacyconnector.v1_7_10.net.minecraft.client.settings.KeyBinding.mcc$registered()) {
                 try {

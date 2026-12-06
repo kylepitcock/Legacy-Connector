@@ -935,10 +935,10 @@ public final class RenderContext {
         return s.colorWrite == 0 && s.depthWrite && s.depthTest && gui(s) != null;
     }
 
-    // The vanilla cutout shader implements the common 1.12 GL_GREATER, 0.1 alpha test.
+    // The dedicated shader implements the common 1.12 GL_GREATER, 0.1 alpha test.
     // Other comparisons still use the old untextured fallback until they have a matching shader.
     private static boolean texturedDepthMask(State s) {
-        return depthOnlyMask(s) && s.texture2d && s.alphaTest && s.alphaFunc == 516
+        return LegacyDepthMaskShader.available() && depthOnlyMask(s) && s.texture2d && s.alphaTest && s.alphaFunc == 516
                 && Math.abs(s.alphaRef - 0.1f) < 0.00001f;
     }
 
@@ -960,7 +960,7 @@ public final class RenderContext {
     private static VertexConsumer geometryBuffer(State s) {
         boolean gui = gui(s) != null;
         if (depthOnlyMask(s)) return buffers(s).getBuffer(stated(s, texturedDepthMask(s)
-                ? RenderType.entityCutoutNoCull(s.texture) : RenderType.debugQuads()));
+                ? LegacyRenderTypes.guiDepthMask(s.texture) : RenderType.debugQuads()));
         ResourceLocation texture = s.texture;
         MultiBufferSource buffers = buffers(s);
         if (!gui && IrisState.compatPack()) {

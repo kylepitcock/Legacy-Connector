@@ -162,6 +162,19 @@ public final class LegacyRenderTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .createCompositeState(false)));
 
+    /** Legacy GL_GREATER 0.1 depth mask, alpha-tested after texture and vertex/global color modulation. */
+    private static final Function<ResourceLocation, RenderType> GUI_DEPTH_MASK = Util.memoize(texture -> create(
+            "legacyconnector_gui_depth_mask", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(LegacyDepthMaskShader::get))
+                    .setTextureState(new TextureStateShard(texture, false, false))
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false)));
+
+    static RenderType guiDepthMask(ResourceLocation texture) {
+        return GUI_DEPTH_MASK.apply(texture);
+    }
+
     /** Unlit textured geometry in screens with GL lighting off (alpha blended): no entity shading, no world fog. */
     private static final Function<ResourceLocation, RenderType> GUI_UNLIT = Util.memoize(texture -> create(
             "legacyconnector_gui_unlit", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
