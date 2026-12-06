@@ -496,6 +496,24 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         else e.mcc$local_prevRotationPitch = v;
     }
 
+    /**
+     * 1.12 updates this field during the world's entity tick, when it moves the entity between chunk sections. Modern levels
+     * track entities separately, so a native-backed view answers from level membership and a non-loading chunk-presence check.
+     * This reflects movement immediately rather than waiting for the old tick's section update.
+     */
+    public static boolean mcc$get$addedToChunk(Entity e) {
+        var nativeEntity = e.mcc$entity;
+        if (nativeEntity == null) return e.addedToChunk;
+        var pos = nativeEntity.chunkPosition();
+        return nativeEntity.isAddedToLevel() && !nativeEntity.isRemoved()
+                && nativeEntity.level().getChunkSource().hasChunk(pos.x, pos.z);
+    }
+
+    /** Detached legacy entities keep their directly assigned field until a native entity owns their lifecycle. */
+    public static void mcc$set$addedToChunk(Entity e, boolean value) {
+        e.addedToChunk = value;
+    }
+
     public static boolean mcc$get$onGround(Entity e) {
         var m = e.mcc$entity;
         return m != null ? m.onGround() : e.mcc$local_onGround;
