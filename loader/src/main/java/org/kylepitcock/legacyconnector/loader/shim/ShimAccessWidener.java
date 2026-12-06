@@ -125,13 +125,7 @@ public final class ShimAccessWidener {
         for (MethodNode m : node.methods) if (m.name.equals("<init>") && m.desc.equals("()V")) return 0;
         for (FieldNode f : node.fields) if (f.name.startsWith("this$")) return 0;
         if (!providesNoArg(node.superName, classes)) return 0;
-        MethodNode init = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
-        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
-        init.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESPECIAL, node.superName, "<init>", "()V", false));
-        init.instructions.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
-        init.maxStack = 1;
-        init.maxLocals = 1;
-        node.methods.add(init);
+        org.kylepitcock.legacyconnector.loader.transform.ForgeEventConstructors.append(node);
         CTOR_INFO.put(node.name, new CtorInfo(node.superName, true, false));
         return 1;
     }

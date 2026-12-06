@@ -92,14 +92,17 @@ class AdvancementConverter1122Test {
     }
 
     @Test
-    void inventoryChangedUsesSubtypes() {
+    void inventoryChangedRunsThroughTheLegacyParser() {
+        // inventory_changed is wrapped for the 1.12 deserializer (Forge/custom predicates and NBT must not be widened).
         var r = convert("""
                 {"criteria":{"a":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"item":"mod:gem","data":1},{"item":"mod:gem"}]}},
                  "b":{"trigger":"inventory_changed","conditions":{"items":[{"item":"mod:missing"}]}}}}""");
-        var items = criterion(r, "a").getAsJsonObject("conditions").getAsJsonArray("items");
-        assertEquals("mod:gem_1", items.get(0).getAsJsonObject().getAsJsonArray("items").get(0).getAsString());
-        assertEquals(3, items.get(1).getAsJsonObject().getAsJsonArray("items").size());
-        assertEquals("minecraft:impossible", criterion(r, "b").get("trigger").getAsString());
+        var a = criterion(r, "a");
+        assertEquals("legacyconnector:legacy", a.get("trigger").getAsString());
+        var wrapped = a.getAsJsonObject("conditions");
+        assertEquals("minecraft:inventory_changed", wrapped.get("trigger").getAsString());
+        assertEquals(2, wrapped.getAsJsonObject("conditions").getAsJsonArray("items").size());
+        assertEquals("legacyconnector:legacy", criterion(r, "b").get("trigger").getAsString());
     }
 
     @Test

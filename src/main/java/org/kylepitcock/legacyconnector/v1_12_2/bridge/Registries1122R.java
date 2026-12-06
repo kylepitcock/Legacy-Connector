@@ -34,4 +34,17 @@ public final class Registries1122R {
             post.accept(new RegistryEvent.Register(reg));
         }
     }
+
+    /** Populate the 1.12 sound registry in its original order before taking the VANILLA stage. */
+    public static void initializeVanillaSoundEvents() {
+        for (String field : VanillaSoundIds1122.IDS.keySet()) {
+            try {
+                var sound = (legacyconnector.v1_12_2.net.minecraft.util.SoundEvent)
+                        legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.class.getField(field).get(null);
+                Registries1122.SOUND_EVENTS.registerVanilla(sound);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("missing 1.12 sound constant " + field, e);
+            }
+        }
+    }
 }

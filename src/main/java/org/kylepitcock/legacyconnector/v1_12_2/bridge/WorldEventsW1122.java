@@ -16,6 +16,11 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event;
 public final class WorldEventsW1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2");
     private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+    private record WatchedChunk(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension, long pos) {}
+    // Neither the player nor its formerly watched chunks should be kept alive by this bridge.
+    private static final java.util.Map<net.minecraft.server.level.ServerPlayer,
+            java.util.Map<WatchedChunk, java.lang.ref.WeakReference<net.minecraft.world.level.chunk.LevelChunk>>> WATCHED =
+            new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static boolean registered;
 
     private WorldEventsW1122() {}
@@ -47,7 +52,11 @@ public final class WorldEventsW1122 {
         registered = true;
         var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         bus.addListener((net.neoforged.neoforge.event.level.ChunkWatchEvent.Watch e) -> {
-            if (!listens(ChunkWatchEvent.Watch.class)) return;
+            boolean watch = listens(ChunkWatchEvent.Watch.class);
+            if (!watch && !listens(ChunkWatchEvent.UnWatch.class)) return;
+            WATCHED.computeIfAbsent(e.getPlayer(), ignored -> new java.util.concurrent.ConcurrentHashMap<>())
+                    .put(new WatchedChunk(e.getLevel().dimension(), e.getPos().toLong()), new java.lang.ref.WeakReference<>(e.getChunk()));
+            if (!watch) return;
             var p = player(e.getPlayer());
             if (p == null) return;
             var world = WorldBridge1122.wrap(e.getLevel());
@@ -57,8 +66,12 @@ public final class WorldEventsW1122 {
             if (!listens(ChunkWatchEvent.UnWatch.class)) return;
             var p = player(e.getPlayer());
             if (p == null) return;
-            // Forge 1.12 gave the chunk being unwatched and mods read its world (The Betweenlands); one that is gone already is an empty one at its place
-            net.minecraft.world.level.chunk.LevelChunk chunk = e.getLevel().getChunkSource().getChunkNow(e.getPos().x, e.getPos().z);
+            // Forge 1.12 gave the chunk being unwatched and mods read its world (The Betweenlands); prefer the chunk this player was sent,
+            // then the loaded one; a chunk that is gone already is an empty one at its place (never generate or reload one for the event)
+            var watched = WATCHED.get(e.getPlayer());
+            var previous = watched == null ? null : watched.remove(new WatchedChunk(e.getLevel().dimension(), e.getPos().toLong()));
+            net.minecraft.world.level.chunk.LevelChunk chunk = previous == null ? null : previous.get();
+            if (chunk == null) chunk = e.getLevel().getChunkSource().getChunkNow(e.getPos().x, e.getPos().z);
             if (chunk == null) {
                 chunk = new net.minecraft.world.level.chunk.EmptyLevelChunk(e.getLevel(), e.getPos(), e.getLevel().registryAccess()
                         .registryOrThrow(net.minecraft.core.registries.Registries.BIOME).getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS));

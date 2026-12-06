@@ -269,7 +269,8 @@ public final class Vanilla1122 {
         String[] words = field.toLowerCase(java.util.Locale.ROOT).split("_");
         String id = joinSound(words, 1, words[0]);
         if (id == null) id = renamedSound(words);
-        var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", id == null ? field.toLowerCase(java.util.Locale.ROOT).replace('_', '.') : id);
+        String oldId = VanillaSoundIds1122.IDS.get(field);
+        var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", oldId == null ? field.toLowerCase(java.util.Locale.ROOT).replace('_', '.') : oldId);
         var sound = new legacyconnector.v1_12_2.net.minecraft.util.SoundEvent(name);
         sound.setRegistryName(name);
         if (id != null) sound.mcc$modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.SOUND_EVENT, ResourceLocation.withDefaultNamespace(id));
