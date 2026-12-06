@@ -93,6 +93,12 @@ python3 tools/extract_legacy_hierarchy.py 1.7.10
   while one runs.
 - Translation results are cached per jar and mod set (`run-*/.legacyconnector/cache`). After changing the loader, linker, stubber or shim,
   delete the cache or the old translation is reused.
+- **API-only libraries beside native 1.12.2 replacements.** Put the original Forge 1.12.2 API jar under `mods/1.12.2/api/` and set
+  `mods.alias.<legacy-id>=<native-id>` in `config/legacyconnector.properties` (for example, `mods.alias.tconstruct=modernfoundry`). The
+  loader isolates classes under each declared mod's main package, strips Forge entrypoint/config annotations, and exposes the original
+  API under relocated package names to legacy callers while the native mod owns runtime content. Duplicate legacy mod jars take precedence
+  and disable the API-only copy. Keep these source jars user-supplied; do not commit them. This is a linkage/API bridge: content callbacks,
+  native data formats and behavior still need explicit adapters and runtime verification.
 - **Shared translation cache (optional, off by default).** Worktrees that run the same suites each retranslate the same jars. Set
   `LEGACYCONNECTOR_SHARED_CACHE=<dir>` (or `-Dlegacyconnector.sharedCache=<dir>`; `build.gradle` forwards the variable to every game run, so
   `verify.sh`, `run-subset.sh` and `quick-shots.sh` pick it up) and a local cache miss is first looked up there by the full 256-bit key (jar bytes, mod-set digest,

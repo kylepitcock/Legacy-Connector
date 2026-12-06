@@ -82,6 +82,24 @@ public final class FluidBridge1122 {
 
     private FluidBridge1122() {}
 
+    /** Adopt a native provider's registered fluid and bucket for the matching original Forge fluid. */
+    public static synchronized boolean bindNative(legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid legacy, Fluid source) {
+        String name = legacy.getName();
+        if (source == net.minecraft.world.level.material.Fluids.EMPTY || FluidRegistry.getFluid(name) != legacy) return false;
+        if (MODERN.containsKey(name)) return MODERN.get(name) == source;
+        if (NAMES.containsKey(source)) return false;
+        MODERN.put(name, source);
+        NAMES.put(source, name);
+        if (source instanceof net.minecraft.world.level.material.FlowingFluid flowing) NAMES.put(flowing.getFlowing(), name);
+        var bucket = source.getBucket();
+        if (bucket != Items.AIR) {
+            BUCKETS.put(name, bucket);
+            BUCKET_FLUIDS.put(bucket, name);
+            FluidRegistry.addBucketForFluid(legacy);
+        }
+        return true;
+    }
+
     /** Registers a modern fluid for every 1.12.2 fluid (call while registries are open, after the mods registered theirs). */
     public static synchronized void register() {
         int flowing = 0, buckets = 0;
