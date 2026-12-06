@@ -73,6 +73,13 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
     /** Per namespace: lower-cased path (as the modern resource system names it) -> file. */
     private final Map<String, Map<String, Path>> files = new HashMap<>();
 
+    /** The source bytes before a legacy blockstate is converted for the host. */
+    public IoSupplier<InputStream> rawResource(ResourceLocation id) {
+        Map<String, Path> entries = files.get(id.getNamespace());
+        Path file = entries == null ? null : entries.get(id.getPath());
+        return file == null ? null : open(file);
+    }
+
     GameResourcesFolderPack(PackLocationInfo location, Path root) {
         super(location);
         this.root = root;

@@ -144,11 +144,91 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     /** Translation caches are shared, so serialize builds and discard thread-local file views even on failure. */
     private static synchronized void translateAll(Map<String, Supplier<byte[]>> out, boolean clientPack) {
         try {
+            if (clientPack) openItemSourcePacks();
             translateAllLocked(out, clientPack);
         } finally {
+            closeItemSourcePacks();
             EXTERNAL_BLOCKSTATES.remove();
             USED_EXTERNAL_BLOCKSTATES.remove();
         }
+    }
+
+    /** A reload-local view of the selected raw packs, highest priority first. */
+    private record ItemSourcePack(net.minecraft.server.packs.PackResources resources, Set<String> namespaces,
+            net.minecraft.server.packs.resources.ResourceFilterSection filter) { }
+    private static final ThreadLocal<java.util.List<ItemSourcePack>> ITEM_SOURCE_PACKS = new ThreadLocal<>();
+    private static final ThreadLocal<Map<ResourceLocation, java.util.Optional<JsonObject>>> ITEM_SOURCE_CACHE = new ThreadLocal<>();
+
+    private static void openItemSourcePacks() {
+        java.util.List<ItemSourcePack> opened = new java.util.ArrayList<>();
+        try {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc == null || mc.getResourcePackRepository() == null) return;
+            var packs = new java.util.ArrayList<>(mc.getResourcePackRepository().getSelectedPacks());
+            java.util.Collections.reverse(packs);
+            for (var pack : packs) {
+                // Opening the pack currently being generated would recurse; the runtime
+                // model pack contains our synthetic models rather than source blockstates.
+                if (pack.getId().equals("legacyconnector_legacy_assets") || pack.getId().equals("legacyconnector_runtime_models")) continue;
+                var resources = pack.open();
+                try {
+                    net.minecraft.server.packs.resources.ResourceFilterSection filter = null;
+                    try { filter = resources.getMetadataSection(net.minecraft.server.packs.resources.ResourceFilterSection.TYPE); }
+                    catch (IOException ignored) { /* the host ignores malformed pack filters too */ }
+                    opened.add(new ItemSourcePack(resources, resources.getNamespaces(net.minecraft.server.packs.PackType.CLIENT_RESOURCES), filter));
+                } catch (RuntimeException | LinkageError e) {
+                    try { resources.close(); } catch (Exception ignored) { }
+                    throw e;
+                }
+            }
+            ITEM_SOURCE_PACKS.set(opened);
+            ITEM_SOURCE_CACHE.set(new java.util.HashMap<>());
+        } catch (RuntimeException | LinkageError e) {
+            for (var pack : opened) try { pack.resources().close(); } catch (Exception ignored) { }
+            LOG.warn("Cannot inspect the selected resource packs for legacy item variants; keeping existing item models", e);
+        }
+    }
+
+    private static void closeItemSourcePacks() {
+        var packs = ITEM_SOURCE_PACKS.get();
+        ITEM_SOURCE_PACKS.remove();
+        ITEM_SOURCE_CACHE.remove();
+        if (packs != null) for (var pack : packs) try { pack.resources().close(); } catch (Exception ignored) { }
+    }
+
+    /** Returns the winning unconverted blockstate; failures never select a lower pack. */
+    private static JsonObject winningItemBlockstate(ResourceLocation id) {
+        var cache = ITEM_SOURCE_CACHE.get();
+        if (cache == null) return null;
+        JsonObject source = cache.computeIfAbsent(id, key -> java.util.Optional.ofNullable(findWinningItemBlockstate(key))).orElse(null);
+        return source == null ? null : source.deepCopy();
+    }
+
+    private static JsonObject findWinningItemBlockstate(ResourceLocation id) {
+        var packs = ITEM_SOURCE_PACKS.get();
+        if (packs == null) return null;
+        ResourceLocation file = id.withPrefix("blockstates/").withSuffix(".json");
+        for (var entry : packs) {
+            try {
+                var pack = entry.resources();
+                var resource = !entry.namespaces().contains(file.getNamespace()) ? null
+                        : pack instanceof org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack folder
+                                ? folder.rawResource(file) : pack.getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, file);
+                if (resource != null) {
+                    try (var in = resource.get(); var reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                        var json = JsonParser.parseReader(reader);
+                        return json.isJsonObject() ? json.getAsJsonObject() : null;
+                    }
+                }
+                // FallbackResourceManager returns a pack's own resource first, then
+                // stops if that pack filters lower-priority copies of the path.
+                var filter = entry.filter();
+                if (filter != null && filter.isNamespaceFiltered(file.getNamespace()) && filter.isPathFiltered(file.getPath())) return null;
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static void translateAllLocked(Map<String, Supplier<byte[]>> out, boolean clientPack) {
@@ -431,6 +511,24 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 if (mrl == null && blockItem) continue;
                 if (mrl == null && meta != 0) mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, 0);
                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
+                boolean inspectedInventory = blockItem && mrl != null && !meshIds.contains(id.toString())
+                        && "inventory".equals(mrl.getVariant()) && ITEM_SOURCE_PACKS.get() != null;
+                if (inspectedInventory) {
+                    JsonObject source = winningItemBlockstate(ResourceLocation.fromNamespaceAndPath(
+                            Ids.namespace(mrl.getNamespace()), Ids.normalizePath(mrl.getPath())));
+                    if (source != null && source.has("variants") && source.get("variants").isJsonObject()
+                            && source.getAsJsonObject("variants").has("inventory")) {
+                        JsonObject variantModel = blockstateItemModel(mrl, out, source, true);
+                        if (variantModel != null) {
+                            String path = "item/legacy_inventory/" + id.getNamespace() + "/" + id.getPath();
+                            ResourceLocation generated = ResourceLocation.fromNamespaceAndPath("legacyconnector", path);
+                            byte[] bytes = GSON.toJson(variantModel).getBytes(StandardCharsets.UTF_8);
+                            out.put("assets/legacyconnector/models/" + path + ".json", () -> bytes);
+                            COLLIDING_ITEM_MODELS.put(id, generated);
+                            continue;
+                        }
+                    }
+                }
                 if (COLLIDING_ITEM_MODELS.containsKey(id)) continue;
                 if (meshModel(item, mrl, id, out)) continue;
                 if (mrl == null) continue;
@@ -443,7 +541,9 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 }
                 // the mod's own models/item file already has the id's name (an item whose model is an .obj file of that name has none to write over)
                 if (target.equals(id.getNamespace() + ":item/" + id.getPath()) && modelExists(id.getNamespace(), "item/" + id.getPath())) continue;
-                JsonObject model = blockstateItemModel(mrl, target, out);
+                // Once the selected stack has been inspected, do not resurrect a
+                // hidden or absent inventory variant from the classloader fallback.
+                JsonObject model = inspectedInventory ? null : blockstateItemModel(mrl, target, out);
                 if (model != null) {
                     // no models/item file: Forge took the item's model from the variant of the blockstate file of the same name
                     String json = GSON.toJson(model);
@@ -485,10 +585,15 @@ public final class Assets1122 implements GeneratedPack.Contributor {
      */
     private static JsonObject blockstateItemModel(legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation mrl, String target,
             Map<String, Supplier<byte[]>> out) {
+        return blockstateItemModel(mrl, out, null, false);
+    }
+
+    private static JsonObject blockstateItemModel(legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation mrl,
+            Map<String, Supplier<byte[]>> out, JsonObject source, boolean ignoreItemFile) {
         String ns = Ids.namespace(mrl.getNamespace());
         String path = Ids.normalizePath(mrl.getPath());
-        if (modelExists(ns, "item/" + path)) return null;
-        JsonObject file = readOriginal(ResourceLocation.fromNamespaceAndPath(ns, path));
+        if (!ignoreItemFile && modelExists(ns, "item/" + path)) return null;
+        JsonObject file = source != null ? source : readOriginal(ResourceLocation.fromNamespaceAndPath(ns, path));
         if (file == null) return null;
         String variant = mrl.getVariant() == null || mrl.getVariant().isEmpty() ? "normal" : mrl.getVariant();
         TreeMap<String, String> props = new TreeMap<>();
