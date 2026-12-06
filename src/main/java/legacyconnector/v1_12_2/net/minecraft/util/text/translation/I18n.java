@@ -9,8 +9,28 @@ public class I18n {
     public static final LanguageMap localizedName = LanguageMap.getInstance();
     public static final LanguageMap fallbackTranslator = new LanguageMap();
 
+    /** While {@link #mcc$firstKey} runs a call on this thread: where the first key translated goes. */
+    private static final ThreadLocal<String[]> CAPTURE = new ThreadLocal<>();
+
     public static String translateToLocal(String key) {
+        String[] capture = CAPTURE.get();
+        if (capture != null && capture[0] == null) capture[0] = key;
         return localizedName.translateKey(key);
+    }
+
+    /**
+     * Runs {@code call} and stores in {@code used[0]} the first key it translated (null when it translated none): the language key behind a
+     * mod's localized name, which the modern game wants as a key. Returns the call's result.
+     */
+    public static String mcc$firstKey(String[] used, java.util.function.Supplier<String> call) {
+        String[] outer = CAPTURE.get();
+        CAPTURE.set(used);
+        try {
+            return call.get();
+        } finally {
+            if (outer == null) CAPTURE.remove();
+            else CAPTURE.set(outer);
+        }
     }
 
     public static String translateToLocalFormatted(String key, Object... format) {

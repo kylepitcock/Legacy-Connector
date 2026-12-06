@@ -42,12 +42,27 @@ public final class LegacyAttenuation implements TickableSoundInstance {
         this.inner = inner;
     }
 
+    /**
+     * Each wrapped sound's wrapper (weak, by identity). The engine only knows the wrapper, but whoever played the sound keeps the original
+     * and stops it by that: the level renderer stops a jukebox's song this way, so an ejected legacy disc played on.
+     */
+    private static final java.util.Map<SoundInstance, LegacyAttenuation> WRAPPERS = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
     /** The sound with 1.7.10's software fall-off when it is a positioned linear sound; anything else is returned as it is. */
     public static SoundInstance wrap(SoundInstance sound) {
         if (sound == null || sound instanceof LegacyAttenuation || sound.isRelative() || sound.getAttenuation() != SoundInstance.Attenuation.LINEAR) {
             return sound;
         }
-        return new LegacyAttenuation(sound);
+        LegacyAttenuation wrapper = new LegacyAttenuation(sound);
+        WRAPPERS.put(sound, wrapper);
+        return wrapper;
+    }
+
+    /** The instance the engine plays for {@code sound}: its wrapper when it was wrapped, else the sound itself (for stop and isActive). */
+    public static SoundInstance playing(SoundInstance sound) {
+        if (sound == null || sound instanceof LegacyAttenuation) return sound;
+        LegacyAttenuation wrapper = WRAPPERS.get(sound);
+        return wrapper != null ? wrapper : sound;
     }
 
     /** World sounds of legacy mods' namespaces get the software fall-off too (registered on the game bus, client only). */
