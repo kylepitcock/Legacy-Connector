@@ -869,7 +869,7 @@
    "mod": "IC2Classic-1.7.10-1.2.6",
    "mc": "1.7.10",
    "status": "works",
-   "details": "Updated 05/12/'26 Mod is feature complete for survival with minor issues. Bugged: Mod explosions; blast radius and block damage don't work ~Cables do not drop when mined~ ~Mod sounds are extremely quiet~ Graphical bugs: Geothermal's block texture and gui meter flickers with multiple power consumers Charge station block texture bugged",
+   "details": "Update 05/12/'26 Mod is feature complete for survival with minor issues. Graphical bugs: Geothermal's block texture and GUI meter flickers with multiple power consumers Charge station block texture bugged",
    "lc": "0.5.4",
    "neoforge": "21.1.266",
    "link": "https://www.curseforge.com/minecraft/mc-mods/ic2-classic/files/8014397",
