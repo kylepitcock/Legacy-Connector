@@ -66,7 +66,42 @@ final class ClassShape1201 {
                 unconverted.add(node.name.replace('/', '.'));
             }
         }
+        if ((node.access & Opcodes.ACC_INTERFACE) == 0 && ITEM_HANDLER.equals(node.superName)) changes += bridgeItemHandlerNbt(node);
         return changes;
+    }
+
+    static final String ITEM_HANDLER = "net/neoforged/neoforge/items/ItemStackHandler";
+    private static final String CT = "Lnet/minecraft/nbt/CompoundTag;";
+
+    /**
+     * 1.20.1's {@code ItemStackHandler} had {@code serializeNBT()} / {@code deserializeNBT(CompoundTag)}; NeoForge's takes a registry provider. A mod interface that
+     * declares the old pair (Curios' {@code IDynamicStackHandler}) is called through them, and the subclass inherits no implementation (AbstractMethodError): the
+     * direct subclass of the handler gets both, answering through the registry-aware methods. A class that declares them itself keeps its own.
+     */
+    private static int bridgeItemHandlerNbt(ClassNode node) {
+        int n = 0;
+        if (!has(node, "serializeNBT", "()" + CT)) {
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "serializeNBT", "()" + CT, null, null);
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ForgeApiRewrites1201.HELPERS, "itemHandlerSerialize", "(L" + ITEM_HANDLER + ";)" + CT, false));
+            m.instructions.add(new InsnNode(Opcodes.ARETURN));
+            m.maxStack = 1;
+            m.maxLocals = 1;
+            node.methods.add(m);
+            n++;
+        }
+        if (!has(node, "deserializeNBT", "(" + CT + ")V")) {
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "deserializeNBT", "(" + CT + ")V", null, null);
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ForgeApiRewrites1201.HELPERS, "itemHandlerDeserialize", "(L" + ITEM_HANDLER + ";" + CT + ")V", false));
+            m.instructions.add(new InsnNode(Opcodes.RETURN));
+            m.maxStack = 2;
+            m.maxLocals = 2;
+            node.methods.add(m);
+            n++;
+        }
+        return n;
     }
 
     static boolean isClosed(String internalName) {

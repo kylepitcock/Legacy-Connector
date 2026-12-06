@@ -36,6 +36,11 @@ public class LaunchClassLoader extends URLClassLoader {
         return o == null || o instanceof LaunchClassLoader ? (LaunchClassLoader) o : Launch.classLoader;
     }
 
+    /** Target of rewritten {@code x instanceof LaunchClassLoader}: the loader of the game's classes was one in 1.12. */
+    public static boolean mcc$isInstance(Object o) {
+        return o instanceof LaunchClassLoader || o != null && o == LaunchClassLoader.class.getClassLoader();
+    }
+
     @Override
     public Class<?> findClass(String name) throws ClassNotFoundException {
         try {

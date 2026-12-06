@@ -70,4 +70,19 @@ class ClassShape1201Test implements Opcodes {
         shape.apply(n);
         assertTrue(shape.opened.contains("net.minecraft.world.level.saveddata.maps.MapDecoration"));
     }
+
+    @Test
+    void itemHandlerSubclassGetsTheOldNbtPair() {
+        ClassNode n = new ClassNode();
+        n.version = V21;
+        n.access = ACC_PUBLIC;
+        n.name = "mod/DynHandler";
+        n.superName = ClassShape1201.ITEM_HANDLER;
+        n.interfaces = new ArrayList<>();
+        ClassShape1201 shape = new ClassShape1201();
+        assertEquals(2, shape.apply(n));
+        assertTrue(n.methods.stream().anyMatch(m -> m.name.equals("serializeNBT") && m.desc.equals("()Lnet/minecraft/nbt/CompoundTag;")));
+        assertTrue(n.methods.stream().anyMatch(m -> m.name.equals("deserializeNBT") && m.desc.equals("(Lnet/minecraft/nbt/CompoundTag;)V")));
+        assertEquals(0, new ClassShape1201().apply(n));
+    }
 }

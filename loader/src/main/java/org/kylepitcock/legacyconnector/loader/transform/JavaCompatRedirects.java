@@ -501,6 +501,14 @@ public final class JavaCompatRedirects {
                     insns.set(type, replacement);
                     insn = replacement;
                     count++;
+                } else if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.INSTANCEOF
+                        && type.desc.equals("legacyconnector/v1_12_2/net/minecraft/launchwrapper/LaunchClassLoader")) {
+                    // 1.12 code detects the game by its class loader (Cyclops Core: any other loader means "no game", and then every side
+                    // counts as the client, so Integrated Dynamics failed on a dedicated server)
+                    MethodInsnNode replacement = new MethodInsnNode(Opcodes.INVOKESTATIC, type.desc, "mcc$isInstance", "(Ljava/lang/Object;)Z", false);
+                    insns.set(type, replacement);
+                    insn = replacement;
+                    count++;
                 } else if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.CHECKCAST
                         && type.desc.equals("java/net/URLClassLoader")) {
                     // Java 9+: the app/system class loader is no longer a URLClassLoader.
