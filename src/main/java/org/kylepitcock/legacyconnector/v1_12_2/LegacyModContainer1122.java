@@ -15,6 +15,7 @@ public final class LegacyModContainer1122 extends legacyconnector.v1_12_2.net.mi
     private final com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
     private final LegacyModRecord record;
     private final ModMetadata metadata = new ModMetadata();
+    private java.util.List<String> ownedPackages;
 
     public LegacyModContainer1122(LegacyModRecord record) {
         this.record = record;
@@ -38,6 +39,40 @@ public final class LegacyModContainer1122 extends legacyconnector.v1_12_2.net.mi
 
     public LegacyModRecord record() {
         return record;
+    }
+
+    @Override
+    public synchronized java.util.List<String> getOwnedPackages() {
+        if (ownedPackages != null) return ownedPackages;
+        try {
+            return ownedPackages = mcc$ownedPackages(record.originalFile());
+        } catch (java.io.IOException | RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("Cannot read owned packages for {}: {}", record.legacyId, e.toString());
+            return ownedPackages = new java.util.ArrayList<>();
+        }
+    }
+
+    static java.util.List<String> mcc$ownedPackages(java.nio.file.Path source) throws java.io.IOException {
+        var result = new java.util.ArrayList<String>();
+        if (java.nio.file.Files.isDirectory(source)) {
+            try (var files = java.nio.file.Files.walk(source)) {
+                files.filter(java.nio.file.Files::isRegularFile).forEach(path ->
+                        addPackage(result, source.relativize(path).toString().replace(java.io.File.separatorChar, '/')));
+            }
+        } else {
+            try (var jar = new java.util.zip.ZipFile(source.toFile())) {
+                var entries = jar.entries();
+                while (entries.hasMoreElements()) addPackage(result, entries.nextElement().getName());
+            }
+        }
+        return result;
+    }
+
+    static void addPackage(java.util.Collection<String> packages, String path) {
+        int slash = path.lastIndexOf('/');
+        if (slash > 0 && path.endsWith(".class") && !path.startsWith("META-INF/")) {
+            packages.add(path.substring(0, slash).replace('/', '.'));
+        }
     }
 
     @Override

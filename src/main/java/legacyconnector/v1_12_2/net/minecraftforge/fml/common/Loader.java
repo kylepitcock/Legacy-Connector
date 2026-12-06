@@ -43,6 +43,11 @@ public class Loader {
     /** FML's load controller; libraries read its per-mod lifecycle buses by reflection (SuperMartijn642's Core Lib). */
     private final LoadController modController = new LoadController();
 
+    /** Populate Forge's class-package ownership index after mod construction. */
+    public static void mcc$buildPackageOwners() {
+        INSTANCE.modController.mcc$buildPackageOwners();
+    }
+
     /**
      * True for legacy mods (by legacy id), for platform ids legacy code probes for, and for modern NeoForge mods
      * whose id equals the normalized legacy id (so {@code isModLoaded("Baubles")} finds a modern "baubles").

@@ -246,6 +246,29 @@ public final class Platform1122 implements LegacyPlatform {
         }
     }
 
+    /** FML also scanned addon and shared-library classes, which have no mod-file scan of their own. */
+    private static void injectLibraryCapabilities(ClassLoader loader) {
+        var table = legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get();
+        String annotation = legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityInject.class.getName();
+        for (var a : table.getAll(annotation)) {
+            try {
+                Class<?> owner = Class.forName(a.getClassName(), false, loader);
+                String member = a.getObjectName();
+                java.lang.reflect.Member target = null;
+                if (member.contains("(")) {
+                    for (Method m : owner.getDeclaredMethods()) if ((m.getName() + Type.getMethodDescriptor(m)).equals(member)) target = m;
+                } else {
+                    target = owner.getDeclaredField(member);
+                }
+                Object value = a.getAnnotationInfo().get("value");
+                if (target != null && value instanceof Type t)
+                    legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityManager.INSTANCE.mcc$addInjection(t.getClassName(), target);
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                LOG.warn("Cannot prepare capability injection {}.{}: {}", a.getClassName(), a.getObjectName(), e.toString());
+            }
+        }
+    }
+
     /** {@code @Config} classes: their static fields are filled from the config file before preInit. */
     private static void registerConfigs(LegacyModRecord mod, ClassLoader loader) {
         var scan = mod.container.getModInfo().getOwningFile().getFile().getScanResult();
@@ -338,12 +361,16 @@ public final class Platform1122 implements LegacyPlatform {
     /** The capabilities Forge itself registers exist before any mod's preInit. */
     @Override
     public void beforePreInit() {
+        Loader.mcc$buildPackageOwners();
+        injectLibraryCapabilities(Thread.currentThread().getContextClassLoader());
+        // Forge populated the vanilla registries before mods indexed them during preInit.
         // the 1.12 sound registry in its original order (numeric ids), before any mod registers its own
         try {
             org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122R.initializeVanillaSoundEvents();
         } catch (Throwable t) {
             LOG.error("Could not populate the vanilla sound registry", t);
         }
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.ensureLoaded();
         org.kylepitcock.legacyconnector.compat.groovyscript.GroovyScript1122Compat.prepareLegacyDecompiler();
         org.kylepitcock.legacyconnector.compat.Compat1122.beforePreInit();
         legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.register();
@@ -424,7 +451,10 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void coreModPhase(String phase) {
-        if ("postInit".equals(phase)) Loader.mcc$distributeState(LoaderState.POSTINITIALIZATION);
+        if ("postInit".equals(phase)) {
+            injectItemStackHolders(); // Forge reinjects after IMC, before postInit
+            Loader.mcc$distributeState(LoaderState.POSTINITIALIZATION);
+        }
     }
 
     @Override
@@ -481,6 +511,7 @@ public final class Platform1122 implements LegacyPlatform {
         MISSING_HOLDERS.clear();
         injectObjectHolders();
         if (!MISSING_HOLDERS.isEmpty()) LOG.warn("Object holders with nothing registered under their name: {}", MISSING_HOLDERS);
+        injectItemStackHolders(); // Forge injects these after all registry events, before init
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -493,6 +524,32 @@ public final class Platform1122 implements LegacyPlatform {
 
     private static final java.util.Set<String> LOG_MODDED_HOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.Set<String> MISSING_HOLDERS = new java.util.TreeSet<>();
+
+    /** Populate static stack holders from the active item registry, preserving metadata and SNBT. */
+    private static void injectItemStackHolders() {
+        int injected = 0;
+        java.util.Set<Field> seen = new java.util.HashSet<>();
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        var table = legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get();
+        String annotation = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ItemStackHolder.class.getName();
+        // The global FML scan also includes legacy classes moved to a shared game library, and
+        // avoids visiting one translated file once for each mod container it declares.
+        for (var a : table.getAll(annotation)) {
+            try {
+                Class<?> owner = Class.forName(a.getClassName(), false, loader);
+                Field field = owner.getDeclaredField(a.getObjectName());
+                if (!seen.add(field)) continue;
+                var holder = field.getAnnotation(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ItemStackHolder.class);
+                if (holder == null || !Modifier.isStatic(field.getModifiers()) || field.getType() != legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class) continue;
+                var value = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.makeItemStack(holder.value(), holder.meta(), 1, holder.nbt());
+                org.kylepitcock.legacyconnector.core.StaticFields.set(field, value);
+                injected++;
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                LOG.warn("Cannot inject item stack holder {}.{}: {}", a.getClassName(), a.getObjectName(), e.toString());
+            }
+        }
+        if (injected != 0) LOG.info("Injected {} legacy item stack holder(s)", injected);
+    }
 
     /** {@code ObjectHolderRegistry.applyObjectHolders()}: mods refill their holders after registering late. */
     public static void applyObjectHolders() {

@@ -69,6 +69,19 @@ public final class Registries1122 {
         return renamed == null ? id : "minecraft:" + renamed;
     }
 
+    /** The registry key of a native entity as exposed by the legacy entity registry. */
+    public static ResourceLocation legacyEntityKey(net.minecraft.world.entity.EntityType<?> type) {
+        var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        if (id == null) return null;
+        String path = id.getPath();
+        if ("minecraft".equals(id.getNamespace())) {
+            for (var rename : ENTITY_RENAMES.entrySet()) {
+                if (rename.getValue().equals(path)) { path = rename.getKey(); break; }
+            }
+        }
+        return new ResourceLocation(id.getNamespace(), path);
+    }
+
     private static final java.util.Set<String> MISC_MOBS = java.util.Set.of("villager", "iron_golem", "snow_golem", "wandering_trader");
 
     /** Use the same concrete 1.12 class as the view of a modern vanilla entity. */
