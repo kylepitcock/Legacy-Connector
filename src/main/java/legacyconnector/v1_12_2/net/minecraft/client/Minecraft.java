@@ -494,6 +494,80 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
      */
     private final java.util.Set<Object> toldPacks = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
+    /** Domains of the runtime packs added by legacy mods, for the modern resource-pack bridge. */
+    public java.util.Set<String> mcc$runtimeExtraPackDomains() {
+        java.util.Set<String> domains = new java.util.HashSet<>();
+        for (var pack : mcc$runtimeExtraPacks(null)) {
+            try {
+                var names = pack.getResourceDomains();
+                if (names != null) domains.addAll(names);
+            } catch (RuntimeException | LinkageError ignored) {
+                // A failed legacy pack does not prevent other resources from loading.
+            }
+        }
+        return domains;
+    }
+
+    /** Newest runtime pack with this resource, excluding mod jar packs already present in the modern stack. */
+    public boolean mcc$runtimeExtraPackExists(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location) {
+        var packs = mcc$runtimeExtraPacks(location.getResourceDomain());
+        for (int i = packs.size() - 1; i >= 0; i--) {
+            try {
+                if (legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.exists(packs.get(i), location)) return true;
+            } catch (RuntimeException | LinkageError ignored) {
+                // Continue to the next registered pack.
+            }
+        }
+        return false;
+    }
+
+    public java.io.InputStream mcc$runtimeExtraPackStream(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location) {
+        var packs = mcc$runtimeExtraPacks(location.getResourceDomain());
+        for (int i = packs.size() - 1; i >= 0; i--) {
+            var pack = packs.get(i);
+            try {
+                if (legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.exists(pack, location))
+                    return legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.open(pack, location);
+            } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+                // Continue to the next registered pack.
+            }
+        }
+        return null;
+    }
+
+    private java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> mcc$runtimeExtraPacks(String domain) {
+        var packs = new java.util.ArrayList<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack>();
+        if (resourceManager instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager m) {
+            if (domain == null) {
+                for (var manager : m.domainResourceManagers.values()) for (var pack : manager.mcc$packs()) mcc$addExtraPack(packs, pack);
+            } else {
+                var manager = m.domainResourceManagers.get(domain);
+                if (manager != null) for (var pack : manager.mcc$packs()) mcc$addExtraPack(packs, pack);
+            }
+        }
+        synchronized (defaultResourcePacks) {
+            for (var pack : defaultResourcePacks) if (domain == null || mcc$servesDomain(pack, domain)) mcc$addExtraPack(packs, pack);
+        }
+        return packs;
+    }
+
+    /** A 1.12 pack is queried only within the domains it advertises, even if resourceExists is permissive. */
+    private static boolean mcc$servesDomain(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack pack, String domain) {
+        try {
+            var domains = pack.getResourceDomains();
+            return domains != null && domains.contains(domain);
+        } catch (RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static void mcc$addExtraPack(java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> packs,
+                                         legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack pack) {
+        if (pack != null && !(pack instanceof legacyconnector.v1_12_2.net.minecraftforge.fml.client.FMLContainerHolder)
+                && !(pack instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.DefaultResourcePack)
+                && !(pack instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.ResourcePackRepository.ModernPack) && !packs.contains(pack)) packs.add(pack);
+    }
+
     public java.io.InputStream mcc$runtimePackStream(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location) {
         java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> packs = new java.util.ArrayList<>();
         if (resourceManager instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager m) {
@@ -501,7 +575,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
             if (fm != null) packs.addAll(fm.mcc$packs());
         }
         synchronized (defaultResourcePacks) {
-            for (var p : defaultResourcePacks) if (!packs.contains(p)) packs.add(p);
+            for (var p : defaultResourcePacks) if (mcc$servesDomain(p, location.getResourceDomain()) && !packs.contains(p)) packs.add(p);
         }
         for (int i = packs.size() - 1; i >= 0; i--) {
             var pack = packs.get(i);
@@ -514,7 +588,8 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
                     }
                     if (first) l.onResourceManagerReload(resourceManager);
                 }
-                if (pack.resourceExists(location)) return pack.getInputStream(location);
+                if (legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.exists(pack, location))
+                    return legacyconnector.v1_12_2.net.minecraft.client.resources.RuntimePackGuard.open(pack, location);
             } catch (java.io.IOException | RuntimeException | LinkageError e) {
                 // a broken pack serves nothing
             }

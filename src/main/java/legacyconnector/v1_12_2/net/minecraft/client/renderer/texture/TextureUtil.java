@@ -44,8 +44,7 @@ public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.re
         var rl = org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations.modern(location.getNamespace(), location.getPath());
         var resource = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(rl);
         if (resource.isPresent()) return resource.get().open();
-        // A 1.12 mod may add an IResourcePack to the legacy resource manager at runtime.
-        // Those packs are not part of the modern resource manager's pack stack.
+        // A mod can read a resource from a pack it just registered, before the next modern resource reload.
         InputStream runtime = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimePackStream(location);
         if (runtime != null) return runtime;
         // Mods read their textures while loading (preInit/init), before the game's first resource load has put their packs in: read the mod jar directly.
