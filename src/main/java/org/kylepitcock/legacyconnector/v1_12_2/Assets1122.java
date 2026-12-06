@@ -444,6 +444,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             if (t.getValue().isJsonPrimitive()) textures.addProperty(t.getKey().startsWith("#") ? t.getKey().substring(1) : t.getKey(), lowerRef(t.getValue().getAsString()));
         }
         model.add("textures", textures);
+        applyItemTransform(model, alt);
         return model;
     }
 
@@ -509,6 +510,12 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         String objModel = ObjAssets1122.model(mNs, found, textures, ObjAssets1122.custom(alt), "item_" + itemPath, out);
         JsonObject model = new JsonObject();
         model.addProperty("parent", objModel);
+        applyItemTransform(model, alt);
+        return model;
+    }
+
+    /** Applies a Forge blockstate item transform to the generated modern model. */
+    private static void applyItemTransform(JsonObject model, JsonObject alt) {
         if (!alt.has("transform") && alt.has(ITEM_TRANSFORM)) {
             alt = alt.deepCopy();
             alt.add("transform", alt.get(ITEM_TRANSFORM));
@@ -551,7 +558,6 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             JsonObject preset = forgeTransformPreset(alt.get("transform").getAsString());
             if (preset != null) model.add("display", preset);
         }
-        return model;
     }
 
     /** Forge 1.12's named item transforms (ForgeBlockStateV1): the display sections of vanilla's block, generated-item and handheld models. */
