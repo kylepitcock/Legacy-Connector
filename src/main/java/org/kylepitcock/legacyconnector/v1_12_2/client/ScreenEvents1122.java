@@ -58,6 +58,7 @@ public final class ScreenEvents1122 {
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTyped);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onButtonForPolling);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onFrameEnd);
+        NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTypedPost);
         InputEvents1122.register();
     }
 
@@ -185,6 +186,15 @@ public final class ScreenEvents1122 {
     /** LWJGL 2 delivered the typed character with the key; GLFW sends it separately (as a key event without a key code). */
     private static void onCharTyped(ScreenEvent.CharacterTyped.Pre e) {
         if (Character.charCount(e.getCodePoint()) == 1 && keyInput(e.getScreen(), -1, (char) e.getCodePoint(), true, true)) e.setCanceled(true);
+    }
+
+    private static void onCharTypedPost(ScreenEvent.CharacterTyped.Post e) {
+        characterHandled(e.getScreen(), e.getCodePoint());
+    }
+
+    /** Called after a screen consumed a typed character; NeoForge only posts its Post event for unhandled input. */
+    public static void characterHandled(Screen screen, char character) {
+        keyInput(screen, -1, character, true, false);
     }
 
     static boolean wants(Class<? extends Event> type) {

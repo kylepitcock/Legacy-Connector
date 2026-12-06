@@ -94,7 +94,12 @@ public final class LegacyTrigger1122 implements CriterionTrigger<LegacyTrigger11
         }
         if (parsed == null) return;
         var legacyListener = new ICriterionTrigger.Listener<ICriterionInstance>(parsed, Advancement.mcc$of(listener.advancement()), listener.criterion());
-        legacyListener.mcc$grant = () -> listener.run(advancements);
+        // The listener lives in weak-key maps: do not retain their player key via this callback.
+        var owner = new java.lang.ref.WeakReference<>(advancements);
+        legacyListener.mcc$grant = () -> {
+            var current = owner.get();
+            if (current != null) listener.run(current);
+        };
         synchronized (registered) {
             registered.computeIfAbsent(advancements, k -> new IdentityHashMap<>()).put(listener, legacyListener);
         }
@@ -122,9 +127,7 @@ public final class LegacyTrigger1122 implements CriterionTrigger<LegacyTrigger11
     public void removePlayerListeners(PlayerAdvancements advancements) {
         var legacyAdvancements = legacyAdvancements(advancements);
         if (legacyAdvancements == null) return;
-        for (ICriterionTrigger<?> legacy : CriteriaTriggers.getAll()) {
-            if (legacy.getId() != null && !"minecraft".equals(legacy.getId().getNamespace())) legacy.removeAllListeners(legacyAdvancements);
-        }
+        CriteriaTriggers.removeAllListenersForPlayer(legacyAdvancements);
         synchronized (registered) {
             registered.remove(advancements);
         }
