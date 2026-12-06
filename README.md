@@ -42,17 +42,32 @@ It is meant for the mods that **only exist on these old versions** and never got
 - **Old mods, unmodified.** For each version, Legacy Connector provides that old game's API itself: the engine, block and item ids, world generation, packets, and the rendering of old blocks and items. So even mods that use the game's internals run: Thaumcraft, Witchery, BuildCraft, Thermal Expansion, RedPower and more.
 - **Plays well with modern mods.** Legacy content enters the game through the hooks a modern mod uses: biomes, placed features, loot tables, village pools, data packs. It works with the pack's other mods, and data packs can tune it.
 - **Containers are capabilities.** Legacy tile entities and items are NeoForge item, fluid and energy capabilities: RF and Forge Energy, IC2 EU and BuildCraft MJ. Hoppers, Create and modern cables work with them.
-- **Outdated libraries are bridged** to their modern equivalents instead of being loaded:
-  - Baubles to Curios
-  - Waila to Jade
-  - NEI and JEI 1.12 to JEI
-  - Patchouli books to Patchouli
-  - CoFH RF / Redstone Flux to NeoForge energy
-
-  Each bridge can be switched off ([Bridges](docs/wiki/Bridges.md)). TerraBlender (legacy biomes become a TerraBlender region) and Pehkui (entity size) are embedded; a separately installed newer copy wins.
+- **Outdated libraries and some mods are bridged** to their modern equivalents instead of being loaded (see [Bridges](#bridges)). TerraBlender (legacy biomes become a TerraBlender region) and Pehkui (entity size) are embedded; a separately installed newer copy wins.
 - **Coremods** that patch other mods run as they did. Coremods that patch Minecraft's own classes are replayed at the matching places of the modern game. This is experimental; see the [FAQ](#faq).
 - **Servers too.** Legacy mods run on a dedicated server. Client-only mods are skipped there.
 - **Fast after the first launch.** Translations are cached, and `logs/legacyconnector-report.txt` lists what was detected for each jar.
+
+## Bridges
+
+Some old libraries and mods have modern replacements. **To use a bridge, install the modern mod from the second column next to Legacy Connector.** That's all: the old library isn't loaded, and the old mods that need it use the modern one instead. If the modern mod isn't installed, the old library loads as usual.
+
+| If a legacy mod needs... | Install this modern mod | What you get |
+| --- | --- | --- |
+| Baubles | **Curios** | Bauble items go in Curios slots |
+| NotEnoughItems or JEI (1.12.2) | **JEI** | The old mods' recipe pages show up in JEI |
+| Waila | **Jade** | Old mods' tooltips show in Jade |
+| Patchouli (1.12.2) | **Patchouli** | Old mods' guide books open in Patchouli |
+| CoFH RF / Redstone Flux | nothing, built in | Old machines and modern cables connect (1 RF = 1 FE) |
+| MixinBooter (1.12.2) | nothing, built in | Mods that need it just work |
+| CraftTweaker add-ons (1.12.2) | **CraftTweaker** | Old add-ons' commands and recipe changes work with it |
+| MineTweaker 3 add-ons (1.7.10) | **CraftTweaker** | Same, for 1.7.10 add-ons. Your own old `.zs` scripts are not run: write them for CraftTweaker |
+| Thaumcraft 6 add-ons (1.12.2) | **Thaumaturge** | Old Thaumcraft 6 add-ons use Thaumaturge's aspects and recipes |
+| Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors: [examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api) |
+| Tinkers' Construct add-ons (1.7.10) | **Tinkers' Construct** | The melting and casting recipes old add-ons add are added to the modern one |
+| Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
+| Better Questing quest books | **FTB Quests** | Pack authors only: convert a quest book once with [the converter tool](tools/compat/betterquesting/README.md) |
+
+Don't want a bridge? Turn it off in `config/legacyconnector.properties` with `bridges.<name>.enabled=false` and the old library loads instead. More detail for each bridge: [Bridges](docs/wiki/Bridges.md).
 
 ## Supported versions
 
@@ -114,7 +129,7 @@ Settings are in `config/legacyconnector.properties`. The file is written with de
 | Key | Default | Effect |
 | --- | --- | --- |
 | `mods.skip` | empty | Legacy mod ids to leave out entirely |
-| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`) instead of its modern replacement |
+| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`, `minetweaker1710`, `thaumcraft1710`, `tconstruct1710`) instead of its modern replacement |
 | `versions.minecraft125`, `experimental.forge1201` | `true` | Turn 1.2.5 or Forge 1.20.1 support off |
 | `deepLayer.enabled` | `true` | Spread legacy ores down to the modern world bottom (same total per chunk as the original mod) |
 | `legacyBiomeFrequency` | `1.0` | How much overworld land legacy biomes take (`0` = none in new chunks) |

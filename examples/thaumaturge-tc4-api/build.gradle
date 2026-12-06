@@ -1,0 +1,27 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = '4.2.3.5'
+base { archivesName = 'thaumaturge-tc4-api' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge { version = '21.1.258' }
+
+def localJar = { key ->
+    def location = project.findProperty(key)
+    if (!location || !file(location).isFile()) throw new GradleException("Set -P" + key + " to the local input jar")
+    file(location)
+}
+// The donor is the user's own Thaumcraft 4.2.3.5 jar (or its translation): only the public API classes are taken from it.
+def donor = localJar('tc4Jar')
+dependencies {
+    compileOnly files(donor, localJar('legacyRuntime'), localJar('thaumaturgeJar'))
+}
+
+tasks.named('jar') {
+    inputs.file(project.buildFile)
+    from(zipTree(donor)) {
+        include 'thaumcraft/api/**/*.class'
+    }
+}

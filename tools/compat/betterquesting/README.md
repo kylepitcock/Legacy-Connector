@@ -29,3 +29,7 @@ The importer writes new team files for a fresh target world's `ftbquests/` direc
 ```sh
 python -m unittest discover -s tools/compat/betterquesting
 ```
+
+## 1.7.10 books
+
+A 1.7.10 book stores item stacks with a numeric short ID (`id:2`) and a byte count (`Count:1`). `convert_1710.py` takes the same arguments as `convert.py` plus `--ids` (a TSV of `numeric_id` and `name`, from the same pack), rewrites those stacks to the 2.0.0 shape and runs the shared converter. Numeric IDs without a name stay unresolved in `unresolved.tsv`. The tests (`test_conversion_1710.py`) use a synthetic book; no 1.7.10 Better Questing jar or real quest book has been run through it, so the field layout beyond the stack encoding is unverified. Progress import (`import_progress.py`) is shared.
