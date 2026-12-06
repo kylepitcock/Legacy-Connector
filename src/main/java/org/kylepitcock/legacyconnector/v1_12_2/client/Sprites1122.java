@@ -98,7 +98,11 @@ public final class Sprites1122 {
 
     /** Atlas sources for the registered sprites in other folders ({@code single}: the sprite named like its texture file). */
     public static void contribute(Map<String, java.util.function.Supplier<byte[]>> out) {
-        com.google.gson.JsonArray sources = new com.google.gson.JsonArray();
+        String path = "assets/minecraft/atlases/blocks.json";
+        var existing = out.get(path);
+        com.google.gson.JsonObject atlas = existing == null ? new com.google.gson.JsonObject()
+                : com.google.gson.JsonParser.parseString(new String(existing.get(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        com.google.gson.JsonArray sources = atlas.has("sources") ? atlas.getAsJsonArray("sources") : new com.google.gson.JsonArray();
         com.google.gson.JsonObject white = new com.google.gson.JsonObject();
         white.addProperty("type", "single");
         white.addProperty("resource", FORGE_WHITE.toString());
@@ -109,9 +113,8 @@ public final class Sprites1122 {
             single.addProperty("resource", id.toString());
             sources.add(single);
         }
-        com.google.gson.JsonObject atlas = new com.google.gson.JsonObject();
         atlas.add("sources", sources);
         byte[] bytes = atlas.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        out.put("assets/minecraft/atlases/blocks.json", () -> bytes);
+        out.put(path, () -> bytes);
     }
 }
