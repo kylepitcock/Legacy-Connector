@@ -180,7 +180,7 @@ Per version, some items differ; the notes in brackets say where.
 | Thaumcraft 6 add-ons (1.12.2) | **Thaumaturge** | Old Thaumcraft 6 add-ons use Thaumaturge's aspects and recipes |
 | Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors: [examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api) |
 | Tinkers' Construct add-ons (1.12.2) | **Modern Foundry** | Old add-ons that use Tinkers' API (fluids, materials, tool rendering) work with Modern Foundry. They need a personal copy of the original Tinkers jar in `mods/1.12.2/api/` ([how](docs/wiki/Bridges.md#original-1122-apis-alongside-a-native-replacement)) |
-| Tinkers' Construct add-ons (1.7.10) | **Tinkers' Construct** | The melting and casting recipes old add-ons add are added to the modern one |
+| Tinkers' Construct add-ons (1.7.10) | **Modern Foundry** | Install Modern Foundry, that's it. The tool materials, melting, casting and alloys old add-ons add (and the ones from Tinkers' Construct 1.7.10 itself) are added to Modern Foundry as well |
 | Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
 | Better Questing quest books (1.7.10, 1.12.2) | **FTB Quests** | Install FTB Quests: the quest book in `config/betterquesting` converts automatically on first start (once per change, never over a book you edited) and Better Questing itself is not loaded. Saved player progress is not imported automatically |
 
