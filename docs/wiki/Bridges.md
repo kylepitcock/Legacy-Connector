@@ -19,6 +19,11 @@ installed (the same idea as Connector Extras bridging Trinkets to Curios):
 | CoFH RF API (`cofh.api.energy` 1.6.4/1.7.10, shaded by most tech mods; Redstone Flux `cofh.redstoneflux` 1.12.2, a separate mod) | NeoForge Energy capability (built in) | Always on: RF tiles and items expose `IEnergyStorage` (1 RF = 1 FE), so modern cables and machines connect. The API is re-implemented in the shim of each version, so the Redstone Flux library jar is not loaded either (`bridges.cofhEnergy.enabled=false` loads it). See [Energy per version](#energy-per-version). |
 | MixinBooter 1.12.2 (`zone.rong.mixinbooter`) | NeoForge’s Mixin runtime | The shim exposes early and late loader interfaces, the configuration context and the hijacker API. Legacy Connector selects mixin resources during translation. MixinBooter’s dynamic queue and hijacking callbacks are not executed by that selector. |
 | GTNH Mixins API (`com.gtnewhorizon.gtnhmixins`: `IEarlyMixinLoader`, `ILateMixinLoader`, `LateMixin`, the `IMixins`/`ITransformers` catalogues and their builders; 90+ GTNH mods implement it) | none (the library is an engine mod, never loaded) | Always on (`bridges.gtnhmixins.enabled=false` leaves the references unresolved): the API lives in the 1.7.10 shim so the mods link and load; the layer does not apply their 1.7.10 mixins, so the catalogues only report which classes apply. |
+| MixinBooter API (1.12.2: `zone.rong.mixinbooter`) | **NeoForge's Mixin** | Coremods that enqueue mixins through MixinBooter run on the mixin engine NeoForge already has; the MixinBooter jar is not loaded |
+| CraftTweaker 1.12 API (`crafttweaker.api`) | **CraftTweaker** (native) | Legacy add-on commands run in the native command tree; legacy ingredients and item stacks convert to native ones, and legacy actions go through native CraftTweaker |
+| Thaumcraft 6 API (1.12.2) | **Thaumaturge** | TC6 addons link against a local TC6 API backed by the native mod (aspects, recipes, ancient stone and tile stairs) |
+| Better Questing quests (1.12.2) | **FTB Quests / FTB Teams** | Quest graphs, tasks, rewards and progress by team and player are converted to FTB Quests |
+| Avaritiaddons extreme crafting (1.12.2) | **Re:Avaritia** | Extreme crafting recipes and content map to the native mod's |
 
 | IC2 EU, BuildCraft MJ, Forge fluids, `IInventory` | NeoForge Energy / Fluid / Item capabilities (built in) | Always on: legacy tiles and items are capabilities by default (EU at `energy.fePerEu` = 4 FE, MJ at `energy.fePerMj` = 10 FE; `.in`/`.out` suffixes set each direction, 0 turns it off, see [Configuration](Configuration.md)). Details in [Addon-API](Addon-API.md#capabilities). |
 
@@ -28,7 +33,7 @@ Mods that only make sense on 1.7.10's engine or launcher (performance/bug-fix pa
 ID extenders, LWJGL 3 ports) are not loaded; client mods (JourneyMap, Inventory Tweaks, ...) are;
 `legacyconnector-report.txt` says why.
 
-New bridges are declared in `loader/.../LibraryBridges.java` and implemented under the shim namespace.
+New bridges are declared in `loader/.../LibraryBridges.java` (bridges for one specific mod, such as Avaritiaddons, in `loader/.../compat/CompatLibraryBridges.java`, which the table includes) and implemented under the shim namespace.
 
 ## Migrated quest state
 
