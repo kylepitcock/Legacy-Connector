@@ -457,6 +457,7 @@ public class GL11 extends GL11Guard {
     public static void glEnable(int cap) {
         if (!RenderSystem.isOnRenderThread()) return; // a block renderer running on a chunk-building thread: nothing to draw into
         if (DisplayLists.recording() && DisplayLists.record(() -> glEnable(cap))) return;
+        if (cap == GL_STENCIL_TEST) RenderContext.beforeClear();
         mcc$track(cap, true);
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(cap);
         switch (cap) {
@@ -464,6 +465,7 @@ public class GL11 extends GL11Guard {
             case GL_DEPTH_TEST -> RenderSystem.enableDepthTest();
             case GL_CULL_FACE -> RenderSystem.enableCull();
             case GL_SCISSOR_TEST -> GlStateManager._enableScissorTest();
+            case GL_STENCIL_TEST -> org.lwjgl.opengl.GL11.glEnable(cap);
             case GL_POLYGON_OFFSET_FILL -> RenderSystem.enablePolygonOffset();
             case GL_COLOR_LOGIC_OP -> RenderSystem.enableColorLogicOp();
             default -> {
@@ -489,6 +491,7 @@ public class GL11 extends GL11Guard {
     public static void glDisable(int cap) {
         if (!RenderSystem.isOnRenderThread()) return; // a block renderer running on a chunk-building thread: nothing to draw into
         if (DisplayLists.recording() && DisplayLists.record(() -> glDisable(cap))) return;
+        if (cap == GL_STENCIL_TEST) RenderContext.beforeClear();
         mcc$track(cap, false);
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(cap);
         switch (cap) {
@@ -496,11 +499,46 @@ public class GL11 extends GL11Guard {
             case GL_DEPTH_TEST -> RenderSystem.disableDepthTest();
             case GL_CULL_FACE -> RenderSystem.disableCull();
             case GL_SCISSOR_TEST -> GlStateManager._disableScissorTest();
+            case GL_STENCIL_TEST -> org.lwjgl.opengl.GL11.glDisable(cap);
             case GL_POLYGON_OFFSET_FILL -> RenderSystem.disablePolygonOffset();
             case GL_COLOR_LOGIC_OP -> RenderSystem.disableColorLogicOp();
             default -> {
             }
         }
+    }
+
+    /** Flush queued legacy GUI geometry before changing the stencil state it was drawn under. */
+    private static void beforeStencil() {
+        RenderContext.beforeClear();
+        RenderContext.mcc$beforeGlChange(GL_STENCIL_TEST);
+    }
+
+    public static void glStencilFunc(int func, int ref, int mask) {
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (DisplayLists.recording() && DisplayLists.record(() -> glStencilFunc(func, ref, mask))) return;
+        beforeStencil();
+        org.lwjgl.opengl.GL11.glStencilFunc(func, ref, mask);
+    }
+
+    public static void glStencilMask(int mask) {
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (DisplayLists.recording() && DisplayLists.record(() -> glStencilMask(mask))) return;
+        beforeStencil();
+        org.lwjgl.opengl.GL11.glStencilMask(mask);
+    }
+
+    public static void glStencilOp(int fail, int depthFail, int depthPass) {
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (DisplayLists.recording() && DisplayLists.record(() -> glStencilOp(fail, depthFail, depthPass))) return;
+        beforeStencil();
+        org.lwjgl.opengl.GL11.glStencilOp(fail, depthFail, depthPass);
+    }
+
+    public static void glClearStencil(int value) {
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (DisplayLists.recording() && DisplayLists.record(() -> glClearStencil(value))) return;
+        beforeStencil();
+        org.lwjgl.opengl.GL11.glClearStencil(value);
     }
 
     public static void glBlendFunc(int src, int dst) {

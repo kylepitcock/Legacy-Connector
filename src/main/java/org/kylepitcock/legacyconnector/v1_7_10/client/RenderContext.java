@@ -386,6 +386,9 @@ public final class RenderContext {
                     try {
                         s.frames.push(f);
                         try {
+                            // A failing callback may leave geometry queued while its stencil is active.
+                            // Draw it on this target before restoring the caller's stencil state.
+                            if (s.gl.saved(LegacyGlState.STENCIL) && gui(s) != null) flushBatch(s);
                             resetMatrixModes(s);
                         } finally {
                             s.frames.pop();
@@ -531,6 +534,7 @@ public final class RenderContext {
             case 32823 -> LegacyGlState.POLYGON_OFFSET;
             case 3058 -> LegacyGlState.LOGIC_OP;
             case 3089 -> LegacyGlState.SCISSOR;
+            case 2960 -> LegacyGlState.STENCIL;
             case 0x0B72 -> LegacyGlState.DEPTH_MASK;
             case 0x0C23 -> LegacyGlState.COLOR_MASK;
             case 0x0BE1 -> LegacyGlState.BLEND_FUNC;
