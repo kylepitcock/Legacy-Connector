@@ -170,6 +170,13 @@ public final class LibraryBridges {
         userAliases = java.util.Map.copyOf(aliases);
     }
 
+    /** Adds {@code mods.alias.<legacyId> = <nativeId>} unless the pack maker already chose another target for that id. */
+    public static synchronized void addDefaultAlias(String legacyId, String nativeId) {
+        java.util.Map<String, String> merged = new java.util.HashMap<>(userAliases);
+        merged.putIfAbsent(legacyId.toLowerCase(Locale.ROOT), nativeId);
+        userAliases = java.util.Map.copyOf(merged);
+    }
+
     /** The id a dependency on {@code legacyId} is satisfied by, after the pack maker's {@code mods.alias.*} (the id itself when none). */
     public static String alias(String legacyId) {
         String other = userAliases.get(legacyId.toLowerCase(Locale.ROOT));
