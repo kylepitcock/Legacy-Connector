@@ -15,6 +15,7 @@ import org.kylepitcock.legacyconnector.core.Ids;
  * Sprites a mod registers in other folders are added to the block atlas by {@link #contribute}.
  */
 public final class Sprites1122 {
+    private static final ResourceLocation FORGE_WHITE = ResourceLocation.fromNamespaceAndPath("legacyconnector", "forge_white");
     /** Sprites registered through TextureMap.registerSprite outside the folders the atlas already scans. */
     private static final Set<ResourceLocation> EXTRA = ConcurrentHashMap.newKeySet();
     private static final Map<String, ResourceLocation> NAMES = new ConcurrentHashMap<>();
@@ -34,6 +35,9 @@ public final class Sprites1122 {
         if (path.endsWith(".png")) path = path.substring(0, path.length() - 4);
         if (path.startsWith("textures/")) path = path.substring("textures/".length());
         if (ns.equals("minecraft")) {
+            // Forge's ModelLoader.White is a generated opaque-white atlas sprite. OBJ
+            // materials also refer to the same white texture as builtin/white.
+            if (path.equals("white") || path.equals("builtin/white")) return FORGE_WHITE;
             if (path.equals("missingno")) return ResourceLocation.withDefaultNamespace("missingno");
             // already a modern name (a legacy sprite made for a modern one)
             if (path.startsWith("block/") || path.startsWith("item/") || path.startsWith("entity/")) return ResourceLocation.withDefaultNamespace(path);
@@ -94,17 +98,24 @@ public final class Sprites1122 {
 
     /** Atlas sources for the registered sprites in other folders ({@code single}: the sprite named like its texture file). */
     public static void contribute(Map<String, java.util.function.Supplier<byte[]>> out) {
-        if (EXTRA.isEmpty()) return;
-        com.google.gson.JsonArray sources = new com.google.gson.JsonArray();
+        String path = "assets/minecraft/atlases/blocks.json";
+        var existing = out.get(path);
+        com.google.gson.JsonObject atlas = existing == null ? new com.google.gson.JsonObject()
+                : com.google.gson.JsonParser.parseString(new String(existing.get(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        com.google.gson.JsonArray sources = atlas.has("sources") ? atlas.getAsJsonArray("sources") : new com.google.gson.JsonArray();
+        com.google.gson.JsonObject white = new com.google.gson.JsonObject();
+        white.addProperty("type", "single");
+        white.addProperty("resource", FORGE_WHITE.toString());
+        sources.add(white);
         for (ResourceLocation id : EXTRA) {
+            if (id.equals(FORGE_WHITE)) continue;
             com.google.gson.JsonObject single = new com.google.gson.JsonObject();
             single.addProperty("type", "single");
             single.addProperty("resource", id.toString());
             sources.add(single);
         }
-        com.google.gson.JsonObject atlas = new com.google.gson.JsonObject();
         atlas.add("sources", sources);
         byte[] bytes = atlas.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        out.put("assets/minecraft/atlases/blocks.json", () -> bytes);
+        out.put(path, () -> bytes);
     }
 }
