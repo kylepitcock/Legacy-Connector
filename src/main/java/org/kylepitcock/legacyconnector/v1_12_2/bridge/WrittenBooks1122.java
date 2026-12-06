@@ -66,6 +66,7 @@ public final class WrittenBooks1122 {
     public static boolean toModern(CompoundTag tag, ItemStack out) {
         if (!out.is(Items.WRITTEN_BOOK) || !hasLegacyBook(tag)) return false;
         var pages = tag.getList("pages", 8);
+        var existing = out.get(DataComponents.WRITTEN_BOOK_CONTENT);
         List<Filterable<Component>> contents = new ArrayList<>(pages.size());
         for (int i = 0; i < pages.size(); i++) {
             String json = pages.getString(i);
@@ -76,7 +77,8 @@ public final class WrittenBooks1122 {
             } catch (RuntimeException badJson) {
                 page = Component.literal(json);
             }
-            contents.add(Filterable.passThrough(page));
+            var previous = existing != null && i < existing.pages().size() ? existing.pages().get(i) : null;
+            contents.add(previous != null && previous.raw().equals(page) ? previous : Filterable.passThrough(page));
         }
         String title = tag.getString("title");
         // Preserve the original legacy values on invalid data: silently truncating the title
@@ -88,9 +90,10 @@ public final class WrittenBooks1122 {
                 com.mojang.logging.LogUtils.getLogger().warn("Unable to convert a 1.12 written book: title or generation exceeds modern limits");
             return false;
         }
-        var candidate = new WrittenBookContent(Filterable.passThrough(title), tag.getString("author"),
+        var filteredTitle = existing != null && existing.title().raw().equals(title)
+                ? existing.title() : Filterable.passThrough(title);
+        var candidate = new WrittenBookContent(filteredTitle, tag.getString("author"),
                 generation, List.copyOf(contents), tag.getBoolean("resolved"));
-        var existing = out.get(DataComponents.WRITTEN_BOOK_CONTENT);
         // Retain filtered modern variants when the legacy-visible values did not change.
         if (existing != null && sameVisibleContent(existing, candidate)) return true;
         try {
