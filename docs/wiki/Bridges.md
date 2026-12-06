@@ -35,6 +35,24 @@ ID extenders, LWJGL 3 ports) are not loaded; client mods (JourneyMap, Inventory 
 
 New bridges are declared in `loader/.../LibraryBridges.java` (bridges for one specific mod, such as Avaritiaddons, in `loader/.../compat/CompatLibraryBridges.java`, which the table includes) and implemented under the shim namespace.
 
+## 1.7.10: native-successor bridges assessed, not ported
+
+The 1.12.2 lane bridges four libraries to their native 1.21.1 successor. For 1.7.10 each was assessed (2026-12-06) and none was ported, because the
+1.7.10 originals are complete mods that already link and load as legacy mods, and the native successors are not API compatible with them. Offline link
+probe (`checkLegacyMod`) of the real jars: CraftTweaker 3.0.13 (`minetweaker.*`) with ModTweaker2 0.9.6, TConstruct 1.8.8 with Mantle, ExtraTiC, TMechworks and
+TiC Tooltips, and Thaumcraft 4.2.3.5 with Thaumic Tinkerer, Thaumic Exploration, Thaumic Energistics and the Thaumcraft NEI plugin all report 0 unresolved
+references (Thaumic Energistics: 1, soft).
+
+| Library | What the 1.12.2 lane does | Why it does not carry over to 1.7.10 |
+|---|---|---|
+| MineTweaker3 / CraftTweaker 3 (`minetweaker.*`) | The shim re-implements the small CraftTweaker 4 API surface add-ons call (`CraftTweakerAPI.apply`, `IAction`, ingredient types, `/ct` subcommands) on the native CraftTweaker; the CT4 jar is not loaded. | MineTweaker3 is the script engine itself: its ZenScript dialect (`recipes.addShaped`, `<ore:x>`, `<mod:item:meta>`, `mods.*` bindings by ModTweaker2) is not the dialect of CraftTweaker 21 (`craftingTable.addShaped`, data components, tags), so bridging `IUndoableAction` to native actions would leave every `scripts/*.zs` of a pack unparsed. Replacing MT3 would break all of them, so it keeps loading as a legacy mod and edits the legacy recipe registries directly. |
+| Thaumcraft 4 (`thaumcraft.api`) | TC6 add-ons link against a local TC6 API backed by Thaumaturge. | Thaumcraft 4 is a real mod (aspects, research, golems, infusion, essentia) that is loaded as a legacy mod, so TC4 add-ons link against the real API. Thaumaturge ports Thaumcraft 6, whose aspect set, research system and recipe types differ; mapping TC4 `AspectList`/`ResearchItem`/`InfusionRecipe` onto it would silently change gameplay, so only the addon API (`LegacyApi.classOf("thaumcraft", ...)`, see [Addon-API](Addon-API.md)) offers a controlled way to add aspects for modern items. |
+| Better Questing (quest databases) | `tools/compat/betterquesting/convert.py` converts a Better Questing book and its progress into an FTB Quests / FTB Teams book (an offline pack-author tool, not a runtime bridge). | The converter targets the 1.12.2 database layout and needs pack-specific inputs (item registry dumps, dimension and team tables from a real run). The 1.7.10 line (GTNH 3.x) was not checked against it and no 1.7.10 quest book is available as a fixture, so a port would be untestable. Better Questing 1.7.10 itself loads as a legacy mod. |
+| Tinkers' Construct (Modern Foundry bridge) | Tinkers add-on APIs are bridged to a native Foundry-style mod. | Tinkers' Construct 1.7.10 (materials, tool parts, smeltery, `TConstructRegistry`) is a loadable legacy mod (the smeltery and tool station work, see the compatibility list). The 1.21.1 native Tinkers' Construct is data driven (modifiers, materials as JSON) and shares no registry or API with 1.7.10's, so an add-on bridge cannot be generic. |
+
+If a future task wants one of these, the sound starting points are: a `compat/` adapter that exports legacy recipes to the native CraftTweaker `dump`
+format (read only, no script translation), a Better Questing 1.7.10 fixture for the converter, and an addon-API example for Thaumcraft.
+
 ## Migrated quest state
 
 In a converted FTB book, reserve the long ID `0x0002000000000000 + legacyId` for each original, nonnegative Better Questing quest ID. For example, legacy ID 42 becomes `000200000000002A`. Other FTB IDs remain available for native content. The Java bridge exposes the reserved quests through `QuestingAPI.getAPI(ApiReference.QUEST_DB)`, including lookup by ID, sorted bulk lookup, prerequisites, unlocks, completion, and reward claims. Server-side setters record progress in the current member's FTB team. The native reward definition determines whether each claim belongs to one player or the whole team.
