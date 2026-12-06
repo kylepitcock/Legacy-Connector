@@ -30,6 +30,10 @@ public final class ItemBridge1122 {
     private static final java.util.Set<Item> SUBTYPE_FAILURES = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     /** Incomplete listings may depend on mod state that is populated only after item registration. */
     private static final java.util.Set<Item> DEFERRED_ENUMERATION = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** True only while Connector is asking a legacy item for speculative registration subtypes. */
+    private static final ThreadLocal<Integer> SUBTYPE_DISCOVERY_DEPTH = ThreadLocal.withInitial(() -> 0);
+
+    public static boolean mcc$discoveringSubtypes() { return SUBTYPE_DISCOVERY_DEPTH.get() > 0; }
 
     // Creative-stack samples for name diagnostics: one per item/meta, bounded both by count and estimated size.
     // These are populated from the subtype enumeration already performed at registration, never by an extra mod callback.
@@ -270,10 +274,16 @@ public final class ItemBridge1122 {
         if (subtypes || (maxDamage(item) <= 0 && !damageable(item))) {
             try {
                 NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list = NonNullList.create();
-                item.getSubItems(CreativeTabs.SEARCH, list);
-                // many items list their subtypes only for their own tab (Electroblob's Wizardry spell books: `if (tab == WizardryTabs.SPELLS)`)
-                var own = item.getCreativeTab();
-                if (own != null && own != CreativeTabs.SEARCH) item.getSubItems(own, list);
+                int depth = SUBTYPE_DISCOVERY_DEPTH.get();
+                SUBTYPE_DISCOVERY_DEPTH.set(depth + 1);
+                try {
+                    item.getSubItems(CreativeTabs.SEARCH, list);
+                    // many items list their subtypes only for their own tab (Electroblob's Wizardry spell books: `if (tab == WizardryTabs.SPELLS)`)
+                    var own = item.getCreativeTab();
+                    if (own != null && own != CreativeTabs.SEARCH) item.getSubItems(own, list);
+                } finally {
+                    if (depth == 0) SUBTYPE_DISCOVERY_DEPTH.remove(); else SUBTYPE_DISCOVERY_DEPTH.set(depth);
+                }
                 // an item without setHasSubtypes whose listed stacks carry NBT (Forestry's cans: meta 1 plus the fluid in the tag) is one item with data, not subtypes
                 boolean tagged = false;
                 if (!subtypes) for (var s : list) if (!s.isEmpty() && s.getItem() == item && s.hasTagCompound()) tagged = true;

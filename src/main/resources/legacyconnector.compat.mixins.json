@@ -13,6 +13,7 @@
     "ZenNativeShimUpcastMixin",
     "ZenNativePackageTraversalMixin",
     "ZenNativeWrapperCasterMixin",
+    "ThermalDuctSubtypeMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
     "KubeJSItemBuilderLegacyGlowMixin",
