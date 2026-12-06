@@ -56,14 +56,14 @@ public final class Vanilla1122 {
 
     /** 1.12 registry paths that are not the lower-case field name (and the reverse, for lookups by name). */
     private static final Map<String, String> LEGACY_PATHS = Map.of("POTIONITEM", "potion", "EMPTY_MAP", "map",
-            "OAK_DOOR", "wooden_door", "OAK_FENCE", "fence", "OAK_FENCE_GATE", "fence_gate");
+            "OAK_DOOR", "wooden_door", "OAK_FENCE", "fence", "OAK_FENCE_GATE", "fence_gate", "SLIME_BLOCK", "slime");
     private static final Map<String, String> LEGACY_FIELDS = new HashMap<>();
 
     static {
         // more 1.13 flattening renames (legacy field -> modern id of the first variant)
         String[] more = {"DOUBLE_PLANT", "sunflower", "STONE_SLAB2", "red_sandstone_slab", "DOUBLE_STONE_SLAB2", "red_sandstone_slab",
                 "PURPUR_DOUBLE_SLAB", "purpur_slab", "RED_NETHER_BRICK", "red_nether_bricks", "MAGMA", "magma_block", "PORTAL", "nether_portal",
-                "STONE_STAIRS", "cobblestone_stairs", "NETHER_BRICK", "nether_bricks", "SLIME", "slime_block", "STANDING_BANNER", "white_banner",
+                "STONE_STAIRS", "cobblestone_stairs", "NETHER_BRICK", "nether_bricks", "SLIME_BLOCK", "slime_block", "STANDING_BANNER", "white_banner",
                 "WALL_BANNER", "white_wall_banner", "SILVER_GLAZED_TERRACOTTA", "light_gray_glazed_terracotta", "QUARTZ_BLOCK", "quartz_block",
                 "RED_MUSHROOM_BLOCK", "red_mushroom_block", "BROWN_MUSHROOM_BLOCK", "brown_mushroom_block", "WEB", "cobweb",
                 "END_PORTAL", "end_portal", "LIT_PUMPKIN", "jack_o_lantern", "UNLIT_REDSTONE_TORCH", "redstone_torch", "PISTON_HEAD", "piston_head",
