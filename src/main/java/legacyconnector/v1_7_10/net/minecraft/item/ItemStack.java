@@ -248,6 +248,10 @@ public final class ItemStack {
     }
 
     public int getItemDamage() {
+        if (mcc$item == null && mcc$deferredBlock != null) {
+            mcc$resolveDeferred();
+            if (mcc$deferredBlock != null) return Math.max(0, mcc$deferredMeta);
+        }
         if (mcc$emptiedMeta >= 0 && mcc$stack.isEmpty()) return mcc$emptiedMeta;
         return ItemBridge.legacyDamage(mcc$item, mcc$stack);
     }
@@ -257,6 +261,14 @@ public final class ItemStack {
     }
 
     public void setItemDamage(int damage) {
+        if (mcc$item == null && mcc$deferredBlock != null) {
+            // a stack of a block with no item yet keeps its metadata for when it binds (Thermal Expansion's sawmill sets it per Forestry log, #382)
+            mcc$resolveDeferred();
+            if (mcc$deferredBlock != null) {
+                mcc$deferredMeta = Math.max(0, damage);
+                return;
+            }
+        }
         net.minecraft.world.item.ItemStack result = ItemBridge.withLegacyDamage(mcc$item, mcc$stack, Math.max(0, damage));
         if (mcc$wrapped && result != mcc$stack && !mcc$stack.isEmpty() && !result.isEmpty()) {
             // another subtype of a stack a slot holds: the slot's stack becomes it (a copy would leave the slot unchanged)
