@@ -49,24 +49,25 @@ It is meant for the mods that **only exist on these old versions** and never got
 
 ## Bridges
 
-Outdated libraries and some mods that have a modern successor are bridged instead of loaded. Each bridge can be switched off in the config (`bridges.<name>.enabled`); without the modern mod, the legacy one loads as usual. Details: [Bridges](docs/wiki/Bridges.md).
+Some old libraries and mods have modern replacements. **To use a bridge, install the modern mod from the second column next to Legacy Connector.** That's all: the old library isn't loaded, and the old mods that need it use the modern one instead. If the modern mod isn't installed, the old library loads as usual.
 
-| Legacy | Becomes | Notes |
+| If a legacy mod needs... | Install this modern mod | What you get |
 | --- | --- | --- |
-| Baubles | **Curios** | Bauble items go into Curios slots |
-| NotEnoughItems, JEI 1.12 | **JEI** | Legacy recipe handlers and plugins show in the modern JEI; NEI is never loaded when JEI is present |
-| Waila | **Jade** | Legacy tooltip providers show in Jade |
-| Patchouli (1.12.2) | **Patchouli** | Legacy mods' guide books open in the modern Patchouli |
-| CoFH RF / Redstone Flux | **NeoForge Energy** | Always on, 1 RF = 1 FE |
-| MixinBooter API (1.12.2: `zone.rong.mixinbooter`) | **NeoForge's Mixin** | Coremods that enqueue mixins through MixinBooter run on the mixin engine NeoForge already has; the MixinBooter jar is not loaded |
-| CraftTweaker 1.12 API (`crafttweaker.api`) | **CraftTweaker** (native) | Legacy add-on commands run in the native command tree; legacy ingredients and item stacks convert to native ones, and legacy actions go through native CraftTweaker |
-| Thaumcraft 6 API (1.12.2) | **Thaumaturge** | TC6 addons link against a local TC6 API backed by the native mod (aspects, recipes, ancient stone and tile stairs) |
-| Better Questing quests (1.12.2) | **FTB Quests / FTB Teams** | Not automatic: `tools/compat/betterquesting/convert.py` is an offline tool for pack authors that converts a quest database (tasks, rewards, identities, progress by team and player) to FTB Quests. See its README |
-| Avaritiaddons extreme crafting (1.12.2) | **Re:Avaritia** | Extreme crafting recipes and content map to the native mod's |
-| MineTweaker 3 API (1.7.10, `minetweaker.*`) | **CraftTweaker** (native) | The MineTweaker 3 jar is not loaded while CraftTweaker is installed; add-ons' actions run through native CraftTweaker, ingredients and stacks convert, add-on commands appear under `/ct`. ZenScript is not run: native scripts use CraftTweaker's own language |
-| Thaumcraft 4 API (1.7.10, `thaumcraft.api`) | **Thaumaturge** | Optional provider mod built from your own Thaumcraft 4 jar (`examples/thaumaturge-tc4-api`): aspect queries and warp map to Thaumaturge, wand vis and the rest are logged as unmapped |
-| Better Questing 1.7.10 books | **FTB Quests / FTB Teams** | Offline converter `tools/compat/betterquesting/convert_1710.py` (numeric 1.7.10 item IDs) feeding the 1.12.2 converter's output |
-| Tinkers' Construct 1.7.10 smeltery and casting registrations | **Tinkers' Construct** (native) | Melting, casting table and casting basin recipes that Tinkers' Construct and its add-ons registered become native recipes when their fluid and items exist natively |
+| Baubles | **Curios** | Bauble items go in Curios slots |
+| NotEnoughItems or JEI (1.12.2) | **JEI** | The old mods' recipe pages show up in JEI |
+| Waila | **Jade** | Old mods' tooltips show in Jade |
+| Patchouli (1.12.2) | **Patchouli** | Old mods' guide books open in Patchouli |
+| CoFH RF / Redstone Flux | nothing, built in | Old machines and modern cables connect (1 RF = 1 FE) |
+| MixinBooter (1.12.2) | nothing, built in | Mods that need it just work |
+| CraftTweaker add-ons (1.12.2) | **CraftTweaker** | Old add-ons' commands and recipe changes work with it |
+| MineTweaker 3 add-ons (1.7.10) | **CraftTweaker** | Same, for 1.7.10 add-ons. Your own old `.zs` scripts are not run: write them for CraftTweaker |
+| Thaumcraft 6 add-ons (1.12.2) | **Thaumaturge** | Old Thaumcraft 6 add-ons use Thaumaturge's aspects and recipes |
+| Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors: [examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api) |
+| Tinkers' Construct add-ons (1.7.10) | **Tinkers' Construct** | The melting and casting recipes old add-ons add are added to the modern one |
+| Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
+| Better Questing quest books | **FTB Quests** | Pack authors only: convert a quest book once with [the converter tool](tools/compat/betterquesting/README.md) |
+
+Don't want a bridge? Turn it off in `config/legacyconnector.properties` with `bridges.<name>.enabled=false` and the old library loads instead. More detail for each bridge: [Bridges](docs/wiki/Bridges.md).
 
 ## Supported versions
 

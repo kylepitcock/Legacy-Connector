@@ -157,27 +157,27 @@ Per version, some items differ; the notes in brackets say where.
 
 **Experimental:** coremods that patch *Minecraft's own* 1.7.10 and 1.12.2 classes (Fisk's Superheroes, Legends, AppleCore, Quark). Legacy Connector reads the hooks they insert into the original 1.7.10 classes and calls them from the matching places of the modern game (movement, gravity, healing, attacks, weather, player model poses and more); hooks without a modern counterpart yet do nothing, and the log says how many are replayed. This needs the original Minecraft 1.7.10 client jar, which is not shipped: it is found when 1.7.10 is installed in your launcher, and otherwise downloaded once from Mojang (`coremods.vanillaJar` names a local copy, `coremods.downloadVanilla=false` turns the download off). Without it the mods still load, without those hooks. The 1.6.4, 1.5.2 and 1.4.7 versions are read the same way, with few places so far. Mods that replace Minecraft's classes wholesale (Better Than Wolves) cannot work. Engine and launcher patches (FastCraft, Hodgepodge, NEID and other ID extenders, FoamFix, BetterFPS, VanillaFix) are skipped on purpose, since they only make sense on the old engine.
 
-### Modern replacements for outdated libraries and mods
+### Bridges to modern mods
 
-| Legacy | Becomes | Notes |
+**To use a bridge, install the modern mod from the second column next to Legacy Connector.** That's all: the old library isn't loaded, and the old mods that need it use the modern one instead. If the modern mod isn't installed, the old library loads as usual.
+
+| If a legacy mod needs... | Install this modern mod | What you get |
 | --- | --- | --- |
-| Baubles | **Curios** | Bauble items go into Curios slots |
-| NotEnoughItems | **JEI** | Legacy recipe handlers become JEI categories and answer recipe/usage lookups; NEI is never loaded when JEI is present |
-| JEI (1.12.2) | **JEI** | Legacy JEI plugins run: their categories, catalysts and click areas show in the modern JEI |
-| Waila | **Jade** | Legacy tooltip providers show in Jade |
-| Patchouli (1.12.2) | **Patchouli** | Legacy mods' guide books (including the ones they ship as resources) open in the modern Patchouli |
-| CoFH RF API (1.7.10 and Redstone Flux 1.12.2) | **NeoForge Energy** | Always on. 1 RF = 1 FE, so modern cables connect |
-| MixinBooter API (1.12.2: `zone.rong.mixinbooter`) | **NeoForge's Mixin** | Coremods that enqueue mixins through MixinBooter run on the mixin engine NeoForge already has; the MixinBooter jar is not loaded |
-| CraftTweaker 1.12 API (`crafttweaker.api`) | **CraftTweaker** (native) | Legacy add-on commands run in the native command tree; legacy ingredients and item stacks convert to native ones, and legacy actions go through native CraftTweaker |
-| Thaumcraft 6 API (1.12.2) | **Thaumaturge** | TC6 addons link against a local TC6 API backed by the native mod (aspects, recipes, ancient stone and tile stairs) |
-| Better Questing quests (1.12.2) | **FTB Quests / FTB Teams** | Not automatic: `tools/compat/betterquesting/convert.py` is an offline tool for pack authors that converts a quest database (tasks, rewards, identities, progress by team and player) to FTB Quests. See its README |
-| Avaritiaddons extreme crafting (1.12.2) | **Re:Avaritia** | Extreme crafting recipes and content map to the native mod's |
-| MineTweaker 3 API (1.7.10, `minetweaker.*`) | **CraftTweaker** (native) | The MineTweaker 3 jar is not loaded while CraftTweaker is installed; add-ons' actions run through native CraftTweaker, ingredients and stacks convert, add-on commands appear under `/ct`. ZenScript is not run: native scripts use CraftTweaker's own language |
-| Thaumcraft 4 API (1.7.10, `thaumcraft.api`) | **Thaumaturge** | Optional provider mod built from your own Thaumcraft 4 jar (`examples/thaumaturge-tc4-api`): aspect queries and warp map to Thaumaturge, wand vis and the rest are logged as unmapped |
-| Better Questing 1.7.10 books | **FTB Quests / FTB Teams** | Offline converter `tools/compat/betterquesting/convert_1710.py` (numeric 1.7.10 item IDs) feeding the 1.12.2 converter's output |
-| Tinkers' Construct 1.7.10 smeltery and casting registrations | **Tinkers' Construct** (native) | Melting, casting table and casting basin recipes that Tinkers' Construct and its add-ons registered become native recipes when their fluid and items exist natively |
+| Baubles | **Curios** | Bauble items go in Curios slots |
+| NotEnoughItems or JEI (1.12.2) | **JEI** | The old mods' recipe pages show up in JEI |
+| Waila | **Jade** | Old mods' tooltips show in Jade |
+| Patchouli (1.12.2) | **Patchouli** | Old mods' guide books open in Patchouli |
+| CoFH RF / Redstone Flux | nothing, built in | Old machines and modern cables connect (1 RF = 1 FE) |
+| MixinBooter (1.12.2) | nothing, built in | Mods that need it just work |
+| CraftTweaker add-ons (1.12.2) | **CraftTweaker** | Old add-ons' commands and recipe changes work with it |
+| MineTweaker 3 add-ons (1.7.10) | **CraftTweaker** | Same, for 1.7.10 add-ons. Your own old `.zs` scripts are not run: write them for CraftTweaker |
+| Thaumcraft 6 add-ons (1.12.2) | **Thaumaturge** | Old Thaumcraft 6 add-ons use Thaumaturge's aspects and recipes |
+| Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors: [examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api) |
+| Tinkers' Construct add-ons (1.7.10) | **Tinkers' Construct** | The melting and casting recipes old add-ons add are added to the modern one |
+| Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
+| Better Questing quest books | **FTB Quests** | Pack authors only: convert a quest book once with [the converter tool](tools/compat/betterquesting/README.md) |
 
-If the modern mod isn't installed, the legacy library loads as usual. Each replacement can also be turned off in the config to load the legacy library instead. TerraBlender and Pehkui are embedded in Legacy Connector; a separately installed newer one wins.
+Don't want a bridge? Turn it off in `config/legacyconnector.properties` with `bridges.<name>.enabled=false` and the old library loads instead. TerraBlender and Pehkui are embedded in Legacy Connector; a separately installed newer one wins.
 
 ### Create contraptions and Create Aeronautics ships
 
