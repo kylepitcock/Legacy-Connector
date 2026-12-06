@@ -72,6 +72,15 @@ public final class Gap1201 {
         nestedMode = 2;
         for (String j : targets.split(",")) if (!j.isBlank()) gap.index(Path.of(j.trim()), gap.target);
         nestedMode = 0;
+        // the native mod jars among the targets are what the game's NativeClasses1201 reads for hierarchy-dependent rewrites (a mod class extending a library class)
+        {
+            List<Path> nativeMods = new ArrayList<>();
+            for (String j : targets.split(",")) {
+                if (j.isBlank() || !j.trim().endsWith(".jar") || Path.of(j.trim()).getFileName().toString().startsWith("neoforge-")) continue;
+                nativeMods.add(Path.of(j.trim()));
+            }
+            org.kylepitcock.legacyconnector.loader.transform.NativeClasses1201.setJars(nativeMods);
+        }
         List<Path> mods = new ArrayList<>();
         for (int i = 4; i < args.length; i++) {
             if (args[i].startsWith("@")) { // "@file": one jar path per line (a pack of hundreds of jars does not fit the Windows command line)
