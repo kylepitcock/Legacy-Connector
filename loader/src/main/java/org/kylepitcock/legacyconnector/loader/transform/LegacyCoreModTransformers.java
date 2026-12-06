@@ -201,6 +201,8 @@ public final class LegacyCoreModTransformers {
                     .newInstance(urls.toArray(URL[]::new), fml);
             lclClass.getMethod("mcc$setKnownParentClass", java.util.function.Predicate.class).invoke(lcl,
                     (java.util.function.Predicate<String>) name -> fml instanceof ShimLoader shim && shim.canProbe(name));
+            lclClass.getMethod("mcc$setVanillaStubs", java.util.function.Function.class).invoke(lcl,
+                    VanillaClassStubs.forVersion(coremods.get(0).version.id()));
             // Forge 1.12 plugins bootstrap SpongePowered Mixin (MixinBooter and mixin-only coremods): their copy lives in the isolated loader, the game's own is not theirs to drive
             if (api == LegacyVersion.V1_12_2) lclClass.getMethod("mcc$isolate", String.class).invoke(lcl, "org.spongepowered.");
             openLegacyReflectionPackages(lcl);

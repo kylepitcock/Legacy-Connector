@@ -72,9 +72,15 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
      */
     public static void attach(net.minecraft.server.level.ServerLevel level) {
         if (level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator1122 g && !g.worldType.isEmpty()) {
-            g.attached = level;
-            g.legacy();
+            g.attachTo(level);
+        } else if (level.getChunkSource().getGenerator() instanceof SwitchGenerator1122 s) {
+            s.attach(level);
         }
+    }
+
+    void attachTo(net.minecraft.server.level.ServerLevel level) {
+        attached = level;
+        legacy();
     }
 
     @Override

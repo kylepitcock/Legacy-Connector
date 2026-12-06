@@ -169,6 +169,22 @@ public class LaunchClassLoader extends URLClassLoader {
 
     /** Raw bytes of a class; null for Minecraft's (not present: legacy production behaviour for "is this vanilla?"). */
     public byte[] getClassBytes(String name) throws IOException {
+        if (name.startsWith("net.minecraft.") && !name.startsWith("net.minecraft.launchwrapper.")) {
+            // the real loader served Minecraft's own bytes: plugins walk a mod class's superclasses through them (OpenComputers asks whether a class
+            // is a TileEntity). A declaration-only stand-in with the real superclass and interfaces answers that; findClass never defines it
+            return mcc$vanillaStubs.apply(name);
+        }
+        return mcc$ownBytes(name);
+    }
+
+    private java.util.function.Function<String, byte[]> mcc$vanillaStubs = name -> null;
+
+    /** Supplies declaration-only bytes (name, access, superclass, interfaces) of Minecraft's classes for {@link #getClassBytes}. */
+    public void mcc$setVanillaStubs(java.util.function.Function<String, byte[]> stubs) {
+        mcc$vanillaStubs = java.util.Objects.requireNonNull(stubs);
+    }
+
+    private byte[] mcc$ownBytes(String name) throws IOException {
         if (name.startsWith("net.minecraft.") && !name.startsWith("net.minecraft.launchwrapper.")) return null;
         URL url = findResource(name.replace('.', '/') + ".class");
         if (url == null) return null;
@@ -183,7 +199,7 @@ public class LaunchClassLoader extends URLClassLoader {
         if (cached != null) return cached;
         byte[] bytes;
         try {
-            bytes = getClassBytes(name);
+            bytes = mcc$ownBytes(name);
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);
         }

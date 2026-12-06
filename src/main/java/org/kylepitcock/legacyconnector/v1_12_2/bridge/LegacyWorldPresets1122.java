@@ -67,6 +67,27 @@ public final class LegacyWorldPresets1122 {
                 // multi-noise sampler is not available to a generator that is not the noise one)
                 generator.add("biome_source", source);
             }
+            else if (t.isCustomizable()) {
+                // a customizable type (Topography) may swap dimension 0's world provider for its own when the server starts, after this preset is read:
+                // the overworld is the vanilla one until it does (SwitchGenerator1122)
+                JsonObject vanilla = new JsonObject();
+                vanilla.addProperty("type", "minecraft:multi_noise");
+                vanilla.addProperty("preset", "minecraft:overworld");
+                JsonObject legacySource = new JsonObject();
+                legacySource.addProperty("type", "legacyconnector:legacy_1122");
+                legacySource.addProperty("dimension", 0);
+                JsonArray biomes = new JsonArray();
+                org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.providerBiomeIds().forEach(biomes::add);
+                legacySource.add("biomes", biomes);
+                JsonObject source = new JsonObject();
+                source.addProperty("type", "legacyconnector:legacy_1122_switch");
+                source.add("vanilla", vanilla);
+                source.add("legacy", legacySource);
+                generator = new JsonObject();
+                generator.addProperty("type", "legacyconnector:legacy_1122_switch");
+                generator.addProperty("world_type", t.getName());
+                generator.add("biome_source", source);
+            }
             out.add(new LegacyWorldPresetPack.Preset(t.mcc$presetId(), t.getName(), t.mcc$owner, t.getTranslationKey(), generator));
         }
         return out;
