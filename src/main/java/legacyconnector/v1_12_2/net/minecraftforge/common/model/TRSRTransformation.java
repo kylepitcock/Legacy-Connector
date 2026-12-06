@@ -45,7 +45,18 @@ public final class TRSRTransformation implements IModelState, ITransformation {
     public TRSRTransformation(ModelRotation rotation) {
         // ModelRotation.getMatrix may itself delegate to TRSRTransformation.from(rotation)
         // (as some legacy model-loader mixins do). Read its stored rotation instead.
-        this(toVecmath(rotation.matrix()));
+        this(aboutBlockCenter(toVecmath(rotation.matrix())));
+    }
+
+    /** A rotation about the origin made a turn about the block's center (0.5, 0.5, 0.5), as Forge's ModelRotation matrices are. */
+    public static Matrix4f aboutBlockCenter(Matrix4f rotation) {
+        Matrix4f ret = new Matrix4f(rotation), tmp = new Matrix4f();
+        tmp.setIdentity();
+        tmp.m03 = tmp.m13 = tmp.m23 = .5f;
+        ret.mul(tmp, ret);
+        tmp.m03 = tmp.m13 = tmp.m23 = -.5f;
+        ret.mul(tmp);
+        return ret;
     }
 
     public TRSRTransformation(EnumFacing facing) {

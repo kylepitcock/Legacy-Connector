@@ -85,12 +85,16 @@ public enum ModelRotation implements IModelState, ITransformation {
     @Override
     public Optional<TRSRTransformation> apply(Optional<? extends IModelPart> part) {
         if (part.isPresent()) return Optional.empty();
-        return Optional.of(new TRSRTransformation(getMatrix()));
+        return Optional.of(TRSRTransformation.from(this));
     }
 
+    /**
+     * Forge's matrix of this rotation: about the block's center, in the model's 0..1 space (ForgeHooksClient.getMatrix). Loader models
+     * apply it to their vertices as it is, so a turn about the corner moved a rotated block's model up to a block away.
+     */
     @Override
     public javax.vecmath.Matrix4f getMatrix() {
-        return TRSRTransformation.toVecmath(matrix);
+        return TRSRTransformation.aboutBlockCenter(TRSRTransformation.toVecmath(matrix));
     }
 
     @Override
