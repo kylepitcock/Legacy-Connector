@@ -180,7 +180,8 @@ public final class RecipeBridge {
                         row.append(' ');
                         continue;
                     }
-                    String id = in.getItem() + "@" + in.getItemDamage();
+                    // identity, not toString: items without a registry name all print the same (RedPower's cover and ingot made the jacketed wire ring solid, #310)
+                    String id = System.identityHashCode(in.getItem()) + "@" + in.getItemDamage();
                     Character c = symbols.computeIfAbsent(id, k -> (char) ('A' + symbols.size()));
                     key.putIfAbsent(c, in);
                     row.append(c);
