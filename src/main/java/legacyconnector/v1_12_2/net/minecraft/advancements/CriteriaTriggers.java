@@ -45,8 +45,6 @@ public class CriteriaTriggers {
 
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.KilledTrigger ENTITY_KILLED_PLAYER =
             register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.KilledTrigger(new ResourceLocation("entity_killed_player")));
-    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger INVENTORY_CHANGED =
-            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger());
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.RecipeUnlockedTrigger RECIPE_UNLOCKED =
             register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.RecipeUnlockedTrigger());
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.BrewedPotionTrigger BREWED_POTION =
