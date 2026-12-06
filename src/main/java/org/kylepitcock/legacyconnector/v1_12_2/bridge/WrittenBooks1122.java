@@ -121,6 +121,11 @@ public final class WrittenBooks1122 {
     public static CompoundTag mergeFromModern(ItemStack stack, CompoundTag data) {
         var book = stack.get(DataComponents.WRITTEN_BOOK_CONTENT);
         if (!stack.is(Items.WRITTEN_BOOK) || book == null) return data;
+        // If a complete legacy edit cannot be represented by the native codec,
+        // retain it for legacy readers instead of projecting an older component
+        // over it. Use a copy so this check never mutates the actual item.
+        if (data != null && data.contains("title") && data.contains("author")
+                && data.contains("pages") && !toModern(data, stack.copy())) return data;
         var out = data == null ? new CompoundTag() : data.copy();
         out.putString("title", book.title().raw());
         out.putString("author", book.author());
