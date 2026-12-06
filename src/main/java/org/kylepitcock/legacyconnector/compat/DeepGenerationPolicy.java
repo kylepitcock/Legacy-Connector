@@ -6,6 +6,7 @@ public final class DeepGenerationPolicy {
 
     public static boolean permitsShiftedPass(Object generator) {
         return org.kylepitcock.legacyconnector.compat.mods.thaumcraft.DeepAuraFinalizer.permitsShiftedPass(generator)
-                && org.kylepitcock.legacyconnector.compat.mods.dimdoors.DeepGatewayGeneration.permitsShiftedPass(generator);
+                && org.kylepitcock.legacyconnector.compat.mods.dimdoors.DeepGatewayGeneration.permitsShiftedPass(generator)
+                && org.kylepitcock.legacyconnector.compat.mods.reccomplex.DeepPopulationSanity.permitsShiftedPass(generator);
     }
 }
