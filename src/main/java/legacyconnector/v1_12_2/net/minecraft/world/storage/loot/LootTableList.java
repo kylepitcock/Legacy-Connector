@@ -87,24 +87,35 @@ public class LootTableList {
     public static final ResourceLocation ENTITIES_MULE = new ResourceLocation("minecraft", "entities/mule");
     public static final ResourceLocation ENTITIES_PARROT = new ResourceLocation("minecraft", "entities/parrot");
 
+    private static final class Registry {
+        static final java.util.concurrent.ConcurrentMap<ResourceLocation, ResourceLocation> IDS = initial();
+        private static java.util.concurrent.ConcurrentMap<ResourceLocation, ResourceLocation> initial() {
+            var ids = new java.util.concurrent.ConcurrentHashMap<ResourceLocation, ResourceLocation>();
+            for (var field : LootTableList.class.getFields()) {
+                if (field.getType() == ResourceLocation.class && java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                    try { ResourceLocation id = (ResourceLocation) field.get(null); if (id != null) ids.putIfAbsent(id, id); }
+                    catch (ReflectiveOperationException ex) { throw new IllegalStateException("Cannot enumerate loot table names", ex); }
+                }
+            }
+            return ids;
+        }
+    }
+
     public static ResourceLocation register(ResourceLocation id) {
+        ResourceLocation prior = Registry.IDS.putIfAbsent(id, id);
+        if (prior != null) throw new IllegalArgumentException("Loot table " + id + " is already registered");
         return id;
+    }
+
+    /** Reuse the registered instance so 1.12 handlers comparing registered names by identity work. */
+    public static ResourceLocation mcc$registeredName(ResourceLocation id) {
+        return Registry.IDS.getOrDefault(id, id);
     }
 
     public static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation EMPTY = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "empty");
 
-    /** Every vanilla loot table name declared here. */
-    public static java.util.Set<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation> getAll() {
-        java.util.Set<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation> out = new java.util.LinkedHashSet<>();
-        for (var f : LootTableList.class.getFields()) {
-            if (f.getType() == legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation.class && java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
-                try {
-                    out.add((legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation) f.get(null));
-                } catch (ReflectiveOperationException e) {
-                    // skip
-                }
-            }
-        }
-        return out;
+    /** All registered loot table names. */
+    public static java.util.Set<ResourceLocation> getAll() {
+        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(Registry.IDS.values()));
     }
 }

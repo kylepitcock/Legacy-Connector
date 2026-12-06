@@ -106,6 +106,12 @@ public final class CommandBridge1122 {
         }
     }
 
+    /** Attach a legacy handler beneath a native command; keep the native child if both have the same name. */
+    public static void registerSubcommand(CommandDispatcher<CommandSourceStack> dispatcher, String parent, String name, ICommand command) {
+        var root = dispatcher.getRoot().getChild(parent);
+        if (root != null && root.getChild(name) == null) root.addChild(literal(name, command).build());
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> literal(String name, ICommand command) {
         return Commands.literal(name)
                 .requires(src -> allowed(src, command))

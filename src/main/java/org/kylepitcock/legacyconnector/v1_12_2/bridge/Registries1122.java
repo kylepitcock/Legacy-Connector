@@ -53,10 +53,14 @@ public final class Registries1122 {
     }
 
     /** 1.12 entity ids the 1.13+ renames changed (legacy -> modern). */
-    private static final Map<String, String> ENTITY_RENAMES = Map.of("zombie_pigman", "zombified_piglin", "snowman", "snow_golem",
-            "villager_golem", "iron_golem", "commandblock_minecart", "command_block_minecart", "xp_orb", "experience_orb",
-            "xp_bottle", "experience_bottle", "ender_crystal", "end_crystal", "evocation_illager", "evoker",
-            "vindication_illager", "vindicator", "illusion_illager", "illusioner");
+    private static final Map<String, String> ENTITY_RENAMES = Map.ofEntries(
+            Map.entry("zombie_pigman", "zombified_piglin"), Map.entry("snowman", "snow_golem"),
+            Map.entry("villager_golem", "iron_golem"), Map.entry("commandblock_minecart", "command_block_minecart"),
+            Map.entry("xp_orb", "experience_orb"), Map.entry("xp_bottle", "experience_bottle"),
+            Map.entry("ender_crystal", "end_crystal"), Map.entry("evocation_illager", "evoker"),
+            Map.entry("vindication_illager", "vindicator"), Map.entry("illusion_illager", "illusioner"),
+            Map.entry("evocation_fangs", "evoker_fangs"), Map.entry("fireworks_rocket", "firework_rocket"),
+            Map.entry("eye_of_ender_signal", "eye_of_ender"));
 
     /** The modern id of a 1.12 entity id (mods' ids and unchanged ones are returned as they are). */
     static String modernEntityId(String id) {
@@ -67,7 +71,19 @@ public final class Registries1122 {
 
     private static final java.util.Set<String> MISC_MOBS = java.util.Set.of("villager", "iron_golem", "snow_golem", "wandering_trader");
 
-    /** The legacy base class standing in for a vanilla entity's class: mobs are EntityLiving (EnderIO lists mobs by it). */
+    /** Use the same concrete 1.12 class as the view of a modern vanilla entity. */
+    static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> vanillaEntityClass(net.minecraft.world.entity.EntityType<?> type) {
+        var name = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaEntities1122.mcc$legacyNameOf(type);
+        return vanillaEntityClassByName(name);
+    }
+
+    static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> vanillaEntityClassByName(String name) {
+        if (name == null) return null;
+        Class<?> cls = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaEntities1122.mcc$legacyClass(name);
+        return cls == null ? null : cls.asSubclass(legacyconnector.v1_12_2.net.minecraft.entity.Entity.class);
+    }
+
+    /** Fallback when no concrete 1.12 shim exists: mobs are EntityLiving (EnderIO lists mobs by it). */
     @SuppressWarnings("unchecked")
     private static Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> entityBase(net.minecraft.world.entity.EntityType<?> type) {
         String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
@@ -95,7 +111,10 @@ public final class Registries1122 {
             var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
             if (!"minecraft".equals(id.getNamespace())) continue;
             String path = legacyName.getOrDefault(id.getPath(), id.getPath());
-            var entry = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry(entityBase(type), path);
+            var concrete = vanillaEntityClass(type);
+            var entry = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry(
+                    concrete != null ? concrete : entityBase(type), path);
+            entry.mcc$setConcreteVanillaClass(concrete != null);
             entry.setRegistryName(new ResourceLocation("minecraft", path));
             reg.registerVanilla(entry);
         }
@@ -119,7 +138,12 @@ public final class Registries1122 {
     /** A registry a mod made with RegistryBuilder. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static synchronized <V extends IForgeRegistryEntry<V>> Reg<V> custom(ResourceLocation name, Class<V> type) {
-        Reg<V> reg = new Reg<>(type, v -> {});
+        return custom(name, type, null);
+    }
+
+    public static synchronized <V extends IForgeRegistryEntry<V>> Reg<V> custom(ResourceLocation name, Class<V> type,
+            legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry.DummyFactory<V> factory) {
+        Reg<V> reg = new Reg<>(type, v -> {}, factory);
         CUSTOM.add(reg);
         if (name != null) CUSTOM_NAMES.put(reg, name);
         return reg;
@@ -182,6 +206,14 @@ public final class Registries1122 {
 
     private Registries1122() {}
 
+    /** Registers Forge's legacy-only universal bucket before item registry events, outside registry locks. */
+    public static void registerForgeBucket() {
+        if (!legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry.isUniversalBucketEnabled()) return;
+        var bucket = legacyconnector.v1_12_2.net.minecraftforge.common.ForgeModContainer.mcc$get$universalBucket(null);
+        ITEMS.registerVanilla(bucket);
+    }
+
+
     /** The item registered for a block (its ItemBlock), or null. */
     public static Item itemOf(Block block) {
         return ItemBridge1122.itemOf(block);
@@ -196,6 +228,12 @@ public final class Registries1122 {
         Consumer<Reg<V>> vanilla;
 
         Reg(Class<V> type, Consumer<V> onRegister) {
+            this(type, onRegister, null);
+        }
+
+        Reg(Class<V> type, Consumer<V> onRegister,
+                legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry.DummyFactory<V> factory) {
+            super(factory);
             this.type = type;
             this.onRegister = onRegister;
         }
@@ -305,8 +343,15 @@ public final class Registries1122 {
                 LOG.warn("Ignoring an unnamed {} registration: {}", type.getSimpleName(), value);
                 return;
             }
-            if (byName.containsKey(name)) {
-                V first = byName.get(name);
+            // A lookup may have exposed a native block before the legacy registration event arrived.
+            // Keep the original registration callback and its position in the legacy registry.
+            V seen = byName.get(name);
+            boolean replacesStandIn = seen instanceof Vanilla1122.VanillaBlock && !"minecraft".equals(name.getNamespace());
+            if (replacesStandIn) {
+                byValue.remove(seen);
+                byId = null;
+            } else if (seen != null) {
+                V first = seen;
                 // A mod's block under a vanilla name (Colored Redstone's dust, repeaters and comparators) replaced vanilla's in 1.12; the game's own cannot be
                 // replaced, so the mod's block is registered in the mod's own namespace and the mod's items and code that use it work as they did.
                 if (first != value && name.getNamespace().equals("minecraft") && value instanceof legacyconnector.v1_12_2.net.minecraft.block.Block
@@ -321,7 +366,7 @@ public final class Registries1122 {
                     }
                 }
             }
-            if (byName.containsKey(name)) {
+            if (!replacesStandIn && byName.containsKey(name)) {
                 V first = byName.get(name);
                 // the same object registered again (a mod that fills the event from two paths) is a no-op, as in Forge
                 if (first != value) LOG.warn("{} {} registered twice; keeping the first (other instance of {}, first was {})", type.getSimpleName(), name, value.getClass().getName(), first.getClass().getName());
@@ -368,6 +413,18 @@ public final class Registries1122 {
                 // a vanilla name nobody asked for through Blocks/Items yet
                 Object made = type == Block.class ? Vanilla1122.blockByName(key.getPath()) : Vanilla1122.itemByName(key.getPath());
                 v = (V) made;
+            }
+            if (v == null && key != null && type == Block.class && !"minecraft".equals(key.getNamespace())) {
+                var id = net.minecraft.resources.ResourceLocation.tryBuild(key.getNamespace(), key.getPath());
+                var host = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+                if (id != null && host.containsKey(id)) {
+                    var modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(host, id);
+                    // Reading a native registry entry must not register its wrapper back into the host.
+                    if (!(modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)) {
+                        v = (V) Vanilla1122.standInBlock(modern);
+                        registerVanilla(v);
+                    }
+                }
             }
             if (v == null && key != null && type == Item.class && !BRIDGED_NAMESPACES.isEmpty() && BRIDGED_NAMESPACES.contains(key.getNamespace())) {
                 // an item of a modern mod a bridge stands in for a legacy library with (Patchouli's guide book): wrapped like a vanilla one

@@ -13,6 +13,8 @@ public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.r
     public static boolean nvidia, ati, arbMultitexture = false, arbTextureEnvCombine = false, arbShaders = false, arbVbo = false,
             extBlendFuncSeparate = false, vboSupportedAti = false;
     public static boolean openGL14 = true, vboSupported = true, shadersAvailable = false;
+    /** Legacy 1.12 shaders are not supported by the core-profile bridge, as reported by ContextCapabilities. */
+    public static boolean shadersSupported = false;
     public static int GL_FRAMEBUFFER = 36160, GL_RENDERBUFFER = 36161, GL_COLOR_ATTACHMENT0 = 36064, GL_DEPTH_ATTACHMENT = 36096,
             GL_FRAMEBUFFER_COMPLETE = 36053, GL_FB_INCOMPLETE_ATTACHMENT = 36054, GL_FB_INCOMPLETE_MISS_ATTACH = 36055,
             GL_FB_INCOMPLETE_DRAW_BUFFER = 36059, GL_FB_INCOMPLETE_READ_BUFFER = 36060;

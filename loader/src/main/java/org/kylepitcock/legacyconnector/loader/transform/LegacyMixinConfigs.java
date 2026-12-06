@@ -55,6 +55,10 @@ final class LegacyMixinConfigs {
                 if (parsed == null || !parsed.isJsonObject()) continue;
                 JsonObject cfg = parsed.getAsJsonObject();
                 if (!cfg.has("package") || !cfg.get("package").isJsonPrimitive()) continue;
+                if (!org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.admit(jar, name)) {
+                    notes.add("Mixin config " + name + ": disabled by its legacy configuration or the configuration could not be read; not applied");
+                    continue;
+                }
                 String pkg = cfg.get("package").getAsString().replace('.', '/') + "/";
                 int total = 0, kept = 0;
                 List<String> dropped = new ArrayList<>();
@@ -105,13 +109,18 @@ final class LegacyMixinConfigs {
                     continue;
                 }
                 cfg.addProperty("required", false);
+                // LaunchWrapper selected these phases before mod construction. NeoForge registers translated configs
+                // in DEFAULT; retaining the old selector prevents even a valid mixin on a translated class from running.
+                if (cfg.has("target") && cfg.get("target").isJsonPrimitive()) {
+                    String phase = cfg.get("target").getAsString();
+                    if ("@env(INIT)".equalsIgnoreCase(phase) || "@env(PREINIT)".equalsIgnoreCase(phase)) cfg.remove("target");
+                }
                 cfg.remove("refmap");
-                cfg.remove("plugin");
+                if (!org.kylepitcock.legacyconnector.loader.transform.compat.ZenUtilsPlugin1122.admit(jar, name, cfg)) cfg.remove("plugin");
                 JsonObject injectors = cfg.has("injectors") && cfg.get("injectors").isJsonObject() ? cfg.getAsJsonObject("injectors") : new JsonObject();
                 injectors.addProperty("defaultRequire", 0);
                 cfg.add("injectors", injectors);
-                String base = name.substring(name.lastIndexOf('/') + 1);
-                String out = PREFIX + jarKey + "." + base;
+                String out = PREFIX + jarKey + "." + name;
                 other.remove(name);
                 other.put(out, GSON.toJson(cfg).getBytes(StandardCharsets.UTF_8));
                 jar.mixinConfigResources.add(out);

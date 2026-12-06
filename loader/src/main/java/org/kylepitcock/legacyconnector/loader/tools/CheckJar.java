@@ -225,9 +225,16 @@ public final class CheckJar {
                 }
             });
         }
+        Map<LegacyVersion, java.util.Set<String>> peerNames = new EnumMap<>(LegacyVersion.class);
+        for (LegacyJar jar : jars) {
+            if (jar.version == LegacyVersion.V1_12_2 && LibraryBridges.obsoleteReason(jar) == null)
+                peerNames.computeIfAbsent(jar.version, v -> new java.util.HashSet<>()).addAll(transformer.originalClassNames(jar));
+        }
         Map<LegacyVersion, org.kylepitcock.legacyconnector.loader.transform.PeerClasses> peerSets = new EnumMap<>(LegacyVersion.class);
         for (LegacyJar jar : jars) {
-            peerSets.computeIfAbsent(jar.version, v -> new org.kylepitcock.legacyconnector.loader.transform.PeerClasses()).add(transformer.scan(jar));
+            if (LibraryBridges.obsoleteReason(jar) != null) continue;
+            peerSets.computeIfAbsent(jar.version, v -> new org.kylepitcock.legacyconnector.loader.transform.PeerClasses())
+                    .add(transformer.scan(jar, peerNames.getOrDefault(jar.version, java.util.Set.of())));
         }
         Map<LegacyVersion, Map<String, ClassInfo>> peers = new EnumMap<>(LegacyVersion.class);
         peerSets.forEach((v, set) -> peers.put(v, set.classes()));

@@ -288,12 +288,12 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     /** Runs {@link #handleMouseInput} with one modern mouse event as LWJGL 2 state. */
     private void mcc$dispatchMouse(int x, int y, int button, boolean pressed, int wheel) {
         boolean outer = InputEvent1122.mouseDispatching;
-        int ob = InputEvent1122.eventButton, ow = InputEvent1122.eventDWheel, ox = InputEvent1122.guiX, oy = InputEvent1122.guiY;
+        int ob = InputEvent1122.eventButton, ow = legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$getEventWheel(), ox = InputEvent1122.guiX, oy = InputEvent1122.guiY;
         boolean os = InputEvent1122.eventButtonState;
         InputEvent1122.mouseDispatching = true;
         InputEvent1122.eventButton = button;
         InputEvent1122.eventButtonState = pressed;
-        InputEvent1122.eventDWheel = wheel;
+        legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$setEventWheel(wheel);
         InputEvent1122.guiX = x;
         InputEvent1122.guiY = y;
         try {
@@ -316,7 +316,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
             InputEvent1122.mouseDispatching = outer;
             InputEvent1122.eventButton = ob;
             InputEvent1122.eventButtonState = os;
-            InputEvent1122.eventDWheel = ow;
+            legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$setEventWheel(ow);
             InputEvent1122.guiX = ox;
             InputEvent1122.guiY = oy;
         }

@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Levels for 1.12.2 mod dimensions registered once the server runs. Galacticraft registers its planets in
  * {@code FMLServerStartingEvent} (the ids come from its config) and Forge made their worlds on first use
- * ({@code DimensionManager.getWorld}, a teleport); the data pack of the dimensions registered while loading cannot hold them.
+ * (explicit {@code DimensionManager.initDimension} or a teleport); the data pack of the dimensions registered while loading cannot hold them.
  * They get the same {@code legacyconnector:dim_<id>} level, built like the server builds its own, with the generic dimension type
  * with or without a sky ({@code legacyconnector:runtime_sky}), because dimension types cannot be added to a running server.
  */

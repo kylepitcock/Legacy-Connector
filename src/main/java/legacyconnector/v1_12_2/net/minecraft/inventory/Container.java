@@ -25,6 +25,9 @@ public abstract class Container {
     protected final Set<Slot> dragSlots = new HashSet<>();
     protected List<IContainerListener> listeners = new ArrayList<>();
     private final Set<EntityPlayer> playerList = new HashSet<>();
+    // Failed deliveries stay pending only for that listener and slot; successful listeners are not called again.
+    private final java.util.Map<IContainerListener, Set<Integer>> pendingSlots = new java.util.IdentityHashMap<>();
+    private final Set<IContainerListener> pendingContents = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     /** The modern menu hosting this container (set by the bridge). */
     public Object mcc$menu;
 
@@ -38,12 +41,22 @@ public abstract class Container {
     public void addListener(IContainerListener listener) {
         if (listeners.contains(listener)) throw new IllegalArgumentException("Listener already listening");
         listeners.add(listener);
-        listener.sendAllContents(this, getInventory());
+        NonNullList<ItemStack> contents = getInventory();
+        if (!ContainerCallbacks.run(listener, "sendAllContents", () -> listener.sendAllContents(this, contents)) && listeners.contains(listener)) {
+            pendingContents.add(listener);
+        }
         detectAndSendChanges();
     }
 
     public void removeListener(IContainerListener listener) {
         listeners.remove(listener);
+        pendingSlots.remove(listener);
+        pendingContents.remove(listener);
+    }
+
+    /** Used by the modern host when a mod has already added the player. */
+    public boolean mcc$hasListener(IContainerListener listener) {
+        return listeners.contains(listener);
     }
 
     public NonNullList<ItemStack> getInventory() {
@@ -57,13 +70,40 @@ public abstract class Container {
      * player listener is not sent slots twice; mods override this to send progress bars through {@code listeners}.
      */
     public void detectAndSendChanges() {
+        List<IContainerListener> snapshot = List.copyOf(listeners);
+        Set<IContainerListener> fullSynced = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (IContainerListener listener : snapshot) {
+            if (listeners.contains(listener) && pendingContents.contains(listener)) {
+                NonNullList<ItemStack> contents = getInventory();
+                if (ContainerCallbacks.run(listener, "sendAllContents", () -> listener.sendAllContents(this, contents))) {
+                    pendingContents.remove(listener);
+                    fullSynced.add(listener);
+                    pendingSlots.remove(listener); // the full snapshot supersedes older slot notifications
+                }
+            }
+        }
         for (int i = 0; i < inventorySlots.size(); ++i) {
             ItemStack current = inventorySlots.get(i).getStack();
             ItemStack previous = inventoryItemStacks.get(i);
-            if (!ItemStack.areItemStacksEqual(previous, current)) {
+            boolean changed = !ItemStack.areItemStacksEqual(previous, current);
+            if (changed) {
                 previous = current.isEmpty() ? ItemStack.EMPTY : current.copy();
                 inventoryItemStacks.set(i, previous);
-                for (IContainerListener l : listeners) if (!(l instanceof EntityPlayerMP)) l.sendSlotContents(this, i, previous);
+            }
+            int slotIndex = i;
+            ItemStack sent = previous;
+            for (IContainerListener listener : snapshot) {
+                if (!listeners.contains(listener) || listener instanceof EntityPlayerMP || pendingContents.contains(listener) || fullSynced.contains(listener)) continue;
+                Set<Integer> pending = pendingSlots.get(listener);
+                if (!changed && (pending == null || !pending.contains(slotIndex))) continue;
+                if (ContainerCallbacks.run(listener, "sendSlotContents", () -> listener.sendSlotContents(this, slotIndex, sent))) {
+                    if (pending != null) {
+                        pending.remove(slotIndex);
+                        if (pending.isEmpty()) pendingSlots.remove(listener);
+                    }
+                } else if (listeners.contains(listener)) {
+                    pendingSlots.computeIfAbsent(listener, ignored -> new HashSet<>()).add(slotIndex);
+                }
             }
         }
     }

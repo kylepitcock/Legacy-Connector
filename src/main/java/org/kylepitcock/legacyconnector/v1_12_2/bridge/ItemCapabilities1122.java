@@ -10,6 +10,8 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.kylepitcock.legacyconnector.api.internal.BuiltinAdapters;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +22,15 @@ import org.slf4j.LoggerFactory;
  */
 public final class ItemCapabilities1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ItemCaps1122");
+
+    private static final MethodType INIT_TYPE = MethodType.methodType(
+            legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider.class,
+            legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class,
+            legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class);
+    private static final java.util.concurrent.atomic.AtomicInteger UNREADABLE_CLASSES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final ClassValue<Boolean> DECLARES_CAPABILITIES = new ClassValue<>() {
+        @Override protected Boolean computeValue(Class<?> type) { return inspectCapabilities(type); }
+    };
 
     private ItemCapabilities1122() {}
 
@@ -34,16 +45,29 @@ public final class ItemCapabilities1122 {
             event.registerItem(Capabilities.ItemHandler.ITEM, (stack, ctx) -> has(stack, CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) ? new Items(stack) : null, variants);
             count++;
         }
-        LOG.info("{} 1.12.2 item(s) attach capabilities", count);
+        LOG.info("{} 1.12.2 item(s) registered for capability queries", count);
     }
 
-    private static boolean declaresCapabilities(Class<?> type) {
+    static boolean declaresCapabilities(Class<?> type) {
+        return DECLARES_CAPABILITIES.get(type);
+    }
+
+    /** Resolve just this method on the actual transformed class, without enumerating client-only signatures. */
+    private static boolean inspectCapabilities(Class<?> type) {
         try {
-            return type.getMethod("initCapabilities", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class,
-                    legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class).getDeclaringClass() != Item.class;
-        } catch (ReflectiveOperationException | LinkageError e) {
-            return false;
+            var lookup = MethodHandles.publicLookup();
+            var method = lookup.findVirtual(type, "initCapabilities", INIT_TYPE);
+            return lookup.revealDirect(method).getDeclaringClass() != Item.class;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            // Some non-public or non-exported mod classes cannot be accessed through publicLookup.
+            // Their original initCapabilities callback remains the authority when each capability is requested.
+            return unreadable(type, failure.toString());
         }
+    }
+
+    private static boolean unreadable(Class<?> type, String reason) {
+        if (UNREADABLE_CLASSES.incrementAndGet() <= 8) LOG.warn("Cannot resolve capabilities of {}; registering conservatively: {}", type.getName(), reason);
+        return true;
     }
 
     private static boolean has(ItemStack stack, legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability) {

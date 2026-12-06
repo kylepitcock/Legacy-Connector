@@ -332,6 +332,31 @@ python3 tools/compat/probe.py --from-json out.json --mc 1.7.10             # con
   (`workflow_dispatch`, input `limit`), then commits `docs/data/mods.json` and `docs/data/probe.json`. The jars exist only on the runner.
   Local runs against your own corpus (`test-mods2`) work the same way, only the committed results matter.
 
+## Migrating item IDs in scripts and quest books
+
+When a pack replaces a 1.12.2 mod with a native mod, a stack such as `old:material` with metadata 0 can refer to a different item from metadata 1. Build a shared map from the original stack variants and the installed native item registry. The provider policy can include several successors for a single original mod. Every comparison uses one locale, English (`en_us`) by default.
+
+```sh
+python tools/compat/localized_item_ids.py --legacy legacy.tsv --modern modern.tsv \
+    --providers providers.tsv --output item-map.tsv
+```
+
+| TSV | Required column headings | Evidence |
+| --- | --- | --- |
+| Legacy | `legacy_id`, `metadata`, `translation_key`, `display_name`, `locale`, `source`, `provider` | Record the registry stack, including metadata 0, and its localized name. Add a `stack_kind` column with `variant`, `plain`, `damageable`, `nbt` or `unknown`. Positive metadata requires evidence that it denotes a variant. |
+| Modern | `native_id`, `translation_key`, `display_name`, `locale`, `source`, `provider` | Record item registry IDs and their localized default names. Asset or language keys alone cannot establish item registration. |
+| Providers | `legacy_provider`, `modern_provider` | Use the provider identifiers from the two evidence tables. Each row authorizes one pair. |
+| Optional reviewed overrides (`--overrides`) | `legacy_id`, `metadata`, `modern_id`, `reason` | The target must exist in a listed provider. Record the source of the manual decision. An empty target explicitly holds an unsafe match for review. |
+
+The output keeps one row per input stack, including candidates and source evidence for review. Only rows marked `resolved` contain a modern ID. Duplicate translated names on either side require review. Dynamic names, formatting placeholders, wildcard ingredients and durability or NBT conversion need separate treatment. Name resolution does not prove equivalent behavior or convert a stack's components.
+
+Python consumers can load the table with `localized_item_ids.read_resolved(path)` and call `resolve_stack(mapping, legacy_id, metadata, has_nbt=...)`. Pass zero when the source format defines omitted damage as zero. Pass `None` for unknown metadata. A missing result preserves the original reference for review. Run `python tools/compat/test_localized_item_ids.py` to check these rules.
+
+
+For a successor that delegates one material to a different mod or vanilla, the provider policy also accepts optional `legacy_id` and `metadata` columns. A row with both columns filled grants provider scope to that single concrete stack.
+
+Pack tools can provide a separate, reviewed stack selector TSV with columns `legacy_id`, `metadata`, `legacy_tag`, `modern_id`, `components`, and `reason`. Store the complete source tag as Better Questing's typed JSON, including suffixes such as `:3` and `:8`. The components column holds a JSON object in the native item stack codec format. Confirm dynamic registry values against the target pack. Load the table with `read_stack_selectors(path)` and use `resolve_tagged_stack(selectors, legacy_id, metadata, typed_tag)`. A match returns the target ID and its components. A known empty source tag is `{}`. Additional keys, different NBT types and missing metadata require another explicit match.
+
 ## Mixins next to performance mods
 
 Every mixin of the layer was checked against the mixin targets of Sodium, Iris, FerriteCore, ModernFix, C2ME and the other perf mods of `run-perfmods/`; the table, the rules for new mixins and the open points are in [Mixin-Audit](Mixin-Audit.md).

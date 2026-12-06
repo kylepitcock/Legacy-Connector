@@ -8,6 +8,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 public class FMLCommonHandler {
     private static final FMLCommonHandler INSTANCE = new FMLCommonHandler();
+    private static final ThreadLocal<Side> MCC_EFFECTIVE_SIDE = new ThreadLocal<>();
 
     public static FMLCommonHandler instance() {
         return INSTANCE;
@@ -23,12 +24,26 @@ public class FMLCommonHandler {
     }
 
     public Side getEffectiveSide() {
+        Side contextual = MCC_EFFECTIVE_SIDE.get();
+        if (contextual != null) return contextual;
         Thread t = Thread.currentThread();
         String name = t.getName();
         if (name.equals("Server thread") || name.startsWith("Netty Server IO") || name.startsWith("Netty Epoll Server IO")) return Side.SERVER;
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server != null && server.isSameThread()) return Side.SERVER;
         return getSide();
+    }
+
+    /** Scope a synthetic entity callback to the entity's logical side; retain nested context. */
+    public static Side mcc$enterEffectiveSide(Side side) {
+        Side previous = MCC_EFFECTIVE_SIDE.get();
+        if (side != null) MCC_EFFECTIVE_SIDE.set(side);
+        return previous;
+    }
+
+    public static void mcc$restoreEffectiveSide(Side previous) {
+        if (previous == null) MCC_EFFECTIVE_SIDE.remove();
+        else MCC_EFFECTIVE_SIDE.set(previous);
     }
 
     /** Becomes a section of the modern crash report's system details. */

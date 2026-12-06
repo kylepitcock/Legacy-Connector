@@ -56,9 +56,20 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         this.loaded = access instanceof net.minecraft.world.level.chunk.LevelChunk;
     }
 
-    /** A view of a modern chunk of the world. */
+    /** Client levels are marked after legacy unload callbacks; weak keys do not retain worlds. */
+    private static final java.util.Set<net.minecraft.world.level.Level> UNLOADED_CLIENT_LEVELS =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    public static void mcc$clientLevelUnloaded(net.minecraft.world.level.Level level) {
+        synchronized (UNLOADED_CLIENT_LEVELS) { UNLOADED_CLIENT_LEVELS.add(level); }
+    }
+
+    /** A view of a modern chunk of the world. Client views live with their native chunk. */
     public static Chunk mcc$of(World world, net.minecraft.world.level.chunk.ChunkAccess access) {
-        return access == null ? null : new Chunk(world, access);
+        if (access == null) return null;
+        if (world == null || !(world.mcc$access() instanceof net.minecraft.world.level.Level level)
+                || !level.isClientSide() || !(access instanceof net.minecraft.world.level.chunk.LevelChunk)) return new Chunk(world, access);
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.clientView(access, () -> new Chunk(world, access));
     }
 
     /** The modern chunk this one views, or null for a chunk built from a primer. */
@@ -73,6 +84,10 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
 
     private net.minecraft.core.BlockPos absolute(int bx, int by, int bz) {
         return new net.minecraft.core.BlockPos((x << 4) + (bx & 15), by, (z << 4) + (bz & 15));
+    }
+
+    private BlockPos legacyAbsolute(int bx, int by, int bz) {
+        return new BlockPos((x << 4) + (bx & 15), by, (z << 4) + (bz & 15));
     }
 
     public boolean isAtLocation(int cx, int cz) {
@@ -92,8 +107,9 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     public int getHeightValue(int bx, int bz) {
-        if (access == null && unloadedStandIn && world != null && world.mcc$level() instanceof net.minecraft.server.level.ServerLevel sl
-                && sl.getServer().isSameThread() && legacyconnector.v1_12_2.net.minecraft.world.World.mcc$notGenerating()) {
+        if (access == null && unloadedStandIn && world != null
+                && legacyconnector.v1_12_2.net.minecraft.world.World.mcc$notGenerating()
+                && world.mcc$access() instanceof net.minecraft.server.level.ServerLevel sl && sl.getServer().isSameThread()) {
             // 1.12 provided (loaded and generated) any chunk: answer with the real height (Midnight rifts place their far end with it)
             // A loaded chunk answers for free; generating one synchronously is budgeted per tick: SRParasites' spawner asks about random
             // chunks around every player on every world tick, which generated hundreds of chunks (seconds per tick, thousands of
@@ -192,6 +208,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
 
     public IBlockState getBlockState(int bx, int by, int bz) {
         if (access == null) return primer.getBlockState(bx & 15, by, bz & 15);
+        if (world != null && World.mcc$oreViewActive()) return world.mcc$chunkReadState(legacyAbsolute(bx, by, bz));
         IBlockState s = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(access.getBlockState(absolute(bx, by, bz)));
         return s == null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState() : s;
     }
@@ -202,6 +219,9 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         if (access == null) {
             primer.setBlockState(pos.getX() & 15, pos.getY(), pos.getZ() & 15, state);
             return old;
+        }
+        if (world != null && World.mcc$oreViewActive()) {
+            return world.mcc$chunkWriteState(legacyAbsolute(pos.getX(), pos.getY(), pos.getZ()), state, 2) ? old : null;
         }
         var previous = access.setBlockState(absolute(pos.getX(), pos.getY(), pos.getZ()),
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state), false);
@@ -383,7 +403,15 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     public boolean isLoaded() {
-        return loaded;
+        if (!loaded) return false;
+        if (access != null && world != null && world.mcc$access() instanceof net.minecraft.world.level.Level level && level.isClientSide()) {
+            synchronized (UNLOADED_CLIENT_LEVELS) {
+                if (UNLOADED_CLIENT_LEVELS.contains(level)) return false;
+            }
+            // Client cache slots can be replaced without a Forge ChunkEvent.Unload.
+            return level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false) == access;
+        }
+        return true;
     }
 
     public void markLoaded(boolean value) {
@@ -422,13 +450,15 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     @Override
     public boolean hasCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-        return false;
+        var providers = org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
+        return providers != null && providers.has(capability, facing);
     }
 
     @Override
     public <T> T getCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<T> capability,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-        return null;
+        var providers = org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
+        return providers == null ? null : providers.get(capability, facing);
     }
 
     @Override

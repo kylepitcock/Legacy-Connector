@@ -24,6 +24,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 public final class Loot1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Loot1122");
     private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger UNSAFE_REPLACEMENTS = new java.util.concurrent.atomic.AtomicInteger();
     private static boolean registered;
 
     private Loot1122() {}
@@ -128,9 +129,17 @@ public final class Loot1122 {
         var b = net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(legacy.getRolls().mcc$modern())
                 .setBonusRolls(legacy.getBonusRolls().mcc$modern());
         if (named && legacy.getName() != null) b.name(legacy.getName());
-        for (LootEntry e : legacy.mcc$entries()) b.add(LegacyEntry.builder(e));
-        LootCondition[] conditions = legacy.mcc$conditions().toArray(new LootCondition[0]);
-        if (conditions.length > 0) b.when(() -> condition(conditions));
+        for (LootEntry e : legacy.mcc$entries()) {
+            if (e instanceof OpaqueNativeLootEntry nativeEntry) b.add(new ExactEntryBuilder(nativeEntry.mcc$nativeEntry()));
+            else b.add(LegacyEntry.builder(e));
+        }
+        for (LootCondition c : legacy.mcc$conditions()) {
+            if (c instanceof NativeLootCondition1122 nativeCondition) b.when(nativeCondition::modern);
+            else b.when(() -> condition(new LootCondition[] { c }));
+        }
+        if (legacy.mcc$sourcePool() != null) {
+            for (var function : LootMetadata1122.functions(legacy.mcc$sourcePool())) b.apply(() -> function);
+        }
         return b.build();
     }
 
@@ -139,6 +148,95 @@ public final class Loot1122 {
         var f = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
         f.setAccessible(true);
         return (List<LootPoolEntryContainer>) f.get(pool);
+    }
+
+    /**
+     * Returns the original entries when a modern pool contains only translated legacy entries.
+     * Reusing those instances preserves the mod's functions and conditions. An empty optional
+     * means a native entry or inaccessible pool prevented a lossless legacy representation;
+     * callers must retain the original modern pool rather than rebuilding it from a partial list.
+     */
+    public static java.util.Optional<List<LootEntry>> legacyEntries(net.minecraft.world.level.storage.loot.LootPool pool) {
+        try {
+            return legacyEntriesFromContainers(entries(pool));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    static java.util.Optional<List<LootEntry>> legacyEntriesFromContainers(List<LootPoolEntryContainer> containers) {
+        List<LootEntry> result = new ArrayList<>();
+        for (LootPoolEntryContainer entry : containers) {
+            if (!(entry instanceof LegacyEntry translated)) return java.util.Optional.empty();
+            result.add(translated.legacy);
+        }
+        return java.util.Optional.of(List.copyOf(result));
+    }
+
+    /**
+     * A lossless entry view for a pool containing legacy, native, or mixed entries. Known native
+     * item and table references use their registry name; entries without a stable legacy name get
+     * explicitly marked snapshot-local names. Duplicate known names are rejected because legacy
+     * mutable-pool implementations commonly key entries by name and would otherwise discard one.
+     */
+    public static java.util.Optional<List<LootEntry>> entryViews(net.minecraft.world.level.storage.loot.LootPool pool, boolean detached, boolean vanilla) {
+        try {
+            List<LootPoolEntryContainer> containers = entries(pool);
+            List<String> names = new ArrayList<>(containers.size());
+            java.util.Set<String> used = new java.util.HashSet<>();
+            for (LootPoolEntryContainer entry : containers) {
+                String name = entry instanceof LegacyEntry translated ? translated.legacy.getEntryName() : nativeName(entry);
+                if (entry instanceof LegacyEntry && name == null) return java.util.Optional.empty();
+                if (name != null && !used.add(name)) {
+                    if (!vanilla) return java.util.Optional.empty();
+                    String base = name;
+                    int suffix = 0;
+                    do { name = base + "#" + suffix++; } while (!used.add(name));
+                }
+                names.add(name);
+            }
+            List<LootEntry> result = new ArrayList<>(containers.size());
+            for (int i = 0; i < containers.size(); i++) {
+                LootPoolEntryContainer entry = containers.get(i);
+                if (entry instanceof LegacyEntry translated && !detached) {
+                    result.add(translated.legacy);
+                    continue;
+                }
+                String name = names.get(i);
+                boolean synthetic = name == null;
+                if (synthetic) {
+                    name = "legacyconnector:opaque_native_" + i;
+                    while (!used.add(name)) name += "_";
+                }
+                result.add(OpaqueNativeLootEntry.create(entry, name, synthetic));
+            }
+            return java.util.Optional.of(List.copyOf(result));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    private static String nativeName(LootPoolEntryContainer entry) {
+        if (entry instanceof net.minecraft.world.level.storage.loot.entries.LootItem item)
+            return item.item.unwrapKey().map(key -> key.location().toString()).orElse(null);
+        if (entry instanceof net.minecraft.world.level.storage.loot.entries.NestedLootTable nested)
+            return nested.contents.left().map(key -> key.location().toString()).orElse(null);
+        return null;
+    }
+
+    /** Call before replacing a modern pool reconstructed through legacy mutable wrappers. */
+    public static boolean canRebuildEntries(Iterable<LootEntry> entries) {
+        for (LootEntry entry : entries)
+            if (entry instanceof OpaqueNativeLootEntry nativeEntry && !nativeEntry.mcc$canRebuild()) return false;
+        return true;
+    }
+
+    /** A pool builder normally rebuilds entries; this builder retains the exact native object. */
+    private static final class ExactEntryBuilder extends LootPoolEntryContainer.Builder<ExactEntryBuilder> {
+        private final LootPoolEntryContainer original;
+        private ExactEntryBuilder(LootPoolEntryContainer original) { this.original = original; }
+        @Override protected ExactEntryBuilder getThis() { return this; }
+        @Override public LootPoolEntryContainer build() { return original; }
     }
 
     private static void setEntries(net.minecraft.world.level.storage.loot.LootPool pool, List<LootPoolEntryContainer> entries) throws ReflectiveOperationException {
@@ -159,20 +257,22 @@ public final class Loot1122 {
     public static void appendEntry(net.minecraft.world.level.storage.loot.LootPool pool, LootEntry entry) {
         try {
             List<LootPoolEntryContainer> list = new ArrayList<>(entries(pool));
-            list.add(LegacyEntry.builder(entry).build());
+            list.add(entry instanceof OpaqueNativeLootEntry nativeEntry ? nativeEntry.mcc$nativeEntry() : LegacyEntry.builder(entry).build());
             setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.warn("Cannot add a 1.12.2 loot entry {} to pool {}: {}", entry.getEntryName(), pool.getName(), e.toString());
+            throw new IllegalStateException("Cannot add legacy loot entry to native pool", e);
         }
     }
 
     public static void removeEntry(net.minecraft.world.level.storage.loot.LootPool pool, LootEntry entry) {
         try {
             List<LootPoolEntryContainer> list = new ArrayList<>(entries(pool));
-            list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry);
+            if (!list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry
+                    || entry instanceof OpaqueNativeLootEntry nativeEntry && e == nativeEntry.mcc$nativeEntry()))
+                throw new IllegalStateException("Native loot entry is no longer present");
             setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            // stays
+            throw new IllegalStateException("Cannot remove legacy loot entry from native pool", e);
         }
     }
 
@@ -183,22 +283,36 @@ public final class Loot1122 {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, (net.neoforged.neoforge.event.LootTableLoadEvent e) -> {
             var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
             if (!bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent.class)) return;
-            var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$view(e.getTable());
-            var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(e.getName().getNamespace(), e.getName().getPath());
-            var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
-                    legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
             try {
-                if (bus.post(event)) {
-                    e.setTable(LootTables1122.named(null, e.getName()));
-                    return;
-                }
+                var result = mcc$applyLegacyEvent(e.getTable(), e.getName(), bus::post);
+                if (result != null) e.setTable(result);
             } catch (RuntimeException | LinkageError ex) {
                 failed(ex);
-                return;
-            }
-            if (event.getTable() != view) {
-                e.setTable(LootTables1122.named(event.getTable() == null ? null : event.getTable().mcc$modern(), e.getName()));
             }
         });
     }
+    /** Stage all legacy edits and publish only after successful dispatch and reconstruction. */
+    public static net.minecraft.world.level.storage.loot.LootTable mcc$applyLegacyEvent(
+            net.minecraft.world.level.storage.loot.LootTable original, net.minecraft.resources.ResourceLocation nativeName,
+            java.util.function.Predicate<legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent> dispatch) {
+        var source = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()));
+        if (!source.mcc$hasCompleteSnapshot())
+            LOG.warn("Cannot fully expose loot table {} to legacy listeners; partial edits will be discarded", nativeName);
+        var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()));
+        var name = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableList.mcc$registeredName(
+                new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath()));
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent(name, view,
+                legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableManager.mcc$loading());
+        if (dispatch.test(event) || event.getTable() == null) return LootTables1122.named(null, nativeName);
+        var replacement = event.getTable();
+        if (replacement != view && replacement.mcc$canBuildStandalone())
+            return LootTables1122.named(replacement.mcc$modern(), nativeName);
+        if (!replacement.mcc$canRebuildFrom(source)) {
+            int count = UNSAFE_REPLACEMENTS.incrementAndGet();
+            if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely rebuild loot table {} through the legacy API; discarding staged edits and retaining original loot ({} refusals so far)", nativeName, count);
+            return null;
+        }
+        return LootTables1122.named(LootMetadata1122.withReplacementPools(original, replacement.mcc$modern()), nativeName);
+    }
+
 }

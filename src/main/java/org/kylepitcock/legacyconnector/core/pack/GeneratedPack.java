@@ -43,7 +43,7 @@ public final class GeneratedPack implements PackResources {
 
     private final PackLocationInfo location;
     private final PackType type;
-    private final Map<String, Supplier<byte[]>> files = new TreeMap<>();
+    private final TreeMap<String, Supplier<byte[]>> files = new TreeMap<>();
 
     private GeneratedPack(PackLocationInfo location, PackType type, boolean recipes) {
         this(location, type, recipes, false);
@@ -57,7 +57,10 @@ public final class GeneratedPack implements PackResources {
         this.location = location;
         this.type = type;
         if (metadataOnly) return;
-        if (type == PackType.CLIENT_RESOURCES) GeneratedTranslations.contribute(files);
+        if (type == PackType.CLIENT_RESOURCES) {
+            GameResourcesFolderPack.setTranslatedBlockstates(Map.of());
+            GeneratedTranslations.contribute(files);
+        }
         List<Contributor> all = new java.util.ArrayList<>(recipes ? RECIPE_CONTRIBUTORS : CONTRIBUTORS);
         if (!recipes) all.addAll(LATE_CONTRIBUTORS);
         BUILDING.incrementAndGet();
@@ -178,8 +181,8 @@ public final class GeneratedPack implements PackResources {
         if (packType != type) return;
         String prefix = packType.getDirectory() + "/" + namespace + "/" + path + "/";
         String root = packType.getDirectory() + "/" + namespace + "/";
-        for (var e : files.entrySet()) {
-            if (!e.getKey().startsWith(prefix)) continue;
+        for (var e : files.tailMap(prefix, true).entrySet()) {
+            if (!e.getKey().startsWith(prefix)) break;
             ResourceLocation rl = ResourceLocation.tryBuild(namespace, e.getKey().substring(root.length()));
             if (rl != null) output.accept(rl, stream(e.getValue()));
         }
@@ -219,7 +222,9 @@ public final class GeneratedPack implements PackResources {
      */
     private net.minecraft.server.packs.resources.ResourceFilterSection blockstateFilter() {
         if (type != PackType.CLIENT_RESOURCES) return null;
-        Map<String, StringBuilder> names = new TreeMap<>();
+        Set<String> namespaces = new java.util.TreeSet<>();
+        Set<String> names = new java.util.TreeSet<>();
+        Map<String, StringBuilder> original = new TreeMap<>();
         String dir = type.getDirectory() + "/";
         for (String k : files.keySet()) {
             if (!k.startsWith(dir) || !k.endsWith(".json")) continue;
@@ -228,17 +233,32 @@ public final class GeneratedPack implements PackResources {
             String namespace = k.substring(dir.length(), slash);
             if (namespace.equals("minecraft")) continue;
             String name = k.substring(slash + "/blockstates/".length(), k.length() - ".json".length());
-            StringBuilder sb = names.computeIfAbsent(namespace, n -> new StringBuilder());
+            namespaces.add(namespace);
+            names.add(name);
+            StringBuilder sb = original.computeIfAbsent(namespace, n -> new StringBuilder());
             if (sb.length() > 0) sb.append('|');
             sb.append(java.util.regex.Pattern.quote(name));
         }
         if (names.isEmpty()) return null;
         com.google.gson.JsonArray block = new com.google.gson.JsonArray();
-        for (var e : names.entrySet()) {
+        // MultiPackResourceManager tests namespace and path predicates independently. Its
+        // isPathFiltered checks every expression, even those for other namespaces. This single
+        // prefix-factored union preserves those exact predicates without scanning one regex per mod.
+        String namespaceRegex = ExactRegexAlternation.of(namespaces);
+        String pathRegex = ExactRegexAlternation.of(names);
+        if (namespaceRegex != null && pathRegex != null) {
             com.google.gson.JsonObject pattern = new com.google.gson.JsonObject();
-            pattern.addProperty("namespace", "^" + java.util.regex.Pattern.quote(e.getKey()) + "$");
-            pattern.addProperty("path", "^blockstates/(?:" + e.getValue() + ")\\.json$");
+            pattern.addProperty("namespace", "^(?:" + namespaceRegex + ")$");
+            pattern.addProperty("path", "^blockstates/(?:" + pathRegex + ")\\.json$");
             block.add(pattern);
+        } else {
+            // Unusually long or non-BMP names keep the previous filter representation.
+            for (var e : original.entrySet()) {
+                com.google.gson.JsonObject pattern = new com.google.gson.JsonObject();
+                pattern.addProperty("namespace", "^" + java.util.regex.Pattern.quote(e.getKey()) + "$");
+                pattern.addProperty("path", "^blockstates/(?:" + e.getValue() + ")\\.json$");
+                block.add(pattern);
+            }
         }
         com.google.gson.JsonObject section = new com.google.gson.JsonObject();
         section.add("block", block);

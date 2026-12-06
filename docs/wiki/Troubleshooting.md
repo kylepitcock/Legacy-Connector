@@ -64,6 +64,11 @@ mod with that id is installed and it lacks N class(es) ...` with the classes, th
 repeats it. The fix is the library's jar for the legacy Minecraft version in `mods/<version>/` (for example `mods/1.12.2/CodeChickenLib-1.12.2-3.2.3.358-universal.jar`); it
 loads as `codechickenlib_legacy` next to the modern one.
 
+For Thermal Dynamics 2.5.6 and Thermal Expansion 5.5.7, a `VerifyError: Bad return type` in `getBakery` or
+`collisionRayTrace` points to the 1.12.2 model and ray-tracing APIs. Keep the native CodeChickenLib in `mods/` for
+1.21.1 consumers and place the 1.12.2 library in `mods/1.12.2/` for the translated consumers. The startup log lists
+both `codechickenlib` and `codechickenlib_legacy` and reports which packages it relocated. JEI can stay enabled.
+
 ## Minecraft 1.2.5 jars are reported but not loaded
 
 Minecraft 1.2.5 support is alpha and on by default. A 1.2.5 jar (detected by its names, or any jar in `mods/1.2.5/`) lands in `logs/legacyconnector-report.txt` under "Mods of a Minecraft version that is not supported yet" and is not loaded in two cases:

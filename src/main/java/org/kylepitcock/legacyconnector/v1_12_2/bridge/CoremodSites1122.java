@@ -37,6 +37,19 @@ public final class CoremodSites1122 {
     private static final Class<?> BLOCK_POS = legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class;
     private static final Class<?> ENTITY_ITEM = legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class;
 
+    /** Forge's position-sensitive Block.getExplosionResistance, after its base result. */
+    public static final Site BLOCK_RESISTANCE = CoremodSites.site("block explosion resistance", new Class<?>[] {float.class, WORLD, BLOCK_POS},
+            "net/minecraft/block/Block.getExplosionResistance(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/entity/Entity;Lnet/minecraft/world/Explosion;)F#tail").returns(float.class);
+
+    /** Forge's BlockFire.canCatchFire, after the block's side-sensitive flammability result. */
+    public static final Site FIRE_CATCH = CoremodSites.site("block catches fire", new Class<?>[] {boolean.class, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class, BLOCK_POS},
+            "net/minecraft/block/BlockFire.canCatchFire(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z#after:invokevirtual net/minecraft/block/Block.isFlammable(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z").returns(boolean.class);
+
+    public static final Site FIRE_BURN = CoremodSites.site("block flammability", new Class<?>[] {int.class, WORLD, BLOCK_POS},
+            "net/minecraft/block/BlockFire.tryCatchFire(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;ILjava/util/Random;ILnet/minecraft/util/EnumFacing;)V#after:invokevirtual net/minecraft/block/Block.getFlammability(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I").returns(int.class);
+    public static final Site FIRE_SPREAD = CoremodSites.site("neighbor fire encouragement", new Class<?>[] {int.class, WORLD, BLOCK_POS, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.class},
+            "net/minecraft/block/BlockFire.func_176538_m(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)I#after:invokevirtual net/minecraft/block/Block.getFireSpreadSpeed(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I").returns(int.class);
+
     /** World.isRainingAt, last thing: the hook answers the value. Values: the value, the world, the position. */
     public static final Site RAINING_AT = CoremodSites.site("rain at a position", new Class<?>[] {boolean.class, WORLD, BLOCK_POS},
             "net/minecraft/world/World.func_175727_C(Lnet/minecraft/util/math/BlockPos;)Z#tail").returns(boolean.class);
@@ -564,8 +577,92 @@ public final class CoremodSites1122 {
     }
 
     private static final ThreadLocal<Boolean> IN_WORLD_HOOK = new ThreadLocal<>();
+    private static final HookPositionGuard1122 IN_RESISTANCE_HOOK = new HookPositionGuard1122();
+    private static final HookPositionGuard1122 IN_FIRE_HOOK = new HookPositionGuard1122();
+    private static final HookPositionGuard1122 IN_BURN_HOOK = new HookPositionGuard1122();
+    private static final HookPositionGuard1122 IN_SPREAD_HOOK = new HookPositionGuard1122();
+    private static final java.util.concurrent.atomic.AtomicInteger CONVERSION_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+    private record PositionDirection(long pos, net.minecraft.core.Direction direction) {}
 
     private CoremodSites1122() {}
+
+    /** The result of Forge's base block resistance method, with hooks run at the original return site. */
+    public static float blockResistance(float value, legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (!BLOCK_RESISTANCE.listed() || !BLOCK_RESISTANCE.active() || world == null || pos == null) return value;
+        long key = pos.toLong();
+        Object identity;
+        try { identity = WorldBridge1122.accessIdentity(world); }
+        catch (RuntimeException | LinkageError e) { failedConversion(e); return value; }
+        if (!IN_RESISTANCE_HOOK.enter(identity, key)) return value;
+        try {
+            return ((Number) BLOCK_RESISTANCE.modify(0, value, world, pos)).floatValue();
+        } finally {
+            IN_RESISTANCE_HOOK.leave(identity, key);
+        }
+    }
+
+    public static float blockResistance(float value, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        if (!(level instanceof net.minecraft.world.level.LevelAccessor access) || !BLOCK_RESISTANCE.listed() || !BLOCK_RESISTANCE.active()) return value;
+        try {
+            return blockResistance(value, WorldBridge1122.wrap(access), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos));
+        } catch (RuntimeException | LinkageError e) {
+            failedConversion(e);
+            return value;
+        }
+    }
+
+    /** The result of Forge's fire-neighbor check; preserves boolean operators inserted by the original transformer. */
+    public static boolean canCatchFire(boolean value, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        if (!FIRE_CATCH.listed() || !FIRE_CATCH.active()) return value;
+        try {
+            return canCatchFire(value, WorldBridge1122.access(level), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos));
+        } catch (RuntimeException | LinkageError e) {
+            failedConversion(e);
+            return value;
+        }
+    }
+
+    public static boolean canCatchFire(boolean value, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess access,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (!FIRE_CATCH.listed() || !FIRE_CATCH.active() || access == null || pos == null) return value;
+        long key = pos.toLong();
+        Object identity;
+        try { identity = WorldBridge1122.accessIdentity(access); }
+        catch (RuntimeException | LinkageError e) { failedConversion(e); return value; }
+        if (!IN_FIRE_HOOK.enter(identity, key)) return value;
+        try {
+            return (boolean) FIRE_CATCH.modify(0, value, access, pos);
+        } finally {
+            IN_FIRE_HOOK.leave(identity, key);
+        }
+    }
+
+    private static void failedConversion(Throwable error) {
+        int n = CONVERSION_FAILURES.incrementAndGet();
+        if (n <= 3 || n % 500 == 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/CoremodHooks")
+                .warn("Could not convert a block hook context ({} failures): {}", n, error.toString());
+    }
+
+    /** Fire rate hooks run against the original fire position and direction. */
+    public static int fireRate(Site site, int value, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.core.Direction direction) {
+        if (!site.listed() || !site.active() || !(level instanceof net.minecraft.world.level.LevelAccessor access) || pos == null) return value;
+        HookPositionGuard1122 guard = site == FIRE_BURN ? IN_BURN_HOOK : IN_SPREAD_HOOK;
+        Object key = direction == null ? pos.asLong() : new PositionDirection(pos.asLong(), direction);
+        if (!guard.enter(level, key)) return value;
+        try {
+            var world = WorldBridge1122.wrap(access);
+            var legacyPos = legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos);
+            return direction == null ? ((Number) site.modify(0, value, world, legacyPos)).intValue()
+                    : ((Number) site.modify(0, value, world, legacyPos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.mcc$of(direction))).intValue();
+        } catch (RuntimeException | LinkageError e) {
+            failedConversion(e);
+            return value;
+        } finally {
+            guard.leave(level, key);
+        }
+    }
 
     /** {@link #RAINING_AT} / {@link #SNOW_AT} for the shim world {@code world}; hooks that ask the world again get the unhooked answer. */
     public static boolean worldAnswer(Site site, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, boolean value) {

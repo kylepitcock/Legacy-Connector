@@ -196,7 +196,9 @@ dependencies {
 
     // Optional integrations: only used when the mod is installed (legacy library bridges).
     compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}:api"
+    compileOnly("maven.modrinth:QeB3NRC5:RN6Eu9Y3") { transitive = false } // Re:Avaritia 1.21.1-1.4.4
     compileOnly "maven.modrinth:jade:${jade_version}"
+    compileOnly("com.blamejared.crafttweaker:CraftTweaker-neoforge-1.21.1:${crafttweaker_version}") { transitive = false }
     compileOnly "mezz.jei:jei-1.21.1-neoforge-api:${jei_version}"
     compileOnly "vazkii.patchouli:Patchouli:${patchouli_version}:api" // Patchouli bridge (1.12.2 books and API); blamejared maven
     compileOnly("com.simibubi.create:create-1.21.1:${create_version}") { transitive = false }

@@ -44,14 +44,19 @@ public final class CreativeTabBridge1122 {
                 TAB_IDS.put(tab, id);
             }
             if (BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(id)) continue;
-            CreativeModeTab modern = CreativeModeTab.builder()
+            CreativeModeTab.Builder builder = CreativeModeTab.builder()
                     .title(title(tab, label))
                     .icon(() -> icon(tab))
                     .displayItems((params, output) -> {
                         for (var s : contents(tab)) output.accept(s);
                     })
-                    .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
-                    .build();
+                    .withTabsBefore(CreativeModeTabs.SPAWN_EGGS);
+            try {
+                if (tab.hasSearchBar()) builder.withSearchBar();
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Could not check whether tab {} has a search bar", label, e);
+            }
+            CreativeModeTab modern = builder.build();
             LegacyRegistrar.register(BuiltInRegistries.CREATIVE_MODE_TAB, id, modern);
         }
     }
@@ -85,12 +90,10 @@ public final class CreativeTabBridge1122 {
     private static List<net.minecraft.world.item.ItemStack> contents(CreativeTabs tab) {
         var out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
         NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> raw = NonNullList.create();
-        for (Item item : ItemBridge1122.modItems()) {
-            try {
-                if (java.util.Arrays.asList(item.getCreativeTabs()).contains(tab)) item.getSubItems(tab, raw);
-            } catch (RuntimeException | LinkageError e) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Item {} failed to list its stacks", item.getRegistryName(), e);
-            }
+        try {
+            tab.displayAllRelevantItems(raw);
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Tab {} failed to list its stacks", tab.getTabLabel(), e);
         }
         for (var s : raw) {
             var modern = Stacks1122.toModern(s);

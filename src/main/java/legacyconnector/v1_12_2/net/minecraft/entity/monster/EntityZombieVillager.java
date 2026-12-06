@@ -30,6 +30,23 @@ public class EntityZombieVillager extends EntityZombie {
     public java.util.UUID converstionStarter;
     private java.util.UUID mcc$local_converstionStarter;
     private static final java.lang.reflect.Field MCC$STARTER = mcc$starterField();
+    private static final java.lang.reflect.Method MCC$START_CONVERTING = mcc$startConvertingMethod();
+    private static final java.util.concurrent.atomic.AtomicBoolean MCC$CURE_WARNING = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static void mcc$warnCure(String reason, Throwable error) {
+        if (MCC$CURE_WARNING.compareAndSet(false, true)) {
+            org.apache.logging.log4j.LogManager.getLogger("LegacyConnector").warn(reason, error);
+        }
+    }
+
+    private static java.lang.reflect.Method mcc$startConvertingMethod() {
+        try {
+            return net.neoforged.fml.util.ObfuscationReflectionHelper.findMethod(
+                    net.minecraft.world.entity.monster.ZombieVillager.class, "startConverting", java.util.UUID.class, int.class);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
 
     private static java.lang.reflect.Field mcc$starterField() {
         try {
@@ -104,6 +121,29 @@ public class EntityZombieVillager extends EntityZombie {
     public boolean isConverting() {
         var m = mcc$self();
         return m != null ? m.isConverting() : Boolean.TRUE.equals(dataManager.get(CONVERTING));
+    }
+
+    /** Forge 1.12's cure entry point; native entities retain Minecraft's complete conversion behavior. */
+    protected void startConverting(java.util.UUID starter, int ticks) {
+        var modern = mcc$self();
+        if (modern == null || mcc$hosted()) {
+            mcc$warnCure("Curing hosted legacy zombie villagers is not supported; skipping cure", null);
+            return;
+        }
+        if (MCC$START_CONVERTING == null) {
+            mcc$warnCure("Modern zombie-villager conversion method unavailable; skipping cure", null);
+            return;
+        }
+        try {
+            MCC$START_CONVERTING.invoke(modern, starter, ticks);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            mcc$warnCure("Could not start zombie-villager conversion; skipping cure", e);
+        }
+    }
+
+    @Override
+    protected boolean canDespawn() {
+        return !isConverting();
     }
 
     @Override

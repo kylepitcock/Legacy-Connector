@@ -91,28 +91,43 @@ public final class SideOnlyStripper {
 
     /** @param side "CLIENT" or "SERVER": the side we are running on */
     public static int apply(ClassNode node, String shimPrefix, String side) {
-        String desc = "L" + shimPrefix + "cpw/mods/fml/relauncher/SideOnly;";
+        boolean modernForge = shimPrefix.equals("legacyconnector/v1_12_2/");
         int before = node.fields.size() + node.methods.size();
-        // The subtype listing of a block or item often reads an icon array its client-only registerIcons fills ("for (i < icons.length)"): the
-        // dedicated server needs both to register the same subtypes (keys) as its clients, so the listing's own client-only fields stay, and
-        // with them the icon registration method that fills them (run against a detached register when the subtypes are discovered).
-        Set<String> keepMethods = new HashSet<>();
-        Set<String> keepFields = new HashSet<>(listingFields(node));
-        for (MethodNode m : node.methods) {
-            if (registersIcons(m) && onlyTouchesCommonTypes(node, m, shimPrefix)) {
-                keepMethods.add(m.name + m.desc);
-                keepFields.addAll(ownFieldsUsed(node, m));
-            }
-        }
-        node.fields.removeIf(f -> !keepFields.contains(f.name + ":" + f.desc)
-                && (otherSide(f.visibleAnnotations, desc, side) || otherSide(f.invisibleAnnotations, desc, side)));
         List<MethodNode> removed = new ArrayList<>();
-        node.methods.removeIf(m -> {
-            boolean r = !listsSubtypes(m) && !keepMethods.contains(m.name + m.desc)
-                    && (otherSide(m.visibleAnnotations, desc, side) || otherSide(m.invisibleAnnotations, desc, side));
-            if (r) removed.add(m);
-            return r;
-        });
+        if (modernForge) {
+            // Client-only static signatures can make common interfaces unlinkable on a server.
+            // Retain instance subtype callbacks for matching client/server registry IDs; the broader
+            // Forge stripping policy needs a subtype-discovery mechanism independent of client methods.
+            String annotation = "L" + shimPrefix + "net/minecraftforge/fml/relauncher/SideOnly;";
+            Set<String> descriptors = Set.of(annotation);
+            node.methods.removeIf(m -> {
+                boolean clientTypeInSignature = m.desc.contains("L" + shimPrefix + "net/minecraft/client/")
+                        || m.desc.contains("L" + shimPrefix + "net/minecraftforge/client/");
+                boolean remove = "SERVER".equals(side) && (m.access & Opcodes.ACC_STATIC) != 0 && clientTypeInSignature
+                        && (otherSide(m.visibleAnnotations, descriptors, side) || otherSide(m.invisibleAnnotations, descriptors, side));
+                if (remove) removed.add(m);
+                return remove;
+            });
+        } else {
+            Set<String> descriptors = Set.of("L" + shimPrefix + "cpw/mods/fml/relauncher/SideOnly;");
+            // 1.7 subtype listing may depend on icon fields initialized by registration callbacks.
+            Set<String> keepMethods = new HashSet<>();
+            Set<String> keepFields = new HashSet<>(listingFields(node));
+            for (MethodNode m : node.methods) {
+                if (registersIcons(m) && onlyTouchesCommonTypes(node, m, shimPrefix)) {
+                    keepMethods.add(m.name + m.desc);
+                    keepFields.addAll(ownFieldsUsed(node, m));
+                }
+            }
+            node.fields.removeIf(f -> !keepFields.contains(f.name + ":" + f.desc)
+                    && (otherSide(f.visibleAnnotations, descriptors, side) || otherSide(f.invisibleAnnotations, descriptors, side)));
+            node.methods.removeIf(m -> {
+                boolean remove = !listsSubtypes(m) && !keepMethods.contains(m.name + m.desc)
+                        && (otherSide(m.visibleAnnotations, descriptors, side) || otherSide(m.invisibleAnnotations, descriptors, side));
+                if (remove) removed.add(m);
+                return remove;
+            });
+        }
         if (!removed.isEmpty()) LAMBDAS_REMOVED.addAndGet(removeOrphanLambdas(node, removed));
         return before - node.fields.size() - node.methods.size();
     }
@@ -189,10 +204,10 @@ public final class SideOnlyStripper {
         }
     }
 
-    private static boolean otherSide(List<AnnotationNode> annotations, String desc, String side) {
+    private static boolean otherSide(List<AnnotationNode> annotations, Set<String> descriptors, String side) {
         if (annotations == null) return false;
         for (AnnotationNode a : annotations) {
-            if (!a.desc.equals(desc) || a.values == null) continue;
+            if (!descriptors.contains(a.desc) || a.values == null) continue;
             for (int i = 0; i + 1 < a.values.size(); i += 2) {
                 if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof String[] e && e.length == 2 && !e[1].equals(side)) return true;
             }

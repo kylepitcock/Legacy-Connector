@@ -160,6 +160,15 @@ public final class Vanilla1122 {
         return i;
     }
 
+    /** Bind a legacy API-compatible item wrapper to its native replacement for both stack directions. */
+    public static synchronized void aliasItem(Item legacy, net.minecraft.world.item.Item modern) {
+        if (legacy == null || modern == null) return;
+        legacy.mcc$modern = modern;
+        legacy.mcc$vanillaModern = modern;
+        STAND_INS.put(modern, legacy);
+        ITEM_REVERSE.put(modern, legacy);
+    }
+
     public static synchronized Item item(String field) {
         String legacy = legacyPath(field);
         ResourceLocation id = find(BuiltInRegistries.ITEM, ITEM_NAMES.getOrDefault(field, BLOCK_NAMES.getOrDefault(field, legacy)));
@@ -168,6 +177,7 @@ public final class Vanilla1122 {
         Item stand = modern == null ? null : STAND_INS.get(modern);
         Item i = stand != null ? stand : wrap(modern);
         if (i.getRegistryName() == null) i.setRegistryName("minecraft", legacy);
+        if (hasVanillaItemSubtypes(legacy)) i.setHasSubtypes(true);
         if (modern != null) {
             i.mcc$modern = modern;
             ITEM_REVERSE.putIfAbsent(modern, i);
@@ -241,7 +251,7 @@ public final class Vanilla1122 {
 
     /**
      * An unregistered legacy block standing for a modern block 1.12.2 never had (a barrel, a modern mod's block), mapping back to it: legacy code
-     * reads a solid block there instead of air. Never enters the legacy registries.
+     * reads a solid block there instead of air. A named registry lookup may expose the same wrapper.
      */
     public static synchronized Block standInBlock(net.minecraft.world.level.block.Block modern) {
         Block existing = STAND_IN_BLOCKS.get(modern);
@@ -787,6 +797,56 @@ public final class Vanilla1122 {
             return state.getPropertyKeys().contains(META) ? state.getValue(META) : 0;
         }
 
+        // Preserve the published wrapper and metadata state while answering the old vanilla ore API.
+        private boolean legacyOre() {
+            var id = getRegistryName();
+            if (id == null || !"minecraft".equals(id.getNamespace())) return false;
+            return switch (id.getPath()) {
+                case "coal_ore", "iron_ore", "gold_ore", "diamond_ore", "lapis_ore", "emerald_ore", "quartz_ore", "nether_quartz_ore" -> true;
+                default -> false;
+            };
+        }
+
+        private boolean redstoneOre() {
+            var id = getRegistryName();
+            return id != null && "minecraft".equals(id.getNamespace())
+                    && ("redstone_ore".equals(id.getPath()) || "lit_redstone_ore".equals(id.getPath()));
+        }
+
+        @Override public Item getItemDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, java.util.Random random, int fortune) {
+            if (redstoneOre()) return legacyconnector.v1_12_2.net.minecraft.init.Items.REDSTONE;
+            return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreItem(this) : super.getItemDropped(state, random, fortune);
+        }
+        @Override public int quantityDropped(java.util.Random random) {
+            if (redstoneOre()) return 4 + random.nextInt(2);
+            return legacyOre() ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$oreQuantity(this, random) : super.quantityDropped(random);
+        }
+        @Override public int quantityDroppedWithBonus(int fortune, java.util.Random random) {
+            if (redstoneOre()) return quantityDropped(random) + random.nextInt(fortune + 1);
+            if (legacyOre()) return legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$vanillaGemOre(this)
+                    ? legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$gemOreQuantityWithBonus(this, fortune, random) : quantityDropped(random);
+            return super.quantityDroppedWithBonus(fortune, random);
+        }
+        @Override public int damageDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+            return legacyOre() && mcc$named(this, "lapis_ore") ? 4 : super.damageDropped(state);
+        }
+        @Override public int getExpDrop(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, int fortune) {
+            if (redstoneOre()) {
+                java.util.Random random = world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w ? w.rand : new java.util.Random();
+                return 1 + random.nextInt(5);
+            }
+            if (legacyOre()) {
+                java.util.Random random = world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w ? w.rand : new java.util.Random();
+                return legacyconnector.v1_12_2.net.minecraft.block.BlockOre.mcc$vanillaOreExp(this, random);
+            }
+            return super.getExpDrop(state, world, pos, fortune);
+        }
+
+        @Override protected legacyconnector.v1_12_2.net.minecraft.item.ItemStack getSilkTouchDrop(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+            if (redstoneOre()) return new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Blocks.REDSTONE_ORE);
+            return super.getSilkTouchDrop(state);
+        }
+
         /** The default state of the modern block this one stands for (vanilla states map to it), or null. */
         private net.minecraft.world.level.block.state.BlockState modernState() {
             return mcc$modern instanceof net.minecraft.world.level.block.Block b ? b.defaultBlockState() : null;
@@ -914,10 +974,27 @@ public final class Vanilla1122 {
         }
     }
 
+    /** Item registrations whose 1.12 constructors set the subtype flag, independent of modern flattening. */
+    private static boolean hasVanillaItemSubtypes(String path) {
+        return switch (path) {
+            case "stone", "dirt", "planks", "sapling", "sand", "log", "log2", "leaves", "leaves2", "sponge",
+                    "sandstone", "tallgrass", "wool", "yellow_flower", "red_flower", "stone_slab", "purpur_slab",
+                    "monster_egg", "stonebrick", "wooden_slab", "cobblestone_wall", "quartz_block", "stained_hardened_clay",
+                    "carpet", "double_plant", "stained_glass", "stained_glass_pane", "prismarine", "red_sandstone",
+                    "stone_slab2", "concrete", "concrete_powder", "coal", "golden_apple", "fish", "cooked_fish", "dye",
+                    "bed", "skull", "banner" -> true;
+            default -> false;
+        };
+    }
+
     /** A vanilla block item as a legacy object. */
     public static final class VanillaItemBlock extends legacyconnector.v1_12_2.net.minecraft.item.ItemBlock {
         VanillaItemBlock(Block block) {
             super(block);
+            var id = block.getRegistryName();
+            if (id != null && "minecraft".equals(id.getNamespace()) && hasVanillaItemSubtypes(id.getPath())) {
+                setHasSubtypes(true);
+            }
         }
 
         /**

@@ -2,9 +2,10 @@ package org.kylepitcock.legacyconnector.compat.jdk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.Collections;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
+import java.util.HashSet;
 import java.util.Set;
-import java.util.WeakHashMap;
 import sun.misc.Unsafe;
 
 /**
@@ -22,7 +23,28 @@ public final class ReflectionCompat {
     @SuppressWarnings("unused")
     private static int modifiers;
     private static final Field MODIFIERS_PLACEHOLDER;
-    private static final Set<Field> UNFINALIZED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    // Field.equals compares the represented member, but the Java 8 modifiers hack modified
+    // only the particular Field object. Do not change the view of independently obtained Fields.
+    private static final ReferenceQueue<Field> MODIFIER_QUEUE = new ReferenceQueue<>();
+    private static final Set<FieldRef> UNFINALIZED = new HashSet<>();
+    private static final class FieldRef extends WeakReference<Field> {
+        final int hash;
+        FieldRef(Field field, ReferenceQueue<Field> queue) { super(field, queue); hash = System.identityHashCode(field); }
+        @Override public int hashCode() { return hash; }
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof FieldRef ref)) return false;
+            Field field = get();
+            return field != null && field == ref.get();
+        }
+    }
+    private static void expungeUnfinalized() {
+        for (var ref = MODIFIER_QUEUE.poll(); ref != null; ref = MODIFIER_QUEUE.poll()) UNFINALIZED.remove(ref);
+    }
+    private static synchronized boolean isUnfinalized(Field field) {
+        expungeUnfinalized();
+        return UNFINALIZED.contains(new FieldRef(field, null));
+    }
 
     static {
         try {
@@ -311,9 +333,55 @@ public final class ReflectionCompat {
         }
     }
 
+    /** Recreate setters for the JDK 8 modifiers field and for a Field explicitly made non-final. */
+    public static java.lang.invoke.MethodHandle unreflectSetter(java.lang.invoke.MethodHandles.Lookup lookup, Field field)
+            throws IllegalAccessException {
+        java.util.Objects.requireNonNull(lookup);
+        java.util.Objects.requireNonNull(field);
+        try {
+            if (field.equals(MODIFIERS_PLACEHOLDER)) {
+                lookup.unreflectSetter(field); // retain caller access and accessibility checks
+                return java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "setModifierBits",
+                        java.lang.invoke.MethodType.methodType(void.class, Field.class, int.class));
+            }
+            if (!isUnfinalized(field) || !Modifier.isFinal(field.getModifiers())) return lookup.unreflectSetter(field);
+            try {
+                return lookup.unreflectSetter(field);
+            } catch (IllegalAccessException finalDenied) {
+                // Reading has the same member visibility requirement as writing a non-final field.
+                // If this fails, retain the original setter failure instead of broadening access.
+                java.lang.invoke.MethodHandle getter;
+                try { getter = lookup.unreflectGetter(field); }
+                catch (IllegalAccessException inaccessible) { throw finalDenied; }
+                var setter = java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "set",
+                        java.lang.invoke.MethodType.methodType(void.class, Field.class, Object.class, Object.class));
+                setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, field);
+                if (Modifier.isStatic(field.getModifiers())) {
+                    setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, new Object[] { null });
+                    return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getType()));
+                }
+                return setter.asType(java.lang.invoke.MethodType.methodType(void.class, getter.type().parameterType(0), field.getType()));
+            }
+        } catch (NoSuchMethodException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    public static int getModifiers(Field field) {
+        int modifiers = field.getModifiers();
+        return isUnfinalized(field) ? modifiers & ~Modifier.FINAL : modifiers;
+    }
+
+    private static synchronized void setModifierBits(Field field, int value) {
+        java.util.Objects.requireNonNull(field);
+        expungeUnfinalized();
+        if ((value & Modifier.FINAL) == 0) UNFINALIZED.add(new FieldRef(field, MODIFIER_QUEUE));
+        else UNFINALIZED.remove(new FieldRef(field, null));
+    }
+
     public static void setInt(Field field, Object target, int value) throws IllegalAccessException {
         if (field.equals(MODIFIERS_PLACEHOLDER)) {
-            if (target instanceof Field f && (value & Modifier.FINAL) == 0) UNFINALIZED.add(f);
+            if (target instanceof Field f) setModifierBits(f, value);
             return;
         }
         try {

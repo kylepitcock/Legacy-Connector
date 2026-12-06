@@ -58,11 +58,11 @@ public class Event {
         phase = value;
     }
 
-    private static final java.util.Map<Class<?>, ListenerList> mcc$LISTS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Class<? extends Event>, ListenerList> mcc$LISTS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** The event class's listener list (Forge's per-class registry; the layer's bus keeps its own listeners). */
+    /** The event class's listener list (shared by all instances of that class). */
     public ListenerList getListenerList() {
-        return mcc$LISTS.computeIfAbsent(getClass(), c -> new ListenerList());
+        return mcc$LISTS.computeIfAbsent(getClass(), ListenerList::new);
     }
 
     private static boolean annotated(Class<?> c, Class<? extends java.lang.annotation.Annotation> a) {

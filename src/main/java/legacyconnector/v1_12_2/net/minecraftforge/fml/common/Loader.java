@@ -179,8 +179,12 @@ public class Loader {
             if (!bridged.isEmpty()) out.computeIfAbsent(bridged, Loader::pseudo);
         }
         // mods the pack declares present (isModLoaded says yes, so the indexed list must hold them too)
+        // Building the map is frequent during coremod transformation. Avoid a full
+        // case-insensitive scan of the growing map for every declared mod id.
+        java.util.Set<String> presentIds = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        presentIds.addAll(out.keySet());
         for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty() && out.get(present) == null) out.put(present, pseudo(present));
+            if (!present.isEmpty() && presentIds.add(present)) out.put(present, pseudo(present));
         }
         return out;
     }

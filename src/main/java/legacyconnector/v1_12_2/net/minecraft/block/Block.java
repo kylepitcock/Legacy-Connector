@@ -522,6 +522,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
                     return getStateById(value);
                 }
 
+                @Override
+                public java.util.Iterator<legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState> iterator() {
+                    return mcc$stateSnapshot().iterator();
+                }
+
                 /** One above the highest state id (mods size arrays indexed by state id with it; NTM's radiation scan). */
                 @Override
                 public int size() {
@@ -530,6 +535,29 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
                     return blocks <= 4096 ? MCC$WIDE_STATE_IDS : MCC$WIDE_STATE_IDS + (blocks << 4);
                 }
             };
+
+    /** Snapshot the canonical state for each registered block and used metadata, in numeric-id order. */
+    private static java.util.List<legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState> mcc$stateSnapshot() {
+        var states = new java.util.TreeMap<Integer, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState>();
+        for (Block block : REGISTRY) {
+            try {
+                int blockId = getIdFromBlock(block);
+                boolean[] used = new boolean[16];
+                for (var state : block.getBlockState().getValidStates()) used[block.getMetaFromState(state) & 15] = true;
+                for (int meta = 0; meta < used.length; meta++) {
+                    if (!used[meta]) continue;
+                    var state = block.getStateFromMeta(meta);
+                    int id = blockId < 4096 ? blockId + (meta << 12) : MCC$WIDE_STATE_IDS + (blockId << 4 | meta);
+                    if (state != null && state.getBlock() == block) states.put(id, state);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                if (MCC_STATE_FAILURES++ < 5) {
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Blocks").warn("Could not enumerate states of {}: {}", block.getRegistryName(), e.toString());
+                }
+            }
+        }
+        return new java.util.ArrayList<>(states.values());
+    }
 
     /** Forge: whether the block sets entities in it on fire (fire and lava). */
     public boolean isBurning(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
@@ -1133,7 +1161,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: the resistance against an explosion at a position (the block-wide resistance by default). */
     public float getExplosionResistance(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
             legacyconnector.v1_12_2.net.minecraft.entity.Entity exploder, legacyconnector.v1_12_2.net.minecraft.world.Explosion explosion) {
-        return getExplosionResistance(exploder);
+        float value = getExplosionResistance(exploder);
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.blockResistance(value, world, pos);
     }
 
     /** Forge: whether fences, walls and panes beside it connect on that side (decided by the face shape unless overridden). */

@@ -1,9 +1,10 @@
 package legacyconnector.v1_12_2.net.minecraft.item;
 
 import legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting;
+import legacyconnector.v1_12_2.net.minecraftforge.common.IRarity;
 
-/** Item rarity: the colour of the name (an enum in 1.12.2; a class here so mods can add their own through EnumHelper). */
-public class EnumRarity implements legacyconnector.v1_12_2.net.minecraftforge.common.IRarity {
+/** Item rarity: class-backed so Forge's EnumHelper can add values while preserving enum-shaped calls. */
+public class EnumRarity implements IRarity {
     private static final java.util.List<EnumRarity> ALL = new java.util.ArrayList<>();
     private final int ordinal;
 
@@ -24,36 +25,16 @@ public class EnumRarity implements legacyconnector.v1_12_2.net.minecraftforge.co
         this.rarityName = displayName;
     }
 
-    public String name() {
-        return name;
-    }
-
-    @Override
-    public String toString() {
-        return name;
-    }
-
-    public static EnumRarity[] values() {
-        synchronized (ALL) {
-            return ALL.toArray(new EnumRarity[0]);
-        }
-    }
-
-    /** {@code Enum.compareTo}: legacy calls taking an Enum are linked here. */
-    public int compareTo(Object other) {
-        return Integer.compare(ordinal(), ((EnumRarity) other).ordinal());
-    }
-
-    public int ordinal() {
-        return ordinal;
-    }
-
+    public String name() { return name; }
+    public int ordinal() { return ordinal; }
+    public int compareTo(Object other) { return Integer.compare(ordinal, ((EnumRarity) other).ordinal); }
+    public static EnumRarity[] values() { synchronized (ALL) { return ALL.toArray(new EnumRarity[0]); } }
     public static EnumRarity valueOf(String name) {
-        for (EnumRarity v : values()) if (v.name().equals(name)) return v;
+        for (EnumRarity rarity : values()) if (rarity.name.equals(name)) return rarity;
         throw new IllegalArgumentException("No enum constant " + name);
     }
+    @Override public String toString() { return name; }
 
-    /** Forge's IRarity (area F). */
     @Override
     public TextFormatting getColor() {
         return color;

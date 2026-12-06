@@ -350,17 +350,10 @@ public final class Hosts1122 {
     private static final org.kylepitcock.legacyconnector.core.perf.OverrideCache.Scan LEGACY_SCAN = Hosts1122::scanOverrides;
 
     private static boolean scanOverrides(Class<?> cls, String name, Class<?>[] params) {
-        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
-            String cn = c.getName();
-            if (cn.startsWith("legacyconnector.") || cn.startsWith("legacyconnector_synth.") || cn.startsWith("org.kylepitcock.")) return false;
-            try {
-                c.getDeclaredMethod(name, params);
-                return true;
-            } catch (NoSuchMethodException | LinkageError e) {
-                // look further up
-            }
-        }
-        return false;
+        // Method reflection resolves every declared signature, including unrelated client-only types.
+        // Resolve just the requested callback on the loaded class instead.
+        return org.kylepitcock.legacyconnector.v1_12_2.adapter.LegacyOverrideLookup1122
+                .overridesBeforeConnectorBase(cls, name, params);
     }
 
     // ------------------------------------------------------------------ failures

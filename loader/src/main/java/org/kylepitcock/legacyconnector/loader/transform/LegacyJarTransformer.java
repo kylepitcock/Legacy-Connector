@@ -45,6 +45,9 @@ public final class LegacyJarTransformer {
     /** Names the legacy coremod plugin class of a translated jar. */
     public static final String COREMOD_RESOURCE = "META-INF/legacyconnector-coremod.txt";
 
+    private static final String SERVICES = "META-INF/services/";
+    private static final java.util.regex.Pattern PROVIDER_LINE = java.util.regex.Pattern.compile("(?m)^([ \t]*)([^#\\s]+)(?=[ \t]*(?:#|$))");
+
     private final ShimIndex shim;
     private final ClassLoader libraries;
 
@@ -123,6 +126,10 @@ public final class LegacyJarTransformer {
 
     private Contents readPatched(LegacyJar jar) throws IOException {
         Contents c = read(jar);
+        if (jar.version == LegacyVersion.V1_12_2
+                && org.kylepitcock.legacyconnector.loader.transform.compat.LateMixinBootstrap1122.adapt(jar, c.classes, c.other)) {
+            c.notes.add("The early mixin calls its bootstrap completion callback on mod construction; NeoForge registers the late config");
+        }
         if (patcher != null) {
             c.classes.replaceAll((name, bytes) -> patcher.patch(jar, name, bytes));
             // what coremods added to Minecraft's classes (interfaces and their accessors) becomes mixins on the shim classes, translated with the jar
@@ -194,6 +201,7 @@ public final class LegacyJarTransformer {
                             if (n.isDirectory() || nn.startsWith("META-INF/") && !nn.startsWith("META-INF/services/")) continue;
                             byte[] bytes = nested.readAllBytes();
                             if (nn.endsWith(".class")) classes.putIfAbsent(nn.substring(0, nn.length() - 6), bytes);
+                            else if (nn.startsWith(SERVICES)) other.merge(nn, bytes, LegacyJarTransformer::joinProviders);
                             else other.putIfAbsent(nn, bytes);
                         }
                     }
@@ -211,6 +219,8 @@ public final class LegacyJarTransformer {
                     other.put(name, data);
                 } else if (name.endsWith(".class")) {
                     classes.put(name.substring(0, name.length() - 6), data);
+                } else if (name.startsWith(SERVICES)) {
+                    other.merge(name, data, LegacyJarTransformer::joinProviders);
                 } else {
                     other.put(name, data);
                 }
@@ -377,11 +387,35 @@ public final class LegacyJarTransformer {
      * into it. Cheap: method bodies are skipped.
      */
     public List<ClassInfo> scan(LegacyJar jar) throws IOException {
+        return scan(jar, java.util.Set.of());
+    }
+
+    /** Original classes in a jar, before remapping; used to resolve peer-owned API types in signatures. */
+    public java.util.Set<String> originalClassNames(LegacyJar jar) throws IOException {
+        java.util.Set<String> names = new java.util.HashSet<>(read(jar).classes.keySet());
+        names.removeAll(jar.droppedClasses);
+        // Translation drops these bundled copies in favor of the host's libraries. They must
+        // not convince another jar's signature scan that a legacy provider is actually present.
+        for (String root : List.of("com/typesafe/config/", "akka/")) {
+            if (names.stream().filter(name -> name.startsWith(root)).count() < 20)
+                names.removeIf(name -> name.startsWith(root));
+        }
+        names.removeIf(name -> isProvidedLibrary(name) || isPlatformLibrary(name));
+        return names;
+    }
+
+    /** Scan with original names owned by the other accepted jars of the same version. */
+    public List<ClassInfo> scan(LegacyJar jar, java.util.Set<String> ownedClasses) throws IOException {
         if (jar.version == LegacyVersion.V1_20_1) return new Forge1201Transformer(shim).scan(jar);
         Contents c = readPatched(jar);
         LegacyRemapper remapper = remapperFor(jar.version, null);
         notchLocals(c.classes, remapper);
         relocateBundled(jar, c.classes, remapper);
+        // A provider's own classes win over optional versioned compatibility shims. Use the same
+        // ownership rule during the peer scan as during translation, or callers see a phantom shim.
+        java.util.Set<String> names = new java.util.HashSet<>(ownedClasses);
+        names.addAll(c.classes.keySet());
+        remapper.localClasses(names);
         preventCollisions(c.classes, remapper);
         List<ClassInfo> out = new ArrayList<>();
         for (byte[] data : c.classes.values()) {
@@ -500,6 +534,13 @@ public final class LegacyJarTransformer {
         Map<String, byte[]> other = contents.other;
         Manifest manifest = contents.manifest;
 
+        java.util.Set<String> ownedClasses = new java.util.HashSet<>(classes.keySet());
+        ownedClasses.addAll(peers.keySet());
+        // PeerClasses is indexed by the translated name; the remapper receives original jar names.
+        // Keep both forms, including when a peer was relocated for a package collision.
+        for (ClassInfo peer : peers.values()) if (peer.originalName != null) ownedClasses.add(peer.originalName);
+        remapper.localClasses(ownedClasses);
+
         result.notes.addAll(contents.notes);
         int platformCopies = dropPlatformLibraries(classes, other);
         if (platformCopies > 0) result.notes.add("Dropped " + platformCopies + " bundled Mixin class(es) and launcher service file(s) (NeoForge provides Mixin)");
@@ -559,6 +600,24 @@ public final class LegacyJarTransformer {
         for (ClassNode node : nodes.values()) {
             if (ForwardRedirects.minecartIsInventory(node, version)) hierarchy.addLocal(ClassInfo.of(node));
         }
+        if (org.kylepitcock.legacyconnector.loader.transform.compat.ArchitectureChunkUpdate1122.eligible(jar)) {
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.ArchitectureChunkUpdate1122.apply(node))
+                result.notes.add("ArchitectureCraft updates use native chunk packets without the unavailable legacy section filter");
+        }
+        if (org.kylepitcock.legacyconnector.loader.transform.compat.DimDoorsSchematicSections1122.eligible(jar)) {
+            for (ClassNode node : nodes.values()) {
+                if (org.kylepitcock.legacyconnector.loader.transform.compat.DimDoorsSchematicSections1122.apply(node))
+                    result.notes.add("Dimensional Doors schematic uses live section views");
+            }
+        }
+        if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProviderGate1122.eligible(jar)) {
+            for (ClassNode node : nodes.values()) {
+                if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProviderGate1122.apply(node)) {
+                    hierarchy.addLocal(ClassInfo.of(node));
+                    result.notes.add("ThaumcraftFix checks native mixin preparation and original core transformer evidence");
+                }
+            }
+        }
         for (ClassNode node : nodes.values()) CustomMainMenuVersionFix.apply(node);
         if (version == LegacyVersion.V1_12_2) for (ClassNode node : nodes.values()) LegacyMixinConfigs.relaxInjectors(node);
         for (ClassNode node : nodes.values()) {
@@ -585,6 +644,7 @@ public final class LegacyJarTransformer {
         int bridgeMethods = 0;
         int livingCasts = 0;
         for (ClassNode node : nodes.values()) {
+            if (LegacyAsmVisitorApi.upgrade(node)) result.compatRedirects++;
             result.compatRedirects += JavaCompatRedirects.apply(node);
             if (jar.sourceVersion == LegacyVersion.V1_2_5) result.compatRedirects += SingleWorldRemote.apply(node);
             result.compatRedirects += ForwardRedirects.apply(node, version);
@@ -605,6 +665,8 @@ public final class LegacyJarTransformer {
             if (org.kylepitcock.legacyconnector.loader.transform.compat.Ic2MinerDepth.apply(node, version) > 0) result.notes.add("The mining machine digs down to the bottom of the world, not only to y=0");
             floorClamps += WorldFloorClampRewriter.apply(node, hierarchy, version);
             EntityHeightAbsRewriter.apply(node, version);
+            int boundedScans = WorldGenHeightScan1122.apply(node, hierarchy, version);
+            if (boundedScans > 0) result.notes.add(boundedScans + " legacy feature air scan(s) bounded to the live world height");
             BetaActorTargets.apply(node,hierarchy,version);
             BetaMenuConstructors.apply(node,hierarchy,version);
             BetaClassForName.apply(node,version);
@@ -628,6 +690,10 @@ public final class LegacyJarTransformer {
         for (var e : other.entrySet()) {
             String name = e.getKey();
             if (isSignatureFile(name)) continue;
+            if (name.startsWith(SERVICES)) {
+                writeServiceDescriptor(outResources, name, e.getValue(), remapper::map);
+                continue;
+            }
             // Forge 1.5.2 kept a mod's files under /mods/<id>/ (textures, lang, sounds); they are the mod's assets/<id>/ for the modern resource system.
             // The original stays too: mods also read them as class path files.
             if (version.numericIds() && name.startsWith("mods/") && name.indexOf('/', 5) > 5 && !name.endsWith("/")) {
@@ -690,7 +756,12 @@ public final class LegacyJarTransformer {
         // A synthesized class can only be generated with its legacy supertypes, which may be synthesized too.
         for (String c : List.copyOf(result.demand.classes)) closeSupertypes(c, hierarchy, result.demand);
         result.links.synthesizedClasses.addAll(result.demand.classes);
+        if (!modernLibraries.isEmpty()) result.links.checkBridgedLibraries(hierarchy);
 
+        if (version == LegacyVersion.V1_12_2) {
+            int moved = org.kylepitcock.legacyconnector.loader.transform.compat.CellsMixinPackages.apply(jar, outResources, outClasses);
+            if (moved > 0) result.notes.add("Moved " + moved + " mixin class(es) to keep ordinary classes in their original package loadable");
+        }
         outClasses = sanitizePackages(outClasses);
         Manifest outManifest = cleanManifest(manifest, jar);
         // Provenance watermark (docs/wiki/Cache-and-Redistribution.md): hashing the original costs a few ms per translated jar only.
@@ -771,6 +842,13 @@ public final class LegacyJarTransformer {
             // the client ships JOrbis/JOgg (sound); mods that bundle them for their own sound code (MTS) would split the package
             "com/jcraft/jorbis/", "com/jcraft/jogg/");
 
+    static boolean isPlatformLibrary(String className) {
+        for (String prefix : PLATFORM_LIBRARIES) {
+            if (className.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
     /**
      * Drops bundled copies of {@link #PLATFORM_LIBRARIES} (1.12.2 mods shaded Mixin for their own mixins, which target 1.12
      * classes and cannot apply here) and the service registrations that would load them as launcher or Mixin services.
@@ -804,13 +882,9 @@ public final class LegacyJarTransformer {
     static int dropPlatformLibraries(Map<String, byte[]> classes, Map<String, byte[]> other) {
         int dropped = 0;
         for (var it = classes.keySet().iterator(); it.hasNext(); ) {
-            String name = it.next();
-            for (String prefix : PLATFORM_LIBRARIES) {
-                if (name.startsWith(prefix)) {
-                    it.remove();
-                    dropped++;
-                    break;
-                }
+            if (isPlatformLibrary(it.next())) {
+                it.remove();
+                dropped++;
             }
         }
         for (var it = other.keySet().iterator(); it.hasNext(); ) {
@@ -945,6 +1019,26 @@ public final class LegacyJarTransformer {
         jos.putNextEntry(entry);
         jos.write(data);
         jos.closeEntry();
+    }
+
+    /** ServiceLoader looks up the binary interface name and instantiates the listed binary provider names. */
+    static void writeServiceDescriptor(Map<String, byte[]> out, String path, byte[] data, java.util.function.UnaryOperator<String> map) {
+        String service = path.substring(SERVICES.length());
+        String mappedPath = SERVICES + map.apply(service.replace('.', '/')).replace('/', '.');
+        String input = new String(data, java.nio.charset.StandardCharsets.UTF_8);
+        String mapped = PROVIDER_LINE.matcher(input).replaceAll(match -> {
+            String provider = map.apply(match.group(2).replace('.', '/')).replace('/', '.');
+            return java.util.regex.Matcher.quoteReplacement(match.group(1) + provider);
+        });
+        out.merge(mappedPath, mapped.equals(input) ? data : mapped.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                LegacyJarTransformer::joinProviders);
+    }
+
+    private static byte[] joinProviders(byte[] first, byte[] second) {
+        byte[] combined = java.util.Arrays.copyOf(first, first.length + 1 + second.length);
+        combined[first.length] = '\n';
+        System.arraycopy(second, 0, combined, first.length + 1, second.length);
+        return combined;
     }
 
     private static int idxOrMax(String s, String part) {

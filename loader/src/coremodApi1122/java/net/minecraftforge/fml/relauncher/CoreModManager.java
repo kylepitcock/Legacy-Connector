@@ -18,6 +18,7 @@ public class CoreModManager {
     private static final List<String> ignoredModFiles = new ArrayList<>();
     private static final List<String> reparsedCoremods = new ArrayList<>();
     private static final List<String> loadedCoremods = new ArrayList<>();
+    private static final Map<String, List<String>> transformers = new HashMap<>();
     private static List<FMLPluginWrapper> loadPlugins = new ArrayList<>();
 
     static {
@@ -38,8 +39,17 @@ public class CoreModManager {
         return loadedCoremods;
     }
 
-    public static List<String> getTransformers() {
-        return new ArrayList<>();
+    /** FML's live map of coremod display names to registered transformer class names. */
+    public static Map<String, List<String>> getTransformers() {
+        return transformers;
+    }
+
+    /** Called by the hosting loader after a plugin's transformer instances are created. */
+    public static void mcc$recordTransformers(IFMLLoadingPlugin plugin, File location, List<String> names) {
+        Class<?> cls = plugin.getClass();
+        IFMLLoadingPlugin.Name annotation = cls.getAnnotation(IFMLLoadingPlugin.Name.class);
+        String name = annotation == null || annotation.value().isEmpty() ? cls.getSimpleName() : annotation.value();
+        transformers.put(name + " (" + (location == null ? "unknown" : location.getName()) + ")", new ArrayList<>(names));
     }
 
     public static class FMLPluginWrapper implements ITweaker {
@@ -76,9 +86,14 @@ public class CoreModManager {
             data.put("coremodLocation", location);
             data.put("classLoader", classLoader);
             String[] transformers = coreModInstance.getASMTransformerClass();
+            List<String> registered = new ArrayList<>();
             if (transformers != null) for (String t : transformers) {
-                if (t != null && !t.isEmpty()) classLoader.registerTransformer(t);
+                if (t != null && !t.isEmpty()) {
+                    classLoader.registerTransformer(t);
+                    registered.add(t);
+                }
             }
+            mcc$recordTransformers(coreModInstance, location, registered);
             String setup = coreModInstance.getSetupClass();
             if (setup != null && !setup.isEmpty()) {
                 try {

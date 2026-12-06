@@ -34,6 +34,44 @@ public final class LegacyEnums {
         return null;
     }
 
+    /** Counterpart of add for shim tiers implemented as extensible classes. Their constructors register the constant. */
+    public static synchronized Object addClassConstant(Class<?> type, String name, Class<?>[] types, Object[] values) {
+        try {
+            var constantName = type.getMethod("name");
+            for (Object constant : (Object[]) type.getMethod("values").invoke(null)) {
+                if (name.equals(constantName.invoke(constant))) return constant;
+            }
+            Class<?>[] signature = new Class<?>[types.length + 1];
+            signature[0] = String.class;
+            System.arraycopy(types, 0, signature, 1, types.length);
+            Object[] args = new Object[values.length + 1];
+            args[0] = name;
+            System.arraycopy(values, 0, args, 1, values.length);
+            return type.getConstructor(signature).newInstance(args);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalArgumentException("Could not construct " + type.getName() + "." + name, ex);
+        }
+    }
+
+    public static Object addClassConstant(Class<?> type, String name, Object[] values) {
+        for (Constructor<?> constructor : type.getConstructors()) {
+            Class<?>[] signature = constructor.getParameterTypes();
+            if (signature.length != values.length + 1 || signature[0] != String.class) continue;
+            Class<?>[] user = java.util.Arrays.copyOfRange(signature, 1, signature.length);
+            if (matches(user, values)) return addClassConstant(type, name, user, values);
+        }
+        throw new IllegalArgumentException("No matching constructor for " + type.getName() + "." + name);
+    }
+
+    public static Object addClassConstant(Class<?>[][] map, Class<?> type, String name, Object[] values) {
+        for (Class<?>[] entry : map) {
+            if (entry.length > 0 && entry[0] == type) {
+                return addClassConstant(type, name, java.util.Arrays.copyOfRange(entry, 1, entry.length), values);
+            }
+        }
+        return null;
+    }
+
     /** Forge's form with a table of {enum class, parameter types...} rows. */
     public static <T extends Enum<?>> T add(Class<?>[][] map, Class<T> enumType, String enumName, Object... paramValues) {
         for (Class<?>[] lookup : map) {

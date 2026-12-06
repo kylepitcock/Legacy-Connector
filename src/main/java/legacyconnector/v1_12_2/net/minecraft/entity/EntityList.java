@@ -61,11 +61,23 @@ public class EntityList {
         return hit.orElse(null);
     }
 
-    private static ResourceLocation computeKey(Class<? extends Entity> cls, java.util.List<EntityEntry> values) {
+    static EntityEntry findClassEntry(Class<? extends Entity> cls, java.util.List<EntityEntry> values) {
+        // Prefer a mod's explicit registration if it uses the same class as a vanilla entry.
         for (EntityEntry e : values) {
-            // vanilla entries stand on shared base classes (EntityLiving), which name no entity
-            if (e.getEntityClass() == cls && !"minecraft".equals(e.getRegistryName().getNamespace())) return e.getRegistryName();
+            if (e.getEntityClass() == cls && !"minecraft".equals(e.getRegistryName().getNamespace())) return e;
         }
+        for (EntityEntry e : values) {
+            // Several vanilla entries without concrete shims share EntityLiving or Entity. Those
+            // are not unique reverse keys and must not pick the first arbitrary vanilla id.
+            if (e.getEntityClass() == cls && e.mcc$hasConcreteVanillaClass()
+                    && "minecraft".equals(e.getRegistryName().getNamespace())) return e;
+        }
+        return null;
+    }
+
+    static ResourceLocation computeKey(Class<? extends Entity> cls, java.util.List<EntityEntry> values) {
+        EntityEntry registered = findClassEntry(cls, values);
+        if (registered != null) return registered.getRegistryName();
         String n = cls.getSimpleName();
         if (n.startsWith("Entity")) n = n.substring("Entity".length());
         return n.isEmpty() ? null : new ResourceLocation("minecraft", n.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT));
@@ -186,12 +198,8 @@ public class EntityList {
 
     /** The numeric id of the class's registry entry, or -1. */
     public static int getID(Class<? extends Entity> cls) {
-        for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) {
-            if (e.getEntityClass() == cls && !"minecraft".equals(e.getRegistryName().getNamespace())) {
-                return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getID(e);
-            }
-        }
-        return -1;
+        EntityEntry entry = findClassEntry(cls, ForgeRegistries.ENTITIES.getValues());
+        return entry == null ? -1 : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getID(entry);
     }
 
     public static Class<? extends Entity> getClassFromID(int id) {

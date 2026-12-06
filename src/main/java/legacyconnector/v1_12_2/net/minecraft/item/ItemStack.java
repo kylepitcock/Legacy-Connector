@@ -73,18 +73,21 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     public boolean isEmpty() {
         if (mcc$backing != null) stackSize = mcc$backing.getCount();
-        return this == EMPTY || item == null || stackSize <= 0;
+        return this == EMPTY || item == null || item == legacyconnector.v1_12_2.net.minecraft.init.Items.AIR || stackSize <= 0;
     }
 
     /** Binds this stack as a live view of a modern stack (see {@link #mcc$backing}). */
     public void mcc$bind(net.minecraft.world.item.ItemStack backing) {
         this.mcc$backing = backing;
         this.mcc$seenData = backing.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        this.mcc$seenStored = backing.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
         this.mcc$seenTag = stackTagCompound == null ? null : stackTagCompound.mcc$modern().copy();
     }
 
     /** The tag as last read or written, so an unchanged tag is not written back. */
     private net.minecraft.nbt.CompoundTag mcc$seenTag;
+    private net.minecraft.world.item.enchantment.ItemEnchantments mcc$seenStored;
+    private boolean mcc$storedPending;
 
     public net.minecraft.world.item.ItemStack mcc$backing() {
         return mcc$backing;
@@ -95,10 +98,21 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         var b = mcc$backing;
         if (b == null) return;
         var data = b.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data != mcc$seenData) {
+        boolean dataChanged = data != mcc$seenData;
+        if (dataChanged) {
             mcc$seenData = data;
             stackTagCompound = data == null ? null : new NBTTagCompound(data.copyTag());
             mcc$seenTag = stackTagCompound == null ? null : stackTagCompound.mcc$modern().copy();
+        }
+        if (b.getItem() == net.minecraft.world.item.Items.ENCHANTED_BOOK) {
+            var stored = b.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+            var current = stackTagCompound == null ? null : stackTagCompound.mcc$modern();
+            if ((dataChanged || !java.util.Objects.equals(stored, mcc$seenStored)) && java.util.Objects.equals(current, mcc$seenTag)) {
+                var merged = org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.mergeFromModern(b, current);
+                stackTagCompound = merged == null || merged.isEmpty() ? null : new NBTTagCompound(merged);
+                mcc$seenTag = merged == null || merged.isEmpty() ? null : merged.copy();
+                mcc$seenStored = stored;
+            }
         }
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
     }
@@ -108,7 +122,15 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         var b = mcc$backing;
         if (b == null || b.isEmpty()) return;
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
-        if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) return;
+        if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) {
+            if (mcc$storedPending) {
+                var pending = now == null ? new net.minecraft.nbt.CompoundTag() : now.copy();
+                if (!pending.contains("StoredEnchantments", 9)) pending.put("StoredEnchantments", new net.minecraft.nbt.ListTag());
+                mcc$storedPending = !org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.toModern(pending, b);
+                mcc$seenStored = b.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+            }
+            return;
+        }
         var before = mcc$seenTag;
         mcc$seenTag = now == null ? null : now.copy();
         if (stackTagCompound == null || stackTagCompound.isEmpty()) b.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
@@ -124,6 +146,15 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             if (was.contains("Name", 8) && !is.contains("Name", 8)) b.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
             if (was.contains("Lore", 9) && !is.contains("Lore", 9)) b.remove(net.minecraft.core.component.DataComponents.LORE);
         }
+        if (b.getItem() == net.minecraft.world.item.Items.ENCHANTED_BOOK
+                && !java.util.Objects.equals(before == null ? null : before.get("StoredEnchantments"), now == null ? null : now.get("StoredEnchantments"))) {
+            if (now == null || !now.contains("StoredEnchantments", 9)) {
+                now = now == null ? new net.minecraft.nbt.CompoundTag() : now.copy();
+                now.put("StoredEnchantments", new net.minecraft.nbt.ListTag());
+            }
+            mcc$storedPending = !org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.toModern(now, b);
+        }
+        mcc$seenStored = b.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
         mcc$seenData = b.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
     }
 
@@ -367,10 +398,10 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     public com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> getAttributeModifiers(
             legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot slot) {
         mcc$refreshTag();
+        com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> map;
         if (stackTagCompound != null && stackTagCompound.hasKey("AttributeModifiers", 9)) {
             // modifiers written to the stack replace the item's own (1.12)
-            com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> map =
-                    com.google.common.collect.HashMultimap.create();
+            map = com.google.common.collect.HashMultimap.create();
             var list = stackTagCompound.getTagList("AttributeModifiers", 10);
             for (int i = 0; i < list.tagCount(); i++) {
                 NBTTagCompound e = list.getCompoundTagAt(i);
@@ -380,9 +411,11 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 map.put(e.getString("AttributeName"), new legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier(id,
                         e.getString("Name"), e.getDouble("Amount"), e.getInteger("Operation")));
             }
-            return map;
+        } else {
+            map = getItem().getAttributeModifiers(slot, this);
         }
-        return getItem().getAttributeModifiers(slot, this);
+        // Legacy return injectors capture this result local on both paths.
+        return map;
     }
 
     /** Writes an attribute modifier on the stack (its {@code AttributeModifiers} list), for one equipment slot or any when null. */
@@ -584,11 +617,22 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         return stackTagCompound.getCompoundTag(key);
     }
 
+    /** Bounded snapshot for read-only diagnostics. Returns null when an exact lightweight copy cannot be made. */
+    public ItemStack mcc$diagnosticCopy(int maxTagBytes) {
+        if (isEmpty() || mcc$backing != null || mcc$modernExtra != null || mcc$capNbt != null || mcc$capKey != null || mcc$capabilitiesMade) return null;
+        NBTTagCompound tag = getTagCompound();
+        if (tag != null && tag.mcc$modern().sizeInBytes() > maxTagBytes) return null;
+        ItemStack snapshot = new ItemStack(item, stackSize, mcc$rawDamage());
+        if (tag != null) snapshot.setTagCompound(tag.copy());
+        return snapshot;
+    }
+
     public ItemStack copy() {
         if (isEmpty()) return EMPTY;
         mcc$refreshTag();
-        getItemDamage();
-        ItemStack copy = new ItemStack(item, stackSize, itemDamage);
+        // Copy the stored metadata, not the item's potentially computed damage. Item.getDamage
+        // may itself copy the stack (for example to inspect a fluid capability).
+        ItemStack copy = new ItemStack(item, stackSize, mcc$rawDamage());
         if (stackTagCompound != null) copy.stackTagCompound = (NBTTagCompound) stackTagCompound.copy();
         NBTTagCompound caps = mcc$capsToNbt();
         if (caps != null) copy.mcc$capNbt = (NBTTagCompound) caps.copy();
@@ -642,6 +686,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     public String getDisplayName() {
+        NBTTagCompound display = getSubCompound("display");
+        if (display != null && display.hasKey("Name", 8)) return display.getString("Name");
         if (item == null) return "";
         String n = item.getItemStackDisplayName(this);
         return n != null ? n : getUnlocalizedName();

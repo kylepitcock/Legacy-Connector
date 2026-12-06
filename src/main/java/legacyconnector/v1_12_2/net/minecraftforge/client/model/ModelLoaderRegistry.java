@@ -57,6 +57,12 @@ public class ModelLoaderRegistry {
     }
 
     public static IModel getModel(ResourceLocation location) throws Exception {
+        // Legacy variant deserializers can qualify builtin/generated as a block model.
+        // It is the same generated-item marker, not a models/block JSON file.
+        if (!(location instanceof ModelResourceLocation) && "minecraft".equals(location.getNamespace())
+                && "block/builtin/generated".equals(location.getPath())) {
+            location = new ResourceLocation("minecraft", "builtin/generated");
+        }
         IModel cached = CACHE.get(location);
         if (cached != null) return cached;
         // Forge showed custom loaders the actual location of a plain model name: the json under models/ (Tinkers' Construct reads item/parts/x.tmat
@@ -240,6 +246,13 @@ public class ModelLoaderRegistry {
         public java.util.Collection<ResourceLocation> getTextures() {
             if (location == null || location instanceof ModelResourceLocation) return com.google.common.collect.ImmutableList.of();
             java.util.Set<ResourceLocation> out = new java.util.LinkedHashSet<>();
+            if (textures != null) {
+                for (String texture : textures.values()) {
+                    if (texture != null && !texture.isEmpty() && !texture.startsWith("#")) {
+                        try { out.add(new ResourceLocation(texture)); } catch (RuntimeException ignored) { }
+                    }
+                }
+            }
             String path = location.getPath();
             readTextures(location.getNamespace(), path.startsWith("models/") ? path : "models/" + path, out, 0);
             return com.google.common.collect.ImmutableList.copyOf(out);

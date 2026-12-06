@@ -22,6 +22,9 @@ public class LootPool {
     private boolean isFrozen;
     /** The modern pool this is a view of, or null for a pool a mod built. */
     private final net.minecraft.world.level.storage.loot.LootPool mcc$modern;
+    /** Source metadata retained when a legacy consumer reconstructs a pool from its range views. */
+    private final net.minecraft.world.level.storage.loot.LootPool mcc$source;
+    private final boolean mcc$conflictingSources;
 
     public LootPool(LootEntry[] entries, LootCondition[] conditions, RandomValueRange rolls, RandomValueRange bonusRolls, String name) {
         this.lootEntries = new ArrayList<>(java.util.Arrays.asList(entries == null ? new LootEntry[0] : entries));
@@ -30,6 +33,10 @@ public class LootPool {
         this.bonusRolls = bonusRolls == null ? new RandomValueRange(0) : bonusRolls;
         this.name = name;
         this.mcc$modern = null;
+        var fromRolls = this.rolls.mcc$sourcePool();
+        var fromBonus = this.bonusRolls.mcc$sourcePool();
+        this.mcc$source = fromRolls != null ? fromRolls : fromBonus;
+        this.mcc$conflictingSources = fromRolls != null && fromBonus != null && fromRolls != fromBonus;
     }
 
     private LootPool(net.minecraft.world.level.storage.loot.LootPool modern) {
@@ -39,6 +46,48 @@ public class LootPool {
         this.bonusRolls = new RandomValueRange(0);
         this.name = modern.getName();
         this.mcc$modern = modern;
+        this.mcc$source = modern;
+        this.mcc$conflictingSources = false;
+    }
+
+    private LootPool(net.minecraft.world.level.storage.loot.LootPool modern, List<LootEntry> entries,
+            List<LootCondition> conditions, RandomValueRange rolls, RandomValueRange bonusRolls, String name, boolean detached) {
+        this.lootEntries = new ArrayList<>(entries);
+        this.poolConditions = new ArrayList<>(conditions);
+        this.rolls = rolls;
+        this.bonusRolls = bonusRolls;
+        this.name = name;
+        this.mcc$modern = detached ? null : modern;
+        this.mcc$source = modern;
+        this.mcc$conflictingSources = false;
+    }
+
+    /** A complete snapshot or empty if the modern pool cannot be represented without loss. */
+    public static java.util.Optional<LootPool> mcc$snapshot(net.minecraft.world.level.storage.loot.LootPool modern, String name, boolean detached) {
+        return mcc$snapshot(modern, name, detached, false);
+    }
+
+    public static java.util.Optional<LootPool> mcc$snapshot(net.minecraft.world.level.storage.loot.LootPool modern, String name, boolean detached, boolean vanilla) {
+        try {
+            var entries = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.entryViews(modern, detached, vanilla);
+            var rolls = RandomValueRange.mcc$view(modern.getRolls(), modern);
+            var bonus = RandomValueRange.mcc$view(modern.getBonusRolls(), modern);
+            if (name == null || entries.isEmpty() || rolls.isEmpty() || bonus.isEmpty()) return java.util.Optional.empty();
+            List<LootCondition> conditions = new ArrayList<>();
+            for (var c : org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.conditions(modern))
+                conditions.add(new org.kylepitcock.legacyconnector.v1_12_2.bridge.NativeLootCondition1122(c));
+            return java.util.Optional.of(new LootPool(modern, entries.get(), conditions, rolls.get(), bonus.get(), name, detached));
+        } catch (RuntimeException | LinkageError ex) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    public net.minecraft.world.level.storage.loot.LootPool mcc$sourcePool() {
+        return mcc$source;
+    }
+
+    public boolean mcc$conflictingSources() {
+        return mcc$conflictingSources;
     }
 
     public static LootPool mcc$view(net.minecraft.world.level.storage.loot.LootPool modern) {
@@ -123,14 +172,14 @@ public class LootPool {
 
     public void setRolls(RandomValueRange rolls) {
         checkFrozen();
-        this.rolls = rolls;
         if (mcc$modern != null) mcc$modern.setRolls(rolls.mcc$modern());
+        this.rolls = rolls;
     }
 
     public void setBonusRolls(RandomValueRange bonusRolls) {
         checkFrozen();
-        this.bonusRolls = bonusRolls;
         if (mcc$modern != null) mcc$modern.setBonusRolls(bonusRolls.mcc$modern());
+        this.bonusRolls = bonusRolls;
     }
 
     public LootEntry getEntry(String name) {
@@ -142,8 +191,8 @@ public class LootPool {
         checkFrozen();
         for (LootEntry e : lootEntries) {
             if (name != null && name.equals(e.getEntryName())) {
-                lootEntries.remove(e);
                 if (mcc$modern != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.removeEntry(mcc$modern, e);
+                lootEntries.remove(e);
                 return e;
             }
         }
@@ -157,8 +206,8 @@ public class LootPool {
                 throw new RuntimeException("Attempted to add a duplicate entry to pool: " + entry.getEntryName());
             }
         }
-        lootEntries.add(entry);
         if (mcc$modern != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.appendEntry(mcc$modern, entry);
+        lootEntries.add(entry);
     }
 
     /** Gson adapter for pools in loot table JSON (rolls and bonus rolls; entries through {@link LootEntry.Serializer}). */

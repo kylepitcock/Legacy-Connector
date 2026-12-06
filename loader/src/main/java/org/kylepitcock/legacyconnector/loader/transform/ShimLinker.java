@@ -128,6 +128,7 @@ public final class ShimLinker {
                         checkLibrary(hierarchy, report, node.name, f.owner, f.name + ":" + f.desc, hierarchy.resolveField(f.owner, f.name, f.desc));
                     }
                 } else if (insn instanceof MethodInsnNode m) {
+                    adaptExtensibleEnum(m, hierarchy);
                     if (demand != null && !m.owner.startsWith("[")) {
                         AbstractInsnNode fixed = missingMethod(method, m, hierarchy, demand, report, node.name);
                         if (fixed != null) {
@@ -156,6 +157,24 @@ public final class ShimLinker {
             if (demand != null && hierarchy.isSynth(iface)) demand.interfaces.add(iface);
         }
         return redirected;
+    }
+
+    // Forge's generic helper erases to Enum. An extensible tier represented by a shim class
+    // cannot pass that return cast, even though its constructor maintains values() and ordinal().
+    private static void adaptExtensibleEnum(MethodInsnNode call, Hierarchy hierarchy) {
+        if (call.getOpcode() != Opcodes.INVOKESTATIC || !call.name.equals("addEnum")
+                || !call.owner.equals("legacyconnector/v1_12_2/net/minecraftforge/common/util/EnumHelper")
+                || !call.desc.endsWith(")Ljava/lang/Enum;")) return;
+        AbstractInsnNode next = call.getNext();
+        while (next != null && next.getOpcode() < 0) next = next.getNext();
+        if (!(next instanceof TypeInsnNode cast) || cast.getOpcode() != Opcodes.CHECKCAST || !hierarchy.isShim(cast.desc)) return;
+        var type = hierarchy.find(cast.desc);
+        if (type == null || !"java/lang/Object".equals(type.superName)
+                || !type.hasMethod("values", "()[L" + cast.desc + ";")
+                || !type.hasMethod("ordinal", "()I") || !type.hasMethod("name", "()Ljava/lang/String;")) return;
+        call.owner = "org/kylepitcock/legacyconnector/core/LegacyEnums";
+        call.name = "addClassConstant";
+        call.desc = call.desc.substring(0, call.desc.indexOf(')') + 1) + "Ljava/lang/Object;";
     }
 
     /**
@@ -435,6 +454,9 @@ public final class ShimLinker {
                 Type[] target = Type.getArgumentTypes(d);
                 if (target.length != args.length || d.equals(m.desc)) continue;
                 Type ret = Type.getReturnType(d);
+                // An old void call may discard a newer result when the name, argument types and dispatch kind still agree.
+                if (wantedRet.getSort() == Type.VOID && !ret.equals(wantedRet) && (!java.util.Arrays.equals(target, args)
+                        || ((e.getValue() & Opcodes.ACC_STATIC) != 0) != (m.getOpcode() == Opcodes.INVOKESTATIC))) continue;
                 if (!ret.equals(wantedRet) && returnConversion(ret, wantedRet) < 0) continue;
                 boolean ok = true;
                 for (int i = 0; i < args.length && ok; i++) ok = args[i].equals(target[i]) || CtorChooser.widens(args[i], target[i]) || referenceNarrower(args[i], target[i], h);
@@ -462,7 +484,7 @@ public final class ShimLinker {
             pushed += target[j].getSize();
         }
         method.maxLocals = slot;
-        method.maxStack += pushed;
+        method.maxStack += Math.max(pushed, Type.getReturnType(found).getSize() - wantedRet.getSize());
         method.instructions.insertBefore(m, pre);
         report.adapted(m.owner, m.name + m.desc + " -> " + found, from);
         m.desc = found;
@@ -480,6 +502,7 @@ public final class ShimLinker {
     /** The instruction turning a returned number of type {@code from} into {@code to} (1.5.2's int damage became a float in 1.7.10), or -1. */
     private static int returnConversion(Type from, Type to) {
         int f = from.getSort(), t = to.getSort();
+        if (t == Type.VOID && f != Type.VOID) return from.getSize() == 2 ? Opcodes.POP2 : Opcodes.POP;
         if (f == Type.FLOAT && t == Type.INT) return Opcodes.F2I;
         if (f == Type.DOUBLE && t == Type.INT) return Opcodes.D2I;
         if (f == Type.INT && t == Type.FLOAT) return Opcodes.I2F;

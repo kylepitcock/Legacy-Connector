@@ -13,8 +13,11 @@ installed (the same idea as Connector Extras bridging Trinkets to Curios):
 | NotEnoughItems (`codechicken.nei`) | [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) | NEI is skipped; mods' `NEI*Config` plugins run; each legacy recipe handler becomes a JEI category drawn by the handler itself ([details](#nei--jei-recipe-categories)); NEI-hidden items are hidden in JEI. NEI always came with CodeChickenLib, so without a 1.7.10 CodeChickenLib jar its API (`codechicken.lib`: `GuiDraw`, `Rectangle4i`, ...) is bridged too (a modern CodeChickenLib in the pack does not count); NEI's GUI hooks (`INEIGuiHandler`, `INEIGuiAdapter`, `API.registerNEIGuiHandler`) are accepted and ignored, as JEI lays out its own panel. |
 | JEI 4 (`mezz.jei.api`, 1.12.2 only) | [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) | A JEI 1.12.2 jar is skipped; `@JEIPlugin` plugins run on the modern JEI and each legacy category becomes a modern one drawn by the category itself ([details](#jei-112--jei-recipe-categories)). |
 | Waila / HWYLA (`mcp.mobius.waila`) | [Jade](https://www.curseforge.com/minecraft/mc-mods/jade) | Waila is skipped; legacy head/body/tail/stack providers show their lines in Jade and NBT providers sync server data to the client ([per version](#waila-and-nei-per-legacy-version)). |
+| CraftTweaker 4 (1.12.2) | CraftTweaker for NeoForge 1.21.1 | Native `/ct` runs subcommands and completions registered through `CTChatCommand.registerCommand`. The bridge also supports item-stack conversions, ore ingredients and validated actions. |
+| Better Questing 3 quest state (1.12.2) | FTB Quests and FTB Teams on 1.21.1 | Addons can resolve migrated quest IDs, read prerequisites, and query or change their player’s team progress and reward claims. See [Migrated quest state](#migrated-quest-state). |
 | Patchouli 1.12 (`vazkii.patchouli.api`, 1.12.2 only) | [Patchouli](https://modrinth.com/mod/patchouli) | The legacy Patchouli is skipped; legacy mods' books are shown by the modern one ([details](#patchouli-books)). |
 | CoFH RF API (`cofh.api.energy` 1.6.4/1.7.10, shaded by most tech mods; Redstone Flux `cofh.redstoneflux` 1.12.2, a separate mod) | NeoForge Energy capability (built in) | Always on: RF tiles and items expose `IEnergyStorage` (1 RF = 1 FE), so modern cables and machines connect. The API is re-implemented in the shim of each version, so the Redstone Flux library jar is not loaded either (`bridges.cofhEnergy.enabled=false` loads it). See [Energy per version](#energy-per-version). |
+| MixinBooter 1.12.2 (`zone.rong.mixinbooter`) | NeoForge’s Mixin runtime | The shim exposes early and late loader interfaces, the configuration context and the hijacker API. Legacy Connector selects mixin resources during translation. MixinBooter’s dynamic queue and hijacking callbacks are not executed by that selector. |
 | GTNH Mixins API (`com.gtnewhorizon.gtnhmixins`: `IEarlyMixinLoader`, `ILateMixinLoader`, `LateMixin`, the `IMixins`/`ITransformers` catalogues and their builders; 90+ GTNH mods implement it) | none (the library is an engine mod, never loaded) | Always on (`bridges.gtnhmixins.enabled=false` leaves the references unresolved): the API lives in the 1.7.10 shim so the mods link and load; the layer does not apply their 1.7.10 mixins, so the catalogues only report which classes apply. |
 
 | IC2 EU, BuildCraft MJ, Forge fluids, `IInventory` | NeoForge Energy / Fluid / Item capabilities (built in) | Always on: legacy tiles and items are capabilities by default (EU at `energy.fePerEu` = 4 FE, MJ at `energy.fePerMj` = 10 FE; `.in`/`.out` suffixes set each direction, 0 turns it off, see [Configuration](Configuration.md)). Details in [Addon-API](Addon-API.md#capabilities). |
@@ -26,6 +29,12 @@ ID extenders, LWJGL 3 ports) are not loaded; client mods (JourneyMap, Inventory 
 `legacyconnector-report.txt` says why.
 
 New bridges are declared in `loader/.../LibraryBridges.java` and implemented under the shim namespace.
+
+## Migrated quest state
+
+In a converted FTB book, reserve the long ID `0x0002000000000000 + legacyId` for each original, nonnegative Better Questing quest ID. For example, legacy ID 42 becomes `000200000000002A`. Other FTB IDs remain available for native content. The Java bridge exposes the reserved quests through `QuestingAPI.getAPI(ApiReference.QUEST_DB)`, including lookup by ID, sorted bulk lookup, prerequisites, unlocks, completion, and reward claims. Server-side setters record progress in the current member's FTB team. The native reward definition determines whether each claim belongs to one player or the whole team.
+
+Pack authors must convert the book, its task and reward definitions, and historical team data separately. Addons that create custom factories, edit the legacy database or draw Better Questing screens require an implementation for the native book. The original Better Questing jar takes precedence when present. Set `bridges.betterquesting1122.enabled=false` to disable the migrated state bridge for a pack.
 
 ## Library decision order
 
@@ -112,6 +121,35 @@ above); *engine bridges* map a legacy system onto the 1.21 one it corresponds to
 | Mods built for a different version of another mod | only return-type drift is relinked (Binnie's mods against Forestry 4.2.16 still fail) |
 | 1.12.2 | alpha: most of the API mods use is implemented on both sides; see the status table and issue #64 |
 | 1.20.1, 1.16.5, 1.2.5 bridges | planned, in that order |
+
+## CraftTweaker 4 scripts and LootTweaker
+
+Legacy recipe callbacks can exchange items through `CraftTweakerMC.getItemStack` and `getIItemStack`. A Java
+adapter can pass a CraftTweaker 21 stack's `getInternal()` to the shim's `CraftTweakerMC.fromModern` and wrap
+`CraftTweakerMC.toModern(legacyStack)` with native `IItemStack.of`. This preserves native components when a
+legacy add-on changes stack count or damage. Ore entries retain their dictionary name and can expose their item alternatives.
+
+`CraftTweakerAPI.apply(IAction)` delegates to CraftTweaker 21 during a native script run. Calls from a Forge
+lifecycle callback validate and run synchronously, as in 1.12.2. A rejected action logs `describeInvalid()`.
+A dedicated-server check exercised Universal Tweaks' Thermal Expansion fertilizer conversion, AbyssalCraft
+Integration's stack and ore conversions, and valid and rejected actions in both execution contexts.
+
+Packs using the original `CraftTweakerAPI.registerClass`, `GlobalRegistry` or ZenScript compiler extensions can
+run the original 1.12.2 compiler beside CraftTweaker 21. Keep the native CraftTweaker jar in `mods/`, place the
+original CraftTweaker 4 jar in `mods/1.12.2/`, and set `bridges.crafttweaker1122.enabled=false` in
+`config/legacyconnector.properties`. The original compiler runs its own lifecycle and loads the original add-on
+registrations. It reads `legacy-scripts/1.12.2/` and writes `crafttweaker.log` in the game directory. Native
+CraftTweaker reads `scripts/` and reports results in `logs/crafttweaker.log`. Activate each recipe in one folder
+to avoid applying it twice. A pack running only the original mod continues to use its usual script directory.
+
+A dedicated server with CraftTweaker 4.1.20.711 and 21.0.38 loaded ZenUtils 1.27.2, LootTweaker 0.4.1,
+AbyssalCraft Integration 1.11.3, InWorldCrafting 1.2.0 and ContentTweaker 4.10.0 through their legacy lifecycles.
+A 1.12 script resolved the iron-ingot bracket while a separate 1.21 script executed in the same run. Loot table
+changes still require a drop test against the host loot pipeline.
+
+In the 1.12.2 Forge shim, the network holder accepts a custom `NetworkChecker` and forwards compatibility queries,
+including the remote mod versions and side. A dedicated-server test exercised LootTweaker's responses to matching,
+absent and incompatible versions. The modern login protocol does not exchange the old Forge mod/version map.
 
 ## Patchouli books
 

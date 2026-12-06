@@ -7,18 +7,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
-import org.kylepitcock.legacyconnector.loader.LegacyVersion;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 
 /**
- * Rewrites the pickled Scala signature of a translated class so that the Minecraft/Forge classes it names are the
+ * Rewrites the pickled Scala signature of a translated class so that defined classes and the external classes they name match the
  * relocated ones. Libraries that read Scala signatures reflectively (ForgeMultipart's mixin compiler compares the
  * signature's JVM descriptors with the class file's) otherwise see {@code net.minecraft.util.AxisAlignedBB} where
  * the class file now says {@code legacyconnector/v1_7_10/net/minecraft/util/AxisAlignedBB}.
  *
- * <p>The pickle's external references (class = EXTref with an owner chain of EXTMODCLASSref packages) are pointed at
- * new package chains appended to the entry table; nothing else changes.</p>
+ * <p>Definitions and external references with package owners are pointed at new package chains appended to the entry table.</p>
  */
 public final class ScalaSigRelocator {
     private static final String SIG = "Lscala/reflect/ScalaSignature;";
@@ -116,8 +114,6 @@ public final class ScalaSigRelocator {
 
     private record Entry(int tag, byte[] payload) {}
 
-    private static int[] pos = new int[1];
-
     private static int nat(byte[] buf, int[] at) {
         int x = 0;
         int b;
@@ -158,7 +154,7 @@ public final class ScalaSigRelocator {
             Entry e = entries.get(i);
             if (e.tag == 1 || e.tag == 2) {
                 names[i] = new String(e.payload, StandardCharsets.UTF_8);
-            } else if (e.tag == 9 || e.tag == 10) {
+            } else if (e.tag == 6 || e.tag == 7 || e.tag == 9 || e.tag == 10) {
                 int[] p = {0};
                 nameRef[i] = nat(e.payload, p);
                 if (p[0] < e.payload.length) ownerRef[i] = nat(e.payload, p);
@@ -170,13 +166,14 @@ public final class ScalaSigRelocator {
         boolean any = false;
         for (int i = 0; i < count; i++) {
             Entry e = entries.get(i);
-            if (e.tag != 9 || ownerRef[i] < 0) continue;
+            // Pickle tags 6/7 define classes and companion objects, and 9/10 refer to
+            // external symbols. Local names move with a jar when packages collide on the host.
+            if (ownerRef[i] < 0) continue;
             String className = names[nameRef[i]];
-            if (className == null || entries.get(nameRef[i]).tag != 2) continue;
+            if (className == null) continue;
             String pkg = packagePath(entries, names, nameRef, ownerRef, ownerRef[i]);
             if (pkg == null) continue;
             String legacy = pkg.replace('.', '/') + "/" + className;
-            if (!LegacyVersion.isRelocatedRoot(legacy)) continue;
             String relocated = relocate.apply(legacy);
             if (relocated == null || relocated.equals(legacy)) continue;
             int cut = relocated.lastIndexOf('/');
@@ -185,7 +182,11 @@ public final class ScalaSigRelocator {
             ByteArrayOutputStream p = new ByteArrayOutputStream();
             writeNat(p, nameRef[i]);
             writeNat(p, owner);
-            entries.set(i, new Entry(9, p.toByteArray()));
+            int[] tail = {0};
+            nat(e.payload, tail); // name and owner precede symbol flags and the type reference
+            nat(e.payload, tail);
+            p.write(e.payload, tail[0], e.payload.length - tail[0]);
+            entries.set(i, new Entry(e.tag, p.toByteArray()));
             any = true;
         }
         if (!any) return null;

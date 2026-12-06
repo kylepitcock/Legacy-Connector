@@ -12,7 +12,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
  */
 final class LegacyGlState {
     static final int DEPTH_TEST = 1, BLEND = 2, CULL = 4, DEPTH_MASK = 8, COLOR_MASK = 16, BLEND_FUNC = 32, POLYGON_OFFSET = 64,
-            LOGIC_OP = 128, DEPTH_FUNC = 256, SCISSOR = 512, BLEND_EQUATION = 1024, CULL_FACE = 2048, FRONT_FACE = 4096;
+            LOGIC_OP = 128, DEPTH_FUNC = 256, SCISSOR = 512, BLEND_EQUATION = 1024, CULL_FACE = 2048, FRONT_FACE = 4096, STENCIL = 8192;
 
     /**
      * Parts a modern render type leaves as it finds them (depth and colour writes, cull face and winding, polygon offset, logic op,
@@ -20,7 +20,7 @@ final class LegacyGlState {
      * culling on or off are set by the types that depend on them.
      */
     static boolean keptByRenderTypes(int part) {
-        return (part & (DEPTH_MASK | COLOR_MASK | CULL_FACE | FRONT_FACE | POLYGON_OFFSET | LOGIC_OP | SCISSOR | BLEND_EQUATION)) != 0;
+        return (part & (DEPTH_MASK | COLOR_MASK | CULL_FACE | FRONT_FACE | POLYGON_OFFSET | LOGIC_OP | SCISSOR | BLEND_EQUATION | STENCIL)) != 0;
     }
 
     private int saved;
@@ -28,6 +28,19 @@ final class LegacyGlState {
     int changes;
     private boolean depthTest, blend, cull, depthMask, polygonOffset, logicOp, scissor, red, green, blue, alpha;
     private int depthFunc, srcRgb, dstRgb, srcAlpha, dstAlpha;
+    private boolean stencil;
+    private int stencilClear;
+    private final int[] stencilFront = new int[7], stencilBack = new int[7];
+
+    private static void readStencil(int[] into, int[] names) {
+        for (int i = 0; i < names.length; i++) into[i] = org.lwjgl.opengl.GL11.glGetInteger(names[i]);
+    }
+
+    private static void restoreStencil(int face, int[] v) {
+        org.lwjgl.opengl.GL20.glStencilFuncSeparate(face, v[0], v[1], v[2]);
+        org.lwjgl.opengl.GL20.glStencilMaskSeparate(face, v[3]);
+        org.lwjgl.opengl.GL20.glStencilOpSeparate(face, v[4], v[5], v[6]);
+    }
 
     /** Remembers the current value of a part before legacy code changes it (once per context). */
     void save(int part) {
@@ -55,6 +68,12 @@ final class LegacyGlState {
             case LOGIC_OP -> logicOp = GlStateManager.COLOR_LOGIC.enable.enabled;
             case DEPTH_FUNC -> depthFunc = GlStateManager.DEPTH.func;
             case SCISSOR -> scissor = GlStateManager.SCISSOR.mode.enabled;
+            case STENCIL -> {
+                stencil = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
+                stencilClear = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_STENCIL_CLEAR_VALUE);
+                readStencil(stencilFront, new int[] {0x0B92, 0x0B97, 0x0B93, 0x0B98, 0x0B94, 0x0B95, 0x0B96});
+                readStencil(stencilBack, new int[] {0x8800, 0x8CA3, 0x8CA4, 0x8CA5, 0x8801, 0x8802, 0x8803});
+            }
             case CULL_FACE, FRONT_FACE -> {
                 // not cached by GlStateManager: modern code runs with GL_BACK / GL_CCW, which is what is put back
             }
@@ -98,6 +117,17 @@ final class LegacyGlState {
             if (scissor) GlStateManager._enableScissorTest();
             else GlStateManager._disableScissorTest();
         }
+        if ((s & STENCIL) != 0) {
+            org.lwjgl.opengl.GL11.glClearStencil(stencilClear);
+            // Synchronize Minecraft's cached front-face state, then restore each face exactly.
+            RenderContext.mcc$stencilFunc(stencilFront[0], stencilFront[1], stencilFront[2]);
+            GlStateManager._stencilMask(stencilFront[3]);
+            GlStateManager._stencilOp(stencilFront[4], stencilFront[5], stencilFront[6]);
+            restoreStencil(org.lwjgl.opengl.GL11.GL_FRONT, stencilFront);
+            restoreStencil(org.lwjgl.opengl.GL11.GL_BACK, stencilBack);
+            if (stencil) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
+            else org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
+        }
         if ((s & CULL_FACE) != 0) org.lwjgl.opengl.GL11.glCullFace(1029); // GL_BACK
         if ((s & FRONT_FACE) != 0) org.lwjgl.opengl.GL11.glFrontFace(2305); // GL_CCW
         if ((s & BLEND_EQUATION) != 0) GlStateManager._blendEquation(32774); // GL_FUNC_ADD
@@ -107,4 +137,6 @@ final class LegacyGlState {
     void clear() {
         saved = 0;
     }
+
+    boolean saved(int part) { return (saved & part) != 0; }
 }

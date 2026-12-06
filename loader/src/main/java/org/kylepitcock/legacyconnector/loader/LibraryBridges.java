@@ -45,6 +45,16 @@ public final class LibraryBridges {
             // mezz.jei.api, runtime compat/jei/Jei1122Bridge). JEI's API packages share names with the modern JEI's, so the legacy ones are relocated.
             // A JEI 1.12.2 jar itself (mod id "jei") is not loaded.
             new Bridge("jei", "mezz/jei/", "jei", "jei1122"),
+            // Native CraftTweaker hosts legacy add-on command callbacks under its Brigadier command tree.
+            new Bridge("crafttweaker", "crafttweaker/mc1120/commands/CraftTweakerCommand", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/mc1120/commands/CTChatCommand", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/IAction", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/CraftTweakerAPI", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/item/IIngredient", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/item/IngredientStack", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/oredict/IOreDictEntry", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/item/IItemStack", "crafttweaker", "crafttweaker1122"),
+            new Bridge("crafttweaker", "crafttweaker/api/minecraft/CraftTweakerMC", "crafttweaker", "crafttweaker1122"),
             // Patchouli's API (1.12.2: books, multiblocks, custom components) runs on the modern Patchouli; books legacy mods ship as
             // resources are converted into its data/<mod>/patchouli_books format by the runtime.
             new Bridge("patchouli", "vazkii/patchouli/api/", "patchouli", "patchouli"),
@@ -56,6 +66,8 @@ public final class LibraryBridges {
             // The same for 1.12.2's Redstone Flux library (cofh.redstoneflux.api / .impl, a separate mod "redstoneflux" that Thermal Expansion,
             // Thermal Dynamics, Mekanism, ... need): re-implemented in the 1.12.2 shim, so the library jar itself is not loaded.
             new Bridge("redstoneflux", "cofh/redstoneflux/", null, "cofhEnergy"),
+            // 1.12.2 coremods still call MixinBooter's public API when NeoForge supplies the mixin engine.
+            new Bridge(null, "zone/rong/mixinbooter/", null, "mixinbooter"),
             // GTNH Mixins' API (IEarlyMixinLoader, ILateMixinLoader, the mixin/transformer catalogues): 90+ GTNH mods implement it. The library is an
             // engine mod (engine-mods.tsv) the layer never loads, so the API is kept in the 1.7.10 shim and the mods link and load without it.
             new Bridge(null, "com/gtnewhorizon/gtnhmixins/", null, "gtnhmixins"),

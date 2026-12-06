@@ -303,10 +303,39 @@ public final class LegacyResourceConverter {
     public Map<String, byte[]> finish() {
         addVanillaModelShims();
         for (var lang : langs.entrySet()) {
-            // A real .json lang shipped next to the .lang wins.
-            if (output.containsKey(lang.getKey())) continue;
             JsonObject obj = new JsonObject();
-            lang.getValue().forEach(obj::addProperty);
+            byte[] existing = output.get(lang.getKey());
+            if (existing != null) {
+                try {
+                    // JsonParser.parseString enables lenient parsing internally; supplied language JSON
+                    // must be valid UTF-8 and a single strict JSON object before we rewrite it.
+                    var decoder = StandardCharsets.UTF_8.newDecoder()
+                            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+                    String json = decoder.decode(java.nio.ByteBuffer.wrap(existing)).toString();
+                    // Gson 2.10's non-lenient JsonReader still accepts raw control characters in
+                    // strings and case-insensitive literals. Reject those before parsing the tree.
+                    if (!hasStrictJsonLexemes(json)) continue;
+                    // A JsonObject collapses duplicate names, including inside component objects.
+                    // Leave the original bytes intact rather than changing the supplied resource.
+                    try (var check = new com.google.gson.stream.JsonReader(new java.io.StringReader(json))) {
+                        check.setLenient(false);
+                        if (hasDuplicateJsonNames(check, 0)) continue;
+                    }
+                    try (var reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(json))) {
+                        reader.setLenient(false);
+                        obj = com.google.gson.internal.Streams.parse(reader).getAsJsonObject();
+                        if (reader.peek() != com.google.gson.stream.JsonToken.END_DOCUMENT) continue;
+                    }
+                } catch (java.io.IOException | RuntimeException e) {
+                    // Preserve invalid supplied JSON for the host to report; do not silently replace it.
+                    continue;
+                }
+            }
+            for (var entry : lang.getValue().entrySet()) {
+                // JSON wins on collision, but old keys unique to .lang remain usable by legacy code.
+                if (!obj.has(entry.getKey())) obj.addProperty(entry.getKey(), entry.getValue());
+            }
             output.put(lang.getKey(), GSON.toJson(obj).getBytes(StandardCharsets.UTF_8));
         }
         for (var ns : oldSounds.entrySet()) {
@@ -337,6 +366,58 @@ public final class LegacyResourceConverter {
             output.putIfAbsent("assets/minecraft/atlases/blocks.json", BLOCK_ATLAS.getBytes(StandardCharsets.UTF_8));
         }
         return output;
+    }
+
+    private static boolean hasStrictJsonLexemes(String text) {
+        boolean inString = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (!inString) {
+                if (c == '"') inString = true;
+                else if (c == 't' || c == 'f' || c == 'n' || c == 'T' || c == 'F' || c == 'N') {
+                    String literal = c == 't' ? "true" : c == 'f' ? "false" : c == 'n' ? "null" : "";
+                    if (literal.isEmpty() || !text.startsWith(literal, i)) return false;
+                    i += literal.length() - 1;
+                }
+                continue;
+            }
+            if (c == '"') { inString = false; continue; }
+            if (c < 0x20) return false;
+            if (c != '\\') continue;
+            if (++i >= text.length()) return false;
+            char escape = text.charAt(i);
+            if (escape == 'u') {
+                if (i + 4 >= text.length()) return false;
+                for (int end = i + 4; i < end;) {
+                    char hex = text.charAt(++i);
+                    if (!(hex >= '0' && hex <= '9') && !(hex >= 'a' && hex <= 'f')
+                            && !(hex >= 'A' && hex <= 'F')) return false;
+                }
+            } else if ("\"\\/bfnrt".indexOf(escape) < 0) return false;
+        }
+        return !inString;
+    }
+
+    private static boolean hasDuplicateJsonNames(com.google.gson.stream.JsonReader reader, int depth) throws java.io.IOException {
+        // Avoid exhausting the loader stack on an unusually deep resource; keep it unchanged.
+        if (depth > 128) return true;
+        switch (reader.peek()) {
+            case BEGIN_OBJECT -> {
+                reader.beginObject();
+                var names = new java.util.HashSet<String>();
+                while (reader.hasNext()) {
+                    if (!names.add(reader.nextName()) || hasDuplicateJsonNames(reader, depth + 1)) return true;
+                }
+                reader.endObject();
+            }
+            case BEGIN_ARRAY -> {
+                reader.beginArray();
+                while (reader.hasNext()) if (hasDuplicateJsonNames(reader, depth + 1)) return true;
+                reader.endArray();
+            }
+            default -> reader.skipValue();
+        }
+        return false;
     }
 
     private static final java.util.regex.Pattern NESTED_LANG = java.util.regex.Pattern.compile("(assets/[^/]+/lang/)(?:[^/]+/)+([^/]+)\\.json");
@@ -715,6 +796,13 @@ public final class LegacyResourceConverter {
      * edge, top, bottom, torch, cross), so a rename is enough; the vine_* models no longer exist and are generated ({@link #vineModel}).
      */
     private static final Map<String, String> MODEL_RENAMES = Map.ofEntries(
+            Map.entry("block/stone_pressure_plate_up", "block/stone_pressure_plate"),
+            Map.entry("block/wooden_pressure_plate_up", "block/oak_pressure_plate"),
+            Map.entry("block/wooden_pressure_plate_down", "block/oak_pressure_plate_down"),
+            Map.entry("block/light_pressure_plate_up", "block/light_weighted_pressure_plate"),
+            Map.entry("block/light_pressure_plate_down", "block/light_weighted_pressure_plate_down"),
+            Map.entry("block/heavy_pressure_plate_up", "block/heavy_weighted_pressure_plate"),
+            Map.entry("block/heavy_pressure_plate_down", "block/heavy_weighted_pressure_plate_down"),
             Map.entry("block/half_slab", "block/slab"),
             Map.entry("block/upper_slab", "block/slab_top"),
             Map.entry("block/grass_path", "block/dirt_path"),

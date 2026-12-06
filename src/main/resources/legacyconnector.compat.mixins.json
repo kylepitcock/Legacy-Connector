@@ -6,15 +6,26 @@
   "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
     "ArchitecturyEventImplMixin",
+    "GroovyLegacyClassResolverMixin",
+    "BetterP2POptionalTunnelMixin",
+    "MantleBlockDropsAttributeGuardMixin",
     "HbmTagStackDisplayMixin",
+    "ZenNativeShimUpcastMixin",
+    "ZenNativePackageTraversalMixin",
+    "ZenNativeWrapperCasterMixin",
+    "ThermalDuctSubtypeMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
     "KubeJSItemBuilderLegacyGlowMixin",
     "KubeJSItemModificationLegacyBuilderMixin",
     "KubeJSBlockEntityTickLegacyViewMixin",
-    "KubeJSConsoleExecutorShutdownRaceMixin"
+    "KubeJSConsoleExecutorShutdownRaceMixin",
+    "UniDictIeIntegrationGuardMixin",
+    "UniversalTweaksDimensionUnloadMixin"
   ],
   "client": [
+    "BetterQuestingStencilBootstrapMixin",
+    "DataComponentHolderGuardMixin",
     "RocketnauticsStarPlasmaMixin",
     "AurorasIrisStateMixin",
     "KubeJSKeybindLegacyMappingMixin",

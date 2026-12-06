@@ -233,7 +233,7 @@ public abstract class GuiSlot {
         } else {
             initialClickY = -1;
         }
-        int wheel = InputEvent1122.eventDWheel;
+        int wheel = legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$getEventWheel();
         if (wheel != 0) {
             amountScrolled += (float) ((wheel > 0 ? -1 : 1) * slotHeight / 2);
             bindAmountScrolled();

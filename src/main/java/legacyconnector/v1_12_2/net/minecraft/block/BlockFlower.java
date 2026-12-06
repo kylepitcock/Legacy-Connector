@@ -28,6 +28,21 @@ public abstract class BlockFlower extends BlockBush {
         return type;
     }
 
+    @Override
+    protected legacyconnector.v1_12_2.net.minecraft.block.state.BlockStateContainer createBlockState() {
+        return new legacyconnector.v1_12_2.net.minecraft.block.state.BlockStateContainer(this, getTypeProperty());
+    }
+
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getStateFromMeta(int meta) {
+        return getDefaultState().withProperty(getTypeProperty(), EnumFlowerType.getType(getBlockType(), meta));
+    }
+
+    @Override
+    public int getMetaFromState(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return state.getValue(getTypeProperty()).getMeta();
+    }
+
     public enum EnumFlowerColor {
         YELLOW, RED;
 

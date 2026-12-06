@@ -131,6 +131,7 @@ public final class Quads1122 {
     /** The legacy sprite showing a modern sprite (named by its modern id). */
     public static TextureAtlasSprite legacySprite(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite) {
         if (sprite == null) return TextureMap.mcc$blocks().getMissingSprite();
+        if (sprite instanceof SpriteRegion1122 region) return region.legacySprite();
         return TextureMap.mcc$blocks().mcc$spriteOf(sprite);
     }
 }

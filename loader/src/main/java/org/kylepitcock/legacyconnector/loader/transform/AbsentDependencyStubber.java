@@ -75,11 +75,22 @@ public final class AbsentDependencyStubber {
             insn = next;
         }
         if (changed) {
+            // The replacement throw can cut off entire control-flow regions, including loops with
+            // frames that refer to allocations removed with the initial straight-line tail. Remove
+            // those now-unreachable instructions and frames; changing an uninitialized value to null
+            // is invalid if the unreachable tail still invokes its constructor.
+            m.maxStack += 3;
+            expandFrames(owner, m);
+            pruneUnreachable(owner, m);
+            for (AbstractInsnNode n : m.instructions) {
+                if (n instanceof FrameNode frame) {
+                    forgetRemovedAllocations(frame.local);
+                    forgetRemovedAllocations(frame.stack);
+                }
+            }
             m.localVariables = null;
             m.visibleLocalVariableAnnotations = null;
             m.invisibleLocalVariableAnnotations = null;
-            // The throw is built on top of whatever the operand stack held at that point.
-            m.maxStack += 3;
             // A try range whose code was removed is empty, which the class file format rejects.
             m.tryCatchBlocks.removeIf(t -> {
                 for (AbstractInsnNode n = t.start; n != null && n != t.end; n = n.getNext()) {
@@ -87,14 +98,82 @@ public final class AbsentDependencyStubber {
                 }
                 return true;
             });
-            // Line entries of a removed tail can point at the end of the code, which the class file format rejects.
+            // Remove line entries whose entire source span was deleted. Keeping the rest preserves
+            // useful stack traces; a trailing line at code_length is invalid in a class file.
             for (AbstractInsnNode n = m.instructions.getFirst(); n != null; ) {
                 AbstractInsnNode after = n.getNext();
-                if (n instanceof org.objectweb.asm.tree.LineNumberNode) m.instructions.remove(n);
+                if (n instanceof org.objectweb.asm.tree.LineNumberNode) {
+                    AbstractInsnNode code = after;
+                    while (code != null && code.getOpcode() < 0
+                            && !(code instanceof org.objectweb.asm.tree.LineNumberNode)) code = code.getNext();
+                    if (code == null || code instanceof org.objectweb.asm.tree.LineNumberNode) m.instructions.remove(n);
+                }
                 n = after;
             }
         }
         return changed;
+    }
+
+    /** Compressed stack-map frames depend on all preceding frames, including ones pruned below. */
+    private static void expandFrames(String owner, MethodNode method) {
+        java.util.List<Object> locals = new java.util.ArrayList<>();
+        if ((method.access & Opcodes.ACC_STATIC) == 0) {
+            locals.add("<init>".equals(method.name) ? Opcodes.UNINITIALIZED_THIS : owner);
+        }
+        for (Type type : Type.getArgumentTypes(method.desc)) {
+            locals.add(switch (type.getSort()) {
+                case Type.BOOLEAN, Type.BYTE, Type.CHAR, Type.SHORT, Type.INT -> Opcodes.INTEGER;
+                case Type.FLOAT -> Opcodes.FLOAT;
+                case Type.LONG -> Opcodes.LONG;
+                case Type.DOUBLE -> Opcodes.DOUBLE;
+                case Type.ARRAY -> type.getDescriptor();
+                default -> type.getInternalName();
+            });
+        }
+        for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (!(n instanceof FrameNode frame)) continue;
+            switch (frame.type) {
+                case Opcodes.F_NEW, Opcodes.F_FULL -> locals = new java.util.ArrayList<>(frame.local == null ? java.util.List.of() : frame.local);
+                case Opcodes.F_APPEND -> locals.addAll(frame.local);
+                case Opcodes.F_CHOP -> {
+                    int count = frame.local.size();
+                    locals.subList(locals.size() - count, locals.size()).clear();
+                }
+                case Opcodes.F_SAME, Opcodes.F_SAME1 -> { }
+                default -> throw new IllegalStateException("Unknown stack-map frame type " + frame.type);
+            }
+            frame.type = Opcodes.F_FULL;
+            frame.local = new java.util.ArrayList<>(locals);
+            frame.stack = frame.stack == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(frame.stack);
+        }
+    }
+
+    private static void pruneUnreachable(String owner, MethodNode method) {
+        org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.BasicValue>[] frames;
+        try {
+            frames = new org.objectweb.asm.tree.analysis.Analyzer<>(
+                    new org.objectweb.asm.tree.analysis.BasicInterpreter()).analyze(owner, method);
+        } catch (org.objectweb.asm.tree.analysis.AnalyzerException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/OptionalStubs").warn(
+                    "Cannot analyze unreachable code in {}.{}{}: {}", owner, method.name, method.desc, e.toString());
+            return;
+        }
+        AbstractInsnNode[] instructions = method.instructions.toArray();
+        for (int i = 0; i < instructions.length; i++) {
+            AbstractInsnNode insn = instructions[i];
+            if (frames[i] == null && (insn.getOpcode() >= 0 || insn instanceof FrameNode)) {
+                method.instructions.remove(insn);
+            }
+        }
+    }
+
+    private static void forgetRemovedAllocations(java.util.List<Object> types) {
+        if (types == null) return;
+        types.replaceAll(type -> {
+            if (!(type instanceof org.objectweb.asm.tree.LabelNode label)) return type;
+            AbstractInsnNode allocation = realNeighbour(label, true);
+            return allocation != null && allocation.getOpcode() == Opcodes.NEW ? type : Opcodes.NULL;
+        });
     }
 
     /**

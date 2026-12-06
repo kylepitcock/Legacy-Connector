@@ -11,7 +11,7 @@ public class MessageContext {
     public final Side side;
 
     public MessageContext(INetHandler netHandler, Side side) {
-        this.netHandler = netHandler == null ? CLIENT_HANDLER : netHandler;
+        this.netHandler = netHandler == null ? (side == Side.CLIENT ? clientHandler() : CLIENT_HANDLER) : netHandler;
         this.side = side;
     }
 
@@ -29,7 +29,12 @@ public class MessageContext {
         return legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient.mcc$INSTANCE;
     }
 
-    /** The client's handler of a message from the server. */
+    /** The real legacy client connection view, resolved only when handling a client-side message. */
+    public static INetHandler clientHandler() {
+        return legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient.mcc$INSTANCE;
+    }
+
+    /** A lightweight fallback kept for binary compatibility; received client packets use clientHandler(). */
     public static final INetHandler CLIENT_HANDLER = new legacyconnector.v1_12_2.net.minecraft.network.play.INetHandlerPlayClient() {
         @Override
         public void onDisconnect(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent reason) {

@@ -166,6 +166,22 @@ public class JsonUtils {
         return gsonDeserialize(gson, reader, adapter, lenient);
     }
 
+    /** Deserialize the actual reflective type, including parameterized types, through Gson's registered adapter. */
+    @SuppressWarnings("unchecked")
+    public static <T> T fromJson(Gson gson, java.io.Reader reader, java.lang.reflect.Type type, boolean lenient) {
+        try {
+            JsonReader jsonReader = new JsonReader(reader);
+            jsonReader.setLenient(lenient);
+            return (T) gson.getAdapter(com.google.gson.reflect.TypeToken.get(type)).read(jsonReader);
+        } catch (java.io.IOException e) {
+            throw new JsonParseException(e);
+        }
+    }
+
+    public static <T> T fromJson(Gson gson, String json, java.lang.reflect.Type type, boolean lenient) {
+        return fromJson(gson, new StringReader(json), type, lenient);
+    }
+
     public static JsonObject gsonDeserialize(String json) {
         return com.google.gson.JsonParser.parseString(json).getAsJsonObject();
     }

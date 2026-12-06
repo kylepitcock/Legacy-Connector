@@ -68,13 +68,13 @@ final class InputEvents1122 {
 
     private static boolean mouse(int button, boolean pressed, int wheel, Runnable post) {
         boolean outer = InputEvent1122.mouseDispatching;
-        int ob = InputEvent1122.eventButton, ow = InputEvent1122.eventDWheel, ox = InputEvent1122.eventX, oy = InputEvent1122.eventY;
+        int ob = InputEvent1122.eventButton, ow = legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$getEventWheel(), ox = InputEvent1122.eventX, oy = InputEvent1122.eventY;
         boolean os = InputEvent1122.eventButtonState;
         int[] p = pixel();
         InputEvent1122.mouseDispatching = true;
         InputEvent1122.eventButton = button;
         InputEvent1122.eventButtonState = pressed;
-        InputEvent1122.eventDWheel = wheel;
+        legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$setEventWheel(wheel);
         InputEvent1122.eventX = p[0];
         InputEvent1122.eventY = p[1];
         try {
@@ -84,7 +84,7 @@ final class InputEvents1122 {
             InputEvent1122.mouseDispatching = outer;
             InputEvent1122.eventButton = ob;
             InputEvent1122.eventButtonState = os;
-            InputEvent1122.eventDWheel = ow;
+            legacyconnector.v1_12_2.org.lwjgl.input.Mouse.mcc$setEventWheel(ow);
             InputEvent1122.eventX = ox;
             InputEvent1122.eventY = oy;
         }

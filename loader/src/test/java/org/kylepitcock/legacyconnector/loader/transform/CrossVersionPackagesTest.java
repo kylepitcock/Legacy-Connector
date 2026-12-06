@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.kylepitcock.legacyconnector.loader.LegacyVersion;
+import org.kylepitcock.legacyconnector.loader.shim.ShimIndex;
 
 /** {@link CrossVersionPackages}: packages two legacy versions both define keep the oldest version's names, the others are relocated. */
 class CrossVersionPackagesTest {
@@ -21,6 +23,21 @@ class CrossVersionPackagesTest {
         c.add(NEW, "codechicken/lib/Only12");
         c.add(OLD, "mod/own/Thing"); // only one version: not shared
         return c.done();
+    }
+
+    @Test
+    void strippedPlatformClassesKeepTheirHostNames() {
+        String pkg = "com/llamalad7/mixinextras/injector/wrapoperation";
+        String operation = pkg + "/Operation";
+        CrossVersionPackages c = new CrossVersionPackages();
+        c.add(OLD, operation);
+        c.add(NEW, operation);
+        c.modern(Set.of(pkg), Set.of()).done();
+        assertNull(c.map(NEW, operation));
+        assertTrue(c.relocated(NEW).isEmpty());
+        // The discovery loader cannot see the game layer. Calls to the host copy must still survive translation.
+        Hierarchy hierarchy = new Hierarchy(new ShimIndex(Map.of()), null, Map.of(), NEW);
+        assertFalse(hierarchy.isAbsent(operation));
     }
 
     @Test
@@ -99,6 +116,28 @@ class CrossVersionPackagesTest {
         assertFalse(a.fingerprint().equals(b.fingerprint()), "an added class of a shared package is part of the key");
         CrossVersionPackages c = shared();
         assertEquals(a.fingerprint(), c.fingerprint(), "and it is stable");
+    }
+
+    @Test
+    void serviceLoaderDescriptorsFollowInterfaceAndProviderRelocation() {
+        String spi = "example/spi/Extensions";
+        String provider = "example/impl/Jvm$Extensions";
+        CrossVersionPackages c = new CrossVersionPackages();
+        c.add(NEW, spi);
+        c.add(NEW, provider);
+        c.modern(Set.of("example/spi", "example/impl"), Set.of()).done();
+        var prefix = CrossVersionPackages.prefix(NEW).replace('/', '.');
+        var out = new java.util.LinkedHashMap<String, byte[]>();
+        String path = "META-INF/services/example.spi.Extensions";
+        var utf8 = java.nio.charset.StandardCharsets.UTF_8;
+        var original = "# first line\r\n  example.impl.Jvm$Extensions  # keep comment\r\nother.Unchanged";
+        java.util.function.UnaryOperator<String> names = n -> java.util.Objects.requireNonNullElse(c.map(NEW, n), n);
+        LegacyJarTransformer.writeServiceDescriptor(out, path, original.getBytes(utf8), names);
+        // If another declaration maps onto this service, its providers must remain available too.
+        LegacyJarTransformer.writeServiceDescriptor(out, path, "another.Provider".getBytes(utf8), names);
+        assertEquals(Set.of("META-INF/services/" + prefix + "example.spi.Extensions"), out.keySet());
+        assertEquals("# first line\r\n  " + prefix + "example.impl.Jvm$Extensions  # keep comment\r\nother.Unchanged\nanother.Provider",
+                new String(out.values().iterator().next(), utf8));
     }
 
     @Test

@@ -21,6 +21,8 @@ public enum LoaderFlags {
     LEGACY_APIS("legacyconnector.legacyApis", Type.STRING, "", Category.INTERNAL, "Set by the loader: legacy API ids and versions found in the jars."),
     /** Set by the loader: files that list the coremod hook sites. */
     COREMOD_HOOKS("legacyconnector.coremodHooks", Type.STRING, "unset", Category.INTERNAL, "Set by the loader: files that list the coremod hook sites."),
+    COREMOD_TRANSFORM_EVIDENCE("legacyconnector.coremodTransformEvidence", Type.PATH, "unset", Category.INTERNAL, "Set by the loader: current-run legacy coremod transform evidence."),
+    COREMOD_MIXIN_REQUESTS("legacyconnector.coremodMixinRequests", Type.PATH, "unset", Category.INTERNAL, "Set by the loader: current-run original coremod mixin requests."),
     /** Set by the loader: ids of the 1.20.1 mods translated in place. */
     FORGE1201_MODS("legacyconnector.forge1201.mods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the 1.20.1 mods translated in place."),
     /** Set by the loader: mods with missing dependencies (shown in the load report). */

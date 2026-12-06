@@ -177,6 +177,12 @@ public final class LegacyConfig {
             perf.cacheTextureLocations = true
             """;
     private static Properties values;
+    private static volatile long modAliasRevision;
+
+    /** Changes whenever a live config edit changes a mod dependency alias. */
+    static long modAliasRevision() {
+        return modAliasRevision;
+    }
 
     private LegacyConfig() {}
 
@@ -234,7 +240,8 @@ public final class LegacyConfig {
                 }
             }
             if (!done) lines.add(key + " = " + change.getValue());
-            values().setProperty(key, change.getValue());
+            Object previous = values().setProperty(key, change.getValue());
+            if (key.startsWith("mods.alias.") && !java.util.Objects.equals(previous, change.getValue())) modAliasRevision++;
         }
         Files.write(file, lines);
     }

@@ -4,6 +4,18 @@ package legacyconnector.v1_12_2.org.lwjgl.input;
 public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
     private static Cursor nativeCursor;
 
+    /** LWJGL 2's wheel delta for the current event. Legacy code may reflectively change it. */
+    private static volatile int event_dwheel;
+
+    public static int mcc$getEventWheel() {
+        return event_dwheel;
+    }
+
+    public static void mcc$setEventWheel(int wheel) {
+        event_dwheel = wheel;
+    }
+
+
     /** The modern window keeps its own cursor: the legacy one is only remembered, so getNativeCursor answers consistently. */
     public static Cursor setNativeCursor(Cursor cursor) {
         Cursor old = nativeCursor;
@@ -18,12 +30,12 @@ public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
     public static void setClipMouseCoordinatesToWindow(boolean clip) {
     }
 
-    /** LWJGL 2 named the buttons "BUTTON0" to "BUTTON15" (-1 for other names). */
+    /** LWJGL 2 names BUTTON0 through BUTTON15, independent of the current device. */
     public static int getButtonIndex(String buttonName) {
         if (buttonName == null || !buttonName.startsWith("BUTTON")) return -1;
         try {
             int i = Integer.parseInt(buttonName.substring(6));
-            return i >= 0 && i < 16 ? i : -1;
+            return i >= 0 && i < 16 && buttonName.equals("BUTTON" + i) ? i : -1;
         } catch (NumberFormatException e) {
             return -1;
         }
@@ -62,6 +74,6 @@ public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
 
     public static int getEventDWheel() {
         return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
-                ? org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.eventDWheel : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventDWheel();
+                ? event_dwheel : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventDWheel();
     }
 }

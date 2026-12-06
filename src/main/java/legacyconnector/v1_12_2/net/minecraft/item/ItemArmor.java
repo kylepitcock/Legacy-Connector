@@ -62,7 +62,7 @@ public class ItemArmor extends Item {
         private final int ordinal;
 
         public static final ArmorMaterial LEATHER = new ArmorMaterial("leather", 5, new int[] {1, 2, 3, 1}, 15, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0F);
-        public static final ArmorMaterial CHAIN = new ArmorMaterial("chainmail", 15, new int[] {1, 4, 5, 2}, 12, SoundEvents.ITEM_ARMOR_EQUIP_CHAIN, 0.0F);
+        public static final ArmorMaterial CHAIN = new ArmorMaterial("CHAIN", "chainmail", 15, new int[] {1, 4, 5, 2}, 12, SoundEvents.ITEM_ARMOR_EQUIP_CHAIN, 0.0F);
         public static final ArmorMaterial IRON = new ArmorMaterial("iron", 15, new int[] {2, 5, 6, 2}, 9, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0F);
         public static final ArmorMaterial GOLD = new ArmorMaterial("gold", 7, new int[] {1, 3, 5, 2}, 25, SoundEvents.ITEM_ARMOR_EQUIP_GOLD, 0.0F);
         public static final ArmorMaterial DIAMOND = new ArmorMaterial("diamond", 33, new int[] {3, 6, 8, 3}, 10, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 2.0F);
@@ -135,7 +135,7 @@ public class ItemArmor extends Item {
         }
 
         public String name() {
-            return (constantName != null ? constantName : name).toUpperCase(java.util.Locale.ROOT);
+            return constantName != null ? constantName : name.toUpperCase(java.util.Locale.ROOT);
         }
 
         public static ArmorMaterial[] values() {

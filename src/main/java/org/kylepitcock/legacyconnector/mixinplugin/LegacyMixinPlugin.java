@@ -92,6 +92,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
         {"ConfigValueUnloadedMixin", "net.neoforged.neoforge.common.ModConfigSpec$ConfigValue"},
         {"CreativeTabDuplicateMixin", "net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent"},
         {"ItemSupportsEnchantmentHookMixin", "net.neoforged.neoforge.common.extensions.IItemExtension"},
+        {"BlockExplosionResistanceHook1122Mixin", "net.neoforged.neoforge.common.extensions.IBlockExtension"},
     };
 
     static boolean isLoaded(String className) {
@@ -255,6 +256,10 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     }
                     return false;
                 });
+                for (Object entry : mixins) {
+                    IMixinInfo mixin = (IMixinInfo) entry;
+                    if (mixin.getConfig().getName().startsWith(LEGACY_PREFIX)) AsmMixinMetadata.prepare(mixin);
+                }
                 if (mixins.size() != before) {
                     System.out.println("[LegacyConnector] skipped " + (before - mixins.size()) + " unrelated mixin(s) on "
                             + (legacy ? "legacy" : "non-legacy") + " class " + name.replace('/', '.'));

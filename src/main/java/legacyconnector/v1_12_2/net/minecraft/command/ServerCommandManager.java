@@ -7,5 +7,8 @@ package legacyconnector.v1_12_2.net.minecraft.command;
 public class ServerCommandManager extends CommandHandler {
     public ServerCommandManager() {
         super();
+        // 1.12 made vanilla commands visible to mods through getCommands(). The modern
+        // dispatcher already owns these names, so keep local views without re-registering them.
+        mcc$addCommand(new legacyconnector.v1_12_2.net.minecraft.command.server.CommandScoreboard());
     }
 }

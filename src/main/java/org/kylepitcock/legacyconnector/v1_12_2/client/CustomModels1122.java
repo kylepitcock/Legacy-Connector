@@ -41,7 +41,11 @@ public final class CustomModels1122 {
     static void registerTextures() {
         if (!anyLoader()) return;
         int models = 0;
-        for (String key : Models1122.allLocations().keySet()) {
+        int visited = 0;
+        var locations = Models1122.allLocations();
+        EarlyPackProgress.stage("Loading legacy models", locations.size());
+        for (String key : locations.keySet()) {
+            EarlyPackProgress.tick(++visited);
             IModel model = load(key);
             if (model == null) continue;
             models++;
@@ -58,7 +62,11 @@ public final class CustomModels1122 {
             }
         }
         int variants = 0;
-        for (var variant : org.kylepitcock.legacyconnector.v1_12_2.Assets1122.loaderVariants()) {
+        var loaderVariants = org.kylepitcock.legacyconnector.v1_12_2.Assets1122.loaderVariants();
+        visited = 0;
+        EarlyPackProgress.stage("Loading legacy block variants", loaderVariants.size());
+        for (var variant : loaderVariants) {
+            EarlyPackProgress.tick(++visited);
             IModel model = loadVariant(variant);
             if (model == null) continue;
             variants++;
@@ -68,7 +76,11 @@ public final class CustomModels1122 {
                 RenderErrors1122.report("listing the textures of the model " + variant.ns() + ":" + variant.path(), e);
             }
         }
-        for (var sub : org.kylepitcock.legacyconnector.v1_12_2.Assets1122.loaderSubs()) {
+        var loaderSubs = org.kylepitcock.legacyconnector.v1_12_2.Assets1122.loaderSubs();
+        visited = 0;
+        EarlyPackProgress.stage("Loading legacy submodels", loaderSubs.size());
+        for (var sub : loaderSubs) {
+            EarlyPackProgress.tick(++visited);
             IModel model = loadLoaderModel(sub.ns(), sub.path(), sub.source());
             if (model == null) continue;
             try {
@@ -315,12 +327,13 @@ public final class CustomModels1122 {
     }
 
     /** The loader model of a legacy location string ({@code domain:path#variant}), or null when no loader takes it. */
-    private static IModel load(String key) {
+    static IModel load(String key) {
         ResourceLocation location;
         ResourceLocation fallback = null;
         InventoryVariant variant = null;
         try {
-            ModelResourceLocation mrl = new ModelResourceLocation(key);
+            ModelResourceLocation mrl = Models1122.originalLocation(key);
+            if (mrl == null) mrl = new ModelResourceLocation(key);
             location = mrl;
             if ("inventory".equals(mrl.getVariant())) {
                 // an item's model: Forge loaded the file models/item/<path> (ModelLoader.getItemLocation, then ModelLoaderRegistry's actual location)

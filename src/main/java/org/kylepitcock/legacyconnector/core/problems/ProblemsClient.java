@@ -235,6 +235,7 @@ final class ProblemsClient {
 
     private static void scanItems(Map<ModelResourceLocation, BakedModel> models, BakedModel missing) {
         Map<String, long[]> perMod = new java.util.HashMap<>();
+        int checkedNames = 0, skippedNames = 0, failedNames = 0;
         for (var entry : BuiltInRegistries.ITEM.entrySet()) {
             ResourceLocation id = entry.getKey().location();
             if (!LegacyProblems.isLegacyNamespace(id.getNamespace())) continue;
@@ -245,19 +246,41 @@ final class ProblemsClient {
             if (m == null || m == missing) LegacyProblems.record(Kind.NO_ITEM_MODEL, id, "no item model, or the missing model");
             else c[1]++;
             try {
-                if (new ItemStack(item).getHoverName().getString().equals(item.getDescriptionId())) {
-                    LegacyProblems.record(Kind.NO_LANG_NAME, id, "item shows its translation key " + item.getDescriptionId());
+                ItemStack sample = nameScanStack(item);
+                if (sample == null) {
+                    skippedNames++;
+                } else {
+                    String description = item.getDescriptionId();
+                    boolean missingName = sample.getHoverName().getString().equals(description);
+                    if (missingName) LegacyProblems.record(Kind.NO_LANG_NAME, id, "item shows its translation key " + description);
+                    checkedNames++;
                 }
-            } catch (RuntimeException ex) {
-                // a name that throws is not a missing name
+            } catch (RuntimeException | LinkageError ex) {
+                failedNames++; // a name that throws is not a missing name
             }
         }
+        if (skippedNames > 0 || failedNames > 0) LOG.info("Item name diagnostics checked {} items, skipped {} without a safe sample, and failed on {}",
+                checkedNames, skippedNames, failedNames);
         perMod.forEach((ns, c) -> {
             LegacyProblems.census(ns, "items", c[0]);
             LegacyProblems.census(ns, "items_with_model", c[1]);
         });
     }
 
+
+    /** Inspect only a real legacy creative example; a missing example is unknown, not an untagged stack. */
+    private static ItemStack nameScanStack(net.minecraft.world.item.Item item) {
+        legacyconnector.v1_12_2.net.minecraft.item.Item legacy;
+        int meta;
+        if (item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Item legacyItem) {
+            legacy = legacyItem.legacy();
+            meta = legacyItem.meta();
+        } else if (item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem legacyItem) {
+            legacy = legacyItem.legacy();
+            meta = legacyItem.meta();
+        } else return new ItemStack(item);
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.nameSample(legacy, meta, item);
+    }
 
     /** First world join: renderers are registered by now. Counts the entity and block entity types that have one. */
     private static void onJoin() {

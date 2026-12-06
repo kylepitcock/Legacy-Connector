@@ -60,4 +60,31 @@ class SubtypeArgLinkTest implements Opcodes {
         }
         assertEquals(List.of(PISTON + ".determineOrientation(IL" + BASE + ";)I"), calls);
     }
+
+    @Test
+    void voidCallInvokesTheShimAndDiscardsItsReturnValue() {
+        for (String result : List.of("Z", "J")) {
+            String owner = "legacyconnector/v1_12_2/net/minecraftforge/fml/common/network/internal/NetworkModHolder";
+            ClassInfo holder = cls(owner, "java/lang/Object");
+            holder.methods.put("testVanillaAcceptance()" + result, ACC_PUBLIC);
+            Hierarchy hierarchy = new Hierarchy(new ShimIndex(Map.of(owner, holder, "java/lang/Object", cls("java/lang/Object", null))), null, Map.of(), LegacyVersion.V1_12_2);
+            ClassNode caller = new ClassNode();
+            caller.name = "mod/Checker";
+            caller.superName = "java/lang/Object";
+            MethodNode method = new MethodNode(ACC_STATIC, "test", "(L" + owner + ";)V", null, null);
+            caller.methods.add(method);
+            method.visitVarInsn(ALOAD, 0);
+            method.visitMethodInsn(INVOKEVIRTUAL, owner, "testVanillaAcceptance", "()V", false);
+            method.visitInsn(RETURN);
+            method.visitMaxs(1, 1);
+            hierarchy.addLocal(ClassInfo.of(caller));
+
+            ShimLinker.apply(caller, hierarchy, new LinkReport(), new SynthDemand());
+
+            var call = (MethodInsnNode) method.instructions.get(1);
+            assertEquals(owner, call.owner);
+            assertEquals("()" + result, call.desc);
+            assertEquals(result.equals("J") ? POP2 : POP, call.getNext().getOpcode());
+        }
+    }
 }

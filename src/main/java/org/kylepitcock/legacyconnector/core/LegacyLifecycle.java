@@ -245,10 +245,12 @@ public final class LegacyLifecycle {
                             clientTouchSite(t));
                     CLIENT_ONLY.add(mod);
                     FAILED.put(mod, wrapped);
+                    org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus.unregisterOwnerToken(mod.platformData);
                     continue;
                 }
                 LOG.error("{}", wrapped.getMessage(), t);
                 FAILED.put(mod, wrapped);
+                org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus.unregisterOwnerToken(mod.platformData);
                 org.kylepitcock.legacyconnector.api.internal.AddonHost.modFailed(mod, name);
                 if ("b1.7.3".equals(mod.version)) org.kylepitcock.legacyconnector.vb1_7_3.dimension.DimensionRegistrationsB173.removeOwner(mod);
             } finally {

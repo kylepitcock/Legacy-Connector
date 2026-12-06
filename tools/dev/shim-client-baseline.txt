@@ -40,7 +40,6 @@ legacyconnector/v1_12_2/net/minecraft/client/renderer/RenderItem	net/minecraft/c
 legacyconnector/v1_12_2/net/minecraft/client/renderer/block/model/FaceBakery	net/minecraft/client/resources/model/ModelState
 legacyconnector/v1_12_2/net/minecraft/client/renderer/entity/RenderFish	net/minecraft/client/Minecraft
 legacyconnector/v1_12_2/net/minecraft/client/renderer/entity/RenderItemFrame	net/minecraft/client/multiplayer/ClientLevel
-legacyconnector/v1_12_2/net/minecraft/client/renderer/texture/TextureAtlasSprite	com/mojang/blaze3d/platform/NativeImage
 legacyconnector/v1_12_2/net/minecraft/client/renderer/texture/TextureManager	net/minecraft/client/renderer/texture/AbstractTexture
 legacyconnector/v1_12_2/net/minecraft/client/renderer/texture/TextureManager	net/minecraft/client/renderer/texture/DynamicTexture
 legacyconnector/v1_12_2/net/minecraft/client/resources/SkinManager	net/minecraft/client/renderer/texture/AbstractTexture

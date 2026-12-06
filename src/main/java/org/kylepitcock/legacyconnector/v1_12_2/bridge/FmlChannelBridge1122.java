@@ -21,6 +21,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.kylepitcock.legacyconnector.core.network.LegacyNetwork;
 import org.kylepitcock.legacyconnector.core.network.LegacyPayload;
+import org.kylepitcock.legacyconnector.core.network.LegacyClientPayloads;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,7 +62,7 @@ public final class FmlChannelBridge1122 {
     public static void send(FMLProxyPacket packet, FMLOutboundHandler.OutboundTarget target, Object args) {
         LegacyPayload p = payload(packet);
         switch (target) {
-            case TOSERVER -> PacketDistributor.sendToServer(p);
+            case TOSERVER -> LegacyClientPayloads.send(p);
             case ALL, DISPATCHER_REPLY_TO_ALL -> PacketDistributor.sendToAllPlayers(p);
             case PLAYER -> {
                 if (args instanceof EntityPlayerMP player && player.mcc$serverPlayer() != null) PacketDistributor.sendToPlayer(player.mcc$serverPlayer(), p);
@@ -94,7 +95,7 @@ public final class FmlChannelBridge1122 {
                 if (args instanceof NetHandlerPlayServer h && h.player != null && h.player.mcc$serverPlayer() != null) {
                     PacketDistributor.sendToPlayer(h.player.mcc$serverPlayer(), p);
                 } else if (args != null) {
-                    PacketDistributor.sendToServer(p);
+                    LegacyClientPayloads.send(p);
                 }
             }
             case DISPATCHER -> {
@@ -107,7 +108,7 @@ public final class FmlChannelBridge1122 {
     private static void receive(LegacyPayload payload, IPayloadContext context) {
         boolean server = context.player() instanceof ServerPlayer;
         context.enqueueWork(() -> deliver(payload.channel(), payload.data(), server ? Side.SERVER : Side.CLIENT,
-                server ? new NetHandlerPlayServer((EntityPlayerMP) EntityBridge1122.wrap(context.player())) : MessageContext.CLIENT_HANDLER,
+                server ? new NetHandlerPlayServer((EntityPlayerMP) EntityBridge1122.wrap(context.player())) : MessageContext.clientHandler(),
                 legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(context.connection())));
     }
 

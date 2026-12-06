@@ -15,7 +15,9 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * thread (mods upload textures from them).
  */
 public class SimpleReloadableResourceManager implements IReloadableResourceManager {
-    private final List<IResourceManagerReloadListener> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<IResourceManagerReloadListener> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Alias retained for mods that reflected the earlier shim field. */
+    private final List<IResourceManagerReloadListener> listeners = reloadListeners;
     /** Per-domain pack stacks mods add their own packs to; lookups ask them first. */
     public final java.util.Map<String, FallbackResourceManager> domainResourceManagers = new java.util.concurrent.ConcurrentHashMap<>();
     public final legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer rmMetadataSerializer;
@@ -51,7 +53,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     @Override
     public void registerReloadListener(IResourceManagerReloadListener listener) {
-        listeners.add(listener);
+        reloadListeners.add(listener);
         notify(listener, true);
     }
 
@@ -62,7 +64,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
      * once the game has reloaded ({@link #mcc$reloaded}).
      */
     public void mcc$reloading() {
-        for (var l : listeners) {
+        ARCHIVE_INDEX = null;
+        for (var l : reloadListeners) {
             synchronized (toldBeforeStitch) {
                 toldBeforeStitch.add(l);
             }
@@ -75,7 +78,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         synchronized (toldBeforeStitch) {
             toldBeforeStitch.clear();
         }
-        for (var l : listeners) notify(l, false);
+        for (var l : reloadListeners) notify(l, false);
     }
 
     private void notify(IResourceManagerReloadListener listener, boolean registration) {
@@ -139,17 +142,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         String ns = location.getNamespace();
         String raw = location.getPath();
         String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(raw);
-        for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
-            Path p = null;
-            if (raw.startsWith("models/")) {
-                // data files under models/ that are not models were moved out of the pack, and models whose overrides only the mod's own loader reads
-                // (Tinkers' .tcon.json) keep their original here while the pack has a cleaned copy (the loader's resource converter)
-                p = file.getFile().findResource("legacyconnector_raw", "assets", ns, raw);
-                if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("legacyconnector_raw", "assets", ns, lower);
-            }
-            if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("assets", ns, raw);
-            if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("assets", ns, lower);
-            if (p != null && Files.isRegularFile(p)) {
+        for (var file : archivesForNamespace(ns)) {
+            Path p = findModResource(file.getFile()::findResource, ns, raw, lower);
+            if (p != null) {
                 Path meta = p.resolveSibling(p.getFileName() + ".mcmeta");
                 out.add(new Resource(location, Files.readAllBytes(p), Files.isRegularFile(meta) ? Files.readAllBytes(meta) : null, file.getFile().getFileName()));
                 if (first) return out;
@@ -157,6 +152,72 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         }
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Client.find(location, out, first);
         return out;
+    }
+
+    /** The loader proves its own single-archive files; if unavailable, keep the full lookup. */
+    private static final java.lang.reflect.Method ARCHIVE_NAMESPACE_CHECK = archiveNamespaceCheck();
+
+    /** Cache only the proven archive namespace filter, never resource data or pack results. */
+    private record ArchiveIndex(
+            List<net.neoforged.neoforgespi.language.IModFileInfo> files,
+            java.util.concurrent.ConcurrentMap<String, List<net.neoforged.neoforgespi.language.IModFileInfo>> namespaces) {}
+
+    private static volatile ArchiveIndex ARCHIVE_INDEX;
+
+    private static List<net.neoforged.neoforgespi.language.IModFileInfo> archivesForNamespace(String namespace) {
+        var files = net.neoforged.fml.ModList.get().getModFiles();
+        ArchiveIndex index = ARCHIVE_INDEX;
+        if (index == null || !sameFiles(index.files(), files)) {
+            index = new ArchiveIndex(List.copyOf(files), new java.util.concurrent.ConcurrentHashMap<>());
+            ARCHIVE_INDEX = index;
+        }
+        final ArchiveIndex snapshot = index;
+        return index.namespaces().computeIfAbsent(namespace, name -> snapshot.files().stream()
+                .filter(file -> archiveMayContain(file.getFile(), name)).toList());
+    }
+
+    private static boolean sameFiles(List<net.neoforged.neoforgespi.language.IModFileInfo> a,
+            List<net.neoforged.neoforgespi.language.IModFileInfo> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (a.get(i) != b.get(i)) return false;
+        return true;
+    }
+
+    private static java.lang.reflect.Method archiveNamespaceCheck() {
+        try {
+            return Class.forName("org.kylepitcock.legacyconnector.loader.SingleArchiveResources")
+                    .getMethod("mayContain", Object.class, String.class);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return null;
+        }
+    }
+
+    private static boolean archiveMayContain(Object file, String namespace) {
+        if (ARCHIVE_NAMESPACE_CHECK == null) return true;
+        try {
+            return (boolean) ARCHIVE_NAMESPACE_CHECK.invoke(null, file, namespace);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return true;
+        }
+    }
+
+    /** Preserves mod-file and raw-model precedence while avoiding duplicate probes for already-normalized paths. */
+    static Path findModResource(java.util.function.Function<String[], Path> resolve, String ns, String raw, String lower) {
+        if (raw.startsWith("models/")) {
+            Path p = regular(resolve.apply(new String[] {"legacyconnector_raw", "assets", ns, raw}));
+            if (p != null) return p;
+            if (!raw.equals(lower)) {
+                p = regular(resolve.apply(new String[] {"legacyconnector_raw", "assets", ns, lower}));
+                if (p != null) return p;
+            }
+        }
+        Path p = regular(resolve.apply(new String[] {"assets", ns, raw}));
+        if (p != null || raw.equals(lower)) return p;
+        return regular(resolve.apply(new String[] {"assets", ns, lower}));
+    }
+
+    private static Path regular(Path path) {
+        return path != null && Files.isRegularFile(path) ? path : null;
     }
 
     /** The game's own packs (vanilla assets, resource packs), client only. */
@@ -187,8 +248,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
             }
             if (out.isEmpty() && id != null) {
                 // while the resource packs are being built (a mod making sprites from vanilla textures), the game's manager has no packs yet
-                var supplier = manager.getResourceStack(id).isEmpty() ? net.minecraft.client.Minecraft.getInstance().getVanillaPackResources()
-                        .getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id) : null;
+                // An empty output here means the resource stack above was empty; do not query every pack a second time.
+                var supplier = net.minecraft.client.Minecraft.getInstance().getVanillaPackResources()
+                        .getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id);
                 if (supplier != null) {
                     try (var in = supplier.get()) {
                         out.add(new Resource(location, in.readAllBytes(), null, "vanilla"));

@@ -70,7 +70,7 @@ public final class Colors1122 {
     static net.minecraft.client.color.item.ItemColor modernItem(IItemColor handler) {
         return (stack, tint) -> {
             try {
-                return handler.colorMultiplier(Stacks1122.fromModern(stack), tint) | 0xFF000000;
+                return ItemColorGuard.evaluate(stack, tint, net.minecraft.world.item.ItemStack::isSameItemSameComponents, () -> handler.colorMultiplier(Stacks1122.fromModern(stack), tint) | 0xFF000000);
             } catch (RuntimeException | LinkageError e) {
                 RenderErrors1122.report("a legacy item colour handler", e);
                 return -1;
@@ -136,6 +136,27 @@ public final class Colors1122 {
         if (!itemsOpen) return;
         var modern = modernItems(item);
         if (modern.length > 0) Minecraft.getInstance().getItemColors().register(modernItem(handler), modern);
+    }
+
+    /** Capture the current native providers before a legacy wrapper replaces them. */
+    public static IItemColor snapshotItemHandler(Item item) {
+        try {
+            var client = Minecraft.getInstance();
+            if (client == null || client.getItemColors() == null) return null;
+            var nativeHandlers = ((org.kylepitcock.legacyconnector.mixin.ItemColorsAccess) client.getItemColors())
+                    .legacyconnector$itemColors();
+            var modernVariants = java.util.Arrays.stream(modernItems(item)).map(net.minecraft.world.level.ItemLike::asItem).toList();
+            var snapshot = ItemColorSnapshot.capture(nativeHandlers, modernVariants);
+            if (snapshot.isEmpty()) return null;
+            return (stack, tint) -> {
+                var modern = Stacks1122.toModern(stack);
+                var provider = snapshot.get(modern.getItem());
+                return provider == null ? -1 : provider.getColor(modern, tint);
+            };
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("capturing an item colour handler", e);
+            return null;
+        }
     }
 
     private static net.minecraft.world.level.ItemLike[] modernItems(Item item) {

@@ -7,10 +7,13 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
@@ -25,6 +28,8 @@ public final class ReflectiveEventBus {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/EventBus");
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger> FAILURES =
             new java.util.concurrent.ConcurrentHashMap<>();
+    /** Live buses so a failed legacy mod can lose its listeners immediately across every shim bus. */
+    private static final Set<ReflectiveEventBus> BUSES = Collections.newSetFromMap(new WeakHashMap<>());
     /** (handler, event class) pairs already reported as cancelling: which mod hides something is the first thing to know. */
     private static final java.util.Set<String> CANCELLERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -92,6 +97,37 @@ public final class ReflectiveEventBus {
     public ReflectiveEventBus(String name, Adapter adapter) {
         this.name = name;
         this.adapter = adapter;
+        synchronized (BUSES) {
+            BUSES.add(this);
+        }
+    }
+
+    /** Removes all handlers attributed to {@code ownerToken} from every legacy bus. */
+    public static void unregisterOwnerToken(Object ownerToken) {
+        if (ownerToken == null) return;
+        List<ReflectiveEventBus> buses;
+        synchronized (BUSES) {
+            buses = List.copyOf(BUSES);
+        }
+        for (ReflectiveEventBus bus : buses) bus.unregisterOwnerTokenLocal(ownerToken);
+    }
+
+    private synchronized void unregisterOwnerTokenLocal(Object ownerToken) {
+        boolean changed = false;
+        for (Listener listener : List.copyOf(listeners)) {
+            if (listener.ownerToken != ownerToken) continue;
+            listeners.remove(listener);
+            List<Listener> own = byOwner.get(listener.owner);
+            if (own != null) {
+                own.remove(listener);
+                if (own.isEmpty()) byOwner.remove(listener.owner);
+            }
+            changed = true;
+        }
+        if (changed) {
+            dispatchCache.clear();
+            interest.clear();
+        }
     }
 
     /**
@@ -135,6 +171,36 @@ public final class ReflectiveEventBus {
         dispatchCache.clear();
         interest.clear();
         runDeferred();
+    }
+
+    /** Registers a callback supplied through Forge's per-event listener lists. */
+    public synchronized void registerDirect(Object owner, Class<?> eventType, int priority, MethodHandle callback) {
+        Listener listener = new Listener(owner, eventType, priority, true, callback, owner.getClass().getName(), null, adapter.currentOwnerToken());
+        listeners.add(listener);
+        byOwner.computeIfAbsent(owner, key -> new ArrayList<>()).add(listener);
+        dispatchCache.clear();
+        interest.clear();
+        runDeferred();
+    }
+
+    public synchronized void unregisterDirect(Object owner, Class<?> eventType) {
+        List<Listener> own = byOwner.get(owner);
+        if (own == null) return;
+        own.removeIf(listener -> {
+            if (listener.eventType != eventType) return false;
+            listeners.remove(listener);
+            return true;
+        });
+        if (own.isEmpty()) byOwner.remove(owner);
+        dispatchCache.clear();
+        interest.clear();
+    }
+
+    public synchronized void clear(Class<?> eventType) {
+        for (var listener : List.copyOf(listeners)) {
+            if (eventType == null || listener.eventType == eventType) unregisterDirect(listener.owner, listener.eventType);
+        }
+        if (eventType == null) staticHandlers.clear();
     }
 
     private record Deferred(Class<?> eventType, Runnable action) {}

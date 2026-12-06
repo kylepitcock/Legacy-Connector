@@ -103,6 +103,19 @@ public final class LinkReport {
         if (hierarchy.requiredLibrary(owner) != null) absentClass(hierarchy, owner, from);
     }
 
+    /** A bridge can supply a placeholder for a class removed from a required library.
+     * Check the original owner while the calling classes are still known. */
+    void checkBridgedLibraries(Hierarchy hierarchy) {
+        for (var entry : stubbedMembers.entrySet()) {
+            String member = entry.getKey();
+            if (!hierarchy.isSynth(member)) continue;
+            String original = member.substring(hierarchy.synthPrefix().length(), member.indexOf('.'));
+            if (hierarchy.missingFromRequiredLibrary(original)) {
+                for (String from : entry.getValue()) absentClass(hierarchy, original, from);
+            }
+        }
+    }
+
     /** Required library id -> number of its classes the modern jar lacks. */
     public Map<String, Integer> missingRequiredLibs() {
         Map<String, Integer> out = new TreeMap<>();

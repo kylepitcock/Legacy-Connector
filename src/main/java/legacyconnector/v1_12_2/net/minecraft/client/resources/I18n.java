@@ -13,7 +13,8 @@ public class I18n {
     }
 
     public static String format(String key, Object... parameters) {
-        String pattern = legacyconnector.v1_12_2.net.minecraft.util.text.translation.LanguageMap.gameTranslation(key);
+        String pattern = i18nLocale.mcc$fallbackTranslation(key);
+        if (pattern == null) pattern = legacyconnector.v1_12_2.net.minecraft.util.text.translation.LanguageMap.gameTranslation(key);
         if (parameters == null || parameters.length == 0) return pattern;
         try {
             return String.format(pattern, parameters);
@@ -23,6 +24,7 @@ public class I18n {
     }
 
     public static boolean hasKey(String key) {
-        return legacyconnector.v1_12_2.net.minecraft.util.text.translation.LanguageMap.gameHasKey(key);
+        return i18nLocale.mcc$fallbackTranslation(key) != null
+                || legacyconnector.v1_12_2.net.minecraft.util.text.translation.LanguageMap.gameHasKey(key);
     }
 }

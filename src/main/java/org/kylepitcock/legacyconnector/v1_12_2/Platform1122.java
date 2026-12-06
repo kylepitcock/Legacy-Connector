@@ -125,15 +125,7 @@ public final class Platform1122 implements LegacyPlatform {
                 mod.instance = scalaModule.getField("MODULE$").get(null);
             } else {
                 mod.mainClass = Class.forName(mod.mainClassName, true, loader);
-                var constants = mod.mainClass.getEnumConstants();
-                if (constants != null && constants.length > 0) {
-                    // an enum mod class (Numina: enum Numina { INSTANCE }): FML 1.12 used its first constant
-                    mod.instance = constants[0];
-                } else {
-                    var ctor = mod.mainClass.getDeclaredConstructor();
-                    ctor.setAccessible(true);
-                    mod.instance = ctor.newInstance();
-                }
+                mod.instance = LegacyModInstances1122.create(mod.mainClass);
             }
             injectInstanceAndMetadata(mod, container);
             injectProxies(mod, loader);
@@ -279,7 +271,7 @@ public final class Platform1122 implements LegacyPlatform {
             try {
                 Class<?> cls = Class.forName(a.clazz().getClassName(), false, loader);
                 Mod.EventBusSubscriber sub = cls.getAnnotation(Mod.EventBusSubscriber.class);
-                if (sub == null) continue;
+                if (sub == null || !SubscriberOwnership1122.belongsToMod(sub.modid(), mod.legacyId)) continue;
                 boolean match = false;
                 for (var side : sub.value()) match |= client ? side == legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
                         : side == legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER;
@@ -345,6 +337,7 @@ public final class Platform1122 implements LegacyPlatform {
     /** The capabilities Forge itself registers exist before any mod's preInit. */
     @Override
     public void beforePreInit() {
+        org.kylepitcock.legacyconnector.compat.groovyscript.GroovyScript1122Compat.prepareLegacyDecompiler();
         legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.register();
         legacyconnector.v1_12_2.net.minecraftforge.items.CapabilityItemHandler.register();
         legacyconnector.v1_12_2.net.minecraftforge.energy.CapabilityEnergy.register();
@@ -381,6 +374,14 @@ public final class Platform1122 implements LegacyPlatform {
             var retry = new FMLPreInitializationEvent(mod);
             retry.mcc$useConfigDir(own);
             dispatch(mod, retry);
+        }
+        if (org.kylepitcock.legacyconnector.core.flags.Flags.DEBUG_ASM.get() != null
+                && mod.platformData instanceof LegacyModContainer1122 container) {
+            try {
+                legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get().mcc$debugFields(container);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Cannot inspect annotation fields for {}: {}", mod.legacyId, e.toString());
+            }
         }
     }
 
@@ -425,6 +426,8 @@ public final class Platform1122 implements LegacyPlatform {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS));
         injectObjectHolders(); // Forge fills the holders after each registry event: item registration reads block holders
+        // Forge registers the enabled universal bucket during the item registry event.
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.registerForgeBucket();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS));
         injectObjectHolders(); // later registry events (recipes) read the holders
@@ -443,6 +446,10 @@ public final class Platform1122 implements LegacyPlatform {
             (name != null && name.toString().toLowerCase(java.util.Locale.ROOT).compareTo("minecraft:") < 0 ? early : late).add(custom);
         }
         for (var custom : early) postCustom(custom);
+        // Forge sorts the remaining registries by name. Both must be populated before recipes: mods such as
+        // CraftTweaker snapshot entity and biome definitions at the start of the recipe registry event.
+        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES));
+        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS));
@@ -450,8 +457,6 @@ public final class Platform1122 implements LegacyPlatform {
         // vanilla potion types are registry entries before any mod code runs (JSON recipe ingredients and constants name them)
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122R.registerVanillaPotionTypes();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.JsonRecipes1122.load(); // Forge then loaded each mod's assets/<mod>/recipes JSON
-        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES));
-        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.DATA_SERIALIZERS));
         injectObjectHolders();
         // registries typed by classes only the synthesizer has; the events go out once the type is known

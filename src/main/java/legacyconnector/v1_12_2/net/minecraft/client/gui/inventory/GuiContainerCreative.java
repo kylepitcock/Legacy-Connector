@@ -21,6 +21,8 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
     public static final ResourceLocation CREATIVE_INVENTORY_TABS = new ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
     public static InventoryBasic basicInventory = new InventoryBasic("tmp", true, 45);
     private static int selectedTabIndex = CreativeTabs.BUILDING_BLOCKS.getTabIndex();
+    /** The creative search box (also accessed reflectively by 1.12 mods). */
+    private legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField searchField;
     private float currentScroll;
     private boolean isScrolling;
     private boolean wasClicking;
@@ -31,6 +33,12 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
         this.allowUserInput = true;
         this.ySize = 136;
         this.xSize = 195;
+        this.searchField = new legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField(0, null, 0, 0, 80, 9);
+    }
+
+    /** Connects the legacy view to the native creative screen's search box. */
+    protected final void mcc$setSearchField(legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField field) {
+        this.searchField = java.util.Objects.requireNonNull(field);
     }
 
     public int getSelectedTabIndex() {
@@ -70,6 +78,14 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
     /** The creative item grid: 5 rows of 9 slots showing {@link #itemList} from the scroll position, and the hotbar. */
     public static class ContainerCreative extends Container {
         public NonNullList<ItemStack> itemList = NonNullList.create();
+        private net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.ItemPickerMenu mcc$modernMenu;
+
+        /** A modern-backed view uses the real creative menu when a mod scrolls its results. */
+        public void mcc$attachModern(net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.ItemPickerMenu menu,
+                                     NonNullList<ItemStack> items) {
+            this.mcc$modernMenu = menu;
+            this.itemList = items;
+        }
 
         public ContainerCreative(EntityPlayer player) {
             for (int i = 0; i < 5; ++i) {
@@ -91,6 +107,10 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
         }
 
         public void scrollTo(float pos) {
+            if (mcc$modernMenu != null) {
+                mcc$modernMenu.scrollTo(pos);
+                return;
+            }
             int i = (itemList.size() + 9 - 1) / 9 - 5;
             int j = (int) ((double) (pos * (float) i) + 0.5D);
             if (j < 0) j = 0;

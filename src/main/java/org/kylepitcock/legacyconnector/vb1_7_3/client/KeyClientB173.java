@@ -42,11 +42,11 @@ public final class KeyClientB173 {
         String stem=key.translationKey+" ("+registration.title()+")",name=stem;
         for(int suffix=2;!NAMES.add(name);suffix++)name=stem+" "+suffix;
         int code=KeyBinding.mcc$get$code(key);
-        var mapping=new KeyMapping(name,code<0&&code>=-100?InputConstants.Type.MOUSE:InputConstants.Type.KEYSYM,
-                code<0&&code>=-100?code+100:KeysB173.glfw(code),registration.title());
+        var mapping=new KeyMapping(name,org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code)>=0?InputConstants.Type.MOUSE:InputConstants.Type.KEYSYM,
+                org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code)>=0?code+100:KeysB173.glfw(code),registration.title());
         MAPPINGS.put(key,mapping);
         key.mcc$bind(()->legacyCode(mapping),key::mcc$clientPressed,value->Minecraft.getInstance().execute(()->{
-            mapping.setKey(value<0&&value>=-100?InputConstants.Type.MOUSE.getOrCreate(value+100):InputConstants.Type.KEYSYM.getOrCreate(KeysB173.glfw(value)));
+            mapping.setKey(org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(value)>=0?InputConstants.Type.MOUSE.getOrCreate(value+100):InputConstants.Type.KEYSYM.getOrCreate(KeysB173.glfw(value)));
             KeyMapping.resetMapping();
         }));
         return mapping;
@@ -57,7 +57,7 @@ public final class KeyClientB173 {
         if(!minecraft.isWindowActive()||key.getValue()==InputConstants.UNKNOWN.getValue())return false;
         long window=minecraft.getWindow().getWindow();
         return key.getType()==InputConstants.Type.MOUSE
-                ?org.lwjgl.glfw.GLFW.glfwGetMouseButton(window,key.getValue())==org.lwjgl.glfw.GLFW.GLFW_PRESS
+                ?org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue())&&org.lwjgl.glfw.GLFW.glfwGetMouseButton(window,key.getValue())==org.lwjgl.glfw.GLFW.GLFW_PRESS
                 :InputConstants.isKeyDown(window,key.getValue());
     }
     private static void late(KeyBindingsB173.Registration registration){

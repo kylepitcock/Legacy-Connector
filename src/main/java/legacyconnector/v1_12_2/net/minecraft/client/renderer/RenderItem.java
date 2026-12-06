@@ -207,7 +207,9 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             // a model baked with a mod's private sprite (uvs over a texture of its own, which the mod bound before drawing: Techguns' OBJ guns)
             // draws with the bound texture; through the block atlas its uvs sampled a corner of the atlas and the gun came out black
             var buffer = mcc$ownSheet(model) ? org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.modelBuffer()
-                    : buffers.getBuffer(net.minecraft.client.renderer.Sheets.translucentItemSheet());
+                    : buffers.getBuffer(RenderContext.gui() != null && !RenderContext.isLightingEnabled()
+                            ? org.kylepitcock.legacyconnector.v1_7_10.client.LegacyRenderTypes.guiUnlit(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)
+                            : net.minecraft.client.renderer.Sheets.translucentItemSheet());
             modernRenderer().renderModelLists(Models1122.modern(model), stack == null ? net.minecraft.world.item.ItemStack.EMPTY : Stacks1122.toModern(stack),
                     RenderContext.vertexLight(), RenderContext.overlay(), pose, buffer);
         } catch (RuntimeException e) {

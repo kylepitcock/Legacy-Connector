@@ -43,7 +43,7 @@ public final class Client1122 {
                         RenderErrors1122.report("loading the custom-loader models", e);
                     }
                     try {
-                        MinecraftForge.EVENT_BUS.post(new TextureStitchEvent.Pre(TextureMap.mcc$blocks()));
+                        postStitchPre();
                     } catch (RuntimeException | LinkageError e) {
                         RenderErrors1122.report("posting TextureStitchEvent.Pre", e);
                     }
@@ -242,7 +242,7 @@ public final class Client1122 {
         GeneratedPack.whileBuilding(() -> {
             synchronized (STITCH_PRE) {
                 try {
-                    MinecraftForge.EVENT_BUS.post(new TextureStitchEvent.Pre(TextureMap.mcc$blocks()));
+                    postStitchPre();
                 } catch (RuntimeException | LinkageError e) {
                     RenderErrors1122.report("posting the early TextureStitchEvent.Pre", e);
                 }
@@ -255,6 +255,11 @@ public final class Client1122 {
      * Pre handler share its state (Tinkers' Construct iterates the base textures its model loaders add to), so only one runs at a time.
      */
     private static final Object STITCH_PRE = new Object();
+
+    private static void postStitchPre() {
+        TextureMap atlas = TextureMap.mcc$blocks();
+        atlas.mcc$stitchPre(() -> MinecraftForge.EVENT_BUS.post(new TextureStitchEvent.Pre(atlas)));
+    }
 
     /** Whether any 1.12.2 mod is loaded (otherwise none of this runs). */
     static boolean present() {

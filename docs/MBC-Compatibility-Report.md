@@ -1,0 +1,25 @@
+# MeatballCraft compatibility smoke — 2026-12-05
+
+## Scope
+
+- Source: local **MeatballCraft prerelease-0.18.6.4**, Minecraft 1.12.2 / Cleanroom, compared with the local `Dj2-Experimental-Probe` input profile. This is the user's locally modified installation, not a claim about every MeatballCraft release.
+- Disposable NeoForge client checkout: `/home/luna/dj2-native-migration/work/mbc-smoke-20261205` at integration commit `3a5b8cfd9`. The sandbox copies the pack's active root mods and `mods/1.12.2` libraries, configs, scripts and resources. No worlds, accounts, cached repositories, disabled jars or user saves were copied. The user's instances were not modified.
+- 420 copied input jars (393 root, 27 version-directory libraries), compared with 215 DJ2 legacy input jars. A simple `mcmod.info` inventory found 390 MBC mod IDs versus 213 in DJ2; ~243 IDs appeared only in MBC. Multi-mod jars, missing/non-JSON metadata and separately bundled libraries make these inventory figures approximate rather than exact loaded-mod counts.
+- Runs in an isolated 1.21.1 NeoForge Xvfb client, two CPUs, no user audio. Connector's own classification decides which engine-specific jars are skipped or bridged; native host performance addons from the DJ2 environment are not installed. This is a startup smoke, not a gameplay, progression, worldgen or visual acceptance test.
+
+## MBC-specific compatibility risks to check
+
+- **Additional world and dimension systems.** Advanced Rocketry and LibVulpes, Advent of Ascension 3, Biomes O' Plenty, Lost Cities and Dimensional Doors are present here but not in this DJ2 input. Their registered dimensions, biome placement, generated structures, saved IDs and custom dimension providers need real new-world and travel tests. Their mere presence is not evidence of failure.
+- **Additional machine and energy networks.** BuildCraft modules, Forestry/Binnie's, NuclearCraft, Tech Reborn, OpenComputers and Advanced Rocketry add callbacks, item/fluid/energy handling and multipart/machine behavior outside the observed DJ2 mod set. Startup/linking cannot establish machines, recipes, energy or save behavior.
+- **Progression gating.** GameStages, RecipeStages, ItemStages and DimensionStages occur in the MBC mod set; pack scripts reference stage integrations and custom machines. Verify stage assignment, gated items/recipes and dimension restrictions in a disposable world rather than assuming ordinary CraftTweaker recipe support covers them.
+- **Greater content and load.** The copied pack contains 505 `.zs` scripts and 12,724 `resources` files, versus DJ2's 130 and 1,704 respectively. Counts reflect files, not successful registrations. Expect greater translation time/memory pressure and a wider range of script APIs; actual early-game ContentTweaker blocks/items, recipe removals/additions, JEI and quests require in-game checks.
+- **Different legacy loaders and engine patches.** MBC includes Cleanroom-specific AE2 UEL, FermiumBooter, Fugue, LoliASM, VintageFix, Nothirium/Naughthirium/RenderLib and other coremods. The 1.21.1 host should use its native equivalents where applicable; any legacy mixins or bytecode patches that supply pack behavior must be assessed separately from purely 1.12 performance patches. A skipped loader is not itself a defect, and its dependents' callbacks must still work.
+- **Pack resources and custom machines.** MBC has substantially more resource overrides, Modular Machinery definitions, Better Questing data and Compact Machines recipes than the DJ2 input. File presence establishes scope, not that resource loading, machine structures or rewards work.
+
+## Smoke result
+
+**First smoke failed before mod initialization.** NeoForge's module resolver stopped with `ResolutionException: Modules org.apache.httpcomponents.httpcore and gpom export package org.apache.http to module cofhworld`. The exact local `GPOM-1.0.7.jar` is a 1.12.2 Cleanroom optimization mod and contains `org/apache/http/ParseException.class`; the NeoForge host already provides that package. This is a new blocker in this MBC input, not an observed DJ2 error. No title screen, startup-success count, world or gameplay result was obtained.
+
+The original transformer scan also logged failed Advanced Rocketry vanilla ASM injections and several Fluid Craft for AE2 class-transformer failures. These are **observed warnings during translation/probing**, not yet proof that those features fail in a running world. The static link report flags 277 unresolved references for OpenComputers and 6 for its XNet driver; these counts do not prove every referenced path is used and require runtime/bytecode triage.
+
+The first launcher’s `quick-shots.sh` wrapper returned exit code 0 even though its nested Gradle run logged `BUILD FAILED` and Minecraft exited 1. The log, not the wrapper status, establishes failure. Full log: `/home/luna/dj2-native-migration/work/integration/mbc-smoke-20261205/client.log`. No unit tests were run. A provider-aware generic fix and separately labeled follow-up smoke are under investigation.

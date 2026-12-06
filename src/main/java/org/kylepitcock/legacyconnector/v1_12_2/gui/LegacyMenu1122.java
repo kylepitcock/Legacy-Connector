@@ -161,14 +161,13 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
         if (player instanceof ServerPlayer sp && !listenerAdded) {
             listenerAdded = true;
             if (EntityBridge1122.wrap(sp) instanceof IContainerListener l) {
-                try {
+                if (!legacy.mcc$hasListener(l)) {
                     legacy.addListener(l);
-                } catch (IllegalArgumentException alreadyListening) {
-                    // the mod added the player itself
                 }
             }
         }
         super.broadcastChanges();
+        // The base container isolates each listener. Do not mask failures from slot reads or a container override here.
         legacy.detectAndSendChanges();
     }
 

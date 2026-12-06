@@ -139,7 +139,11 @@ public class ForgeBlockStateV1 {
             return out;
         }
 
-        private static javax.vecmath.Matrix4f parseMatrix(com.google.gson.JsonElement e) {
+        public static float[] parseFloatArray(com.google.gson.JsonElement e, int n, String what) {
+            return parseFloats(e, n, what);
+        }
+
+        public static javax.vecmath.Matrix4f parseMatrix(com.google.gson.JsonElement e) {
             if (!e.isJsonArray() || e.getAsJsonArray().size() != 3) throw new com.google.gson.JsonParseException("transform: matrix: expected 3 rows of 4");
             javax.vecmath.Matrix4f m = new javax.vecmath.Matrix4f();
             m.setIdentity();
@@ -150,7 +154,7 @@ public class ForgeBlockStateV1 {
             return m;
         }
 
-        private static javax.vecmath.Quat4f parseAxisRotation(com.google.gson.JsonElement e) {
+        public static javax.vecmath.Quat4f parseAxisRotation(com.google.gson.JsonElement e) {
             if (!e.isJsonObject() || e.getAsJsonObject().size() != 1) throw new com.google.gson.JsonParseException("transform: axis rotation: expected one axis");
             var entry = e.getAsJsonObject().entrySet().iterator().next();
             float angle = (float) Math.toRadians(entry.getValue().getAsFloat());
@@ -165,9 +169,13 @@ public class ForgeBlockStateV1 {
             return q;
         }
 
-        private static javax.vecmath.Quat4f parseRotation(com.google.gson.JsonElement e) {
+        public static javax.vecmath.Quat4f parseRotation(com.google.gson.JsonElement e) {
             if (e.isJsonArray()) {
                 var array = e.getAsJsonArray();
+                if (array.size() == 3 && array.get(0).isJsonPrimitive()) {
+                    float[] f = parseFloats(e, 3, "rotation");
+                    return TRSRTransformation.quatFromXYZDegrees(new javax.vecmath.Vector3f(f[0], f[1], f[2]));
+                }
                 if (array.size() == 4 && array.get(0).isJsonPrimitive()) {
                     float[] f = parseFloats(e, 4, "rotation");
                     return new javax.vecmath.Quat4f(f[0], f[1], f[2], f[3]);

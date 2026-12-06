@@ -111,6 +111,22 @@ class LegacyMixinConfigsTest implements Opcodes {
     }
 
     @Test
+    void launchWrapperInitConfigRunsInTheHostModPhase() {
+        ClassNode target = plain("mod/Machine");
+        ClassNode mx = mixin("mod/mixin/MachineMixin", "java/lang/Object", target.name);
+        for (String phase : List.of("@env(INIT)", "@env(PREINIT)", "@env(DEFAULT)", "CUSTOM")) {
+            JsonObject cfg = GSON.fromJson(config("mod.mixin", List.of("MachineMixin"), null, null), JsonObject.class);
+            cfg.addProperty("target", phase);
+            LegacyJar jar = new LegacyJar(Path.of("phases.jar"));
+            Map<String, byte[]> resources = files("early.json", cfg.toString());
+            LegacyMixinConfigs.apply(jar, resources, Map.of(mx.name, mx, target.name, target), hierarchy(target));
+            JsonObject output = GSON.fromJson(new String(resources.get(jar.mixinConfigResources.getFirst()), StandardCharsets.UTF_8), JsonObject.class);
+            if (phase.equals("@env(INIT)") || phase.equals("@env(PREINIT)")) assertFalse(output.has("target"));
+            else assertEquals(phase, output.get("target").getAsString());
+        }
+    }
+
+    @Test
     void mixinOnAClassOfTheJarKeepsItsConfigRewritten() {
         ClassNode target = plain("mod/Machine");
         ClassNode mx = mixin("mod/mixin/MachineMixin", "java/lang/Object", "mod/Machine");
@@ -129,6 +145,24 @@ class LegacyMixinConfigsTest implements Opcodes {
         assertEquals(1, out.getAsJsonArray("mixins").size());
         assertEquals(1, notes.size());
         assertTrue(notes.get(0).contains("1 of 1"), notes.get(0));
+    }
+
+    @Test
+    void configsWithTheSameBasenameKeepBothRegistrations() {
+        ClassNode target = plain("mod/Machine");
+        ClassNode mx = mixin("mod/mixin/MachineMixin", "java/lang/Object", target.name);
+        LegacyJar jar = new LegacyJar(Path.of("example.jar"));
+        Map<String, byte[]> resources = files("common/machine.json", config("mod.mixin", List.of("MachineMixin"), null, null));
+        resources.putAll(files("client/machine.json", config("mod.mixin", null, List.of("MachineMixin"), null)));
+
+        LegacyMixinConfigs.apply(jar, resources, Map.of(mx.name, mx, target.name, target), hierarchy(target));
+
+        assertEquals(2, jar.mixinConfigResources.size());
+        assertEquals(2, resources.size());
+        JsonObject common = GSON.fromJson(new String(resources.get(jar.mixinConfigResources.get(0)), StandardCharsets.UTF_8), JsonObject.class);
+        JsonObject client = GSON.fromJson(new String(resources.get(jar.mixinConfigResources.get(1)), StandardCharsets.UTF_8), JsonObject.class);
+        assertTrue(common.has("mixins"));
+        assertTrue(client.has("client"));
     }
 
     @Test

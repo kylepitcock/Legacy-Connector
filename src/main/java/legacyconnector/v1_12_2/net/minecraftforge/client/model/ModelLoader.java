@@ -1,7 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.client.model;
 
 import java.util.Map;
-import java.util.TreeMap;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.ItemMeshDefinition;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
@@ -13,11 +12,14 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * (a {@link legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelBakery}, as in Forge).
  */
 public class ModelLoader extends legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelBakery {
-    private static final Map<Item, Map<Integer, ModelResourceLocation>> CUSTOM = new java.util.IdentityHashMap<>();
+    /** Forge's delegate/metadata map, which some legacy resource providers inspect or edit. */
+    private static final Map<org.apache.commons.lang3.tuple.Pair<legacyconnector.v1_12_2.net.minecraftforge.registries.IRegistryDelegate<Item>, Integer>,
+            ModelResourceLocation> customModels = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
     private static final Map<Item, ItemMeshDefinition> MESH = new java.util.IdentityHashMap<>();
 
     public static synchronized void setCustomModelResourceLocation(Item item, int metadata, ModelResourceLocation model) {
-        CUSTOM.computeIfAbsent(item, k -> new TreeMap<>()).put(metadata, model);
+        if (item != null) item.mcc$initDelegate();
+        customModels.put(org.apache.commons.lang3.tuple.Pair.of(item == null ? null : item.delegate, metadata), model);
     }
 
     private static final Map<legacyconnector.v1_12_2.net.minecraft.block.Block, legacyconnector.v1_12_2.net.minecraft.client.renderer.block.statemap.IStateMapper> STATE_MAPPERS =
@@ -118,8 +120,9 @@ public class ModelLoader extends legacyconnector.v1_12_2.net.minecraft.client.re
 
     /** The model a registered item subtype was given, or null. */
     public static synchronized ModelResourceLocation mcc$model(Item item, int meta) {
-        var m = CUSTOM.get(item);
-        if (m != null && m.get(meta) != null) return m.get(meta);
+        if (item != null) item.mcc$initDelegate();
+        var model = customModels.get(org.apache.commons.lang3.tuple.Pair.of(item == null ? null : item.delegate, meta));
+        if (model != null) return model;
         ItemMeshDefinition mesh = MESH.get(item);
         if (mesh != null) {
             try {
@@ -163,6 +166,7 @@ public class ModelLoader extends legacyconnector.v1_12_2.net.minecraft.client.re
     }
 
     /** A plain white sprite for untextured quads (Forge's "white" texture). */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
     public static final class White extends legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite {
         public static final ResourceLocation LOCATION = new ResourceLocation("white");
         public static final White INSTANCE = new White();

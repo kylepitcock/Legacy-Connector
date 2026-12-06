@@ -74,6 +74,13 @@ public final class WorldBridge1122 {
         return new BlockGetterView(getter);
     }
 
+    /** Stable native identity for recursion guards, including short-lived read-only views. */
+    static Object accessIdentity(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess access) {
+        if (access instanceof BlockGetterView view) return view.getter;
+        if (access instanceof World world && world.mcc$access() != null) return world.mcc$access();
+        return access;
+    }
+
     /**
      * The modern entity that hosts a legacy entity with none yet. The entity bridge (area E) creates hosts for mod entities; until
      * one exists for an entity class, it is not spawned.

@@ -50,6 +50,8 @@ loliasm	1.12.2	LoliASM		1.12.2 performance patches; not applicable to 1.21.1
 ifpatcher	1.12.2			1.12.2 class patcher; not applicable to 1.21.1
 oldjavawarning	1.12.2	Old Java Warning		warns about old Java versions; not applicable
 serializationisbad	1.12.2			1.12.2 deserialization security patch; not applicable to 1.21.1
+normalasm	1.12.2	FermiumASM|NormalASM	ModernFix + FerriteCore	Patches LaunchWrapper, the 1.12 model pipeline, and Forge internals for performance and memory use
+vintagefix	1.12.2	VintageFix	FerriteCore + ModernFix	Backports memory optimizations and rewrites model and resource loading for the 1.12 engine
 tidychunk	1.12.2			1.12.2 chunk unloading tweak; not applicable to 1.21.1
 reauth	1.12.2			1.12.2 login helper; not needed
 laggoggles	1.12.2	LagGoggles	Spark	1.12.2 profiler; use Spark

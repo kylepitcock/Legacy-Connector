@@ -58,6 +58,8 @@ public final class Hierarchy {
      */
     public boolean isAbsent(String name) {
         if (name.startsWith("legacyconnector") || isLocal(name) || isPeer(name) || isShim(name) || isSynth(name) || bundledElsewhere.contains(name)) return false;
+        // Bundled copies are removed because NeoForge provides them in another module layer.
+        if (LegacyJarTransformer.isPlatformLibrary(name)) return false;
         for (String p : RUNTIME_LIBRARIES) if (name.startsWith(p)) return false;
         return find(name) == null;
     }
@@ -81,6 +83,10 @@ public final class Hierarchy {
     public String requiredLibrary(String name) {
         ModernLibraries.Lib l = requiredLibs.ownerOfPackage(name);
         return l == null ? null : l.id();
+    }
+
+    boolean missingFromRequiredLibrary(String name) {
+        return requiredLibrary(name) != null && modernRequired(name) == null;
     }
 
     private ClassInfo modernRequired(String name) {

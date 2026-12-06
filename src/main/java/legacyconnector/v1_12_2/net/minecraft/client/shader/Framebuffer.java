@@ -22,18 +22,23 @@ public class Framebuffer {
     public int depthBuffer = -1;
     public float[] framebufferColor = new float[] {1.0F, 1.0F, 1.0F, 0.0F};
     public int framebufferFilter = 9728;
-    private RenderTarget mcc$target;
+    private volatile RenderTarget mcc$target;
     private final boolean mcc$isMain;
+    private final boolean mcc$isGameMain;
+    private final DeferredStencilRequest mcc$stencilRequests = new DeferredStencilRequest();
+    private static final java.util.concurrent.atomic.AtomicBoolean mcc$stencilFailureLogged = new java.util.concurrent.atomic.AtomicBoolean();
 
     public Framebuffer(int width, int height, boolean useDepthIn) {
         this.useDepth = useDepthIn;
         this.mcc$isMain = false;
+        this.mcc$isGameMain = false;
         createBindFramebuffer(width, height);
     }
 
-    private Framebuffer(RenderTarget target) {
+    private Framebuffer(RenderTarget target, boolean gameMain) {
         this.useDepth = target.useDepth;
         this.mcc$isMain = true;
+        this.mcc$isGameMain = gameMain;
         this.mcc$target = target;
         mcc$sync();
     }
@@ -41,14 +46,14 @@ public class Framebuffer {
     /** The game's main framebuffer ({@code Minecraft.getFramebuffer()}). */
     public static synchronized Framebuffer mcc$main() {
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
-        if (main == null || main.mcc$target != target) main = new Framebuffer(target);
+        if (main == null || main.mcc$target != target) main = new Framebuffer(target, true);
         main.mcc$sync();
         return main;
     }
 
     /** A view of a target the shim does not own (a post chain's temporary target): never resized or deleted through it. */
     public static Framebuffer mcc$wrap(RenderTarget target) {
-        return target == null ? null : new Framebuffer(target);
+        return target == null ? null : new Framebuffer(target, false);
     }
 
     /** The modern target (null before it was created). */
@@ -94,9 +99,31 @@ public class Framebuffer {
     }
 
     public boolean enableStencil() {
-        if (mcc$target == null) return false;
-        if (!mcc$target.isStencilEnabled() && renderThread()) mcc$target.enableStencil();
-        return mcc$target.isStencilEnabled();
+        RenderTarget target = mcc$target;
+        if (target == null) return false;
+        if (!target.isStencilEnabled()) {
+            if (renderThread()) {
+                target.enableStencil();
+                mcc$sync();
+            } else {
+                // Registration runs on a worker while the render thread waits inside client loading.
+                // Waiting here would deadlock: the render queue is drained only after loading ends.
+                mcc$stencilRequests.submit(target, () -> mcc$isGameMain
+                                ? Minecraft.getInstance().getMainRenderTarget() : mcc$target,
+                        call -> com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(call::run),
+                        () -> {
+                        if (!target.isStencilEnabled()) {
+                            target.enableStencil();
+                            mcc$sync();
+                        }
+                    }, t -> {
+                        if (mcc$stencilFailureLogged.compareAndSet(false, true))
+                            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Framebuffer")
+                                    .warn("Could not enable the requested legacy stencil buffer", t);
+                });
+            }
+        }
+        return target.isStencilEnabled();
     }
 
     public boolean isStencilEnabled() {

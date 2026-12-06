@@ -1,10 +1,10 @@
 package legacyconnector.v1_12_2.net.minecraftforge.client.resource;
 
-/** A reload listener told which kinds of resources were reloaded (always all of them: reloads are full). */
+/** A reload listener told which kinds of resources were reloaded. */
 public interface ISelectiveResourceReloadListener extends legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener {
     @Override
     default void onResourceManagerReload(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager resourceManager) {
-        onResourceManagerReload(resourceManager, type -> true);
+        onResourceManagerReload(resourceManager, SelectiveReloadStateHandler.INSTANCE.get());
     }
 
     void onResourceManagerReload(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager resourceManager,

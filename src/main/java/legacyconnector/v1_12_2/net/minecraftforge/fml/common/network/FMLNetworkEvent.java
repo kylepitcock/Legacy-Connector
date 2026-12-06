@@ -35,7 +35,7 @@ public class FMLNetworkEvent<T extends INetHandler> extends Event {
         private final String connectionType;
 
         public ClientConnectedToServerEvent(NetworkManager manager, String connectionType) {
-            super(legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.CLIENT_HANDLER, INetHandler.class, manager);
+            super(legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.clientHandler(), INetHandler.class, manager);
             this.isLocal = manager != null && manager.isLocalChannel();
             this.connectionType = connectionType;
         }
@@ -70,7 +70,7 @@ public class FMLNetworkEvent<T extends INetHandler> extends Event {
 
     public static class ClientDisconnectionFromServerEvent extends FMLNetworkEvent<INetHandler> {
         public ClientDisconnectionFromServerEvent(NetworkManager manager) {
-            super(legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.CLIENT_HANDLER, INetHandler.class, manager);
+            super(legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.clientHandler(), INetHandler.class, manager);
         }
     }
 
@@ -103,7 +103,7 @@ public class FMLNetworkEvent<T extends INetHandler> extends Event {
 
     public static class ClientCustomPacketEvent extends CustomPacketEvent<INetHandler> {
         public ClientCustomPacketEvent(NetworkManager manager, FMLProxyPacket packet) {
-            super(legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.CLIENT_HANDLER, INetHandler.class, manager, packet);
+            super(legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.clientHandler(), INetHandler.class, manager, packet);
         }
     }
 

@@ -14,6 +14,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122;
  * (registered sprites become atlas sources, see {@link Sprites1122}); after it is built every sprite held here is synchronized with
  * its modern counterpart. Binding {@link #LOCATION_BLOCKS_TEXTURE} binds the modern block atlas.
  */
+@net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
 public class TextureMap extends AbstractTexture implements ITickableTextureObject {
     public static final ResourceLocation LOCATION_MISSING_TEXTURE = new ResourceLocation("missingno");
     public static final ResourceLocation LOCATION_BLOCKS_TEXTURE = new ResourceLocation("textures/atlas/blocks.png");
@@ -22,7 +23,8 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
     protected final List<TextureAtlasSprite> listAnimatedSprites = Lists.newArrayList();
     protected final Map<String, TextureAtlasSprite> mapRegisteredSprites = Maps.newHashMap();
     /** Sprite objects a later registration under the same name replaced; legacy code may still hold them, so they are placed too. */
-    private final List<TextureAtlasSprite> superseded = new java.util.ArrayList<>();
+    private final java.util.List<TextureAtlasSprite> superseded = new java.util.ArrayList<>();
+    private boolean registeringSprites;
     protected final Map<String, TextureAtlasSprite> mapUploadedSprites = Maps.newHashMap();
     protected final String basePath;
     protected final ITextureMapPopulator iTextureMapPopulator;
@@ -132,10 +134,25 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
         return missingImage;
     }
 
+    /** During Pre, Forge exposed only registrations from the current pass, even when an older atlas existed. */
+    public void mcc$stitchPre(Runnable post) {
+        synchronized (this) {
+            for (TextureAtlasSprite sprite : mapRegisteredSprites.values()) if (!superseded.contains(sprite)) superseded.add(sprite);
+            mapRegisteredSprites.clear();
+            registeringSprites = true;
+        }
+        try {
+            post.run();
+        } finally {
+            synchronized (this) { registeringSprites = false; }
+        }
+    }
+
     public TextureAtlasSprite getTextureExtry(String name) {
         synchronized (this) {
             TextureAtlasSprite sprite = mapRegisteredSprites.get(name);
-            if (sprite == null) sprite = mapUploadedSprites.get(name);
+            if (sprite != null || registeringSprites) return sprite;
+            sprite = mapUploadedSprites.get(name);
             if (sprite != null) return sprite;
         }
         // a sprite the atlas has without a mod registering it: 1.12's atlas held the textures of every model and Forge stitched every fluid's
@@ -152,9 +169,8 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
         synchronized (this) {
             TextureAtlasSprite existing = mapRegisteredSprites.get(name);
             if (existing == entry) return false;
-            // 1.12 emptied the registered sprites before every TextureStitchEvent.Pre; here the event runs several times (early, resource build, reload) over one
-            // map, and a mod that makes new sprite objects each time (Extra Utilities 2's connected textures) keeps the latest: that one must be placed
-            if (existing != null) superseded.add(existing);
+            // Legacy models may still hold the first object after a later registration replaces it.
+            if (existing != null && !superseded.contains(existing)) superseded.add(existing);
             mapRegisteredSprites.put(name, entry);
         }
         Sprites1122.register(name);

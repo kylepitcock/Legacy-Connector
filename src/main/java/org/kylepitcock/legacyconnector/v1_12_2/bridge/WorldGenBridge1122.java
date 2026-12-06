@@ -75,9 +75,12 @@ public final class WorldGenBridge1122 {
     private static List<org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator> features() {
         List<org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator> out = new java.util.ArrayList<>();
         for (IWorldGenerator g : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.mcc$worldGenerators()) {
-            out.add(new org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator(g, modIdOf(g),
-                    (level, chunkX, chunkZ) -> generateOne(level, chunkX, chunkZ, g),
-                    (level, chunkX, chunkZ, bottomY) -> generateShifted(level, chunkX, chunkZ, g, bottomY)));
+            boolean shiftedPass = org.kylepitcock.legacyconnector.compat.DeepGenerationPolicy.permitsShiftedPass(g);
+            // The feature already owns this mod id; reuse it during every chunk invocation.
+            String modId = modIdOf(g);
+            out.add(new org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.Generator(g, modId,
+                    (level, chunkX, chunkZ) -> generateOne(level, chunkX, chunkZ, g, modId),
+                    shiftedPass ? (level, chunkX, chunkZ, bottomY) -> generateShifted(level, chunkX, chunkZ, g, bottomY) : null));
         }
         return out;
     }
@@ -94,7 +97,8 @@ public final class WorldGenBridge1122 {
             set = new java.util.HashSet<>();
             for (IWorldGenerator g : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.mcc$worldGenerators()) {
                 String id = modIdOf(g);
-                if (id != null && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(id, g.getClass().getName())
+                if (id != null && org.kylepitcock.legacyconnector.compat.DeepGenerationPolicy.permitsShiftedPass(g)
+                        && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(id, g.getClass().getName())
                         == org.kylepitcock.legacyconnector.core.LegacyConfig.DeepMode.SHIFTED) set.add(id);
             }
             shiftedMods = set;
@@ -122,11 +126,12 @@ public final class WorldGenBridge1122 {
      * Runs one generator for one chunk of an ordinary dimension, as {@link #decorate} would: Forge's chunk seed, the mod's lock, a view
      * of the generation region. A failure is logged (throttled) and swallowed.
      */
-    private static void generateOne(WorldGenLevel level, int chunkX, int chunkZ, IWorldGenerator g) {
+    private static void generateOne(WorldGenLevel level, int chunkX, int chunkZ, IWorldGenerator g, String modId) {
         World world = WorldBridge1122.wrap(level);
         legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$beginPopulating(chunkX, chunkZ);
         // a generator with a shifted pass leaves its ores to it (the normal pass refuses ore writes)
-        boolean shifted = level.getMinBuildHeight() < 0 && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(modIdOf(g), g.getClass().getName())
+        boolean shifted = level.getMinBuildHeight() < 0 && org.kylepitcock.legacyconnector.compat.DeepGenerationPolicy.permitsShiftedPass(g)
+                && org.kylepitcock.legacyconnector.core.LegacyConfig.deepLayerMode(modId, g.getClass().getName())
                 == org.kylepitcock.legacyconnector.core.LegacyConfig.DeepMode.SHIFTED;
         if (shifted) World.mcc$setRefuseOres(true);
         try {
@@ -170,7 +175,14 @@ public final class WorldGenBridge1122 {
         try {
             // 1.12 decorated one chunk at a time on the server thread; a mod's generators keep state in plain fields
             long g0 = TIMING ? System.nanoTime() : 0;
-            org.kylepitcock.legacyconnector.core.LegacyModLocks.generation(lock, () -> g.generate(fmlRandom, chunkX, chunkZ, world, GeneratorProviders1122.forWorld(world, DUMMY), provider));
+            org.kylepitcock.legacyconnector.core.LegacyModLocks.generation(lock, () -> {
+                boolean previousScope = org.kylepitcock.legacyconnector.compat.WorldGenerationScope.enter(g);
+                try {
+                    g.generate(fmlRandom, chunkX, chunkZ, world, GeneratorProviders1122.forWorld(world, DUMMY), provider);
+                } finally {
+                    org.kylepitcock.legacyconnector.compat.WorldGenerationScope.leave(previousScope);
+                }
+            });
             if (TIMING) time(g.getClass().getName(), System.nanoTime() - g0);
         } catch (RuntimeException | LinkageError e) {
             int n = FAILURES.incrementAndGet();

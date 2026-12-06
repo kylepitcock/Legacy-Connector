@@ -28,7 +28,8 @@ import org.slf4j.LoggerFactory;
  * before FML's deobfuscation, and when a transformer leaves that alone, in SRG names; a transformer whose plugin sorts after the deobfuscation is shown the SRG form only. What they add is
  * read off by {@link CoremodHookDiscovery} and written to a list the run time replays on the modern game ({@code CoremodSites}).
  *
- * <p>Known limit: Forge's own patches of the 1.7.10 classes are not applied first, so a transformer that looks for an instruction Forge added finds nothing.
+ * <p>Known limit: Forge's full patches are not applied first, so a transformer that looks for most Forge-added instructions finds nothing. A small 1.12.2
+ * overlay supplies selected Forge methods for post-deobfuscation scanning; it is not a full Forge-patched class set.
  */
 public final class CoremodHookScan {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
@@ -100,8 +101,9 @@ public final class CoremodHookScan {
                 if (seen.put(name, true) == null) out.add(new Change(name, deobf, false, node(originalSrg), node(result)));
             });
             // sorted after the deobfuscation: once, the class in SRG names under the name it has in the jar (some run only once per class)
-            transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), originalSrg, true, mc, (name, result) -> {
-                out.add(new Change(name, deobf, false, node(originalSrg), node(result)));
+            byte[] forgeSrg = Forge1122ScanOverlay.apply(mc, deobf, originalSrg);
+            transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), forgeSrg, true, mc, (name, result) -> {
+                out.add(new Change(name, deobf, false, node(forgeSrg), node(result)));
             });
         }
         return out;

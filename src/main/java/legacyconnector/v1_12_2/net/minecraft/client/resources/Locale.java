@@ -7,12 +7,25 @@ import java.util.Map;
  * add entries to it at run time).
  */
 public class Locale {
-    /** Phantom: the translation table (redirected to {@link #mcc$get$properties}). */
+    // Match the vanilla declaration order for mods which discover the translation table by index.
+    private static final com.google.common.base.Splitter SPLITTER = com.google.common.base.Splitter.on('=').limit(2);
+    private static final java.util.regex.Pattern PATTERN = java.util.regex.Pattern.compile("%(\\d+\\$)?[\\d.]*[df]");
+    /** A live view, including when a legacy mod reads this field with java.lang.reflect.Field.get. */
     @Deprecated
-    public Map<String, String> properties;
+    public Map<String, String> properties = new java.util.AbstractMap<>() {
+        @Override public java.util.Set<Entry<String, String>> entrySet() { return mcc$translationTable(Locale.this).entrySet(); }
+        @Override public String get(Object key) { return mcc$translationTable(Locale.this).get(key); }
+        @Override public String put(String key, String value) { return mcc$translationTable(Locale.this).put(key, value); }
+        @Override public String remove(Object key) { return mcc$translationTable(Locale.this).remove(key); }
+        @Override public void clear() { mcc$translationTable(Locale.this).clear(); }
+    };
+    private boolean unicode;
+    private final Map<String, String> mcc$fallbackProperties = new java.util.concurrent.ConcurrentHashMap<>();
+
+    String mcc$fallbackTranslation(String key) { return mcc$fallbackProperties.get(key); }
 
     @SuppressWarnings("unchecked")
-    public static Map<String, String> mcc$get$properties(Locale l) {
+    public static Map<String, String> mcc$translationTable(Locale l) {
         var language = net.minecraft.locale.Language.getInstance();
         for (Class<?> c = language.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             try {
@@ -34,7 +47,7 @@ public class Locale {
                 // try the superclass
             }
         }
-        return new java.util.HashMap<>();
+        return l.mcc$fallbackProperties;
     }
 
     public void loadLocaleDataFiles(IResourceManager resourceManager, java.util.List<String> languageList) {

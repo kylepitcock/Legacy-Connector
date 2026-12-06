@@ -3,6 +3,8 @@ package legacyconnector.v1_7_10.org.lwjgl.input;
 /** LWJGL 2 mouse polling on top of the modern game's window. */
 public class Mouse {
     public static boolean isButtonDown(int button) {
+        // LWJGL 2 returns false for an out-of-range button; GLFW reports an error instead.
+        if (!org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(button)) return false;
         try {
             // LWJGL 2 answered false for a button the device does not have; mods poll key bindings on mouse buttons by their negative key code (#393)
             if (button < 0 || button > org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LAST) return false;

@@ -92,8 +92,13 @@ public class ASMDataTable {
             if (!file.isFile()) continue;
             try (java.util.jar.JarFile jar = new java.util.jar.JarFile(file)) {
                 java.util.jar.Manifest manifest = jar.getManifest();
-                if (manifest == null || !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))
-                        || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))) continue;
+                if (manifest == null || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))) continue;
+                // Split-package resolution moves classes from translated mods into this generated
+                // library, which does not have a single legacy-version manifest attribute. Its
+                // annotations still belong in FML's global scan, just like the originals did.
+                boolean shared = "legacyconnector.shared.apis".equals(module.getName())
+                        && "legacyconnector.shared.apis".equals(manifest.getMainAttributes().getValue("Automatic-Module-Name"));
+                if (!shared && !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))) continue;
                 ModCandidate candidate = new ModCandidate(file);
                 var entries = jar.entries();
                 while (entries.hasMoreElements()) {
@@ -141,28 +146,15 @@ public class ASMDataTable {
         return v;
     }
 
-    /**
-     * The mod (of those in one jar) an annotated class belongs to: the only one, else the one whose packages hold the class, else the
-     * one whose main class shares the longest package prefix with it.
-     */
-    public static String getOwnerModID(Set<legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer> mods, ASMData targ) {
-        if (mods == null || mods.isEmpty()) return null;
-        if (mods.size() == 1 || targ == null) return mods.iterator().next().getModId();
-        String cls = targ.getClassName();
-        String pkg = cls.lastIndexOf('.') < 0 ? "" : cls.substring(0, cls.lastIndexOf('.'));
-        for (var m : mods) if (m.getOwnedPackages().contains(pkg)) return m.getModId();
-        String best = null;
-        int bestLength = -1;
-        for (var m : mods) {
-            Object mod = m.getMod();
-            if (mod == null) continue;
-            String modPkg = mod.getClass().getPackageName();
-            if ((pkg.equals(modPkg) || pkg.startsWith(modPkg + ".")) && modPkg.length() > bestLength) {
-                best = m.getModId();
-                bestLength = modPkg.length();
+    /** Forge passes the candidate jar's @Mod annotation records to infer an annotation's owner. */
+    public static String getOwnerModID(Set<ASMData> mods, ASMData target) {
+        if (mods.size() == 1) return (String) mods.iterator().next().getAnnotationInfo().get("modid");
+        for (ASMData mod : mods) {
+            if (target.getClassName().startsWith(mod.getClassName())) {
+                return (String) mod.getAnnotationInfo().get("modid");
             }
         }
-        return best != null ? best : mods.iterator().next().getModId();
+        return null;
     }
 
     public Set<ASMData> getAll(String annotation) {
@@ -185,6 +177,34 @@ public class ASMDataTable {
             }
         }
         return out;
+    }
+
+    /** Opt-in diagnosis of indexed annotations and public static field values after a mod's preInit. */
+    public void mcc$debugFields(org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 container) {
+        String filter = Flags.DEBUG_ASM.get();
+        Class<?> owner = container.record().mainClass;
+        if (filter == null || owner == null || !owner.getName().contains(filter)) return;
+        var log = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Asm");
+        var local = getAnnotationsFor(container);
+        log.info("Annotation ownership for {}: loader={}, source={}, translated={}, local annotations={}",
+                owner.getName(), owner.getClassLoader(), container.getSource(), container.record().sourceFile(), local.size());
+        for (var entry : byAnnotation.entrySet()) for (ASMData data : entry.getValue()) {
+            if (!owner.getName().equals(data.getClassName())) continue;
+            File candidate = data.getCandidate() == null ? null : data.getCandidate().getModContainer();
+            try {
+                var field = owner.getField(data.getObjectName());
+                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                Object value = field.get(null);
+                log.info("Annotation {} on {}.{} candidate={} local={} valueType={} valueLoader={}",
+                        entry.getKey(), owner.getName(), field.getName(), candidate,
+                        local.containsEntry(entry.getKey(), data), value == null ? null : value.getClass().getName(),
+                        value == null ? null : value.getClass().getClassLoader());
+            } catch (NoSuchFieldException ignored) {
+                // Annotation belongs to a method, class, or non-public field.
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                log.info("Cannot inspect annotation {} on {}.{}: {}", entry.getKey(), owner.getName(), data.getObjectName(), e.toString());
+            }
+        }
     }
 
     public Set<ModCandidate> getCandidatesFor(String pkg) {
