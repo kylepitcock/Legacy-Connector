@@ -108,6 +108,7 @@ public final class Sprites1122 {
         white.addProperty("resource", FORGE_WHITE.toString());
         sources.add(white);
         for (ResourceLocation id : EXTRA) {
+            if (id.equals(FORGE_WHITE)) continue;
             com.google.gson.JsonObject single = new com.google.gson.JsonObject();
             single.addProperty("type", "single");
             single.addProperty("resource", id.toString());
