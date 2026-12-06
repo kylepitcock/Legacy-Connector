@@ -1655,6 +1655,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/dungeon-tactics/download/3008088",
    "date": "2026-12-04",
    "open": true
+  },
+  {
+   "issue": 407,
+   "mod": "JBRA-Client-v1.6.52",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "mod acts as a player renderer for jingame's other mods. nothing that it is in charge of renders at all but it gives no crashes or errors in the logs and the game still loads and functions fine otherwise",
+   "lc": "legacyconnector-0.5.4-nightly.202.f075b…",
+   "neoforge": "21.1268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/jingames-jbra-client",
+   "date": "2026-12-06",
+   "open": true
   }
  ]
 }
