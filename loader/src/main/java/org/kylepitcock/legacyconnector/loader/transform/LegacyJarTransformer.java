@@ -630,6 +630,11 @@ public final class LegacyJarTransformer {
             }
         }
         if (version == LegacyVersion.V1_12_2) {
+            if (org.kylepitcock.legacyconnector.loader.transform.compat.Nae2Bootstrap1122.eligible(jar))
+                for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.Nae2Bootstrap1122.apply(node))
+                    result.notes.add("Original feature configuration initializes before constructing definitions");
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.StellarCoreStringPoolFallback.apply(node))
+                result.notes.add("Optional string pool unavailable: string canonicalization keeps values unchanged instead of failing");
             for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.KeyBindingPatch1122.apply(node))
                 result.notes.add("Key-binding overwrite falls back to native polling for unpatched bindings");
             for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumicAdditionsJei1122.apply(node))
