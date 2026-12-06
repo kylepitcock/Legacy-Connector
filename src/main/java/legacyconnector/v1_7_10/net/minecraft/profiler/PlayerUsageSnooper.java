@@ -26,18 +26,7 @@ public class PlayerUsageSnooper {
         out.put("version", "1.7.10");
         out.put("run_time", Long.toString((System.currentTimeMillis() - minecraftStartTimeMilis) / 60000L * 1000L));
         try {
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc != null) {
-                out.put("fps", Integer.toString(mc.getFps()));
-                out.put("vsync_enabled", Boolean.toString(mc.options.enableVsync().get()));
-                out.put("client_brand", net.minecraft.client.ClientBrandRetriever.getClientModName());
-                out.put("launched_version", mc.getLaunchedVersion());
-                // the GL strings can only be read on the render thread
-                if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-                    out.put("opengl_version", com.mojang.blaze3d.platform.GlUtil.getOpenGLVersion());
-                    out.put("opengl_vendor", com.mojang.blaze3d.platform.GlUtil.getVendor());
-                }
-            }
+            ClientStats.addTo(out);
         } catch (RuntimeException | LinkageError e) {
             // a dedicated server, or a client not set up yet: the machine's stats only
         }
@@ -59,5 +48,23 @@ public class PlayerUsageSnooper {
     }
 
     public void addMemoryStatsToSnooper() {
+    }
+
+    /** Client-only facts, in a nested class so a dedicated server never loads the client classes while verifying the snooper. */
+    private static final class ClientStats {
+        static void addTo(Map<String, String> out) {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                if (mc != null) {
+                    out.put("fps", Integer.toString(mc.getFps()));
+                    out.put("vsync_enabled", Boolean.toString(mc.options.enableVsync().get()));
+                    out.put("client_brand", net.minecraft.client.ClientBrandRetriever.getClientModName());
+                    out.put("launched_version", mc.getLaunchedVersion());
+                    // the GL strings can only be read on the render thread
+                    if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+                        out.put("opengl_version", com.mojang.blaze3d.platform.GlUtil.getOpenGLVersion());
+                        out.put("opengl_vendor", com.mojang.blaze3d.platform.GlUtil.getVendor());
+                    }
+                }
+        }
     }
 }
