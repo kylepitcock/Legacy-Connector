@@ -48,6 +48,14 @@ public final class Stacks1122 {
         }
         var backing = stack.mcc$backing();
         addModernOnly(backing != null && !backing.isEmpty() ? modernOnly(backing) : stack.mcc$modernExtra, out);
+        boolean bookChanged = backing != null ? stack.mcc$bookFieldsChanged()
+                : stack.mcc$bookBaseline == null || !WrittenBooks1122.sameFields(stack.mcc$bookBaseline, tag == null ? null : tag.mcc$modern());
+        if (tag != null && (!out.has(DataComponents.WRITTEN_BOOK_CONTENT) || bookChanged))
+            WrittenBooks1122.toModern(tag.mcc$modern(), out);
+        if (bookChanged && out.is(net.minecraft.world.item.Items.WRITTEN_BOOK)
+                && (backing != null || stack.mcc$bookBaseline != null)
+                && WrittenBooks1122.missingRequiredField(tag == null ? null : tag.mcc$modern()))
+            out.remove(DataComponents.WRITTEN_BOOK_CONTENT);
         if (modern == net.minecraft.world.item.Items.ENCHANTED_BOOK && tag != null)
             StoredEnchantments1122.toModern(tag.mcc$modern(), out);
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
@@ -365,6 +373,7 @@ public final class Stacks1122 {
         if (mapId != null) meta = mapId.id();
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         net.minecraft.nbt.CompoundTag dataTag = data == null ? null : data.copyTag();
+        dataTag = WrittenBooks1122.mergeFromModern(stack, dataTag);
         if (dataTag != null && !standIn && dataTag.contains(DAMAGE_VALUE, 3)) {
             meta = dataTag.getInt(DAMAGE_VALUE);
             dataTag.remove(DAMAGE_VALUE);
@@ -372,6 +381,8 @@ public final class Stacks1122 {
         }
         ItemStack out = new ItemStack(legacy, stack.getCount(), meta);
         if (dataTag != null) out.setTagCompound(new NBTTagCompound(dataTag));
+        if (stack.getItem() == net.minecraft.world.item.Items.WRITTEN_BOOK && stack.has(DataComponents.WRITTEN_BOOK_CONTENT))
+            out.mcc$bookBaseline = dataTag == null ? new net.minecraft.nbt.CompoundTag() : dataTag.copy();
         var potion = stack.get(DataComponents.POTION_CONTENTS);
         if (potion != null && isPotionItem(stack.getItem())) potionFromModern(potion, out);
         if (stack.getItem() == net.minecraft.world.item.Items.ENCHANTED_BOOK) StoredEnchantments1122.fromModern(stack, out);
