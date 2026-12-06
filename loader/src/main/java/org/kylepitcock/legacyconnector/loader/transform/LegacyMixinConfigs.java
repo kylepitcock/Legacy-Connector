@@ -73,7 +73,7 @@ final class LegacyMixinConfigs {
                         String cls = pkg + m.getAsString().replace('.', '/');
                         mixinClasses.add(cls);
                         ClassNode node = nodes.get(cls);
-                        if (node != null && targetsLegacy(node, nodes, hierarchy)) ok.add(cls);
+                        if (node != null && !missingSpongeListenerType(node, hierarchy) && targetsLegacy(node, nodes, hierarchy)) ok.add(cls);
                     }
                 }
                 for (boolean changed = true; changed; ) {
@@ -133,6 +133,23 @@ final class LegacyMixinConfigs {
             }
         }
         return notes;
+    }
+
+    /** A Sponge event listener merged into an otherwise usable target cannot be reflected when
+     * its event API is absent.  Sponge platform mixins are optional on the Forge host: keep them
+     * when the listener and event classes are available, and do not invent Sponge event classes. */
+    private static boolean missingSpongeListenerType(ClassNode mixin, Hierarchy hierarchy) {
+        for (var method : mixin.methods) {
+            if (!hasAnnotation(method.visibleAnnotations, "Lorg/spongepowered/api/event/Listener;")
+                    && !hasAnnotation(method.invisibleAnnotations, "Lorg/spongepowered/api/event/Listener;")) continue;
+            for (org.objectweb.asm.Type type : org.objectweb.asm.Type.getArgumentTypes(method.desc)) {
+                while (type.getSort() == org.objectweb.asm.Type.ARRAY) type = type.getElementType();
+                if (type.getSort() == org.objectweb.asm.Type.OBJECT
+                        && type.getInternalName().startsWith("org/spongepowered/api/")
+                        && hierarchy.isAbsent(type.getInternalName())) return true;
+            }
+        }
+        return false;
     }
 
     private static final String LOCAL_CAPTURE = "Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;";
