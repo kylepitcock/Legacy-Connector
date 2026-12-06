@@ -27,3 +27,8 @@ Probe snapshot (Create 1.21.1 6.0.10 as native target, tables regenerated from C
 Create Deco 1 unresolved symbol (`PlacementOffset.placeInWorld`), Create Stuff Additions 9, Createaddition 30 (`ProcessingRecipe.<init>`, `ProcessingRecipeBuilder$ProcessingRecipeParams`,
 `AllTags.forgeItemTag`, `addFluidSlot` in the JEI category), Enchantment Industry 182 (mounted fluid storage API, clipboard, sandpaper recipes), Steam 'n' Rails 274 (Flywheel 0.6 API,
 which has no 1.0 counterpart). The recipe system change (`ProcessingRecipe` constructor taking params, serializers) is the largest remaining family; no server run with Create yet.
+
+Server run (NeoForge 1.21.1, Create 6.0.10, `run-subtest/mods/1.20.1`: Create Deco 2.0.3 and Create Stuff 'N Additions 2.1.5.a): both load, `1.20.1 content registered: 398 blocks, 491 items, 9 entity types, 17 block entity types`, server `Done`.
+Catnip's `PlacementOffset.placeInWorld` now returns `ItemInteractionResult`; a call row converts it back (`BridgeHelpers.placeInWorld`).
+Link-probe of 16 popular 1.20.1 addons without a 1.21.1 build (Modrinth): Sweets and Treats, Deco Additions, Structures, High Pressure, Oppenheimered and Liquid Burner link fully; Destroy has no Create-side
+unresolved symbols (its 282 are Minecraft-side and bundled-library ones); the Flywheel 0.6 API (Steam 'n' Rails, Extended Cogwheels, Propulsion, Vintage Improvements) is the largest Create-side family and has no 1.0 counterpart.

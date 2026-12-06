@@ -42,6 +42,23 @@ public final class BridgeHelpers {
         };
     }
 
+    /** Catnip's {@code PlacementOffset.placeInWorld} returned an {@code InteractionResult} in 1.20.1 and returns an {@code ItemInteractionResult} now (Create 6). */
+    public static InteractionResult placeInWorld(Object offset, Level level, net.minecraft.world.item.BlockItem item, Player player, InteractionHand hand, BlockHitResult hit) {
+        try {
+            java.lang.reflect.Method m = offset.getClass().getMethod("placeInWorld", Level.class, net.minecraft.world.item.BlockItem.class, Player.class, InteractionHand.class, BlockHitResult.class);
+            ItemInteractionResult r = (ItemInteractionResult) m.invoke(offset, level, item, player, hand, hit);
+            return switch (r) {
+                case SUCCESS -> InteractionResult.SUCCESS;
+                case CONSUME -> InteractionResult.CONSUME;
+                case CONSUME_PARTIAL -> InteractionResult.CONSUME_PARTIAL;
+                case FAIL -> InteractionResult.FAIL;
+                default -> InteractionResult.PASS;
+            };
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("PlacementOffset.placeInWorld", e);
+        }
+    }
+
     /** 1.20.1 {@code BlockState.use(Level, Player, InteractionHand, BlockHitResult)}: the held stack first, then the bare interaction. */
     public static InteractionResult use(net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase state, Level level, Player player, InteractionHand hand, BlockHitResult hit) {
         ItemInteractionResult item = state.useItemOn(player.getItemInHand(hand), level, player, hand, hit);
