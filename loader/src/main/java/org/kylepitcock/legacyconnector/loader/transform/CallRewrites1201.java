@@ -2,12 +2,15 @@ package org.kylepitcock.legacyconnector.loader.transform;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -71,6 +74,9 @@ public final class CallRewrites1201 {
             "(Lnet/minecraft/world/entity/EntityType;)Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;";
     private static final String ADD_LAYERS_GET_RENDERER_1211_DESC =
             "(Lnet/minecraft/world/entity/EntityType;)Lnet/minecraft/client/renderer/entity/EntityRenderer;";
+    private static final String EQUIPMENT_SLOT = "net/minecraft/world/entity/EquipmentSlot";
+    private static final String EQUIPMENT_SLOT_TYPE = EQUIPMENT_SLOT + "$Type";
+    private static final String EQUIPMENT_SLOT_BY_TYPE_AND_INDEX_DESC = "(L" + EQUIPMENT_SLOT_TYPE + ";I)L" + EQUIPMENT_SLOT + ";";
     private static final String ATTRIBUTE_MODIFIER_OPERATION =
             "net/minecraft/world/entity/ai/attributes/AttributeModifier$Operation";
     private static final String OPERATION_FROM_VALUE_DESC =
@@ -412,6 +418,20 @@ public final class CallRewrites1201 {
                                 n++;
                             }
                         }
+                    } else if (call.getOpcode() == Opcodes.INVOKESTATIC
+                            && call.owner.equals(EQUIPMENT_SLOT)
+                            && call.name.equals("byTypeAndIndex")
+                            && call.desc.equals(EQUIPMENT_SLOT_BY_TYPE_AND_INDEX_DESC)) {
+                        // 1.20.1 exposed the enum search helper; 1.21.1 removed it and added a slot.
+                        // Keep the old type/index lookup semantics instead of matching against the
+                        // new slot's enum ordinal.
+                        m.instructions.set(call, new MethodInsnNode(
+                                Opcodes.INVOKESTATIC,
+                                HELPERS,
+                                "equipmentSlotByTypeAndIndex",
+                                EQUIPMENT_SLOT_BY_TYPE_AND_INDEX_DESC,
+                                false));
+                        n++;
                     } else if (call.getOpcode() == Opcodes.INVOKESTATIC
                             && call.owner.equals(ATTRIBUTE_MODIFIER_OPERATION)
                             && call.name.equals("fromValue")
