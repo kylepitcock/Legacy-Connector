@@ -712,6 +712,13 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
         return legacy instanceof EntityLiving l ? Sounds1122.modern(l.mcc$ambientSound()) : super.getAmbientSound();
     }
 
+    /** 1.12 played the ambient sound through {@code playLivingSound}, which mods override (a mammoth's trumpet, a pitch change): run theirs. */
+    @Override
+    public void playAmbientSound() {
+        if (legacy instanceof EntityLiving l) l.playLivingSound();
+        else super.playAmbientSound();
+    }
+
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
         EntityLivingBase l = living();
