@@ -89,6 +89,24 @@ class CallRewrites1201Test {
     }
 
     @Test
+    void removedIndirectDamagePredicateCallsCompatibilityHelper() {
+        String damageSource = "net/minecraft/world/damagesource/DamageSource";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "isIndirect",
+                "(L" + damageSource + ";)Z", null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, damageSource, "isIndirect", "()Z", false));
+        method.instructions.add(new InsnNode(Opcodes.IRETURN));
+        ClassNode node = node("example/DamageSourceLookup", method);
+
+        assertEquals(1, CallRewrites1201.apply(node));
+        MethodInsnNode rewritten = (MethodInsnNode) method.instructions.get(1);
+        assertEquals(Opcodes.INVOKESTATIC, rewritten.getOpcode());
+        assertEquals(CallRewrites1201.HELPERS, rewritten.owner);
+        assertEquals("damageSourceIsIndirect", rewritten.name);
+        assertEquals("(L" + damageSource + ";)Z", rewritten.desc);
+    }
+
+    @Test
     void amethystClusterIntegerDimensionsAreWidenedToFloat() {
         String properties = "net/minecraft/world/level/block/state/BlockBehaviour$Properties";
         MethodNode method = new MethodNode(
