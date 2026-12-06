@@ -26,15 +26,17 @@ public final class MixinAdmissionPolicy {
     /** Snapshot once per discovery, so the cache key and translated config cannot disagree. */
     public static synchronized void configure(Path gameDir) {
         enabled = readEnabled(gameDir.resolve("config/stellar_core.cfg"));
+        SledgehammerMixinAdmission.configure(gameDir);
         MATCHES.clear();
     }
 
     public static boolean admit(LegacyJar jar, String name) {
-        return !CONFIG.equals(name) || !matches(jar) || enabled;
+        return (!CONFIG.equals(name) || !matches(jar) || enabled) && SledgehammerMixinAdmission.admit(jar, name);
     }
 
     public static void updateDigest(MessageDigest digest, LegacyJar jar) {
         if (matches(jar)) digest.update((enabled ? "|stellar-asmdata=true" : "|stellar-asmdata=false").getBytes(StandardCharsets.UTF_8));
+        SledgehammerMixinAdmission.updateDigest(digest, jar);
     }
 
     private static synchronized boolean matches(LegacyJar jar) {
