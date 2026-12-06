@@ -453,7 +453,6 @@ public final class Platform1122 implements LegacyPlatform {
     public void coreModPhase(String phase) {
         if ("postInit".equals(phase)) {
             injectItemStackHolders(); // Forge reinjects after IMC, before postInit
-        }
             Loader.mcc$distributeState(LoaderState.POSTINITIALIZATION);
         }
     }
