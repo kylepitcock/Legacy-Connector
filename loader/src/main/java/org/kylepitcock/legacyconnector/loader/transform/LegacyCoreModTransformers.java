@@ -788,6 +788,13 @@ public final class LegacyCoreModTransformers {
                 for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; ) {
                     org.objectweb.asm.tree.AbstractInsnNode next = insn.getNext();
                     if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.startsWith("org/kylepitcock/legacyconnector/") && namesShimType(call.desc)) {
+                        // Nested classes of this same bridge are served by this loader as well:
+                        // their constructors are unrelocated together with the caller. Removing
+                        // such a call leaves the NEW value uninitialized and fails verification.
+                        if (call.name.equals("<init>") && call.owner.startsWith(node.name + "$")) {
+                            insn = next;
+                            continue;
+                        }
                         org.objectweb.asm.tree.InsnList code = new org.objectweb.asm.tree.InsnList();
                         org.objectweb.asm.Type[] args = org.objectweb.asm.Type.getArgumentTypes(call.desc);
                         for (int i = args.length - 1; i >= 0; i--) code.add(new org.objectweb.asm.tree.InsnNode(args[i].getSize() == 2 ? org.objectweb.asm.Opcodes.POP2 : org.objectweb.asm.Opcodes.POP));
