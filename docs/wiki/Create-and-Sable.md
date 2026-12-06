@@ -22,3 +22,8 @@ Mods built against Create 1.20.1 link to the native Create 1.21.1 through genera
 `tools/compat/create_api_diff.py` diffs the two Create jars (each merged with its bundled libraries) into `diff.tsv`; `tools/compat/gen_create_tables_1201.py <work dir>`
 turns it into class renames (catnip/ponder moves), provider-parameter call and bridge rows (`read/write(CompoundTag, ...)`) and registry-field conversions. Symbols no rule
 covers are written to `<work>/unmapped.tsv` (the worklist). Not yet verified with a real Create 1.20.1 addon in game.
+
+Probe snapshot (Create 1.21.1 6.0.10 as native target, tables regenerated from Create 6.0.8, 6.0.0 and 0.5.1.j; `probe.py <dir> --mc 1.20.1` with `GAP1201_TARGETS`):
+Create Deco 1 unresolved symbol (`PlacementOffset.placeInWorld`), Create Stuff Additions 9, Createaddition 30 (`ProcessingRecipe.<init>`, `ProcessingRecipeBuilder$ProcessingRecipeParams`,
+`AllTags.forgeItemTag`, `addFluidSlot` in the JEI category), Enchantment Industry 182 (mounted fluid storage API, clipboard, sandpaper recipes), Steam 'n' Rails 274 (Flywheel 0.6 API,
+which has no 1.0 counterpart). The recipe system change (`ProcessingRecipe` constructor taking params, serializers) is the largest remaining family; no server run with Create yet.
