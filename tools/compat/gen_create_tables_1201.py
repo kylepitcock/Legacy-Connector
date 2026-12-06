@@ -219,7 +219,7 @@ def process(work):
             owner, name, o_desc = m.groups()
             n_desc = p[2]
             if o_desc == REG_OLD:
-                if n_desc in DEFERRED_SUBTYPES:
+                if n_desc == DEFERRED or n_desc in DEFERRED_SUBTYPES:
                     post = "-"
                 elif n_desc == "Ljava/util/function/Supplier;":
                     post = "RegistryCompat.fromSupplier"
