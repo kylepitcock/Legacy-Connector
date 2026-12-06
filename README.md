@@ -63,6 +63,10 @@ Outdated libraries and some mods that have a modern successor are bridged instea
 | Thaumcraft 6 API (1.12.2) | **Thaumaturge** | TC6 addons link against a local TC6 API backed by the native mod (aspects, recipes, ancient stone and tile stairs) |
 | Better Questing quests (1.12.2) | **FTB Quests / FTB Teams** | Quest graphs, tasks, rewards and progress by team and player are converted to FTB Quests |
 | Avaritiaddons extreme crafting (1.12.2) | **Re:Avaritia** | Extreme crafting recipes and content map to the native mod's |
+| MineTweaker 3 API (1.7.10, `minetweaker.*`) | **CraftTweaker** (native) | The MineTweaker 3 jar is not loaded while CraftTweaker is installed; add-ons' actions run through native CraftTweaker, ingredients and stacks convert, add-on commands appear under `/ct`. ZenScript is not run: native scripts use CraftTweaker's own language |
+| Thaumcraft 4 API (1.7.10, `thaumcraft.api`) | **Thaumaturge** | Optional provider mod built from your own Thaumcraft 4 jar (`examples/thaumaturge-tc4-api`): aspect queries and warp map to Thaumaturge, wand vis and the rest are logged as unmapped |
+| Better Questing 1.7.10 books | **FTB Quests / FTB Teams** | Offline converter `tools/compat/betterquesting/convert_1710.py` (numeric 1.7.10 item IDs) feeding the 1.12.2 converter's output |
+| Tinkers' Construct 1.7.10 smeltery and casting registrations | **Tinkers' Construct** (native) | Melting, casting table and casting basin recipes that Tinkers' Construct and its add-ons registered become native recipes when their fluid and items exist natively |
 
 ## Supported versions
 
@@ -124,7 +128,7 @@ Settings are in `config/legacyconnector.properties`. The file is written with de
 | Key | Default | Effect |
 | --- | --- | --- |
 | `mods.skip` | empty | Legacy mod ids to leave out entirely |
-| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`) instead of its modern replacement |
+| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`, `minetweaker1710`, `thaumcraft1710`, `tconstruct1710`) instead of its modern replacement |
 | `versions.minecraft125`, `experimental.forge1201` | `true` | Turn 1.2.5 or Forge 1.20.1 support off |
 | `deepLayer.enabled` | `true` | Spread legacy ores down to the modern world bottom (same total per chunk as the original mod) |
 | `legacyBiomeFrequency` | `1.0` | How much overworld land legacy biomes take (`0` = none in new chunks) |
