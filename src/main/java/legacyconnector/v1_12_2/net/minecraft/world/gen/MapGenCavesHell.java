@@ -9,6 +9,9 @@ import legacyconnector.v1_12_2.net.minecraft.world.chunk.ChunkPrimer;
  * may use) and kept away from lava; carved blocks become air.
  */
 public class MapGenCavesHell extends MapGenCaves {
+    /** The 1.12 nether carver exposes this air state to subclasses. */
+    protected static final IBlockState AIR = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+
     @Override
     protected void recursiveGenerate(World worldIn, int chunkX, int chunkZ, int originalX, int originalZ, ChunkPrimer chunkPrimerIn) {
         int count = this.rand.nextInt(this.rand.nextInt(this.rand.nextInt(10) + 1) + 1);
@@ -46,6 +49,6 @@ public class MapGenCavesHell extends MapGenCaves {
 
     @Override
     protected void digBlock(ChunkPrimer data, int x, int y, int z, int chunkX, int chunkZ, boolean foundTop, IBlockState state, IBlockState up) {
-        if (canReplaceBlock(state, up)) data.setBlockState(x, y, z, BLK_AIR);
+        if (canReplaceBlock(state, up)) data.setBlockState(x, y, z, AIR);
     }
 }
