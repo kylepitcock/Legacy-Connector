@@ -41,6 +41,8 @@ public final class LegacyRemapper extends Remapper {
             Map.entry("org/objectweb/asm/commons/RemappingFieldAdapter", "org/objectweb/asm/commons/FieldRemapper"),
             Map.entry("org/objectweb/asm/commons/RemappingAnnotationAdapter", "org/objectweb/asm/commons/AnnotationRemapper"),
             Map.entry("org/objectweb/asm/commons/RemappingSignatureAdapter", "org/objectweb/asm/commons/SignatureRemapper"),
+            // JOML renamed its float matrix stack; legacy jars can bundle the old class but the host supplies JOML.
+            Map.entry("org/joml/MatrixStackf", "org/kylepitcock/legacyconnector/compat/joml/MatrixStackf"),
             // Guava 17-21 -> 32: Objects.ToStringHelper moved to MoreObjects.
             Map.entry("com/google/common/base/Objects$ToStringHelper", "com/google/common/base/MoreObjects$ToStringHelper"),
             // commons-lang 2 was bundled with 1.7.10; only commons-lang3 ships today.
