@@ -13,7 +13,7 @@ public enum LoaderState {
 
     public FMLStateEvent getEvent(Object... data) {
         return switch (this) {
-            case CONSTRUCTING -> new FMLConstructionEvent();
+            case CONSTRUCTING -> new FMLConstructionEvent(data);
             case PREINITIALIZATION -> new FMLPreInitializationEvent(data);
             case INITIALIZATION -> new FMLInitializationEvent();
             case POSTINITIALIZATION -> new FMLPostInitializationEvent();

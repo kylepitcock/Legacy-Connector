@@ -104,9 +104,15 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void construct(LegacyModRecord mod) throws Exception {
-        Loader.mcc$setState(LoaderState.CONSTRUCTING);
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.CoreModPlugins1122.runAll(loader);
+        // FML sends the construction boundary once before constructing individual mods. Legacy
+        // lifecycle mixins inspect its class loader and complete annotation index at this point.
+        if (Loader.instance().getLoaderState() != LoaderState.CONSTRUCTING) {
+            Loader.mcc$distributeState(LoaderState.CONSTRUCTING, Loader.instance().getModClassLoader(),
+                    legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get(),
+                    reverseRequiredDependencies());
+        }
         Loader.mcc$loadApiPackages(loader);
         LegacyModContainer1122 container = new LegacyModContainer1122(mod);
         mod.platformData = container;
@@ -138,6 +144,23 @@ public final class Platform1122 implements LegacyPlatform {
         }
         dispatch(mod, new FMLConstructionEvent());
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_12_2.client.ConfigScreens1122.register(mod);
+    }
+
+    /** Forge's construction payload indexes required dependencies by dependency id. */
+    private static com.google.common.collect.ListMultimap<String, String> reverseRequiredDependencies() {
+        var reverse = com.google.common.collect.ArrayListMultimap.<String, String>create();
+        for (LegacyModRecord mod : LegacyMods.ordered()) {
+            if (!"1.12.2".equals(mod.version)) continue;
+            for (String part : mod.dependencies().split(";")) {
+                int colon = part.indexOf(':');
+                if (colon < 0 || !part.substring(0, colon).trim().startsWith("required-")) continue;
+                String target = part.substring(colon + 1).trim();
+                int at = target.indexOf('@');
+                if (at >= 0) target = target.substring(0, at).trim();
+                if (!target.isEmpty() && !target.equals("*")) reverse.put(target, mod.legacyId);
+            }
+        }
+        return reverse;
     }
 
     private static void injectInstanceAndMetadata(LegacyModRecord mod, LegacyModContainer1122 container) throws IllegalAccessException {
