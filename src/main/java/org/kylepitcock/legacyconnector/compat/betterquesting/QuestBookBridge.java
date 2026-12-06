@@ -52,7 +52,11 @@ public final class QuestBookBridge {
     /** @return a one-line summary, also logged */
     static String convert(Path gameDir, BookConverter.Items items) throws IOException {
         Path source = gameDir.resolve("config/betterquesting/DefaultQuests.json");
-        if (!Files.isRegularFile(source)) return log("no Better Questing book at config/betterquesting/DefaultQuests.json: nothing to convert");
+        if (!Files.isRegularFile(source)) {
+            // no Better Questing in the pack (the common case when FTB Quests is installed alone): nothing to say
+            LOG.debug("no Better Questing book at config/betterquesting/DefaultQuests.json: nothing to convert");
+            return "no Better Questing book";
+        }
         byte[] bytes = Files.readAllBytes(source);
         String hash = ConversionLedger.sha256(bytes);
         var decision = ConversionLedger.decide(gameDir, hash);

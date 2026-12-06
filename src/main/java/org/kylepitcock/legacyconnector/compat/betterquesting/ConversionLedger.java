@@ -33,6 +33,10 @@ public final class ConversionLedger {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     static final String MARKER = "config/legacyconnector/betterquesting-conversion.json";
+
+    static String marker(String name) {
+        return "config/legacyconnector/" + name + "-conversion.json";
+    }
     static final String QUESTS = "config/ftbquests/quests";
 
     private ConversionLedger() {}
@@ -50,7 +54,12 @@ public final class ConversionLedger {
     }
 
     public static Decision decide(Path gameDir, String sourceHash) throws IOException {
-        Path marker = gameDir.resolve(MARKER);
+        return decide(gameDir, "betterquesting", sourceHash);
+    }
+
+    /** @param name the converting bridge ({@code betterquesting}, {@code hqm}): names its marker file and staging folder */
+    public static Decision decide(Path gameDir, String name, String sourceHash) throws IOException {
+        Path marker = gameDir.resolve(marker(name));
         if (!Files.isRegularFile(marker)) {
             return hasQuestFiles(gameDir.resolve(QUESTS)) ? new Decision(Action.AUTHOR_BOOK, QUESTS + " already holds quest files")
                     : new Decision(Action.WRITE, "first conversion");
@@ -75,7 +84,11 @@ public final class ConversionLedger {
 
     /** Writes the files (replacing the previous conversion's) and the marker. */
     public static void write(Path gameDir, String sourceHash, Map<String, String> files) throws IOException {
-        Path marker = gameDir.resolve(MARKER);
+        write(gameDir, "betterquesting", sourceHash, files);
+    }
+
+    public static void write(Path gameDir, String name, String sourceHash, Map<String, String> files) throws IOException {
+        Path marker = gameDir.resolve(marker(name));
         if (Files.isRegularFile(marker)) {
             JsonObject recorded = JsonParser.parseString(Files.readString(marker)).getAsJsonObject();
             for (var e : recorded.getAsJsonObject("files").entrySet()) Files.deleteIfExists(gameDir.resolve(e.getKey()));
@@ -96,7 +109,11 @@ public final class ConversionLedger {
 
     /** Stages a conversion that may not be applied, under {@code config/legacyconnector/betterquesting-staged/<hash>/}. */
     public static Path stage(Path gameDir, String sourceHash, Map<String, String> files) throws IOException {
-        Path root = gameDir.resolve("config/legacyconnector/betterquesting-staged").resolve(sourceHash.substring(0, 12));
+        return stage(gameDir, "betterquesting", sourceHash, files);
+    }
+
+    public static Path stage(Path gameDir, String name, String sourceHash, Map<String, String> files) throws IOException {
+        Path root = gameDir.resolve("config/legacyconnector/" + name + "-staged").resolve(sourceHash.substring(0, 12));
         for (var e : files.entrySet()) {
             Path target = root.resolve(e.getKey());
             Files.createDirectories(target.getParent());

@@ -24,6 +24,7 @@ installed (the same idea as Connector Extras bridging Trinkets to Curios):
 | CraftTweaker 1.12 API (`crafttweaker.api`) | **CraftTweaker** (native) | Legacy add-on commands run in the native command tree; legacy ingredients and item stacks convert to native ones, and legacy actions go through native CraftTweaker |
 | Thaumcraft 6 API (1.12.2) | **Thaumaturge** | TC6 addons link against a local TC6 API backed by the native mod (aspects, recipes, ancient stone and tile stairs) |
 | Better Questing quests (1.7.10, 1.12.2) | **FTB Quests / FTB Teams** | Automatic with FTB Quests installed: the legacy jar is not loaded and `config/betterquesting/DefaultQuests.json` is converted at server start ([details](#better-questing-automatic-conversion)). The offline tools in `tools/compat/betterquesting` remain the reference and import saved progress |
+| Hardcore Questing Mode quests (1.7.10) | **FTB Quests** | Automatic with FTB Quests installed: the legacy jar is not loaded and `config/hqm/quests.hqm` is converted at server start ([details](#hardcore-questing-mode-automatic-conversion)) |
 | Avaritiaddons extreme crafting (1.12.2) | **Re:Avaritia** | Extreme crafting recipes and content map to the native mod's |
 | MineTweaker 3 API (1.7.10, `minetweaker.*`) | **CraftTweaker** (native) | The MineTweaker 3 jar is not loaded while CraftTweaker is installed; add-ons' actions run through native CraftTweaker, ingredients and stacks convert, add-on commands appear under `/ct`. ZenScript is not run: native scripts use CraftTweaker's own language |
 | Thaumcraft 4 API (1.7.10, `thaumcraft.api`) | **Thaumaturge** | Optional provider mod built from your own Thaumcraft 4 jar (`examples/thaumaturge-tc4-api`): aspect queries and warp map to Thaumaturge, wand vis and the rest are logged as unmapped |
@@ -59,6 +60,23 @@ With FTB Quests installed (bridge `betterquesting`, toggle `bridges.betterquesti
 - Idempotent: `config/legacyconnector/betterquesting-conversion.json` records a hash of the source book and of every written file. An unchanged source does nothing; a changed source is converted again only if the written files are untouched. If you edited them, or quest files exist that the layer did not write, they are left alone and the new conversion is staged under `config/legacyconnector/betterquesting-staged/`.
 - Saved progress (`QuestProgress.json`) and party data are not imported: that needs the legacy-player to FTB-team routing only the pack author knows (`tools/compat/betterquesting/import_progress.py`). Addons that call the Better Questing API are not supported while the bridge is on.
 - Verified: unit tests with synthetic books (`QuestBookBridgeTest`) and every JSON field name the converter writes exists in the FTB Quests 2101.1.39 classes. Not verified in a running game: that FTB Quests loads the written book, and event ordering against FTB Quests' own load.
+
+## Hardcore Questing Mode automatic conversion
+
+With FTB Quests installed (bridge `HardcoreQuesting`, toggle `bridges.hqm.enabled`), the legacy Hardcore Questing Mode jar is not loaded (its blocks, items and the quest book item are gone; FTB Quests' book replaces it). At server start, before FTB Quests loads its book, `compat/hqm/HqmBridge` reads `config/hqm/quests.hqm` (HQM 4.x bit stream, file versions 17 to 22, `HqmBinaryReader`; when that file is absent, the JSON sets in `config/hqm/QuestFiles`, `HqmJsonReader`) and `HqmConverter` writes `config/ftbquests/quests/chapters/hqm_<set>.snbt` and `lang/en_us.snbt`. The ID scheme and file shapes are those of the Better Questing converter, and the same idempotence rules apply (`config/legacyconnector/hqm-conversion.json`; an edited or foreign book is left alone and the new conversion is staged in `config/legacyconnector/hqm-staged/`). With FTB Quests absent or `bridges.hqm.enabled=false` nothing here runs and HQM loads as a legacy mod.
+
+| HQM | FTB Quests |
+|---|---|
+| quest set | chapter (`hqm_<n>`), description as subtitle |
+| quest | quest at the same position (1 unit = 20 HQM pixels), big icon = size 1.5, icon, description, prerequisites as dependencies, "parents required" as `min_required_dependencies`, repeat as `repeat_cooldown` |
+| detect, consume, consume QDS, craft items | one `item` task per required stack (consume sets `consume_items`; craft is approximated as holding the item; NBT is dropped, matching is by item type) or a `fluid` task |
+| kill mobs | one `kill` task per mob (vanilla 1.7.10 mob names and modded `namespace.Name` ids that resolve to a registered entity) |
+| location | one `location` task per place, a box of the radius (overworld, nether and end only) |
+| death | `stat` task `minecraft:deaths` |
+| rewards | `item` rewards; the reward choice list becomes a `choice` reward |
+| reputations, reputation tasks, reputation rewards, quest triggers, option links, bags | not mapped: a custom task or a non-claimable placeholder reward and a row in `config/legacyconnector/hqm-unresolved.tsv` |
+
+HQM runs the tasks of a quest in order; FTB Quests completes them in any order. Saved progress (`HardcoreQuesting/players.dat` in the world) is not imported: it is keyed by player name and team, which would need routing to FTB teams the converter cannot know. Items resolve through the layer's 1.7.10 registries at runtime; stacks that do not resolve become a custom task or a placeholder reward. Verified: unit tests with a synthetic bit-stream book (`HqmBridgeTest`) and the real quest book of a modpack parse and convert (226 quests, 8 sets); FTB Quests field names were checked against the 2101.1.39 classes. Not verified in a running game: that FTB Quests loads the written book, item resolution against real registries, and the event ordering against FTB Quests' own load.
 
 ## Migrated quest state
 

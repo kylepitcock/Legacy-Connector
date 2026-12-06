@@ -9,5 +9,6 @@ public final class Compat1710 {
     public static void register() {
         FoundryTinkers1710.register();
         org.kylepitcock.legacyconnector.compat.betterquesting.QuestBookBridge.register();
+        org.kylepitcock.legacyconnector.compat.hqm.HqmBridge.register();
     }
 }
