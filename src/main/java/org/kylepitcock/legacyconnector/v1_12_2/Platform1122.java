@@ -338,6 +338,12 @@ public final class Platform1122 implements LegacyPlatform {
     /** The capabilities Forge itself registers exist before any mod's preInit. */
     @Override
     public void beforePreInit() {
+        // the 1.12 sound registry in its original order (numeric ids), before any mod registers its own
+        try {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122R.initializeVanillaSoundEvents();
+        } catch (Throwable t) {
+            LOG.error("Could not populate the vanilla sound registry", t);
+        }
         org.kylepitcock.legacyconnector.compat.groovyscript.GroovyScript1122Compat.prepareLegacyDecompiler();
         org.kylepitcock.legacyconnector.compat.Compat1122.beforePreInit();
         legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.register();
