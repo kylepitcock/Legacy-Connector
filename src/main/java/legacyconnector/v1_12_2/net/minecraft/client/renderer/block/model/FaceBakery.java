@@ -43,7 +43,10 @@ public class FaceBakery {
                 }
             };
         }
-        javax.vecmath.Matrix4f m = transform == null ? null : transform.getMatrix();
+        // a legacy transform works in the model's 0..1 space about its corner; the modern baker turns vertices about the block's center itself
+        javax.vecmath.Matrix4f m = transform == null ? null
+                : legacyconnector.v1_12_2.net.minecraftforge.common.model.TRSRTransformation.blockCornerToCenter(
+                        new legacyconnector.v1_12_2.net.minecraftforge.common.model.TRSRTransformation(transform.getMatrix())).getMatrix();
         org.joml.Matrix4f joml = new org.joml.Matrix4f();
         if (m != null) {
             joml.set(m.m00, m.m10, m.m20, m.m30, m.m01, m.m11, m.m21, m.m31, m.m02, m.m12, m.m22, m.m32, m.m03, m.m13, m.m23, m.m33);
