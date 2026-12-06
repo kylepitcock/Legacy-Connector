@@ -67,6 +67,7 @@ final class ClassShape1201 {
             }
         }
         if ((node.access & Opcodes.ACC_INTERFACE) == 0 && ITEM_HANDLER.equals(node.superName)) changes += bridgeItemHandlerNbt(node);
+        if ((node.access & Opcodes.ACC_INTERFACE) == 0 && ENERGY_STORAGE.equals(node.superName)) changes += bridgeEnergyNbt(node);
         return changes;
     }
 
@@ -78,6 +79,36 @@ final class ClassShape1201 {
      * declares the old pair (Curios' {@code IDynamicStackHandler}) is called through them, and the subclass inherits no implementation (AbstractMethodError): the
      * direct subclass of the handler gets both, answering through the registry-aware methods. A class that declares them itself keeps its own.
      */
+    static final String ENERGY_STORAGE = "net/neoforged/neoforge/energy/EnergyStorage";
+    private static final String TAG = "Lnet/minecraft/nbt/Tag;";
+
+    /** Same for {@code EnergyStorage}: 1.20.1's {@code serializeNBT()Tag} / {@code deserializeNBT(Tag)} answered through the provider-taking pair. */
+    private static int bridgeEnergyNbt(ClassNode node) {
+        int n = 0;
+        if (!has(node, "serializeNBT", "()" + TAG)) {
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "serializeNBT", "()" + TAG, null, null);
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ForgeApiRewrites1201.TAIL, "energySerialize", "(L" + ENERGY_STORAGE + ";)" + TAG, false));
+            m.instructions.add(new InsnNode(Opcodes.ARETURN));
+            m.maxStack = 1;
+            m.maxLocals = 1;
+            node.methods.add(m);
+            n++;
+        }
+        if (!has(node, "deserializeNBT", "(" + TAG + ")V")) {
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "deserializeNBT", "(" + TAG + ")V", null, null);
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ForgeApiRewrites1201.TAIL, "energyDeserialize", "(L" + ENERGY_STORAGE + ";" + TAG + ")V", false));
+            m.instructions.add(new InsnNode(Opcodes.RETURN));
+            m.maxStack = 2;
+            m.maxLocals = 2;
+            node.methods.add(m);
+            n++;
+        }
+        return n;
+    }
+
     private static int bridgeItemHandlerNbt(ClassNode node) {
         int n = 0;
         if (!has(node, "serializeNBT", "()" + CT)) {
