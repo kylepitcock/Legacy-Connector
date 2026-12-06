@@ -8,5 +8,6 @@ public final class Compat1710 {
 
     public static void register() {
         TinkersRecipes1710.register();
+        org.kylepitcock.legacyconnector.compat.betterquesting.QuestBookBridge.register();
     }
 }
