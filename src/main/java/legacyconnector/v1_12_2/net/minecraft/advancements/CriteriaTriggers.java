@@ -18,6 +18,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class CriteriaTriggers {
     private static final Map<ResourceLocation, ICriterionTrigger<?>> REGISTRY = new LinkedHashMap<>();
+    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger INVENTORY_CHANGED =
+            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger());
     public static final EnterBlockTrigger ENTER_BLOCK = register(new EnterBlockTrigger());
     public static final SummonedEntityTrigger SUMMONED_ENTITY = register(new SummonedEntityTrigger());
     public static final EnchantedItemTrigger ENCHANTED_ITEM = register(new EnchantedItemTrigger());
@@ -43,8 +45,6 @@ public class CriteriaTriggers {
 
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.KilledTrigger ENTITY_KILLED_PLAYER =
             register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.KilledTrigger(new ResourceLocation("entity_killed_player")));
-    public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger INVENTORY_CHANGED =
-            register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger());
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.RecipeUnlockedTrigger RECIPE_UNLOCKED =
             register(new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.RecipeUnlockedTrigger());
     public static final legacyconnector.v1_12_2.net.minecraft.advancements.critereon.BrewedPotionTrigger BREWED_POTION =
@@ -89,6 +89,24 @@ public class CriteriaTriggers {
             return (ICriterionTrigger<T>) REGISTRY.get(id);
         }
     }
+
+    /** Player logout or advancement reload: release every legacy trigger's listeners, including vanilla triggers. */
+    public static void removeAllListenersForPlayer(PlayerAdvancements advancements) {
+        if (advancements == null) return;
+        for (ICriterionTrigger<?> trigger : getAll()) {
+            try {
+                trigger.removeAllListeners(advancements);
+            } catch (Throwable failure) {
+                if (failure instanceof VirtualMachineError fatal) throw fatal;
+                if (failure instanceof ThreadDeath fatal) throw fatal;
+                if (FAILED_CLEANUP.add(trigger.getClass().getName()))
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Advancements1122")
+                            .warn("Failed to remove legacy advancement listeners for {}", trigger.getClass().getName(), failure);
+            }
+        }
+    }
+
+    private static final java.util.Set<String> FAILED_CLEANUP = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static Iterable<? extends ICriterionTrigger<?>> getAll() {
         synchronized (REGISTRY) {

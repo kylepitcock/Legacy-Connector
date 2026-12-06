@@ -290,7 +290,10 @@ public final class ReflectiveEventBus {
                 // row without one success is not a passing glitch. (One branch failing on a missing class resets with every success.)
                 int streak = STREAKS.computeIfAbsent(l.name, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
                 if (streak >= DISABLE_AFTER) disable(l, t, n);
-                if (t instanceof Error err && !(t instanceof LinkageError)) throw err;
+                // Mixin reports an attempt to load an unapplied accessor interface as an Error,
+                // not a LinkageError. It is still a broken legacy handler, not a fatal JVM error.
+                if (t instanceof Error err && !(t instanceof LinkageError)
+                        && !(t instanceof org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError)) throw err;
             } finally {
                 if (l.ownerToken != null) adapter.exit(previousOwner);
             }

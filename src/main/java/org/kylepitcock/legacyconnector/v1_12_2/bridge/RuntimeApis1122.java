@@ -237,6 +237,7 @@ public final class RuntimeApis1122 {
     // ------------------------------------------------------------------ registration of the resolvers
 
     public static void register() {
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CraftTweakerReflection1122.register();
         // CriteriaTriggers is a real shim class (register/get/getAll live there)
         // StatBase.registerStat adds the stat to StatList.ALL_STATS; StatBasic's also to BASIC_STATS
         Synth.addInstanceMethod("net.minecraft.stats.StatBase.registerStat", (self, args) -> {

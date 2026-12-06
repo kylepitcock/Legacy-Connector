@@ -364,6 +364,12 @@ public final class Platform1122 implements LegacyPlatform {
         Loader.mcc$buildPackageOwners();
         injectLibraryCapabilities(Thread.currentThread().getContextClassLoader());
         // Forge populated the vanilla registries before mods indexed them during preInit.
+        // the 1.12 sound registry in its original order (numeric ids), before any mod registers its own
+        try {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122R.initializeVanillaSoundEvents();
+        } catch (Throwable t) {
+            LOG.error("Could not populate the vanilla sound registry", t);
+        }
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.ensureLoaded();
         org.kylepitcock.legacyconnector.compat.groovyscript.GroovyScript1122Compat.prepareLegacyDecompiler();
         org.kylepitcock.legacyconnector.compat.Compat1122.beforePreInit();
@@ -376,11 +382,11 @@ public final class Platform1122 implements LegacyPlatform {
         if (org.kylepitcock.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) org.kylepitcock.legacyconnector.compat.patchouli.PatchouliBooks1122.registerBridge();
         // mods create their own registries here, before any preInit (EnderIO needs its mod object registry then)
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.NewRegistry());
+        Loader.mcc$distributeState(LoaderState.PREINITIALIZATION, legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get(), Loader.instance().getConfigDir());
     }
 
     @Override
     public void preInit(LegacyModRecord mod) throws Exception {
-        Loader.mcc$setState(LoaderState.PREINITIALIZATION);
         legacyconnector.v1_12_2.net.minecraftforge.common.config.ConfigManager.sync(mod.legacyId, legacyconnector.v1_12_2.net.minecraftforge.common.config.Config.Type.INSTANCE);
         var event = new FMLPreInitializationEvent(mod);
         java.io.File own = new java.io.File(new java.io.File(Loader.instance().getConfigDir(), "1.12.2"), mod.legacyId);
@@ -431,7 +437,7 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void init(LegacyModRecord mod) throws Exception {
-        Loader.mcc$setState(LoaderState.INITIALIZATION);
+        Loader.mcc$distributeState(LoaderState.INITIALIZATION);
         dispatch(mod, new FMLInitializationEvent());
     }
 
@@ -448,11 +454,12 @@ public final class Platform1122 implements LegacyPlatform {
         if ("postInit".equals(phase)) {
             injectItemStackHolders(); // Forge reinjects after IMC, before postInit
         }
+            Loader.mcc$distributeState(LoaderState.POSTINITIALIZATION);
+        }
     }
 
     @Override
     public void postInit(LegacyModRecord mod) throws Exception {
-        Loader.mcc$setState(LoaderState.POSTINITIALIZATION);
         dispatch(mod, new FMLPostInitializationEvent());
     }
 
@@ -640,7 +647,7 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void afterPostInit() {
-        Loader.mcc$setState(LoaderState.AVAILABLE);
+        Loader.mcc$distributeState(LoaderState.AVAILABLE);
         org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.completeSubtypes(); // mods' own registries are filled by now
         // multiblocks the mods made in preInit (before their blocks were modern blocks) go to the modern Patchouli now
         if (org.kylepitcock.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) org.kylepitcock.legacyconnector.compat.patchouli.PatchouliApi1122.flush();

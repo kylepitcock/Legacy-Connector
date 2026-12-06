@@ -67,6 +67,19 @@ public class Loader {
         return mcc$state.ordinal() >= LoaderState.CONSTRUCTING.ordinal() && mcc$state.ordinal() <= LoaderState.POSTINITIALIZATION.ordinal();
     }
 
+    /** Legacy mixins intercept this boundary before per-mod handlers run. Reloading a world only resets the state. */
+    public static void mcc$distributeState(LoaderState state, Object... eventData) {
+        if (state == mcc$state) return;
+        mcc$state = state;
+        try {
+            INSTANCE.modController.distributeStateMessage(state, eventData);
+        } catch (Throwable e) {
+            if (e instanceof VirtualMachineError fatal) throw fatal;
+            if (e instanceof ThreadDeath death) throw death;
+            org.slf4j.LoggerFactory.getLogger(LoadController.class).error("Legacy lifecycle hook failed at {}", state, e);
+        }
+    }
+
     public static void mcc$setState(LoaderState state) {
         mcc$state = state;
     }
