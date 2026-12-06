@@ -18,6 +18,15 @@ import sun.misc.Unsafe;
  */
 @SuppressWarnings({"deprecation", "removal"})
 public final class ReflectionCompat {
+    /** Lets a shim keep a reflected legacy field in sync with its native backing object. */
+    public interface FieldSync {
+        void mcc$beforeFieldRead(Field field);
+        void mcc$afterFieldWrite(Field field);
+    }
+
+    private static void afterFieldWrite(Field field, Object target) {
+        if (target instanceof FieldSync sync) sync.mcc$afterFieldWrite(field);
+    }
     private static final Unsafe UNSAFE;
     /** Stand-in returned for {@code Field.class.getDeclaredField("modifiers")}. */
     @SuppressWarnings("unused")
@@ -60,6 +69,7 @@ public final class ReflectionCompat {
     private ReflectionCompat() {}
 
     private static final java.util.concurrent.atomic.AtomicInteger INVOCATION_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger MODULE_OPENS = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Method.invoke that records what an InvocationTargetException wraps (callers often log only the wrapper). */
     public static Object invoke(java.lang.reflect.Method method, Object target, Object... args)
@@ -68,7 +78,15 @@ public final class ReflectionCompat {
         if (method.equals(RUN_TRANSFORMERS) && !(method.getDeclaringClass().isInstance(target))) return args[2];
         args = adaptResourceLocationToResourceKey(method, args);
         try {
-            return method.invoke(target, args);
+            return restoreModuleReaderList(method, target, args, method.invoke(target, args));
+        } catch (IllegalAccessException inaccessible) {
+            // Java 8 had no module boundary. A legacy Method.invoke call can target a public method on a
+            // non-public helper class in a named dependency module (ClassGraph's AntClassLoaderHandler is
+            // one example). The original caller lived in that module; this redirect lives in the connector
+            // module, so retry after opening only the declaring package to this compatibility helper.
+            if (!openDeclaringPackage(method.getDeclaringClass())) throw inaccessible;
+            if (!method.trySetAccessible()) throw inaccessible;
+            return restoreModuleReaderList(method, target, args, method.invoke(target, args));
         } catch (java.lang.reflect.InvocationTargetException e) {
             if (e.getCause() != null && INVOCATION_FAILURES.incrementAndGet() <= 40) {
                 // mods' event dispatchers swallow these: name the root cause and where it happened
@@ -86,6 +104,40 @@ public final class ReflectionCompat {
                         e.getCause().toString(), root == e.getCause() ? "" : " (root: " + root + at + ")");
             }
             throw e;
+        }
+    }
+
+    /** SecureJarHandler's module reader currently returns null from list(), although the JDK contract
+     * requires a stream. Older scanning libraries use this reflective call to discover annotated classes.
+     * Enumerate the very same mounted SecureJar, including its union and filtering semantics. */
+    private static Object restoreModuleReaderList(java.lang.reflect.Method method, Object target, Object[] args, Object result)
+            throws java.lang.reflect.InvocationTargetException {
+        if (result != null || target == null || !method.getName().equals("list") || (args != null && args.length != 0)
+                || !target.getClass().getName().equals("cpw.mods.cl.JarModuleFinder$JarModuleReader")) return result;
+        try {
+            Field readerJar = target.getClass().getDeclaredField("jar");
+            Object provider = UNSAFE.getObject(target, UNSAFE.objectFieldOffset(readerJar));
+            if (provider == null) return null;
+            cpw.mods.jarhandling.SecureJar owner = null;
+            for (Field field : provider.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !cpw.mods.jarhandling.SecureJar.class.isAssignableFrom(field.getType())) continue;
+                if (!openDeclaringPackage(field.getDeclaringClass()) || !field.trySetAccessible()) return null;
+                Object value = field.get(provider);
+                if (value instanceof cpw.mods.jarhandling.SecureJar jar && jar.moduleDataProvider() == provider) {
+                    if (owner != null && owner != jar) return null;
+                    owner = jar;
+                }
+            }
+            if (owner == null) return null;
+            // VirtualJar's provider has no resources: both findFile and open return Optional.empty().
+            if (owner.getClass() == cpw.mods.jarhandling.VirtualJar.class) return java.util.stream.Stream.empty();
+            java.nio.file.Path root = owner.getRootPath();
+            try (var files = java.nio.file.Files.walk(root)) {
+                return files.filter(java.nio.file.Files::isRegularFile)
+                        .map(path -> root.relativize(path).toString().replace('\\', '/')).toList().stream();
+            }
+        } catch (ReflectiveOperationException | java.io.IOException | RuntimeException e) {
+            throw new java.lang.reflect.InvocationTargetException(e);
         }
     }
 
@@ -115,6 +167,31 @@ public final class ReflectionCompat {
         if (registryType == net.minecraft.world.level.storage.loot.LootTable.class)
             return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, id);
         return null;
+    }
+
+    private static boolean openDeclaringPackage(Class<?> owner) {
+        Module target = owner.getModule();
+        Module recipient = ReflectionCompat.class.getModule();
+        String packageName = owner.getPackageName();
+        if (!target.isNamed() || target.isOpen(packageName, recipient)) return true;
+        try {
+            Field lookupField = java.lang.invoke.MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP");
+            java.lang.invoke.MethodHandles.Lookup trusted = (java.lang.invoke.MethodHandles.Lookup) UNSAFE.getObject(
+                    UNSAFE.staticFieldBase(lookupField), UNSAFE.staticFieldOffset(lookupField));
+            java.lang.invoke.MethodHandle addOpens = trusted.findVirtual(Module.class, "implAddOpens",
+                    java.lang.invoke.MethodType.methodType(void.class, String.class, Module.class));
+            addOpens.invoke(target, packageName, recipient);
+            if (MODULE_OPENS.incrementAndGet() <= 16) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").info(
+                        "Opened {} in {} to the legacy reflection bridge", packageName, target.getName());
+            }
+            return target.isOpen(packageName, recipient);
+        } catch (Throwable denied) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").warn(
+                    "Cannot reproduce legacy reflective access to {}.{} in module {}",
+                    packageName, owner.getSimpleName(), target.getName(), denied);
+            return false;
+        }
     }
 
     private static final java.lang.reflect.Method RUN_TRANSFORMERS = runTransformers();
@@ -389,6 +466,7 @@ public final class ReflectionCompat {
         } catch (IllegalAccessException e) {
             if (!unsafePut(field, target, value)) throw e;
         }
+        afterFieldWrite(field, target);
     }
 
     public static void set(Field field, Object target, Object value) throws IllegalAccessException {
@@ -408,6 +486,7 @@ public final class ReflectionCompat {
         } catch (IllegalAccessException e) {
             if (!unsafePut(field, target, value)) throw e;
         }
+        afterFieldWrite(field, target);
     }
 
     public static void setBoolean(Field field, Object target, boolean value) throws IllegalAccessException {
@@ -424,6 +503,7 @@ public final class ReflectionCompat {
         } catch (IllegalAccessException e) {
             if (!unsafePut(field, target, value)) throw e;
         }
+        afterFieldWrite(field, target);
     }
 
     public static void setFloat(Field field, Object target, float value) throws IllegalAccessException {
@@ -432,6 +512,7 @@ public final class ReflectionCompat {
         } catch (IllegalAccessException e) {
             if (!unsafePut(field, target, value)) throw e;
         }
+        afterFieldWrite(field, target);
     }
 
     public static void setDouble(Field field, Object target, double value) throws IllegalAccessException {
@@ -541,6 +622,7 @@ public final class ReflectionCompat {
     public static Object get(Field field, Object target) throws IllegalAccessException {
         java.lang.reflect.Method getter = virtualAccessor(field, false);
         if (getter != null) return invokeVirtual(getter, field, target);
+        if (target instanceof FieldSync sync) sync.mcc$beforeFieldRead(field);
         try {
             return field.get(target);
         } catch (IllegalAccessException e) {
