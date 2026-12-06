@@ -12,7 +12,7 @@ class MixedLanguageFormatTest {
 
     @Test void mergesLegacyKeysAlongsideJsonRegardlessOfArchiveOrder() {
         for (boolean langFirst : new boolean[] {true, false}) {
-            var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+            var converter = new LegacyResourceConverter();
             String langPath = "assets/example/lang/en_US.lang";
             String jsonPath = "assets/example/lang/en_us.json";
             byte[] lang = bytes("item.example:thing.name=Legacy label\nshared=Old\n");
@@ -45,7 +45,7 @@ class MixedLanguageFormatTest {
                 new byte[] {'{', '"', 'k', '"', ':', '"', (byte) 0xc3, 0x28, '"', '}'},
         };
         for (byte[] input : malformed) {
-            var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+            var converter = new LegacyResourceConverter();
             converter.accept(path, input);
             converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
             assertArrayEquals(input, converter.finish().get(path));
@@ -53,7 +53,7 @@ class MixedLanguageFormatTest {
     }
 
     @Test void escapedControlCharactersAndQuotesRemainValid() {
-        var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+        var converter = new LegacyResourceConverter();
         String path = "assets/example/lang/en_us.json";
         converter.accept(path, bytes("{\"escaped\":\"line\\nquote\\\"\\u0021\",\"valid\":true,\"absent\":null}"));
         converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
@@ -70,7 +70,7 @@ class MixedLanguageFormatTest {
                 "{\"component\":[{\"text\":\"first\",\"text\":\"last\"}]}",
                 "{\"key\":\"first\",\"\\u006bey\":\"last\"}",
         }) {
-            var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+            var converter = new LegacyResourceConverter();
             byte[] original = bytes(json);
             converter.accept(path, original);
             converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
@@ -80,7 +80,7 @@ class MixedLanguageFormatTest {
 
     @Test void identicalNamesInSeparateObjectsDoNotBlockTheMerge() {
         String path = "assets/example/lang/en_us.json";
-        var converter = new LegacyResourceConverter(LegacyVersion.V1_12_2);
+        var converter = new LegacyResourceConverter();
         converter.accept(path, bytes("{\"one\":{\"text\":\"a\"},\"two\":{\"text\":\"b\"}}"));
         converter.accept("assets/example/lang/en_us.lang", bytes("legacy=label\n"));
         var result = JsonParser.parseString(new String(converter.finish().get(path), StandardCharsets.UTF_8)).getAsJsonObject();

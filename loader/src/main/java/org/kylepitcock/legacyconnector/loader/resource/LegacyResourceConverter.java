@@ -796,8 +796,6 @@ public final class LegacyResourceConverter {
      * edge, top, bottom, torch, cross), so a rename is enough; the vine_* models no longer exist and are generated ({@link #vineModel}).
      */
     private static final Map<String, String> MODEL_RENAMES = Map.ofEntries(
-            Map.entry("block/portal_ew", "block/nether_portal_ew"),
-            Map.entry("block/portal_ns", "block/nether_portal_ns"),
             Map.entry("block/stone_pressure_plate_up", "block/stone_pressure_plate"),
             Map.entry("block/wooden_pressure_plate_up", "block/oak_pressure_plate"),
             Map.entry("block/wooden_pressure_plate_down", "block/oak_pressure_plate_down"),
