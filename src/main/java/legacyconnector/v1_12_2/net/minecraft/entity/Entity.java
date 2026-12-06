@@ -907,17 +907,85 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     protected void writeEntityToNBT(NBTTagCompound tag) {
     }
 
+    private static final ThreadLocal<java.util.ArrayDeque<EntityNbtContext>> MCC_NBT_CONTEXT = new ThreadLocal<>();
+
+    /** A nested legacy API call on this thread, not an ordinary modern entity save/load. */
+    private static final class EntityNbtContext {
+        final Entity owner;
+        final NBTTagCompound readTag;
+        final net.minecraft.nbt.CompoundTag nativeTag;
+        final net.minecraft.nbt.Tag previousName;
+        boolean writeCallback;
+        EntityNbtContext(Entity owner, NBTTagCompound readTag, net.minecraft.nbt.CompoundTag nativeTag) {
+            this.owner = owner;
+            this.readTag = readTag;
+            this.nativeTag = nativeTag;
+            var oldName = readTag == null ? nativeTag.get("CustomName") : null;
+            this.previousName = oldName == null ? null : oldName.copy();
+        }
+    }
+
+    private EntityNbtContext mcc$nbtContext(boolean reading, NBTTagCompound tag) {
+        var stack = MCC_NBT_CONTEXT.get();
+        if (stack == null) return null;
+        for (var context : stack) {
+            if (context.owner == this) return (context.readTag != null) == reading && context.nativeTag == tag.mcc$modern() ? context : null;
+        }
+        return null;
+    }
+
+    private static java.util.ArrayDeque<EntityNbtContext> mcc$nbtStack() {
+        var stack = MCC_NBT_CONTEXT.get();
+        if (stack == null) {
+            stack = new java.util.ArrayDeque<>();
+            MCC_NBT_CONTEXT.set(stack);
+        }
+        return stack;
+    }
+
+    private static void mcc$popNbtContext(java.util.ArrayDeque<EntityNbtContext> stack) {
+        stack.pop();
+        if (stack.isEmpty()) MCC_NBT_CONTEXT.remove();
+    }
+
     public final void mcc$readEntityFromNBT(NBTTagCompound tag) {
-        readEntityFromNBT(tag);
+        // The native host calls back synchronously during load; give the legacy entity the original tag.
+        var context = mcc$nbtContext(true, tag);
+        readEntityFromNBT(context == null ? tag : context.readTag);
     }
 
     public final void mcc$writeEntityToNBT(NBTTagCompound tag) {
+        var context = mcc$nbtContext(false, tag);
+        if (context != null && !context.writeCallback) {
+            context.writeCallback = true;
+            mcc$writeLegacyName(tag, context);
+        }
         writeEntityToNBT(tag);
+    }
+
+    private void mcc$writeLegacyName(NBTTagCompound tag, EntityNbtContext context) {
+        var name = mcc$entity.getCustomName();
+        if (name == null) return;
+        var plain = name.getString();
+        if (!plain.isEmpty()) tag.setString("CustomName", plain);
+        else if (context.previousName == null) tag.mcc$modern().remove("CustomName");
+        else tag.mcc$modern().put("CustomName", context.previousName.copy());
     }
 
     /** The whole entity as NBT (the modern save of the entity, plus the legacy data of a view). */
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-        if (mcc$entity != null) mcc$entity.saveWithoutId(tag.mcc$modern());
+        if (mcc$entity != null) {
+            var stack = mcc$nbtStack();
+            var context = new EntityNbtContext(this, null, tag.mcc$modern());
+            stack.push(context);
+            try {
+                mcc$entity.saveWithoutId(tag.mcc$modern());
+            } finally {
+                mcc$popNbtContext(stack);
+            }
+            // Hosted callbacks already received the 1.12 name before they wrote their own NBT.
+            if (!context.writeCallback) mcc$writeLegacyName(tag, context);
+        }
         if (!mcc$hosted()) {
             writeEntityToNBT(tag);
             mcc$writeCaps(tag);
@@ -926,7 +994,24 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public void readFromNBT(NBTTagCompound tag) {
-        if (mcc$entity != null) mcc$entity.load(tag.mcc$modern());
+        if (mcc$entity != null) {
+            var modernTag = tag.mcc$modern().copy();
+            boolean emptyName = tag.hasKey("CustomName", 8) && tag.getString("CustomName").isEmpty();
+            if (emptyName) {
+                modernTag.remove("CustomName");
+                mcc$entity.setCustomName(null);
+            } else if (tag.hasKey("CustomName", 8)) {
+                // A JSON-looking legacy name is still literal text. Never modify the caller's tag.
+                modernTag.putString("CustomName", new com.google.gson.JsonPrimitive(tag.getString("CustomName")).toString());
+            }
+            var stack = mcc$nbtStack();
+            stack.push(new EntityNbtContext(this, tag, modernTag));
+            try {
+                mcc$entity.load(modernTag);
+            } finally {
+                mcc$popNbtContext(stack);
+            }
+        }
         if (!mcc$hosted()) {
             readEntityFromNBT(tag);
             mcc$readCaps(tag);
