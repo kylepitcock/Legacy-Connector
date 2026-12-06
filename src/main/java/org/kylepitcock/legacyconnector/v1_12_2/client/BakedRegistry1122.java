@@ -23,6 +23,8 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
     @Override
     public IBakedModel getObject(ModelResourceLocation name) {
         if (name == null) return null;
+        BakedModel[] override = LoaderChildModel1122.overrideSlot(name.toString());
+        if (override != null) return Models1122.legacy(override[0]);
         for (var modern : Models1122.modernLocations(name)) {
             BakedModel model = models.get(modern);
             if (model != null) {
@@ -41,6 +43,12 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
     public void putObject(ModelResourceLocation key, IBakedModel value) {
         if (key == null || value == null) return;
         BakedModel modern = Models1122.modern(value);
+        BakedModel[] override = LoaderChildModel1122.overrideSlot(key.toString());
+        if (override != null) {
+            override[0] = modern;
+            replaced++;
+            return;
+        }
         // a variant of block states the metadata does not hold (Techguns puts a model for every stairs shape, which getActualState works out):
         // kept per state for ActualStateModels1122, and not written over the metadata state's model (the last shape put won every stair)
         List<legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState> states = statesNamed(key);
@@ -93,6 +101,8 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
     public Set<ModelResourceLocation> getKeys() {
         Set<ModelResourceLocation> keys = new LinkedHashSet<>();
         for (String k : Models1122.allLocations().keySet()) keys.add(new ModelResourceLocation(k));
+        // 1.12's registry also held the models item overrides name, at their location as an inventory variant
+        for (String k : LoaderChildModel1122.overrideRegistryKeys()) keys.add(new ModelResourceLocation(k));
         return keys;
     }
 
