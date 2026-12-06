@@ -245,6 +245,33 @@ public final class Assets1122 implements GeneratedPack.Contributor {
 
     private static final String SHADOW = "__mod";
 
+    /** Item IDs whose original model is also used as another model's parent. */
+    private static final Map<ResourceLocation, ResourceLocation> COLLIDING_ITEM_MODELS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static Map<ResourceLocation, ResourceLocation> collidingItemModels() {
+        return Map.copyOf(COLLIDING_ITEM_MODELS);
+    }
+
+    private static void findCollidingItemModels() {
+        COLLIDING_ITEM_MODELS.clear();
+        for (var item : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
+            if (item.getRegistryName() == null) continue;
+            for (int meta : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).keySet()) {
+                var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, meta);
+                var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
+                if (modern == null || mrl == null || ObjAssets1122.isObj(mrl.getPath())) continue;
+                ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
+                if (meshIds.contains(id.toString())) continue;
+                String own = id.getNamespace() + ":item/" + id.getPath();
+                String target = itemModelTarget(mrl.getNamespace(), mrl.getPath());
+                if (!target.equals(own) && modelExists(id.getNamespace(), "item/" + id.getPath())
+                        && modelExists(Ids.namespace(mrl.getNamespace()), "item/" + Ids.normalizePath(mrl.getPath()))) {
+                    COLLIDING_ITEM_MODELS.put(id, ResourceLocation.parse(target));
+                }
+            }
+        }
+    }
+
     /**
      * An item registered under the name of a model file the mod ships for another subtype (Galacticraft's {@code item_basic_asteroids}: the item's name,
      * and the model file of its subtype 5) gets a generated model of that name for its first subtype, which hides the mod's file. The mod's file is
@@ -260,6 +287,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
                 if (mrl == null) continue;
                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
+                if (COLLIDING_ITEM_MODELS.containsKey(id)) continue;
                 String own = id.getNamespace() + ":item/" + id.getPath();
                 String target = itemModelTarget(mrl.getNamespace(), mrl.getPath());
                 if (target.equals(own) || !modelExists(id.getNamespace(), "item/" + id.getPath()) || ObjAssets1122.isObj(mrl.getPath())) continue;
@@ -324,6 +352,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     /** Item models registered in code (ModelLoader): each subtype's modern item points at the model file the mod named. */
     private static void itemModels(Map<String, Supplier<byte[]>> out) {
         meshIds = meshItemIds();
+        findCollidingItemModels();
         Set<String> shadowed = shadowCollidingModels(out);
         for (legacyconnector.v1_12_2.net.minecraft.item.Item item : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
             if (item.getRegistryName() == null) continue;
@@ -339,6 +368,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 if (mrl == null && blockItem) continue;
                 if (mrl == null && meta != 0) mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, 0);
                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern);
+                if (COLLIDING_ITEM_MODELS.containsKey(id)) continue;
                 if (meshModel(item, mrl, id, out)) continue;
                 if (mrl == null) continue;
                 String target = itemModelTarget(mrl.getNamespace(), mrl.getPath());

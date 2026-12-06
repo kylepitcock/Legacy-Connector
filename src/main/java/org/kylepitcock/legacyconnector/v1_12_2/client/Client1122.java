@@ -141,6 +141,9 @@ public final class Client1122 {
         // plain model locations mods asked ModelLoaderRegistry for are baked as standalone models
         modBus.addListener((net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional e) -> {
             if (!present()) return;
+            for (var model : org.kylepitcock.legacyconnector.v1_12_2.Assets1122.collidingItemModels().values()) {
+                e.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(model));
+            }
             for (var location : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoaderRegistry.mcc$requested()) {
                 e.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(location.mcc$modern()));
             }
@@ -193,6 +196,12 @@ public final class Client1122 {
             CustomModels1122.bakeInto(event.getModels());
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("baking custom-loader models", e);
+        }
+        for (var binding : org.kylepitcock.legacyconnector.v1_12_2.Assets1122.collidingItemModels().entrySet()) {
+            var source = net.minecraft.client.resources.model.ModelResourceLocation.standalone(binding.getValue());
+            var destination = new net.minecraft.client.resources.model.ModelResourceLocation(binding.getKey(), "inventory");
+            var baked = event.getModels().get(source);
+            if (baked != null) event.getModels().put(destination, baked);
         }
         BakedRegistry1122 registry = new BakedRegistry1122(event.getModels());
         try {
