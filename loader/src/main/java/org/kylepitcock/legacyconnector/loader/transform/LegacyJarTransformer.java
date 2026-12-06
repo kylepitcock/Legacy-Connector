@@ -610,6 +610,10 @@ public final class LegacyJarTransformer {
                     result.notes.add("Dimensional Doors schematic uses live section views");
             }
         }
+        if (version == LegacyVersion.V1_12_2) {
+            for (ClassNode node : nodes.values()) if (org.kylepitcock.legacyconnector.loader.transform.compat.KeyBindingPatch1122.apply(node))
+                result.notes.add("Key-binding overwrite falls back to native polling for unpatched bindings");
+        }
         if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProviderGate1122.eligible(jar)) {
             for (ClassNode node : nodes.values()) {
                 if (org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixProviderGate1122.apply(node)) {
