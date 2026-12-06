@@ -577,7 +577,7 @@ public final class LegacyJarTransformer {
                 LegacyMixinConfigs.redirectRegistration(node);
                 optionalCaptures += LegacyMixinConfigs.softenShimLocalCapture(node, hierarchy);
             }
-            ScalaSigRelocator.apply(node, name -> remapper.map(name));
+            ScalaSigRelocator.apply(node, remapper::map, remapper::mapScalaPackage);
             nodes.put(node.name, node);
             hierarchy.addLocal(ClassInfo.of(node));
         }

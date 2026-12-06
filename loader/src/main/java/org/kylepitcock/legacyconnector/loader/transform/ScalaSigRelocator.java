@@ -25,7 +25,7 @@ public final class ScalaSigRelocator {
     private ScalaSigRelocator() {}
 
     /** @param relocate legacy internal class name to the name the class has after translation */
-    public static int apply(ClassNode node, UnaryOperator<String> relocate) {
+    public static int apply(ClassNode node, UnaryOperator<String> relocate, UnaryOperator<String> relocatePackage) {
         if (node.visibleAnnotations == null) return 0;
         int changed = 0;
         for (AnnotationNode a : node.visibleAnnotations) {
@@ -37,7 +37,7 @@ public final class ScalaSigRelocator {
                 Object v = a.values.get(i + 1);
                 try {
                     if (!isLong && v instanceof String s) {
-                        String out = rewrite(s, relocate);
+                        String out = rewrite(s, relocate, relocatePackage);
                         if (out != null) {
                             a.values.set(i + 1, out);
                             changed++;
@@ -45,7 +45,7 @@ public final class ScalaSigRelocator {
                     } else if (isLong && v instanceof List<?> parts) {
                         StringBuilder all = new StringBuilder();
                         for (Object p : parts) all.append((String) p);
-                        String out = rewrite(all.toString(), relocate);
+                        String out = rewrite(all.toString(), relocate, relocatePackage);
                         if (out != null) {
                             // the long form splits the string in chunks of 65535 bytes of modified UTF-8; keep chunks small
                             List<String> chunks = new ArrayList<>();
@@ -133,7 +133,7 @@ public final class ScalaSigRelocator {
         }
     }
 
-    private static String rewrite(String encoded, UnaryOperator<String> relocate) {
+    private static String rewrite(String encoded, UnaryOperator<String> relocate, UnaryOperator<String> relocatePackage) {
         byte[] pickle = decode(encoded);
         int[] at = {0};
         int major = nat(pickle, at), minor = nat(pickle, at), count = nat(pickle, at);
@@ -163,6 +163,8 @@ public final class ScalaSigRelocator {
         Map<String, Integer> termNames = new HashMap<>();
         for (int i = 0; i < count; i++) if (entries.get(i).tag == 1) termNames.putIfAbsent(names[i], i);
         Map<String, Integer> chains = new HashMap<>();
+        boolean[] packageOwners = new boolean[count];
+        for (int owner : ownerRef) if (owner >= 0 && owner < count && entries.get(owner).tag == 10) packageOwners[owner] = true;
         boolean any = false;
         for (int i = 0; i < count; i++) {
             Entry e = entries.get(i);
@@ -174,7 +176,7 @@ public final class ScalaSigRelocator {
             String pkg = packagePath(entries, names, nameRef, ownerRef, ownerRef[i]);
             if (pkg == null) continue;
             String legacy = pkg.replace('.', '/') + "/" + className;
-            String relocated = relocate.apply(legacy);
+            String relocated = (packageOwners[i] ? relocatePackage : relocate).apply(legacy);
             if (relocated == null || relocated.equals(legacy)) continue;
             int cut = relocated.lastIndexOf('/');
             if (cut < 0 || !relocated.substring(cut + 1).equals(className)) continue;
