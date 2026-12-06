@@ -61,7 +61,7 @@ Outdated libraries and some mods that have a modern successor are bridged instea
 | MixinBooter API (1.12.2: `zone.rong.mixinbooter`) | **NeoForge's Mixin** | Coremods that enqueue mixins through MixinBooter run on the mixin engine NeoForge already has; the MixinBooter jar is not loaded |
 | CraftTweaker 1.12 API (`crafttweaker.api`) | **CraftTweaker** (native) | Legacy add-on commands run in the native command tree; legacy ingredients and item stacks convert to native ones, and legacy actions go through native CraftTweaker |
 | Thaumcraft 6 API (1.12.2) | **Thaumaturge** | TC6 addons link against a local TC6 API backed by the native mod (aspects, recipes, ancient stone and tile stairs) |
-| Better Questing quests (1.12.2) | **FTB Quests / FTB Teams** | Quest graphs, tasks, rewards and progress by team and player are converted to FTB Quests |
+| Better Questing quests (1.12.2) | **FTB Quests / FTB Teams** | Not automatic: `tools/compat/betterquesting/convert.py` is an offline tool for pack authors that converts a quest database (tasks, rewards, identities, progress by team and player) to FTB Quests. See its README |
 | Avaritiaddons extreme crafting (1.12.2) | **Re:Avaritia** | Extreme crafting recipes and content map to the native mod's |
 
 ## Supported versions
