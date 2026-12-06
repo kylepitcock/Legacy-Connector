@@ -462,6 +462,7 @@ public class GL11 extends GL11Guard {
         switch (cap) {
             case 3553 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setUnitTexture2d(on); // GL_TEXTURE_2D of the active unit
             case 3042 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setBlend(on); // GL_BLEND
+            case 3008 -> RenderContext.setAlphaTest(on); // GL_ALPHA_TEST
             case 2929 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setDepthTest(on); // GL_DEPTH_TEST
             case 2896 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setLighting(on); // GL_LIGHTING
             case 0x0C60, 0x0C61, 0x0C62, 0x0C63 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$texGenEnable(cap - 0x0C60, on); // GL_TEXTURE_GEN_S..Q
@@ -528,7 +529,11 @@ public class GL11 extends GL11Guard {
     }
 
     public static void glAlphaFunc(int func, float ref) {
-        GlNotes.unemulated("glAlphaFunc");
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (DisplayLists.recording() && DisplayLists.record(() -> glAlphaFunc(func, ref))) return;
+        if (func < 512 || func > 519) return;
+        RenderContext.setAlphaFunc(func, ref);
+        GlNotes.partialAlpha("glAlphaFunc");
     }
 
     public static void glShadeModel(int mode) {

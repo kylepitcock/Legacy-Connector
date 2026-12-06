@@ -121,6 +121,9 @@ public final class RenderContext {
         /** Matrices pushed by legacy code outside any context (should be rare): count only, so pops stay balanced. */
         int strayPushes;
         boolean texture2d = true;
+        boolean alphaTest = true;
+        int alphaFunc = 516; // Vanilla Minecraft enables GL_GREATER, 0.1 during client startup.
+        float alphaRef = 0.1f;
         boolean blend;
         boolean depthTest = true;
         boolean additive;
@@ -925,16 +928,39 @@ public final class RenderContext {
 
     /**
      * Geometry a screen draws into the depth buffer only (colour writes off, depth writes on): a clip frame as OpenComputers' manual
-     * and JourneyMap's minimap draw. Legacy GL sampled whatever texture was bound with alpha test usually off, so the quad always wrote
-     * depth; the textured GUI types discard transparent texels, which left holes in the mask. It is drawn untextured instead.
+     * and JourneyMap's minimap draw. When the legacy alpha test is disabled the full primitive must write depth even for transparent
+     * texels; when it uses the usual vanilla alpha cutoff, the bound texture determines which fragments enter the depth buffer.
      */
     private static boolean depthOnlyMask(State s) {
         return s.colorWrite == 0 && s.depthWrite && s.depthTest && gui(s) != null;
     }
 
+    // The vanilla cutout shader implements the common 1.12 GL_GREATER, 0.1 alpha test.
+    // Other comparisons still use the old untextured fallback until they have a matching shader.
+    private static boolean texturedDepthMask(State s) {
+        return depthOnlyMask(s) && s.texture2d && s.alphaTest && s.alphaFunc == 516
+                && Math.abs(s.alphaRef - 0.1f) < 0.00001f;
+    }
+
+    public static void setAlphaTest(boolean enabled) {
+        State s = st();
+        if (s.alphaTest == enabled) return;
+        if (gui(s) != null) flushBatch(s);
+        s.alphaTest = enabled;
+    }
+
+    public static void setAlphaFunc(int func, float ref) {
+        State s = st();
+        if (s.alphaFunc == func && s.alphaRef == ref) return;
+        if (gui(s) != null) flushBatch(s);
+        s.alphaFunc = func;
+        s.alphaRef = Math.max(0.0f, Math.min(1.0f, ref));
+    }
+
     private static VertexConsumer geometryBuffer(State s) {
         boolean gui = gui(s) != null;
-        if (depthOnlyMask(s)) return buffers(s).getBuffer(stated(s, RenderType.debugQuads()));
+        if (depthOnlyMask(s)) return buffers(s).getBuffer(stated(s, texturedDepthMask(s)
+                ? RenderType.entityCutoutNoCull(s.texture) : RenderType.debugQuads()));
         ResourceLocation texture = s.texture;
         MultiBufferSource buffers = buffers(s);
         if (!gui && IrisState.compatPack()) {
@@ -1086,7 +1112,7 @@ public final class RenderContext {
     /** Whether the current geometry buffer takes the full entity vertex format (uv, overlay, light, normal). */
     public static boolean geometryHasEntityFormat() {
         State s = st();
-        return s.texture2d && !depthOnlyMask(s);
+        return s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s));
     }
 
     /** Quads handed to quad() on this thread so far (diagnostics: did a legacy renderer draw anything). */
@@ -1195,7 +1221,7 @@ public final class RenderContext {
             if (s.inDraw) s.drawBuffer = buffer;
         }
         PoseStack.Pose last = p.last();
-        boolean entity = s.texture2d && !depthOnlyMask(s);
+        boolean entity = s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s));
         int overlay = s.frames.peek().overlay;
         emitCorner(s, buffer, last, entity, overlay, v0, nx, ny, nz);
         emitCorner(s, buffer, last, entity, overlay, v1, nx, ny, nz);
@@ -1265,7 +1291,7 @@ public final class RenderContext {
     private static void emitCorner(State s, VertexConsumer buffer, PoseStack.Pose last, boolean entity, int overlay, double[] x, float nx, float ny, float nz) {
         int argb = (int) color(s, x);
         var vc = buffer.addVertex(last, (float) x[0], (float) x[1], (float) x[2]).setColor(argb);
-        if (s.texture2d && !depthOnlyMask(s)) vc.setUv((float) x[3], (float) x[4]);
+        if (s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s))) vc.setUv((float) x[3], (float) x[4]);
         if (entity) {
             vc.setOverlay(overlay);
             vc.setLight(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT); // lightmap unit off: its brightness was not applied
@@ -1280,6 +1306,9 @@ public final class RenderContext {
         State s = st();
         s.lineWidth = 0;
         s.legacyDepthTest = true;
+        s.alphaTest = true;
+        s.alphaFunc = 516;
+        s.alphaRef = 0.1f;
         s.texture2d = true;
         s.blend = false;
         s.blendSrc = 770;
@@ -1302,7 +1331,7 @@ public final class RenderContext {
     // BlendMode.ADDITIVEDARK with depth writes off and pop, and the block drawn after them took the leftover blending.
 
     private record Attribs(int mask, boolean texture2d, boolean blend, int blendSrc, int blendDst, boolean legacyDepthTest,
-            boolean depthTest, int depthFunc, boolean depthWrite, int colorWrite, boolean lighting, float r, float g, float b, float a,
+            boolean depthTest, int depthFunc, boolean depthWrite, int colorWrite, boolean lighting, boolean alphaTest, int alphaFunc, float alphaRef, float r, float g, float b, float a,
             int activeUnit, boolean lightmap) {}
 
     private static final int GL_CURRENT_BIT = 0x1, GL_LIGHTING_BIT = 0x40, GL_DEPTH_BUFFER_BIT = 0x100, GL_ENABLE_BIT = 0x2000,
@@ -1312,7 +1341,7 @@ public final class RenderContext {
         State s = st();
         if (s.attribs.size() >= 16) return; // GL's own limit (GL_STACK_OVERFLOW): a renderer that never pops must not grow it
         s.attribs.push(new Attribs(mask, s.texture2d, s.blend, s.blendSrc, s.blendDst, s.legacyDepthTest, s.depthTest, s.depthFunc, s.depthWrite,
-                s.colorWrite, s.lighting, s.r, s.g, s.b, s.a, s.activeUnit, s.lightmap));
+                s.colorWrite, s.lighting, s.alphaTest, s.alphaFunc, s.alphaRef, s.r, s.g, s.b, s.a, s.activeUnit, s.lightmap));
     }
 
     /** Puts the saved values back through the legacy GL calls, so the real GL state follows the emulated one. */
@@ -1333,6 +1362,8 @@ public final class RenderContext {
             st.depthTest = s.depthTest(); // a screen's batched geometry depth-tests while its blits do not (see legacyDepthTest)
         }
         if ((m & (GL_ENABLE_BIT | GL_LIGHTING_BIT)) != 0) enable(2896, s.lighting()); // GL_LIGHTING
+        if ((m & (GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT)) != 0) enable(3008, s.alphaTest()); // GL_ALPHA_TEST
+        if ((m & GL_COLOR_BUFFER_BIT) != 0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glAlphaFunc(s.alphaFunc(), s.alphaRef());
         if ((m & GL_COLOR_BUFFER_BIT) != 0) {
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glBlendFunc(s.blendSrc(), s.blendDst());
             int c = s.colorWrite();

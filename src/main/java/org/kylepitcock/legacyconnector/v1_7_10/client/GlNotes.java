@@ -53,7 +53,12 @@ public final class GlNotes {
         note(fn, 0, NOOP);
     }
 
-    private static final int REAL = 0, ZERO = 1, NOOP = 2;
+    /** Alpha testing is currently implemented only for one depth-only GUI path. */
+    public static void partialAlpha(String fn) {
+        note(fn, 0, PARTIAL_ALPHA);
+    }
+
+    private static final int REAL = 0, ZERO = 1, NOOP = 2, PARTIAL_ALPHA = 3;
 
     private static void note(String fn, int pname, int kind) {
         try {
@@ -66,10 +71,11 @@ public final class GlNotes {
                 if (!owner.equals(site.owner) || site.key == null) {
                     site.owner = owner;
                     String hex = "0x" + Integer.toHexString(pname);
-                    site.key = kind == NOOP ? fn : fn + "(" + hex + ")" + (kind == ZERO ? " = 0" : "");
+                    site.key = kind == NOOP || kind == PARTIAL_ALPHA ? fn : fn + "(" + hex + ")" + (kind == ZERO ? " = 0" : "");
                     site.message = switch (kind) {
                         case REAL -> fn + " reads the real GL context for " + hex + ", which is not the state the legacy code set (not emulated)";
                         case ZERO -> fn + " answers " + hex + " with zero: fixed-function state this layer does not track";
+                        case PARTIAL_ALPHA -> fn + " is only emulated for GL_GREATER 0.1 depth-only GUI masks";
                         default -> fn + " has no effect in this layer (fixed-function state with no core-profile equivalent)";
                     };
                 }
