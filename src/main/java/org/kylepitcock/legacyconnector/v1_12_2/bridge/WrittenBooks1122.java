@@ -72,9 +72,15 @@ public final class WrittenBooks1122 {
             Component page;
             try {
                 page = Component.Serializer.fromJson(json, RegistryAccess.EMPTY);
-                if (page == null) page = Component.literal(json);
+                if (page == null) {
+                    if (WARNED_INVALID.compareAndSet(false, true))
+                        com.mojang.logging.LogUtils.getLogger().warn("Unable to parse a 1.12 written book page; preserving its original data");
+                    return false;
+                }
             } catch (RuntimeException badJson) {
-                page = Component.literal(json);
+                if (WARNED_INVALID.compareAndSet(false, true))
+                    com.mojang.logging.LogUtils.getLogger().warn("Unable to parse a 1.12 written book page; preserving its original data", badJson);
+                return false;
             }
             var previous = existing != null && i < existing.pages().size() ? existing.pages().get(i) : null;
             contents.add(previous != null && previous.raw().equals(page) ? previous : Filterable.passThrough(page));
