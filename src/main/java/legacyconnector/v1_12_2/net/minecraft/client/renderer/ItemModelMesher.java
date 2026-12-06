@@ -14,7 +14,14 @@ import org.kylepitcock.legacyconnector.v1_12_2.client.Models1122;
 public class ItemModelMesher {
     private final ModelManager modelManager;
     /** 1.12's mesh definitions by item; registration goes to ModelLoader here. Read by reflection (CodeChickenLib copies it). */
-    private final java.util.Map<Item, ItemMeshDefinition> shapers = new java.util.HashMap<>();
+    private final java.util.Map<Item, ItemMeshDefinition> shapers = new java.util.AbstractMap<>() {
+        @Override public ItemMeshDefinition get(Object key) {
+            return key instanceof Item item ? legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$mesh(item) : null;
+        }
+        @Override public java.util.Set<Entry<Item, ItemMeshDefinition>> entrySet() {
+            return legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$registeredMeshes().entrySet();
+        }
+    };
 
     public ItemModelMesher(ModelManager modelManager) {
         this.modelManager = modelManager;
