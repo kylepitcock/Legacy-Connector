@@ -10,6 +10,15 @@ public final class Compat1201 {
     private Compat1201() {
     }
 
+    /** Replaces 1.20.1's removed enum lookup while retaining its type/index semantics. */
+    public static net.minecraft.world.entity.EquipmentSlot equipmentSlotByTypeAndIndex(
+            net.minecraft.world.entity.EquipmentSlot.Type type, int index) {
+        for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            if (slot.getType() == type && slot.getIndex() == index) return slot;
+        }
+        throw new IllegalArgumentException("No equipment slot for type " + type + " and index " + index);
+    }
+
     /** Forge's {@code IEventBus.post} returned true when a listener cancelled the event; NeoForge's returns the event. */
     private static final java.util.Map<String, String> ENUM_RENAMES = java.util.Map.of(
             "net.minecraft.world.entity.ai.attributes.AttributeModifier$Operation.ADDITION", "ADD_VALUE",

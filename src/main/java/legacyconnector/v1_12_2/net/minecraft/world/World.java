@@ -34,6 +34,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
  * level: no neighbour updates, sounds or entity searches). Coordinates are absolute, so legacy code sees the modern height range.
  */
 public class World implements IBlockAccess {
+    private static final int LOADED_ENTITY_CAPACITY_LIMIT = 16_384;
     private final LevelAccessor access;
     private final Level level;
 
@@ -99,6 +100,7 @@ public class World implements IBlockAccess {
     private int lastLightningBolt;
     private legacyconnector.v1_12_2.net.minecraft.world.gen.ChunkProviderServer mcc$chunkProvider;
     private legacyconnector.v1_12_2.net.minecraft.world.storage.WorldInfo mcc$ownInfo;
+    private volatile int mcc$loadedEntityCapacityHint;
 
     protected World(Level level) {
         this((LevelAccessor) level);
@@ -1664,18 +1666,38 @@ public class World implements IBlockAccess {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
+    private List collectLegacyEntities(Class type, Entity except, net.minecraft.world.entity.Entity modernExcept, AxisAlignedBB bb,
+            com.google.common.base.Predicate filter) {
+        List<Object> out = new ArrayList<>();
+        Level live = mcc$liveLevel();
+        if (live == null || bb == null) return out;
+        if (live instanceof ServerLevel sl && !sl.getServer().isSameThread()) return out;
+
+        // Keep a snapshot in the result list, but leave Level's own filtered result empty.
+        live.getEntities(modernExcept, bb.mcc$modern(), e -> {
+            if (visibleToLegacy(e)) out.add(e);
+            return false;
+        });
+
+        int write = 0;
+        for (int read = 0; read < out.size(); read++) {
+            Entity legacy = EntityBridge1122.wrap((net.minecraft.world.entity.Entity) out.get(read));
+            if (legacy != null && legacy != except && type.isInstance(legacy) && (filter == null || filter.apply(legacy))) {
+                out.set(write++, legacy);
+            }
+        }
+        while (out.size() > write) out.remove(out.size() - 1);
+        return out;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public List getEntitiesWithinAABB(Class type, AxisAlignedBB bb) {
         return getEntitiesWithinAABB(type, bb, null);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public List getEntitiesWithinAABB(Class type, AxisAlignedBB bb, com.google.common.base.Predicate filter) {
-        List out = new ArrayList<>();
-        for (var e : modernEntities(null, bb)) {
-            Entity legacy = EntityBridge1122.wrap(e);
-            if (legacy != null && type.isInstance(legacy) && (filter == null || filter.apply(legacy))) out.add(legacy);
-        }
-        return out;
+        return collectLegacyEntities(type, null, null, bb, filter);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -1685,12 +1707,7 @@ public class World implements IBlockAccess {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public List getEntitiesInAABBexcluding(Entity except, AxisAlignedBB bb, com.google.common.base.Predicate filter) {
-        List out = new ArrayList<>();
-        for (var e : modernEntities(modernOf(except), bb)) {
-            Entity legacy = EntityBridge1122.wrap(e);
-            if (legacy != null && legacy != except && (filter == null || filter.apply(legacy))) out.add(legacy);
-        }
-        return out;
+        return collectLegacyEntities(Entity.class, except, modernOf(except), bb, filter);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
