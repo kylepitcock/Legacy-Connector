@@ -8,6 +8,10 @@ import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.block.properties.IProperty;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
+import legacyconnector.v1_12_2.net.minecraft.entity.EntityList;
+import legacyconnector.v1_12_2.net.minecraft.entity.item.EntityPainting;
+import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList;
 import legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity;
@@ -15,6 +19,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.Mirror;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.util.Rotation;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
+import legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB;
+import legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraft.world.gen.structure.StructureBoundingBox;
 
@@ -22,11 +28,12 @@ import legacyconnector.v1_12_2.net.minecraft.world.gen.structure.StructureBoundi
  * A 1.12.2 structure template (the {@code .nbt} format of structure blocks). Vanilla blocks of the palette are also upgraded to their
  * modern states by the game's data fixer, so stairs, logs and slabs keep their properties when placed; mod blocks are read through
  * their own state containers. Placement mirrors, rotates, applies the processor and integrity, and fills tile entities from the
- * template's data. Entities in templates are not spawned.
+ * template's data. Template entities retain their position, orientation and data through placement.
  */
 public class Template {
+    private static final java.util.Set<String> ENTITY_FAILURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final List<BlockInfo> blocks = new ArrayList<>();
-    private final List<NBTTagCompound> entities = new ArrayList<>();
+    private final List<EntityInfo> entities = new ArrayList<>();
     private BlockPos size = BlockPos.ORIGIN;
     private String author = "?";
 
@@ -68,6 +75,20 @@ public class Template {
             blocks.add(info);
         }
         size = endPos;
+        entities.clear();
+        if (takeEntities) takeEntitiesFromWorld(worldIn, startPos, end.add(1, 1, 1));
+    }
+
+    private void takeEntitiesFromWorld(World world, BlockPos start, BlockPos end) {
+        for (Object candidate : world.getEntitiesWithinAABB(Entity.class, new AxisAlignedBB(start, end))) {
+            if (!(candidate instanceof Entity entity) || entity instanceof EntityPlayer) continue;
+            Vec3d relative = new Vec3d(Entity.mcc$get$posX(entity) - start.getX(), Entity.mcc$get$posY(entity) - start.getY(),
+                    Entity.mcc$get$posZ(entity) - start.getZ());
+            NBTTagCompound data = new NBTTagCompound();
+            entity.writeToNBTOptional(data);
+            BlockPos anchor = entity instanceof EntityPainting painting ? painting.getHangingPosition().subtract(start) : new BlockPos(relative);
+            entities.add(new EntityInfo(relative, anchor, data));
+        }
     }
 
     /** Positions of the template's data structure blocks (their custom name), transformed to the placement. */
@@ -115,7 +136,8 @@ public class Template {
     }
 
     public void addBlocksToWorld(World worldIn, BlockPos pos, ITemplateProcessor templateProcessor, PlacementSettings placementIn, int flags) {
-        if (blocks.isEmpty() || size.getX() < 1 || size.getY() < 1 || size.getZ() < 1) return;
+        if ((blocks.isEmpty() && (placementIn.getIgnoreEntities() || entities.isEmpty()))
+                || size.getX() < 1 || size.getY() < 1 || size.getZ() < 1) return;
         Block replaced = placementIn.getReplacedBlock();
         StructureBoundingBox box = placementIn.getBoundingBox();
         var access = worldIn.mcc$access();
@@ -139,6 +161,46 @@ public class Template {
             }
             if (placed && processed.tileentityData != null) fillTileEntity(worldIn, at, processed.tileentityData, placementIn);
         }
+        if (!placementIn.getIgnoreEntities()) addEntitiesToWorld(worldIn, pos, placementIn.getMirror(), placementIn.getRotation(), box);
+    }
+
+    /** Places the original template entity data using the legacy entity factory and its orientation callbacks. */
+    public void addEntitiesToWorld(World world, BlockPos origin, Mirror mirror, Rotation rotation, StructureBoundingBox box) {
+        for (EntityInfo entry : entities) {
+            try {
+                if (box != null && !box.isVecInside(getTransformedPos(entry.blockPos, mirror, rotation).add(origin))) continue;
+                Vec3d at = transformedVec3d(entry.pos, mirror, rotation)
+                        .add(origin.getX(), origin.getY(), origin.getZ());
+                NBTTagCompound data = entry.entityData.copy();
+                data.setTag("Pos", doubleList(at.x, at.y, at.z));
+                // Supply the same fresh UUID in both representations: 1.12 saved UUIDMost/UUIDLeast,
+                // while the host entity reads the modern int-array UUID.
+                java.util.UUID uuid = java.util.UUID.randomUUID();
+                data.setUniqueId("UUID", uuid);
+                data.mcc$modern().putUUID("UUID", uuid);
+                Entity entity = EntityList.createEntityFromNBT(data, world);
+                if (entity == null) continue;
+                float yaw = entity.getMirroredYaw(mirror) + Entity.mcc$get$rotationYaw(entity) - entity.getRotatedYaw(rotation);
+                entity.setLocationAndAngles(at.x, at.y, at.z, yaw, Entity.mcc$get$rotationPitch(entity));
+                world.spawnEntity(entity);
+            } catch (RuntimeException | LinkageError e) {
+                String key = entry.entityData.getString("id") + ':' + e.getClass().getName();
+                if (ENTITY_FAILURES.add(key)) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Structures")
+                        .warn("Template entity {} failed and was skipped: {}", key, e.toString());
+            }
+        }
+    }
+
+    private static Vec3d transformedVec3d(Vec3d pos, Mirror mirror, Rotation rotation) {
+        double x = pos.x, z = pos.z;
+        if (mirror == Mirror.LEFT_RIGHT) z = 1.0D - z;
+        else if (mirror == Mirror.FRONT_BACK) x = 1.0D - x;
+        return switch (rotation) {
+            case COUNTERCLOCKWISE_90 -> new Vec3d(z, pos.y, 1.0D - x);
+            case CLOCKWISE_90 -> new Vec3d(1.0D - z, pos.y, x);
+            case CLOCKWISE_180 -> new Vec3d(1.0D - x, pos.y, 1.0D - z);
+            default -> new Vec3d(x, pos.y, z);
+        };
     }
 
     private static void fillTileEntity(World world, BlockPos at, NBTTagCompound data, PlacementSettings settings) {
@@ -316,7 +378,13 @@ public class Template {
         nbt.setTag("palette", paletteList);
         nbt.setTag("blocks", blockList);
         NBTTagList entityList = new NBTTagList();
-        for (NBTTagCompound e : entities) entityList.appendTag(e);
+        for (EntityInfo e : entities) {
+            NBTTagCompound entry = new NBTTagCompound();
+            entry.setTag("pos", doubleList(e.pos.x, e.pos.y, e.pos.z));
+            entry.setTag("blockPos", intList(e.blockPos.getX(), e.blockPos.getY(), e.blockPos.getZ()));
+            entry.setTag("nbt", e.entityData);
+            entityList.appendTag(entry);
+        }
         nbt.setTag("entities", entityList);
         nbt.setTag("size", intList(size.getX(), size.getY(), size.getZ()));
         nbt.setString("author", author);
@@ -332,6 +400,12 @@ public class Template {
     private static NBTTagList intList(int... values) {
         NBTTagList list = new NBTTagList();
         for (int v : values) list.appendTag(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagInt(v));
+        return list;
+    }
+
+    private static NBTTagList doubleList(double... values) {
+        NBTTagList list = new NBTTagList();
+        for (double value : values) list.appendTag(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagDouble(value));
         return list;
     }
 
@@ -364,7 +438,15 @@ public class Template {
             blocks.add(info);
         }
         NBTTagList entityList = compound.getTagList("entities", 10);
-        for (int i = 0; i < entityList.tagCount(); i++) entities.add(entityList.getCompoundTagAt(i));
+        for (int i = 0; i < entityList.tagCount(); i++) {
+            NBTTagCompound entry = entityList.getCompoundTagAt(i);
+            NBTTagList pos = entry.getTagList("pos", 6);
+            NBTTagList blockPos = entry.getTagList("blockPos", 3);
+            if (pos.tagCount() < 3 || blockPos.tagCount() < 3 || !entry.hasKey("nbt", 10)) continue;
+            entities.add(new EntityInfo(new Vec3d(pos.getDoubleAt(0), pos.getDoubleAt(1), pos.getDoubleAt(2)),
+                    new BlockPos(blockPos.mcc$modern().getInt(0), blockPos.mcc$modern().getInt(1), blockPos.mcc$modern().getInt(2)),
+                    entry.getCompoundTag("nbt")));
+        }
     }
 
     /** A palette entry as a legacy state: the block by name, with the properties its state container knows. */

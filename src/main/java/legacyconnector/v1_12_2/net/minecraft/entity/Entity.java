@@ -2265,7 +2265,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         float f = net.minecraft.util.Mth.wrapDegrees(mcc$get$rotationYaw(this));
         return switch (mirror) {
             case LEFT_RIGHT -> -f;
-            case FRONT_BACK -> 360.0F - f;
+            case FRONT_BACK -> 180.0F - f;
             default -> f;
         };
     }
