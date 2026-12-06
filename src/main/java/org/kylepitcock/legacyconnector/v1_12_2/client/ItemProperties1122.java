@@ -101,7 +101,7 @@ final class ItemProperties1122 {
     private static String meshKey(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation v) {
         String key = org.kylepitcock.legacyconnector.core.Ids.namespace(v.getNamespace()) + ":" + org.kylepitcock.legacyconnector.core.Ids.normalizePath(v.getPath());
         return v instanceof legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation m && m.getVariant() != null
-                && !m.getVariant().isEmpty() ? key + "#" + m.getVariant() : key;
+                && !m.getVariant().isEmpty() && !m.getVariant().equals("inventory") ? key + "#" + m.getVariant() : key;
     }
 
     private static int registerMesh(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
