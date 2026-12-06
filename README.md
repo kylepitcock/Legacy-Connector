@@ -63,6 +63,7 @@ Some old libraries and mods have modern replacements. **To use a bridge, install
 | MineTweaker 3 add-ons (1.7.10) | **CraftTweaker** | Same, for 1.7.10 add-ons. Your own old `.zs` scripts are not run: write them for CraftTweaker |
 | Thaumcraft 6 add-ons (1.12.2) | **Thaumaturge** | Old Thaumcraft 6 add-ons use Thaumaturge's aspects and recipes |
 | Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors: [examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api) |
+| Tinkers' Construct add-ons (1.12.2) | **Modern Foundry** | Old add-ons that use Tinkers' API (fluids, materials, tool rendering) work with Modern Foundry. They need a personal copy of the original Tinkers jar in `mods/1.12.2/api/` ([how](docs/wiki/Bridges.md#original-1122-apis-alongside-a-native-replacement)) |
 | Tinkers' Construct add-ons (1.7.10) | **Tinkers' Construct** | The melting and casting recipes old add-ons add are added to the modern one |
 | Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
 | Better Questing quest books | **FTB Quests** | Pack authors only: convert a quest book once with [the converter tool](tools/compat/betterquesting/README.md) |
