@@ -190,6 +190,10 @@ def process(work):
             if re.fullmatch(r"[mf]_\d+_", name):
                 continue
             ps = params(desc)
+            # the Forge to NeoForge package move happens after these tables apply (Forge1201Transformer): a method whose only difference is that is no gap
+            nf = desc.replace("Lnet/minecraftforge/", "Lnet/neoforged/neoforge/").replace("ForgeConfigSpec", "ModConfigSpec").replace("IForgeRegistry", "Registry")
+            if nf != desc and find_method(new, classes.get(owner, owner), name, lambda d, nf=nf: d == nf):
+                continue
             hit = None
             if PROVIDER not in ps:
                 for k in range(len(ps) + 1):
@@ -212,14 +216,29 @@ def process(work):
                 calls.append(f"{owner}\t{name}\t{desc}\t=args\t{','.join(tokens)}\t{nd}")
                 amap = ",".join(str(j) for j in range(len(ps) + 1) if j != k)
                 bridges.append(f"{decl}\t{name}\t{desc}\t{name}\t{nd}\t{amap}\t-\t{k}")
+            elif hit:
+                unmapped.append(("method", p[1], "provider parameter without a CompoundTag to carry it"))
             else:
-                unmapped.append(("method", p[1], "provider parameter without a CompoundTag to carry it" if hit else "no twin with the same shape in the new jar"))
+                # G4 renamed static method: the new class has exactly one static method of the same descriptor that the old class did not have
+                ocls = classes.get(owner, owner)
+                have = {n for c in supers(old, owner) for _, n, _ in c.methods}
+                cands = sorted({n for c in supers(new, ocls) for acc, n, d in c.methods if acc & 0x9 == 0x9 and d == desc and n not in have})
+                oacc = [acc for c in supers(old, owner) for acc, n, d in c.methods if n == name and d == desc]
+                # similar names only (forgeItemTag -> commonItemTag, getAngleForTe -> getAngleForBe): a bare unique descriptor match is a coincidence as often as a rename
+                import difflib
+                sc = sorted(((difflib.SequenceMatcher(None, name.lower().replace("forge", "common"), n.lower()).ratio(), n) for n in cands), reverse=True)
+                if sc and sc[0][0] >= 0.7 and (len(sc) == 1 or sc[0][0] - sc[1][0] >= 0.1) and oacc and oacc[0] & 8:
+                    calls.append(f"{owner}\t{name}\t{desc}\t=\t{sc[0][1]}")
+                else:
+                    unmapped.append(("method", p[1], "no twin with the same shape in the new jar"))
         elif p[0] == "retype":
             m = re.match(r"(.+)\.([^.:]+):(.+)$", p[1])
             owner, name, o_desc = m.groups()
             n_desc = p[2]
             if o_desc == REG_OLD:
-                if n_desc == DEFERRED or n_desc in DEFERRED_SUBTYPES:
+                if n_desc == DEFERRED:
+                    continue  # RegistryObject is already renamed to DeferredHolder by the class tables: nothing to convert
+                if n_desc in DEFERRED_SUBTYPES:
                     post = "-"
                 elif n_desc == "Ljava/util/function/Supplier;":
                     post = "RegistryCompat.fromSupplier"
