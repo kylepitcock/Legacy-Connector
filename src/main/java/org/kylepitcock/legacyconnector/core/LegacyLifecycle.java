@@ -31,6 +31,7 @@ public final class LegacyLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
     private static volatile boolean registrationOpen;
     private static boolean ran;
+    private static final java.util.concurrent.atomic.AtomicBoolean LOAD_COMPLETE_STARTED = new java.util.concurrent.atomic.AtomicBoolean();
     private static final Map<LegacyModRecord, Throwable> FAILED = new LinkedHashMap<>();
 
     private LegacyLifecycle() {}
@@ -128,10 +129,15 @@ public final class LegacyLifecycle {
     }
 
     public static void onCommonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            phase(LegacyMods.ordered(), "loadComplete", m -> LegacyMods.platform(m.version).loadComplete(m));
-            if (!LegacyMods.isEmpty() || !org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.modIds().isEmpty()) org.kylepitcock.legacyconnector.api.internal.AddonHost.enter(org.kylepitcock.legacyconnector.api.LegacyPhase.LOAD_COMPLETE);
-        });
+        event.enqueueWork(LegacyLifecycle::runLoadComplete);
+    }
+
+    private static void runLoadComplete() {
+        // A failed startup resource reload can repeat common setup. Legacy FML loadComplete is a one-shot
+        // lifecycle phase, and repeating callbacks can duplicate registrations or corrupt mod state.
+        if (!LOAD_COMPLETE_STARTED.compareAndSet(false, true)) return;
+        phase(LegacyMods.ordered(), "loadComplete", m -> LegacyMods.platform(m.version).loadComplete(m));
+        if (!LegacyMods.isEmpty() || !org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.modIds().isEmpty()) org.kylepitcock.legacyconnector.api.internal.AddonHost.enter(org.kylepitcock.legacyconnector.api.LegacyPhase.LOAD_COMPLETE);
     }
 
     public static void onLoadComplete(FMLLoadCompleteEvent event) {
