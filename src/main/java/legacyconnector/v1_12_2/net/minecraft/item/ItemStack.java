@@ -103,22 +103,30 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     /** Re-reads the tag when modern code changed the backing stack's data since the last read; marks the view for flushing. */
-    private void mcc$refreshTag() {
+    private void mcc$refreshTag() { mcc$refreshTag(true); }
+
+    private void mcc$refreshTag(boolean markTouched) {
         var b = mcc$backing;
         if (b == null) return;
         var data = b.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         boolean dataChanged = data != mcc$seenData;
         var currentTag = stackTagCompound == null ? null : stackTagCompound.mcc$modern();
-        if (dataChanged && b.is(net.minecraft.world.item.Items.WRITTEN_BOOK)
+        var currentBook = b.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        if ((dataChanged || !java.util.Objects.equals(currentBook, mcc$seenBook))
+                && b.is(net.minecraft.world.item.Items.WRITTEN_BOOK)
                 && !java.util.Objects.equals(currentTag, mcc$seenTag)) {
             var nativeTag = org.kylepitcock.legacyconnector.v1_12_2.bridge.WrittenBooks1122.mergeFromModern(
                     b, data == null ? null : data.copyTag());
+            if (currentBook == null && mcc$seenBook != null && nativeTag != null) {
+                nativeTag = nativeTag.copy();
+                for (String key : new String[]{"title", "author", "pages", "generation", "resolved"}) nativeTag.remove(key);
+            }
             var pending = org.kylepitcock.legacyconnector.v1_12_2.bridge.WrittenBooks1122.mergePending(mcc$seenTag, currentTag, nativeTag);
             stackTagCompound = pending.isEmpty() ? null : new NBTTagCompound(pending);
             mcc$seenTag = nativeTag == null || nativeTag.isEmpty() ? null : nativeTag.copy();
             mcc$seenData = data;
             mcc$seenBook = b.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
+            if (markTouched) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
             return;
         }
         if (dataChanged) {
@@ -150,13 +158,15 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 mcc$seenBook = book;
             }
         }
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
+        if (markTouched) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
     }
 
     /** Writes the tag of a view back into its modern stack. */
     public void mcc$commit() {
         var b = mcc$backing;
         if (b == null || b.isEmpty()) return;
+        // Refresh immediately before flush to merge modern changes made since the last legacy read.
+        if (b.is(net.minecraft.world.item.Items.WRITTEN_BOOK)) mcc$refreshTag(false);
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
         if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) {
             if (mcc$storedPending) {
