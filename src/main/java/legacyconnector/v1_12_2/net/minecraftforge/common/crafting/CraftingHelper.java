@@ -37,7 +37,12 @@ public class CraftingHelper {
         int i = 0;
         if (recipe.length > 0 && recipe[0] instanceof Boolean b) {
             primer.mirrored = b;
-            i = 1;
+            // Forge also accepts the complete shape and key array as the Boolean's next argument.
+            // Keep the flag from the outer varargs and parse that inner array from its first element.
+            // String[] can also be the usual rows argument followed by mappings in the outer array.
+            if (recipe.length > 1 && recipe[1] instanceof Object[] nested
+                    && !(recipe[1] instanceof String[] && recipe.length > 2)) recipe = nested;
+            else i = 1;
         }
         java.util.ArrayList<String> rows = new java.util.ArrayList<>();
         if (i < recipe.length && recipe[i] instanceof String[] arr) {
