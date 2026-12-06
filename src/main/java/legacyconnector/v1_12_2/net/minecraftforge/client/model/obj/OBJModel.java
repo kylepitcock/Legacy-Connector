@@ -878,7 +878,12 @@ public class OBJModel implements IModel {
         public OBJBakedModel(OBJModel model, IModelState state, VertexFormat format, ImmutableMap<String, TextureAtlasSprite> textures) {
             this.model = model;
             this.state = state instanceof OBJState s && s.parent == null ? new OBJState(s.getGroupNamesFromMap(), true, TRSRTransformation.identity()) : state;
-            if (state instanceof OBJState s) ((OBJState) this.state).visibilityMap = new HashMap<>(s.visibilityMap);
+            if (state instanceof OBJState s) {
+                OBJState own = (OBJState) this.state;
+                own.visibilityMap = new HashMap<>(s.visibilityMap);
+                own.operation = s.operation;
+                updateStateVisibilityMap(own);
+            }
             this.format = format;
             this.textures = textures;
             this.sprite = textures.get("missingno");
@@ -901,7 +906,17 @@ public class OBJModel implements IModel {
          */
         @SuppressWarnings("unused")
         private void updateStateVisibilityMap(OBJState visibility) {
-            if (visibility != null && this.state instanceof OBJState own) own.visibilityMap = new HashMap<>(visibility.visibilityMap);
+            if (visibility != null && this.state instanceof OBJState own) {
+                Map<String, Boolean> values = new HashMap<>(visibility.visibilityMap);
+                Boolean all = values.remove(Group.ALL);
+                if (all != null) {
+                    values.clear();
+                    for (String name : model.matLib.getGroups().keySet()) {
+                        values.put(name, visibility.operation.performOperation(all));
+                    }
+                }
+                own.visibilityMap = values;
+            }
             quads = null;
         }
 
