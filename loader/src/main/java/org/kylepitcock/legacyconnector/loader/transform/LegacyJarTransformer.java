@@ -563,6 +563,7 @@ public final class LegacyJarTransformer {
         hierarchy.bundledElsewhere(bundledByOtherVersions.getOrDefault(version, java.util.Set.of()));
         Map<String, ClassNode> nodes = new LinkedHashMap<>();
         java.util.Set<String> serializable = SerialUids.serializable(classes);
+        int optionalCaptures = 0;
         for (var e : classes.entrySet()) {
             ClassNode node = new ClassNode();
             try {
@@ -571,9 +572,27 @@ public final class LegacyJarTransformer {
                 result.notes.add("Skipped unreadable class " + e.getKey() + ": " + ex);
                 continue;
             }
+            if (version == LegacyVersion.V1_12_2) {
+                LegacyMixinConfigs.relocateSelectors(node, remapper);
+                LegacyMixinConfigs.redirectRegistration(node);
+                optionalCaptures += LegacyMixinConfigs.softenShimLocalCapture(node, hierarchy);
+            }
             ScalaSigRelocator.apply(node, name -> remapper.map(name));
             nodes.put(node.name, node);
             hierarchy.addLocal(ClassInfo.of(node));
+        }
+
+        if (optionalCaptures > 0) result.notes.add(optionalCaptures + " local-capturing mixin callback(s) on shim classes skip the injection if the target locals differ");
+
+        if (version == LegacyVersion.V1_12_2) {
+            int bridgedAccessors = 0;
+            for (ClassNode node : nodes.values()) bridgedAccessors += LegacyMixinConfigs.bridgeVirtualAccessors(node, hierarchy);
+            if (bridgedAccessors > 0) result.notes.add(bridgedAccessors + " mixin accessor(s) use live shim field bridges");
+        }
+
+        if (version == LegacyVersion.V1_12_2) {
+            String event = version.linkPrefix() + "net/minecraftforge/fml/common/eventhandler/Event";
+            for (ClassNode node : nodes.values()) ForgeEventConstructors.apply(node, hierarchy, event);
         }
 
         // Pass 2: call-site fixes and link checking, then serialize.
