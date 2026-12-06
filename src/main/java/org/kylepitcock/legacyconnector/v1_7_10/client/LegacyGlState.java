@@ -119,6 +119,10 @@ final class LegacyGlState {
         }
         if ((s & STENCIL) != 0) {
             org.lwjgl.opengl.GL11.glClearStencil(stencilClear);
+            // Synchronize Minecraft's cached front-face state, then restore each face exactly.
+            RenderContext.mcc$stencilFunc(stencilFront[0], stencilFront[1], stencilFront[2]);
+            GlStateManager._stencilMask(stencilFront[3]);
+            GlStateManager._stencilOp(stencilFront[4], stencilFront[5], stencilFront[6]);
             restoreStencil(org.lwjgl.opengl.GL11.GL_FRONT, stencilFront);
             restoreStencil(org.lwjgl.opengl.GL11.GL_BACK, stencilBack);
             if (stencil) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);

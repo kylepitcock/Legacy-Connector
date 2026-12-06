@@ -517,13 +517,14 @@ public class GL11 extends GL11Guard {
         if (!RenderSystem.isOnRenderThread()) return;
         if (DisplayLists.recording() && DisplayLists.record(() -> glStencilFunc(func, ref, mask))) return;
         beforeStencil();
-        org.lwjgl.opengl.GL11.glStencilFunc(func, ref, mask);
+        RenderContext.mcc$stencilFunc(func, ref, mask);
     }
 
     public static void glStencilMask(int mask) {
         if (!RenderSystem.isOnRenderThread()) return;
         if (DisplayLists.recording() && DisplayLists.record(() -> glStencilMask(mask))) return;
         beforeStencil();
+        GlStateManager._stencilMask(mask);
         org.lwjgl.opengl.GL11.glStencilMask(mask);
     }
 
@@ -531,7 +532,14 @@ public class GL11 extends GL11Guard {
         if (!RenderSystem.isOnRenderThread()) return;
         if (DisplayLists.recording() && DisplayLists.record(() -> glStencilOp(fail, depthFail, depthPass))) return;
         beforeStencil();
+        if (validStencilOp(fail) && validStencilOp(depthFail) && validStencilOp(depthPass))
+            GlStateManager._stencilOp(fail, depthFail, depthPass);
         org.lwjgl.opengl.GL11.glStencilOp(fail, depthFail, depthPass);
+    }
+
+    private static boolean validStencilOp(int op) {
+        return op == GL_ZERO || op == GL_KEEP || op == GL_REPLACE || op == GL_INCR || op == GL_DECR
+                || op == GL_INVERT || op == org.lwjgl.opengl.GL14.GL_INCR_WRAP || op == org.lwjgl.opengl.GL14.GL_DECR_WRAP;
     }
 
     public static void glClearStencil(int value) {
