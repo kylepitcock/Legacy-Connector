@@ -94,6 +94,12 @@ public final class CraftingStations {
                     if (CRAFTS.getOrDefault(c, false)) scanned.add(e.getKey().getName() + " creates " + c);
                 }
             }
+            List<String> likely = new ArrayList<>();
+            for (Map.Entry<Class<?>, Set<String>> e : createdByBlock.entrySet()) {
+                String n = (e.getKey().getName() + " " + e.getValue()).toLowerCase(java.util.Locale.ROOT);
+                if (likely.size() < 12 && (n.contains("workbench") || n.contains("craft"))) likely.add(e.getKey().getName() + " creates " + e.getValue());
+            }
+            LOG.info("Crafting station scan: {} class file(s) read from mod files, {} verdict(s); workbench-like blocks: {}", fromModFiles, CRAFTS.size(), likely);
             LOG.info("Crafting station scan: {} stacks, {} not block items, {} block items without a block, {} listed, {} candidate(s), {} block class(es) scanned, crafting tile classes: {}",
                     items == null ? -1 : items.size(), noItem, noBlock, listed, candidates, createdByBlock.size(), scanned);
         }
@@ -195,9 +201,28 @@ public final class CraftingStations {
     }
 
     private static int missingBytes;
+    private static int fromModFiles;
+
+    private static byte[] modFileBytes(String path) {
+        try {
+            for (var info : net.neoforged.fml.ModList.get().getModFiles()) {
+                java.nio.file.Path p = info.getFile().findResource(path);
+                if (java.nio.file.Files.isRegularFile(p)) {
+                    fromModFiles++;
+                    return java.nio.file.Files.readAllBytes(p);
+                }
+            }
+        } catch (Exception | LinkageError e) {
+            // outside a running game (unit tests): the class loaders
+        }
+        return null;
+    }
 
     private static byte[] bytes(String name, ClassLoader loader) {
         String path = name.replace('.', '/') + ".class";
+        // the mod file that holds the class is the translated jar: ask it first, class loaders may answer with other bytes or none
+        byte[] own = modFileBytes(path);
+        if (own != null) return own;
         Class<?> type = null;
         try {
             type = Class.forName(name, false, loader);
