@@ -78,6 +78,9 @@ public class ModelLoaderRegistry {
         } else if (loader != null) {
             model = loader.loadModel(actual);
             if (model == null) throw new LoaderException("Loader " + loader + " returned null for " + location);
+        } else if (location instanceof ModelResourceLocation variant
+                && (model = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.loaderModel(variant)) != null) {
+            // a blockstate variant whose model is one of a mod's loader
         } else {
             if (!(location instanceof ModelResourceLocation mrl)) REQUESTED.add(location);
             else REQUESTED_VARIANTS.add(mrl);

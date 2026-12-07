@@ -47,6 +47,8 @@ public final class LegacyRemapper extends Remapper {
             // Guava 17-21 -> 32: Objects.ToStringHelper moved to MoreObjects.
             Map.entry("com/google/common/base/Objects$ToStringHelper", "com/google/common/base/MoreObjects$ToStringHelper"),
             // commons-lang 2 was bundled with 1.7.10; only commons-lang3 ships today.
+            // Scala's repackaged copy of the JDK's Arrays, which Java mods import by mistake (IDE completion); the Scala actors jar is gone
+            Map.entry("scala/actors/threadpool/Arrays", "java/util/Arrays"),
             Map.entry("org/apache/commons/lang/WordUtils", "org/apache/commons/lang3/text/WordUtils"),
             // log4j's string helpers moved to the API jar (JourneyMap's version check)
             Map.entry("org/apache/logging/log4j/core/helpers/Strings", "org/apache/logging/log4j/util/Strings"),
