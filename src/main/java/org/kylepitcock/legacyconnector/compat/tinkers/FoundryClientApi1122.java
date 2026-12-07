@@ -29,6 +29,10 @@ public final class FoundryClientApi1122 {
             proxy.getMethod("initRenderMaterials").invoke(null);
             LOG.info("Initialized original TConstruct client API for Modern Foundry addons");
             return true;
+        } catch (ClassNotFoundException absent) {
+            // no 1.12.2 Tinkers' Construct in the mod set (a 1.7.10 pack with Modern Foundry): nothing to initialize
+            LOG.debug("No original 1.12.2 TConstruct client API present: {}", proxyName);
+            return false;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
             LOG.warn("Could not initialize original TConstruct client API for Modern Foundry addons", ex);
             return false;
