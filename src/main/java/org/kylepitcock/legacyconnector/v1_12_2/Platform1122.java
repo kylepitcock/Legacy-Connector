@@ -671,6 +671,7 @@ public final class Platform1122 implements LegacyPlatform {
     public void afterPostInit() {
         Loader.mcc$distributeState(LoaderState.AVAILABLE);
         org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.completeSubtypes(); // mods' own registries are filled by now
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.TwinOres1122.register(); // the ore dictionary is complete by now
         // multiblocks the mods made in preInit (before their blocks were modern blocks) go to the modern Patchouli now
         if (org.kylepitcock.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) org.kylepitcock.legacyconnector.compat.patchouli.PatchouliApi1122.flush();
         PlacementSelfTest1122.register();

@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -32,6 +33,20 @@ public final class ToolTags1122 {
             } catch (RuntimeException | LinkageError e) {
                 // a harvest rule that needs a world: the block has no tool tags
             }
+        }
+        // deepslate ore variants: the base ore's tool tags, and the common ore tags for both
+        for (var twin : TwinOres1122.all()) {
+            String base = BuiltInRegistries.BLOCK.getKey(twin.base()).toString();
+            String deep = BuiltInRegistries.BLOCK.getKey(twin.block()).toString();
+            for (var ids : tags.values()) if (ids.contains(base)) ids.add(deep);
+            List<String> ore = new java.util.ArrayList<>(List.of("c:ores"));
+            for (String name : twin.oreNames()) ore.add(org.kylepitcock.legacyconnector.v1_7_10.bridge.OreDictBridge.tagFor(name).toString());
+            for (String tag : ore) {
+                tags.computeIfAbsent(tag, k -> new LinkedHashSet<>()).add(base);
+                tags.get(tag).add(deep);
+            }
+            tags.computeIfAbsent("c:ores_in_ground/stone", k -> new LinkedHashSet<>()).add(base);
+            tags.computeIfAbsent("c:ores_in_ground/deepslate", k -> new LinkedHashSet<>()).add(deep);
         }
         contributeItems(out);
         for (var e : tags.entrySet()) {
@@ -129,6 +144,9 @@ public final class ToolTags1122 {
                 String id = BuiltInRegistries.ITEM.getKey(modern).toString();
                 for (String g : groups) tags.computeIfAbsent(g, k -> new LinkedHashSet<>()).add(id);
             }
+        }
+        for (var twin : TwinOres1122.all()) {
+            for (var item : twin.items().values()) tags.computeIfAbsent("c:ores_in_ground/deepslate", k -> new LinkedHashSet<>()).add(BuiltInRegistries.ITEM.getKey(item).toString());
         }
         for (var e : tags.entrySet()) {
             String[] rl = e.getKey().split(":");
