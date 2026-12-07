@@ -38,6 +38,10 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
         return ArmorMaterial.IRON;
     }
 
+    /** {@code field_94603_a}: icon names of the empty armor slot outlines, indexed by armor type; mods read it from registerIcons. */
+    public static final String[] EMPTY_SLOT_NAMES = {"minecraft:items/empty_armor_slot_helmet", "minecraft:items/empty_armor_slot_chestplate",
+            "minecraft:items/empty_armor_slot_leggings", "minecraft:items/empty_armor_slot_boots"};
+
     private static final String[] mcc$EMPTY_SLOTS = {"empty_armor_slot_helmet", "empty_armor_slot_chestplate", "empty_armor_slot_leggings",
             "empty_armor_slot_boots"};
 

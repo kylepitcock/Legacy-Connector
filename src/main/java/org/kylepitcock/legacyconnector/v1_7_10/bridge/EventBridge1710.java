@@ -1067,6 +1067,20 @@ public final class EventBridge1710 {
             }
         });
         gameBus.addListener((net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) -> {
+            if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.registered() != null && !e.isCanceled()) {
+                // a mod replaced the player renderer: it draws every player (JBRA), the modern draw is skipped when it did
+                double[] mine = legacyRenderPos(e.getPoseStack(), e.getEntity(), e.getPartialTick());
+                viewerShiftY = e.getEntity() == net.minecraft.client.Minecraft.getInstance().player ? frameShiftY : 0;
+                try {
+                    if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.draw(e.getEntity(), e.getPartialTick(), e.getPoseStack(),
+                            e.getMultiBufferSource(), e.getPackedLight(), mine)) {
+                        e.setCanceled(true);
+                        return;
+                    }
+                } finally {
+                    viewerShiftY = 0;
+                }
+            }
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre.class)) return;
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player)) return;
             float partial = e.getPartialTick();
