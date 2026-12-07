@@ -1247,3 +1247,5 @@ net/minecraft/world/level/chunk/status/ChunkStatus	getRange	()I	GapCompat	chunkS
 net/minecraft/client/Camera	rotation	()Lorg/joml/Quaternionf;	Round10ClientCompat	cameraRotation
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	cameraOrientation	()Lorg/joml/Quaternionf;	Round10ClientCompat	cameraOrientation
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	overrideCameraOrientation	(Lorg/joml/Quaternionf;)V	Round10ClientCompat	overrideCameraOrientation
+# Create/Destroy gap round: record accessor renamed
+net/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket	getSlotNum	()I	=	slotNum	()S

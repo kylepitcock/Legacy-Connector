@@ -32,3 +32,8 @@ Server run (NeoForge 1.21.1, Create 6.0.10, `run-subtest/mods/1.20.1`: Create De
 Catnip's `PlacementOffset.placeInWorld` now returns `ItemInteractionResult`; a call row converts it back (`BridgeHelpers.placeInWorld`).
 Link-probe of 16 popular 1.20.1 addons without a 1.21.1 build (Modrinth): Sweets and Treats, Deco Additions, Structures, High Pressure, Oppenheimered and Liquid Burner link fully; Destroy has no Create-side
 unresolved symbols (its 282 are Minecraft-side and bundled-library ones); the Flywheel 0.6 API (Steam 'n' Rails, Extended Cogwheels, Propulsion, Vintage Improvements) is the largest Create-side family and has no 1.0 counterpart.
+
+Second server run: nine 1.20.1 addons (Create Deco, Stuff 'N Additions, Sweets and Treats, Deco Additions, Structures, High Pressure, Oppenheimered, Liquid Burner, Copies & Cats) load together on Create 6.0.10:
+`9 loaded, 0 failed`, 449 blocks, 567 items. Crystal Clear fails at mod construction: it targets Create 0.5.x's `BlockStressDefaults` (`setNoImpact`/`setImpact`/`setCapacity`), which Create 6 replaced by the
+`BlockStressValues` registries (`IMPACTS`/`CAPACITIES`); a bridge needs a helper returning a Registrate `NonNullUnaryOperator` that registers into them. "Create: Broken Bad ReBroken" (Modrinth, `createbb`)
+links fully; the original Broken Bad is only on CurseForge (blocked for automated download here). Destroy's remaining gaps are Minecraft-side (`ClientboundExplodePacket` constructor, `GameEvent.is`, `Level.createFireworks`, `LootNumberProviderType.<init>`, `ItemTags.MUSIC_DISCS`) and libraries it bundles (mixinsquared, icu4j).
