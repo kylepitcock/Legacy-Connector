@@ -687,6 +687,12 @@ public final class ItemBridge {
 
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
+    private static int distinctMetas(Item item, List<Object> list) {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        for (Object o : list) if (o instanceof ItemStack s && s.getItem() == item) out.add(s.getItemDamage() & 0x7FFF);
+        return out.size();
+    }
+
     private static List<Integer> discoverMetas(Item item) {
         TreeSet<Integer> metas = new TreeSet<>();
         metas.add(0);
@@ -708,6 +714,22 @@ public final class ItemBridge {
                     list.clear();
                     registerIconsForDiscovery(item);
                     item.getSubItems(item, item.getCreativeTab(), list);
+                }
+                if (distinctMetas(item, list) < 2) {
+                    // No failure, but an item whose subtype list is built from arrays registerIcons fills (icons.length) answers with
+                    // one stack, or none, until the icons exist: on the client those are registered before any creative tab is filled
+                    // (Ars Magica 2's ore, essence and runes only got their first variant). Ask again with the icons registered.
+                    List<Object> again = new ArrayList<>();
+                    registerIconsForDiscovery(item);
+                    try {
+                        item.getSubItems(item, item.getCreativeTab(), again);
+                        if (distinctMetas(item, again) > distinctMetas(item, list)) {
+                            list.clear();
+                            list.addAll(again);
+                        }
+                    } catch (RuntimeException ignored) {
+                        // keep the first answer
+                    }
                 }
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("getSubItems failed for {} while discovering subtypes; registering metadata 0 only", item, e);
