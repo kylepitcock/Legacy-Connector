@@ -251,9 +251,12 @@ public class World implements IBlockAccess {
         return shiftedPass ? !ore : ore;
     }
 
-    /** A vanilla ore a legacy generator put into deepslate becomes its deepslate variant (as the 1.7.10 layer does). */
+    /** An ore a legacy generator put into deepslate becomes its deepslate variant (vanilla's, or the one made for the mod's ore). */
     private BlockState deepslateVariant(net.minecraft.core.BlockPos p, BlockState state) {
-        if (!shifted() || !(acc() instanceof net.minecraft.server.level.WorldGenRegion region) || !region.getBlockState(p).is(net.minecraft.world.level.block.Blocks.DEEPSLATE)) return state;
+        if (!(acc() instanceof net.minecraft.server.level.WorldGenRegion region) || !region.getBlockState(p).is(net.minecraft.world.level.block.Blocks.DEEPSLATE)) return state;
+        if (state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
+            return org.kylepitcock.legacyconnector.v1_12_2.bridge.TwinOres1122.inDeepslate(state);
+        }
         var key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
         if (!"minecraft".equals(key.getNamespace()) || !key.getPath().endsWith("_ore") || key.getPath().startsWith("deepslate_")) return state;
         var twin = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(

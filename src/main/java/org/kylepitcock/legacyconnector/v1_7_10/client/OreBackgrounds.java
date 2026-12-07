@@ -154,6 +154,19 @@ public final class OreBackgrounds {
         }
     }
 
+    /** A mod ore texture with its stone background replaced by deepslate, or null (no stone background, or the vanilla texture is not at hand). */
+    public static byte[] onDeepslate(byte[] png, String name) {
+        try {
+            if (deepslate == null) {
+                byte[] host = LegacySprites.vanillaTexture("textures/block/deepslate.png");
+                if (host != null) deepslate = ImageIO.read(new ByteArrayInputStream(host));
+            }
+            return deepslate == null ? null : recolor(png, new BufferedImage[] {deepslate, null, null}, name.toLowerCase(Locale.ROOT));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
     /** The texture with its host rock pixels replaced, or null when it has no recognisable host rock (or is animated). */
     static byte[] recolor(byte[] png, BufferedImage[] hosts, String lowerName) throws IOException {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));

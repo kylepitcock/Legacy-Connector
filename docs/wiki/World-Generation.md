@@ -118,6 +118,11 @@ and only during the shifted pass (`WorldProvider.getHeight()` keeps 256). The pr
 The probe `tools/dev/ore-probe.sh` (with `tools/dev/server-scripts/ore-connectivity.js`, `tools/dev/render_ore_slice.py`) counts ores and
 measures vein connectivity over 11x11 chunks of one seed, for before/after comparisons.
 
+**Deepslate ore variants.** A legacy ore written into deepslate during generation becomes a deepslate variant, `<modid>:<ore>_deepslate`, the same
+legacy block (and metadata) with deepslate textures. 1.7.10 (and 1.4.7-1.6.4) variants have no item. 1.12.2 variants (`TwinOres1122`: ore-named or
+ore-dictionary rock blocks) have one item per ore metadata, listed after the ore in creative tabs, in the ore's recipes and `c:ores` tags; legacy
+code sees the ore's own item. Only newly generated chunks have them.
+
 **The split scheme.** 1.7.10 worlds ended at y=0 (bedrock); modern ones reach down to -64. Each legacy `IWorldGenerator` therefore runs a
 second time per chunk with the world shifted so that legacy y=0 is the dimension's bottom: ores, bedrock ores and
 underground structures land in the deep layer too (the generator sees deepslate as stone, everything from modern y=0 up as

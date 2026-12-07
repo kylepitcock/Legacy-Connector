@@ -1,4 +1,5 @@
 {
+  "block.legacyconnector.deepslate_ore": "Deepslate %s",
   "legacyconnector.legacy_mods": "Legacy Mods",
   "legacyconnector.options.legacy_mod_settings": "Legacy Mod Settings",
   "legacyconnector.spawn_egg_prefix": "Spawn",

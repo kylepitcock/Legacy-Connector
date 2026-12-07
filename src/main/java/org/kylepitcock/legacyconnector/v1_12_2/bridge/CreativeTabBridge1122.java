@@ -97,9 +97,19 @@ public final class CreativeTabBridge1122 {
         }
         for (var s : raw) {
             var modern = Stacks1122.toModern(s);
-            if (!modern.isEmpty() && registered(modern)) out.add(modern);
+            if (!modern.isEmpty() && registered(modern)) {
+                out.add(modern);
+                var deep = deepslate(modern);
+                if (deep != null) out.add(deep);
+            }
         }
         return new ArrayList<>(out);
+    }
+
+    /** The stack of a mod ore's deepslate variant, listed after the ore, or null. */
+    private static net.minecraft.world.item.ItemStack deepslate(net.minecraft.world.item.ItemStack ore) {
+        var twin = TwinOres1122.twinItem(ore.getItem());
+        return twin == null ? null : new net.minecraft.world.item.ItemStack(twin);
     }
 
     /** A stack of an item that was never registered (a dropped duplicate) must stay out of the tabs: the search trees read each item's registry key. */
@@ -165,6 +175,8 @@ public final class CreativeTabBridge1122 {
                 if (modern.isEmpty() || !registered(modern) || event.getParentEntries().contains(modern) || event.getSearchEntries().contains(modern)) continue;
                 try {
                     event.accept(modern);
+                    var deep = deepslate(modern);
+                    if (deep != null) event.accept(deep);
                 } catch (IllegalArgumentException | IllegalStateException duplicate) {
                     // already in the tab
                 }

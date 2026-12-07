@@ -305,7 +305,7 @@ public final class ItemBridge1122 {
         return out;
     }
 
-    private static net.minecraft.world.item.Item.Properties properties(Item item) {
+    static net.minecraft.world.item.Item.Properties properties(Item item) {
         var p = org.kylepitcock.legacyconnector.core.host.HostProperties.item();
         int maxDamage = maxDamage(item);
         if (damageable(item) && maxDamage > 0) p.durability(maxDamage + 1); // 1.12 broke at damage > max (max + 1 uses), the modern game at damage >= max
