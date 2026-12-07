@@ -53,6 +53,7 @@
     "NearestTargetPlayerHookMixin",
     "FurnaceTakenOverHookMixin",
     "ServerLevelWeatherHookMixin",
+    "ServerLevelOverworldProvider1122Mixin",
     "ServerLevelNeighborHookMixin",
     "ServerLevelWakeHookMixin",
     "MobAiHookMixin",

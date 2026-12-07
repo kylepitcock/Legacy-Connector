@@ -30,16 +30,16 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  * Overworld of a 1.12.2 world type that has no generator of its own but whose mod swaps dimension 0's world provider for its own while the server
  * starts (Topography: {@code DimensionManager.unregisterDimension(0)} + {@code registerDimension(0, ...)} with a void provider; SkyFactory 4 worlds).
  * The world preset is read before that happens, so this generator is the vanilla noise one until the dimension table names a mod provider for
- * dimension 0 ({@link #replaced()}), and from then on hosts that provider's {@code createChunkGenerator()} exactly as {@link LegacyChunkGenerator1122} does
+ * dimension 0 ({@link #replacesTerrain()}), and from then on hosts that provider's {@code createChunkGenerator()} exactly as {@link LegacyChunkGenerator1122} does
  * for a type with its own generator. The vanilla noise settings stay the {@code RandomState}'s, so the vanilla behaviour is untouched when no mod replaced it.
  */
 public class SwitchGenerator1122 extends NoiseBasedChunkGenerator {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldTypes");
+
     public static final MapCodec<SwitchGenerator1122> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(ChunkGenerator::getBiomeSource),
             NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(NoiseBasedChunkGenerator::generatorSettings),
             Codec.STRING.optionalFieldOf("world_type", "").forGetter(g -> g.worldType)).apply(i, SwitchGenerator1122::new));
-
-    private static volatile boolean replaced;
 
     private final String worldType;
     private volatile LegacyChunkGenerator1122 legacy;
@@ -49,16 +49,56 @@ public class SwitchGenerator1122 extends NoiseBasedChunkGenerator {
         this.worldType = worldType;
     }
 
-    /** True once a mod replaced the world provider of dimension 0 (kept: the replacement is made before any chunk is generated). */
-    public static boolean replaced() {
-        if (replaced) return true;
+    /** Whether the provider class brings terrain of its own (many mods swap the overworld's provider only for its sky or weather). */
+    private static final ClassValue<Boolean> OWN_TERRAIN = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return !type.getMethod("createChunkGenerator").getDeclaringClass().getName().startsWith("legacyconnector.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    private static Class<?> providerOfOverworld() {
         try {
             var type = legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.getProviderType(0);
-            if (type != null && type.mcc$providerClass() != null) replaced = true;
+            return type == null ? null : type.mcc$providerClass();
         } catch (RuntimeException | LinkageError e) {
-            return false;
+            return null;
         }
-        return replaced;
+    }
+
+    /**
+     * True while a mod's world provider is registered for dimension 0. Not remembered: the mod puts the vanilla type back when the next world of
+     * the session does not use it (Topography).
+     */
+    public static boolean replaced() {
+        return providerOfOverworld() != null;
+    }
+
+    /** {@link #replaced()}, with a provider that makes its own chunk generator. */
+    public static boolean replacesTerrain() {
+        Class<?> provider = providerOfOverworld();
+        return provider != null && OWN_TERRAIN.get(provider);
+    }
+
+    /**
+     * The overworld's generator as the level is built: 1.12 asked dimension 0's provider whatever world type the world had, so a provider with its
+     * own terrain hosts it for any preset (the default type, a world made by an earlier build), not only for the presets that name this class.
+     */
+    public static ChunkGenerator forOverworld(ChunkGenerator original, RegistryAccess registries) {
+        if (original instanceof SwitchGenerator1122 || original instanceof LegacyChunkGenerator1122 || !replacesTerrain()) return original;
+        var biomes = registries.registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        List<Holder<net.minecraft.world.level.biome.Biome>> listed = new java.util.ArrayList<>();
+        for (String id : Dimensions1122.providerBiomeIds()) {
+            biomes.getHolder(net.minecraft.resources.ResourceLocation.parse(id)).ifPresent(listed::add);
+        }
+        var source = new LegacyBiomeSource1122(0, net.minecraft.core.HolderSet.direct(listed));
+        var type = legacyconnector.v1_12_2.net.minecraft.world.WorldType.mcc$ofSettings(original);
+        LOG.info("A mod replaced the world provider of dimension 0: its chunk generator makes the overworld");
+        return new LegacyChunkGenerator1122(0, source, type != null ? type.getName() : "default");
     }
 
     public String mcc$worldType() {
@@ -69,7 +109,7 @@ public class SwitchGenerator1122 extends NoiseBasedChunkGenerator {
     private LegacyChunkGenerator1122 legacy() {
         LegacyChunkGenerator1122 l = legacy;
         if (l == null) {
-            if (!replaced() || !(getBiomeSource() instanceof SwitchBiomeSource1122 source)) return null;
+            if (!replacesTerrain() || !(getBiomeSource() instanceof SwitchBiomeSource1122 source)) return null;
             synchronized (this) {
                 if (legacy == null) legacy = new LegacyChunkGenerator1122(0, source, worldType);
                 l = legacy;
