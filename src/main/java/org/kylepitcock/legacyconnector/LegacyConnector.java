@@ -225,7 +225,9 @@ public final class LegacyConnector {
         GeneratedPack.addContributor(new org.kylepitcock.legacyconnector.vb1_7_3.MobTexturesB173());
         GeneratedPack.addContributor((type,out)->{if(type==net.minecraft.server.packs.PackType.SERVER_DATA){org.kylepitcock.legacyconnector.vb1_7_3.SpawnRulesB173.contribute(out);org.kylepitcock.legacyconnector.vb1_7_3.AdvancementsB173.contribute(out);org.kylepitcock.legacyconnector.vb1_7_3.RecordsB173.contribute(out);org.kylepitcock.legacyconnector.vb1_7_3.DimensionsB173.contribute(out);}});
         GeneratedPack.addRecipeContributor((type, out) -> {
-            if (type == net.minecraft.server.packs.PackType.SERVER_DATA) org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge.generate(out);
+            if (type != net.minecraft.server.packs.PackType.SERVER_DATA) return;
+            org.kylepitcock.legacyconnector.compat.Compat1710.beforeRecipes();
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge.generate(out);
         });
         // not in the bottom recipe pack: these override vanilla recipes
         GeneratedPack.addContributor((type, out) -> {

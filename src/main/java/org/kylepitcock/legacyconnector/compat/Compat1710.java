@@ -6,6 +6,11 @@ import org.kylepitcock.legacyconnector.compat.tinkers.FoundryTinkers1710;
 public final class Compat1710 {
     private Compat1710() {}
 
+    /** Run before the ore dictionary tags and recipes are generated. */
+    public static void beforeRecipes() {
+        org.kylepitcock.legacyconnector.compat.mods.redpower.RedPowerOreNames.register();
+    }
+
     public static void register() {
         FoundryTinkers1710.register();
         org.kylepitcock.legacyconnector.compat.betterquesting.QuestBookBridge.register();
