@@ -44,6 +44,38 @@ public class LegacyMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType type, Player player) {
+        boolean outermost = !inClick;
+        inClick = true;
+        try {
+            runClick(slotId, button, type, player);
+        } finally {
+            if (outermost) {
+                inClick = false;
+                dropEmptiedStacks(player);
+            }
+        }
+    }
+
+    private boolean inClick;
+
+    /**
+     * A stack a click used up stays behind as a stack of size 0. Modern screens draw it as nothing and the server, which sees it as empty
+     * too, never resends the slot; but a mod GUI that draws slots and the mouse stack itself gets the legacy view of it and draws its icon
+     * without a count (a ghost item). The player's own slots and the mouse stack are emptied properly once the click is over.
+     */
+    private void dropEmptiedStacks(Player player) {
+        if (isEmptied(getCarried())) setCarried(net.minecraft.world.item.ItemStack.EMPTY);
+        var items = player.getInventory().items;
+        for (int i = 0; i < items.size(); i++) {
+            if (isEmptied(items.get(i))) items.set(i, net.minecraft.world.item.ItemStack.EMPTY);
+        }
+    }
+
+    private static boolean isEmptied(net.minecraft.world.item.ItemStack stack) {
+        return stack != net.minecraft.world.item.ItemStack.EMPTY && stack.isEmpty();
+    }
+
+    private void runClick(int slotId, int button, ClickType type, Player player) {
         if (slotId >= 0 && slotId < slots.size() && getSlot(slotId) instanceof LegacySlot slot
                 && slot.isAm2SpellBook() && swapAm2SpellBook(slot, button, type, player)) return;
         if (!overridesSlotClick || inSlotClick || mustRunModern(preDragEra, type)) {
