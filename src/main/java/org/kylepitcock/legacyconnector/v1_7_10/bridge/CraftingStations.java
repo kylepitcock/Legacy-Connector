@@ -37,12 +37,22 @@ public final class CraftingStations {
         Map<Class<?>, Set<String>> createdByBlock = new HashMap<>();
         List<String> unconfirmed = new ArrayList<>();
         int listed = 0;
+        int candidates = 0;
+        int noItem = 0;
+        int noBlock = 0;
+        List<String> scanned = new ArrayList<>();
         if (items != null) {
             for (ItemStack s : items) {
                 try {
-                    if (s == null || !(s.getItem() instanceof ItemBlock ib)) continue;
+                    if (s == null || !(s.getItem() instanceof ItemBlock ib)) {
+                        noItem++;
+                        continue;
+                    }
                     Block block = ib.mcc$block();
-                    if (block == null) continue;
+                    if (block == null) {
+                        noBlock++;
+                        continue;
+                    }
                     listed++;
                     Set<String> created = createdByBlock.computeIfAbsent(block.getClass(), CraftingStations::createdClasses);
                     boolean candidate = false;
@@ -53,6 +63,7 @@ public final class CraftingStations {
                         }
                     }
                     if (!candidate) continue;
+                    candidates++;
                     TileEntity te = null;
                     String why = null;
                     try {
@@ -75,6 +86,16 @@ public final class CraftingStations {
                     unconfirmed.add(s.getItem().getClass().getName() + ": " + e);
                 }
             }
+        }
+        if (out.isEmpty() || LOG.isDebugEnabled()) {
+            // diagnostic: why nothing (or what) was found
+            for (Map.Entry<Class<?>, Set<String>> e : createdByBlock.entrySet()) {
+                for (String c : e.getValue()) {
+                    if (CRAFTS.getOrDefault(c, false)) scanned.add(e.getKey().getName() + " creates " + c);
+                }
+            }
+            LOG.info("Crafting station scan: {} stacks, {} not block items, {} block items without a block, {} listed, {} candidate(s), {} block class(es) scanned, crafting tile classes: {}",
+                    items == null ? -1 : items.size(), noItem, noBlock, listed, candidates, createdByBlock.size(), scanned);
         }
         LOG.info("{} legacy crafting station(s) are catalysts of the crafting recipes ({} block items looked at): {}", out.size(), listed, out);
         if (!unconfirmed.isEmpty()) LOG.info("Crafting station candidates whose tile entity could not be asked: {}", unconfirmed);
@@ -173,21 +194,43 @@ public final class CraftingStations {
         return scan;
     }
 
+    private static int missingBytes;
+
     private static byte[] bytes(String name, ClassLoader loader) {
         String path = name.replace('.', '/') + ".class";
+        Class<?> type = null;
         try {
-            Class<?> type = Class.forName(name, false, loader);
+            type = Class.forName(name, false, loader);
             try (InputStream in = type.getModule().getResourceAsStream(path)) {
                 if (in != null) return in.readAllBytes();
             }
         } catch (Exception | LinkageError e) {
-            // try the loader
+            // try the loaders
         }
-        if (loader == null) return null;
-        try (InputStream in = loader.getResourceAsStream(path)) {
-            return in == null ? null : in.readAllBytes();
-        } catch (Exception e) {
-            return null;
+        List<ClassLoader> loaders = new ArrayList<>();
+        if (loader != null) loaders.add(loader);
+        if (type != null && type.getClassLoader() != null) loaders.add(type.getClassLoader());
+        if (Thread.currentThread().getContextClassLoader() != null) loaders.add(Thread.currentThread().getContextClassLoader());
+        for (ClassLoader l : loaders) {
+            try (InputStream in = l.getResourceAsStream(path)) {
+                if (in != null) return in.readAllBytes();
+            } catch (Exception e) {
+                // next
+            }
         }
+        // the code source (the translated jar): a module or loader may hide its own class files from resource lookups
+        try {
+            if (type != null && type.getProtectionDomain().getCodeSource() != null) {
+                java.net.URL loc = type.getProtectionDomain().getCodeSource().getLocation();
+                try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new java.io.File(loc.toURI()))) {
+                    java.util.zip.ZipEntry e = zip.getEntry(path);
+                    if (e != null) try (InputStream in = zip.getInputStream(e)) { return in.readAllBytes(); }
+                }
+            }
+        } catch (Exception | LinkageError e) {
+            // give up
+        }
+        if (missingBytes++ < 5) LOG.info("Crafting station scan: no class bytes for {} (loader {})", name, loader);
+        return null;
     }
 }
