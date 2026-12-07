@@ -153,7 +153,13 @@ public class FMLCommonHandler {
         return FMLLog.log;
     }
 
+    /** The directory that holds the running world's folder (mods append {@code getFolderName()}): saves/ on a client, the game directory on a server. */
     public java.io.File getSavesDirectory() {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            var parent = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getParent();
+            if (parent != null) return parent.toFile();
+        }
         return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("saves").toFile();
     }
 

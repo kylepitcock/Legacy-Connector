@@ -251,7 +251,10 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
 
     public String getFolderName() {
         var m = modern();
-        return m == null ? "world" : m.getWorldData().getLevelName();
+        if (m == null) return "world";
+        // the world's folder, which need not be the level's name ("New World (1)")
+        var root = m.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize();
+        return root.getFileName() == null ? "world" : root.getFileName().toString();
     }
 
     public com.mojang.authlib.minecraft.MinecraftSessionService getMinecraftSessionService() {
