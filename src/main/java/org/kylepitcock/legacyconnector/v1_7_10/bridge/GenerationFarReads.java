@@ -19,7 +19,8 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
  * (its base column: rock, water and air, without surface rules and carvers).
  */
 public final class GenerationFarReads {
-    private static final int COLUMNS = 1024;
+    /** The columns of a 256x256 area: a large structure is read back and forth while it is built. */
+    private static final int COLUMNS = 4096;
 
     /** The columns this thread computed last, for one level at a time. */
     private static final class Cache {
@@ -51,10 +52,12 @@ public final class GenerationFarReads {
                 cache.columns.clear();
                 cache.level = level;
             }
-            long key = ((long) pos.getX() << 32) ^ (pos.getZ() & 0xFFFFFFFFL);
+            // one column per 4x4 noise cell: a column is about a millisecond of noise, and some generators read before every write
+            int cellX = (pos.getX() & ~3) + 2, cellZ = (pos.getZ() & ~3) + 2;
+            long key = ((long) cellX << 32) ^ (cellZ & 0xFFFFFFFFL);
             NoiseColumn column = cache.columns.get(key);
             if (column == null) {
-                column = level.getChunkSource().getGenerator().getBaseColumn(pos.getX(), pos.getZ(), level, level.getChunkSource().randomState());
+                column = level.getChunkSource().getGenerator().getBaseColumn(cellX, cellZ, level, level.getChunkSource().randomState());
                 cache.columns.put(key, column);
             }
             BlockState state = column.getBlock(pos.getY());
