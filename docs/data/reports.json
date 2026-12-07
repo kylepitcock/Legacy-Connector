@@ -867,7 +867,7 @@
   {
    "issue": 292,
    "mod": "IC2Classic-1.7.10-1.2.6",
-   "mc": "1.7.10",
+   "mc": "(Moved thread) 1.7.10",
    "status": "works",
    "details": "Update 05/12/'26 Mod is feature complete for survival with minor issues. Graphical bugs: Geothermal's block texture and GUI meter flickers with multiple power consumers Charge station block texture bugged",
    "lc": "0.5.4-nightly.230",
