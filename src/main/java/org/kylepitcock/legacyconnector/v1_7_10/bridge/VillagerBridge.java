@@ -142,6 +142,14 @@ public final class VillagerBridge {
         return SKINS.get(id);
     }
 
+    /** Whether villagers of the profession wear a 1.7.10 skin: the whole villager, for a model without the modern hat. */
+    public static boolean wearsLegacySkin(VillagerProfession profession) {
+        for (var e : CUSTOM.entrySet()) {
+            if (e.getValue() == profession) return SKINS.containsKey(e.getKey());
+        }
+        return false;
+    }
+
     public static Collection<Integer> registeredIds() {
         List<Integer> ids = new ArrayList<>(List.of(0, 1, 2, 3, 4));
         ids.addAll(CUSTOM.keySet());
@@ -216,14 +224,33 @@ public final class VillagerBridge {
         }
     }
 
-    /** A villager without a world: trade handlers only read its profession and random. */
-    private static EntityVillager placeholder() {
+    /**
+     * A villager without a world, of the profession whose trades are asked for: trade handlers only read its profession and random, and most add
+     * trades only when the profession is their own (a placeholder of profession 0 left every modded profession without trades).
+     */
+    private static EntityVillager placeholder(int profession) {
         try {
             var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
             f.setAccessible(true);
-            return (EntityVillager) ((sun.misc.Unsafe) f.get(null)).allocateInstance(EntityBridge.VillagerView.class);
+            TradeVillager villager = (TradeVillager) ((sun.misc.Unsafe) f.get(null)).allocateInstance(TradeVillager.class);
+            villager.profession = profession;
+            return villager;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /** The placeholder's class: its profession is the one it was made for (it has no modern villager to read it from). */
+    static final class TradeVillager extends EntityVillager {
+        int profession;
+
+        private TradeVillager() {
+            super((net.minecraft.world.entity.LivingEntity) null); // never run: the placeholder is allocated without a constructor
+        }
+
+        @Override
+        public int getProfession() {
+            return profession;
         }
     }
 
@@ -246,7 +273,7 @@ public final class VillagerBridge {
         List<VillagerRegistry.IVillageTradeHandler> handlers = HANDLERS.get(id);
         if (handlers == null || handlers.isEmpty()) return;
         MerchantRecipeList list = new MerchantRecipeList();
-        applyHandlers(id, placeholder(), list, new Random(id * 31L + 7));
+        applyHandlers(id, placeholder(id), list, new Random(id * 31L + 7));
         List<VillagerTrades.ItemListing> listings = event.getTrades().computeIfAbsent(1, k -> new ArrayList<>());
         for (Object o : list) {
             MerchantRecipe recipe = (MerchantRecipe) o;
@@ -293,7 +320,32 @@ public final class VillagerBridge {
             if (!CUSTOM.containsKey(e.getKey())) continue;
             ResourceLocation from = e.getValue();
             String target = "assets/minecraft/textures/entity/villager/profession/villager_" + e.getKey() + ".png";
-            out.put(target, () -> read(from));
+            out.put(target, () -> withoutHat(read(from)));
+            // a 1.7.10 skin was the whole villager: the biome type's hat (the swamp's and taiga's hoods) is not drawn over it
+            out.put(target + ".mcmeta", () -> "{\"villager\":{\"hat\":\"full\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    /**
+     * The skin with the areas of the modern model's hat (a layer over the head) and hat brim cleared: 1.7.10's villager model had neither, so a
+     * skin may have anything there (often an opaque background), which drew a hat and covered the face.
+     */
+    static byte[] withoutHat(byte[] png) {
+        if (png.length == 0) return png;
+        try (com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(png)) {
+            int scale = Math.max(1, image.getWidth() / 64);
+            clear(image, 32 * scale, 0, 64 * scale, 18 * scale);   // hat: texture offset 32,0, box 8x10x8
+            clear(image, 30 * scale, 47 * scale, 64 * scale, 64 * scale); // hat brim: texture offset 30,47, box 16x16x1
+            return image.asByteArray();
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.debug("Villager skin left as it is: {}", e.toString());
+            return png;
+        }
+    }
+
+    private static void clear(com.mojang.blaze3d.platform.NativeImage image, int x0, int y0, int x1, int y1) {
+        for (int y = y0; y < Math.min(y1, image.getHeight()); y++) {
+            for (int x = x0; x < Math.min(x1, image.getWidth()); x++) image.setPixelRGBA(x, y, 0);
         }
     }
 
