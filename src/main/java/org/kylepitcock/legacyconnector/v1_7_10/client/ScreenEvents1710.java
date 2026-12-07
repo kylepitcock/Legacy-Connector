@@ -10,14 +10,22 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Feeds screen events to the legacy Forge bus: GuiOpenEvent for the title screen (seen as a {@link GuiMainMenu}) and for
+ * Feeds screen events to the legacy Forge bus: GuiOpenEvent for the title screen (seen as a {@link GuiMainMenu}), the sound options and
  * legacy screens, and the init/draw events of legacy screens. Screens a replacing mod returns are hosted by {@link LegacyScreen}.
  */
 public final class ScreenEvents1710 {
     private ScreenEvents1710() {}
 
+    private static boolean screenOpen;
+
     public static void register() {
         NeoForge.EVENT_BUS.addListener(ScreenEvents1710::onOpening);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> {
+            // Forge posted GuiOpenEvent(null) when the last screen closed; handlers reset on it what they remembered about the screens
+            boolean open = net.minecraft.client.Minecraft.getInstance().screen != null;
+            if (screenOpen && !open && wants(GuiOpenEvent.class)) MinecraftForge.EVENT_BUS.post(new GuiOpenEvent(null));
+            screenOpen = open;
+        });
         NeoForge.EVENT_BUS.addListener(ModernViews1710::onInit);
         NeoForge.EVENT_BUS.addListener((ScreenEvent.Closing e) -> ModernViews1710.closed(e.getScreen()));
         NeoForge.EVENT_BUS.addListener((ScreenEvent.MouseScrolled.Pre e) -> legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$scrolled(e.getScrollDeltaY()));
@@ -56,6 +64,11 @@ public final class ScreenEvents1710 {
         if (!wants(GuiOpenEvent.class)) return;
         GuiScreen original;
         if (e.getNewScreen() instanceof TitleScreen) original = new GuiMainMenu();
+        // IC2 puts a chooser for its own volume sliders in front of the sound options
+        else if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.options.SoundOptionsScreen) {
+            original = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreenOptionsSounds(null,
+                    legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(null));
+        }
         else if (e.getNewScreen() instanceof LegacyScreen ls) original = ls.legacy();
         else return;
         GuiOpenEvent legacy = new GuiOpenEvent(original);

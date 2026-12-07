@@ -94,18 +94,20 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
                 model.heldItemRight = entity.getMainHandItem().isEmpty() ? 0 : 1;
                 RenderContext.bindTexture(texture);
                 RenderContext.setArmorLayering(true);
-                // 1.7.10 tinted dyeable armor (leather, and a mod's own: any item whose getColor answers) and drew its overlay on top
+                // 1.7.10 tinted dyeable armor (leather, and a mod's own: any item whose getColor answers) and drew its overlay on top.
+                // An item that answers the same texture for the overlay pass (IC2's quantum suit) painted over the tint with it
                 int color = armor.getColor(legacyStack);
-                if (color != -1) RenderContext.color((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
-                model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
+                ResourceLocation top = null;
                 if (color != -1) {
                     String overlay = armor.getArmorTexture(legacyStack, legacyEntity, slot, "overlay");
-                    ResourceLocation top = overlay != null ? textureOf(overlay) : defaultTexture(armor, slot, "_overlay");
-                    if (!top.equals(texture) && exists(top)) {
-                        RenderContext.bindTexture(top);
-                        RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
-                        model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
-                    }
+                    top = overlay != null ? textureOf(overlay) : defaultTexture(armor, slot, "_overlay");
+                    if (!top.equals(texture)) RenderContext.color((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
+                }
+                model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
+                if (top != null && !top.equals(texture) && exists(top)) {
+                    RenderContext.bindTexture(top);
+                    RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
+                    model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
                 }
             } catch (RuntimeException | LinkageError e) {
                 if (failures++ < 3) LoggerFactory.getLogger("LegacyConnector/Render").error("Legacy armor {} failed to render", armor.getClass().getName(), e);

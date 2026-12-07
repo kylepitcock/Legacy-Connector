@@ -133,6 +133,7 @@
   ],
   "client": [
     "KeyboardCharacterPostMixin",
+    "LegacyInsetFaceLightMixin",
     "MinecraftEarlyPackProgressMixin",
     "ItemColorsAccess",
     "InventoryScreenLegacyLayoutMixin",

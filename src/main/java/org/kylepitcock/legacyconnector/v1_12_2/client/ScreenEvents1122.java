@@ -43,6 +43,7 @@ public final class ScreenEvents1122 {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onOpening);
+        NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onTickAfterScreens);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onInit);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPre);
         NeoForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPost);
@@ -242,6 +243,15 @@ public final class ScreenEvents1122 {
                 && legacy.getGui() instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection)) { // the modern world list stays
             e.setNewScreen(legacy.getGui() == null ? null : ClientGui1122.host(legacy.getGui()));
         }
+    }
+
+    private static boolean screenOpen;
+
+    /** Forge posted GuiOpenEvent(null) when the last screen closed; handlers reset on it what they remembered about the screens. */
+    private static void onTickAfterScreens(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
+        boolean open = net.minecraft.client.Minecraft.getInstance().screen != null;
+        if (screenOpen && !open && wants(GuiOpenEvent.class)) MinecraftForge.EVENT_BUS.post(new GuiOpenEvent(null));
+        screenOpen = open;
     }
 
     /** A legacy screen being displayed: true if a handler cancelled it; {@code replace[0]} is the screen to show instead. */

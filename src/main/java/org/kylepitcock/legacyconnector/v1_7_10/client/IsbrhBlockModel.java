@@ -267,7 +267,12 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
             if (shifted != null) access = shifted;
             else ox = oz = 0;
             if (builtIn == null) RenderContext.setDefaultSheet(ownSheet147(block));
-            handler.renderWorldBlock(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz, block, currentRenderId(), new RenderBlocks(access));
+            // renderBlockByRenderType gave the handler a renderer that already had the block's bounds (IC2's charge pad: a quarter block high,
+            // set in its constructor, drawn by a handler that only calls renderStandardBlock)
+            RenderBlocks renderer = new RenderBlocks(access);
+            block.setBlockBoundsBasedOnState(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz);
+            renderer.setRenderBoundsFromBlock(block);
+            handler.renderWorldBlock(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz, block, currentRenderId(), renderer);
         } catch (RuntimeException | LinkageError e) {
             if (FAILED.add(block.getClass().getName())) {
                 LOG.error("Legacy block renderer for {} failed; the block keeps its generated model (render id {}, tile entity at {}: {})", block.getClass().getName(),

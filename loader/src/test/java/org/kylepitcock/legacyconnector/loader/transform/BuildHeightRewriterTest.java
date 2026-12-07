@@ -106,6 +106,24 @@ class BuildHeightRewriterTest implements Opcodes {
     }
 
     @Test
+    void truncationOfAnEntityHeightBecomesFloor() {
+        ClassNode n = node();
+        MethodNode m = method(n, ACC_PUBLIC, "()V");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, "mod/Placer", "posY", "D");
+        m.visitInsn(D2I);
+        m.visitInsn(POP);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, "mod/Placer", "posX", "D"); // x keeps the original's truncation
+        m.visitInsn(D2I);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        assertEquals(INVOKESTATIC + " floor(D)I", ops(m).get(2));
+        assertEquals(String.valueOf(D2I), ops(m).get(6));
+    }
+
+    @Test
     void equalityWithZeroIsLeftAlone() {
         ClassNode n = node();
         zeroTest(n, IFEQ);
