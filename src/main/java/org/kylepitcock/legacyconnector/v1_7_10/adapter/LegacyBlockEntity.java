@@ -586,6 +586,8 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             if (org.kylepitcock.legacyconnector.core.VirtualLevels.isVirtual(level)) return;
             org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.deliver(tag.getString("mcc$channel"), tag.getByteArray("mcc$fml"),
                     legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side.CLIENT, legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient.INSTANCE);
+            // a block drawn from its tile (a mod's track, whose texture the tile names) was meshed before the packet said what it is
+            remeshAfterDescription();
             return;
         }
         if (tag.contains("mcc$wire")) {
