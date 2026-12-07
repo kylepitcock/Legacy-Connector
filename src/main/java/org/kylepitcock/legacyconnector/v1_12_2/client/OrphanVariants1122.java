@@ -46,31 +46,17 @@ public final class OrphanVariants1122 {
         try {
             String ns = location.getNamespace();
             String path = location.getPath();
-            JsonObject file = read("assets/" + ns + "/blockstates/" + path + ".json");
-            if (file == null || !file.has("variants") || !file.get("variants").isJsonObject()) return null;
-            JsonObject variants = file.getAsJsonObject("variants");
-            String wanted = location.getVariant();
-            JsonElement found = variants.get(wanted);
-            if (found == null && wanted.equals("normal")) found = variants.get("");
-            if (found == null) return null;
-            while (found.isJsonArray()) {
-                if (found.getAsJsonArray().isEmpty()) return null;
-                found = found.getAsJsonArray().get(0);
-            }
-            if (!found.isJsonObject()) return null;
-            JsonObject variant = found.getAsJsonObject();
-            JsonObject defaults = file.has("defaults") && file.get("defaults").isJsonObject() ? file.getAsJsonObject("defaults") : new JsonObject();
+            JsonObject variant = LegacyVariants1122.resolve(read("assets/" + ns + "/blockstates/" + path + ".json"), location.getVariant());
+            if (variant == null) return null;
             String model = string(variant, "model");
-            if (model == null) model = string(defaults, "model");
             if (model == null) return null;
             ResourceLocation parent = parentOf(ns, model);
             if (parent == null) return null;
             JsonObject json = new JsonObject();
             json.addProperty("parent", parent.toString());
             JsonObject textures = new JsonObject();
-            for (var source : new JsonObject[] {defaults, variant}) {
-                if (!source.has("textures") || !source.get("textures").isJsonObject()) continue;
-                for (var t : source.getAsJsonObject("textures").entrySet()) {
+            if (variant.has("textures") && variant.get("textures").isJsonObject()) {
+                for (var t : variant.getAsJsonObject("textures").entrySet()) {
                     if (t.getValue().isJsonPrimitive()) textures.addProperty(t.getKey(), modernTexture(ns, t.getValue().getAsString()));
                 }
             }
@@ -98,16 +84,9 @@ public final class OrphanVariants1122 {
                     legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite> getter) {
         try {
             String ns = location.getNamespace();
-            JsonObject file = read("assets/" + ns + "/blockstates/" + location.getPath() + ".json");
-            if (file == null || !file.has("variants") || !file.get("variants").isJsonObject()) return null;
-            JsonElement found = file.getAsJsonObject("variants").get(location.getVariant());
-            if (found == null && "normal".equals(location.getVariant())) found = file.getAsJsonObject("variants").get("");
-            while (found != null && found.isJsonArray()) found = found.getAsJsonArray().isEmpty() ? null : found.getAsJsonArray().get(0);
-            if (found == null || !found.isJsonObject()) return null;
-            JsonObject variant = found.getAsJsonObject();
-            JsonObject defaults = file.has("defaults") && file.get("defaults").isJsonObject() ? file.getAsJsonObject("defaults") : new JsonObject();
+            JsonObject variant = LegacyVariants1122.resolve(read("assets/" + ns + "/blockstates/" + location.getPath() + ".json"), location.getVariant());
+            if (variant == null) return null;
             String model = string(variant, "model");
-            if (model == null) model = string(defaults, "model");
             if (model == null || !org.kylepitcock.legacyconnector.v1_12_2.ObjAssets1122.isObj(model)) return null;
             int colon = model.indexOf(':');
             String modelNs = colon < 0 ? ns : model.substring(0, colon);
@@ -116,23 +95,87 @@ public final class OrphanVariants1122 {
             String path = name.startsWith("block/") || name.startsWith("item/") ? name : "block/" + name;
             legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel obj = legacyconnector.v1_12_2.net.minecraftforge.client.model.obj.OBJLoader.INSTANCE
                     .loadModel(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(modelNs, "models/" + path));
-            var textures = new java.util.LinkedHashMap<String, String>();
-            var custom = new java.util.LinkedHashMap<String, String>();
-            for (var source : new JsonObject[] {defaults, variant}) {
-                if (source.has("textures") && source.get("textures").isJsonObject()) {
-                    for (var t : source.getAsJsonObject("textures").entrySet()) if (t.getValue().isJsonPrimitive()) textures.put(t.getKey(), t.getValue().getAsString());
-                }
-                if (source.has("custom") && source.get("custom").isJsonObject()) {
-                    for (var c : source.getAsJsonObject("custom").entrySet()) custom.put(c.getKey(), c.getValue().toString());
-                }
-            }
-            if (!textures.isEmpty()) obj = obj.retexture(com.google.common.collect.ImmutableMap.copyOf(textures));
-            if (!custom.isEmpty()) obj = obj.process(com.google.common.collect.ImmutableMap.copyOf(custom));
+            obj = apply(obj, variant);
             var bakeGetter = getter != null ? getter : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.defaultTextureGetter();
             return obj.bake(state != null ? state : obj.getDefaultState(), format, bakeGetter);
         } catch (Exception | LinkageError e) {
             RenderErrors1122.report("baking the OBJ model of the blockstate variant " + location, e);
             return null;
+        }
+    }
+
+    /** The variant's textures and custom data applied to a loaded model, as Forge's variant loader did. */
+    private static legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel apply(
+            legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel model, JsonObject variant) {
+        var textures = new java.util.LinkedHashMap<String, String>();
+        var custom = new java.util.LinkedHashMap<String, String>();
+        if (variant.has("textures") && variant.get("textures").isJsonObject()) {
+            for (var t : variant.getAsJsonObject("textures").entrySet()) if (t.getValue().isJsonPrimitive()) textures.put(t.getKey(), t.getValue().getAsString());
+        }
+        if (variant.has("custom") && variant.get("custom").isJsonObject()) {
+            for (var c : variant.getAsJsonObject("custom").entrySet()) custom.put(c.getKey(), c.getValue().toString());
+        }
+        if (!textures.isEmpty()) model = model.retexture(com.google.common.collect.ImmutableMap.copyOf(textures));
+        if (!custom.isEmpty()) model = model.process(com.google.common.collect.ImmutableMap.copyOf(custom));
+        return model;
+    }
+
+    /**
+     * The model of a blockstate variant that names a model of a mod's own loader ({@code "base": {"model": "mod:_name.core"}}, a file no json
+     * describes), loaded through that loader with the variant's textures, custom data and rotation, as 1.12's variant loader did. Mods ask for
+     * such variants by their ModelResourceLocation (a multipart block's base and pipe connections); they drew the missing cube. Null when no
+     * loader takes the variant's model.
+     */
+    public static legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel loaderModel(ModelResourceLocation location) {
+        try {
+            String ns = location.getNamespace();
+            JsonObject variant = LegacyVariants1122.resolve(read("assets/" + ns + "/blockstates/" + location.getPath() + ".json"), location.getVariant());
+            String model = variant == null ? null : string(variant, "model");
+            if (model == null) return null;
+            int colon = model.indexOf(':');
+            // the variant loader's folder is models/block/ (an unqualified name is vanilla's, as in 1.12)
+            var actual = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(colon < 0 ? "minecraft" : model.substring(0, colon),
+                    "models/block/" + model.substring(colon + 1));
+            if (legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoaderRegistry.mcc$loaderFor(actual) == null) return null;
+            var loaded = apply(legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoaderRegistry.getModel(actual), variant);
+            int x = angle(variant, "x"), y = angle(variant, "y");
+            return x == 0 && y == 0 ? loaded
+                    : new Rotated(loaded, legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelRotation.getModelRotation(x, y));
+        } catch (Exception | LinkageError e) {
+            RenderErrors1122.report("loading the model of the blockstate variant " + location, e);
+            return null;
+        }
+    }
+
+    private static int angle(JsonObject variant, String key) {
+        return variant.has(key) && variant.get(key).isJsonPrimitive() ? Math.floorMod(variant.get(key).getAsInt(), 360) : 0;
+    }
+
+    /** A loader model whose default state is the variant's rotation. */
+    private record Rotated(legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel model,
+            legacyconnector.v1_12_2.net.minecraftforge.common.model.IModelState rotation)
+            implements legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel {
+        @Override
+        public java.util.Collection<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation> getDependencies() {
+            return model.getDependencies();
+        }
+
+        @Override
+        public java.util.Collection<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation> getTextures() {
+            return model.getTextures();
+        }
+
+        @Override
+        public IBakedModel bake(legacyconnector.v1_12_2.net.minecraftforge.common.model.IModelState state,
+                legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat format,
+                java.util.function.Function<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation,
+                        legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite> getter) {
+            return model.bake(state, format, getter);
+        }
+
+        @Override
+        public legacyconnector.v1_12_2.net.minecraftforge.common.model.IModelState getDefaultState() {
+            return rotation;
         }
     }
 
