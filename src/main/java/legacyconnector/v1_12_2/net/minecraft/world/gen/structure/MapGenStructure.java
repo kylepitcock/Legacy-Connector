@@ -54,7 +54,7 @@ public abstract class MapGenStructure extends MapGenBase {
         int j = (chunkCoord.z << 4) + 8;
         boolean flag = false;
         for (StructureStart start : new java.util.ArrayList<>(this.structureMap.values())) {
-            if (start.isSizeableStructure() && start.isValidForPostProcess(chunkCoord) && start.getBoundingBox().intersectsWith(i, j, i + 15, j + 15)) {
+            if (start.isSizeableStructure() && start.isValidForPostProcess(chunkCoord) && start.getBoundingBox() != null && start.getBoundingBox().intersectsWith(i, j, i + 15, j + 15)) {
                 start.generateStructure(worldIn, randomIn, new StructureBoundingBox(i, j, i + 15, j + 15));
                 start.notifyPostProcessAt(chunkCoord);
                 flag = true;
@@ -72,7 +72,7 @@ public abstract class MapGenStructure extends MapGenBase {
 
     protected StructureStart getStructureAt(BlockPos pos) {
         for (StructureStart start : new java.util.ArrayList<>(this.structureMap.values())) {
-            if (start.isSizeableStructure() && start.getBoundingBox().isVecInside(pos)) {
+            if (start.isSizeableStructure() && start.getBoundingBox() != null && start.getBoundingBox().isVecInside(pos)) {
                 for (StructureComponent c : start.getComponents()) {
                     if (c.getBoundingBox().isVecInside(pos)) return start;
                 }
@@ -84,7 +84,7 @@ public abstract class MapGenStructure extends MapGenBase {
     public boolean isPositionInStructure(World worldIn, BlockPos pos) {
         this.initializeStructureData(worldIn);
         for (StructureStart start : new java.util.ArrayList<>(this.structureMap.values())) {
-            if (start.isSizeableStructure() && start.getBoundingBox().isVecInside(pos)) return true;
+            if (start.isSizeableStructure() && start.getBoundingBox() != null && start.getBoundingBox().isVecInside(pos)) return true;
         }
         return false;
     }
