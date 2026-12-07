@@ -46,7 +46,7 @@ public class MapGenMineshaft extends MapGenStructure {
 
     @Override
     protected StructureStart getStructureStart(int chunkX, int chunkZ) {
-        return new StructureStart(chunkX, chunkZ);
+        return StructureStart.mcc$empty(chunkX, chunkZ);
     }
 
     @Override

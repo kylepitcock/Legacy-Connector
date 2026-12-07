@@ -24,6 +24,16 @@ public class StructureStart {
         this.chunkPosZ = chunkZ;
     }
 
+    /**
+     * Stand-in for the start of a structure the modern game builds itself: no pieces, and the empty box (not null) that mods' subclasses and
+     * overrides of the vanilla generators read and move.
+     */
+    public static StructureStart mcc$empty(int chunkX, int chunkZ) {
+        StructureStart start = new StructureStart(chunkX, chunkZ);
+        start.updateBoundingBox();
+        return start;
+    }
+
     public StructureBoundingBox getBoundingBox() {
         return boundingBox;
     }
@@ -51,7 +61,7 @@ public class StructureStart {
         tag.setString("id", MapGenStructureIO.getStructureStartName(this));
         tag.setInteger("ChunkX", chunkX);
         tag.setInteger("ChunkZ", chunkZ);
-        tag.setTag("BB", boundingBox.toNBTTagIntArray());
+        if (boundingBox != null) tag.setTag("BB", boundingBox.toNBTTagIntArray());
         NBTTagList children = new NBTTagList();
         for (StructureComponent c : components) children.appendTag(c.createStructureBaseNBT());
         tag.setTag("Children", children);

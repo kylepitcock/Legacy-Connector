@@ -17,6 +17,7 @@ public class StructureMineshaftStart extends StructureStart {
     public StructureMineshaftStart(World worldIn, Random rand, int chunkX, int chunkZ, MapGenMineshaft.Type type) {
         super(chunkX, chunkZ);
         this.mineShaftType = type == null ? MapGenMineshaft.Type.NORMAL : type;
+        updateBoundingBox();
     }
 
     public MapGenMineshaft.Type getType() {
