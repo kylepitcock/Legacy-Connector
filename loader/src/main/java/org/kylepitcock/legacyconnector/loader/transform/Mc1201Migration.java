@@ -384,9 +384,9 @@ public final class Mc1201Migration {
         String base = node.superName;
         for (MethodNode m : node.methods) {
             for (AbstractInsnNode in : m.instructions.toArray()) {
-                if (in instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(base) && call.name.equals("<init>")) {
+                if (in instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(base)) {
                     call.owner = standIn;
-                    call.desc = ctorDesc;
+                    if (call.name.equals("<init>")) call.desc = ctorDesc;   // other super calls (writeToJson...) keep the descriptor the stand-in declares
                 }
             }
         }

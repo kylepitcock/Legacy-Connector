@@ -1,6 +1,7 @@
 package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 
 import com.google.gson.JsonObject;
+import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
 import com.simibubi.create.content.processing.recipe.StandardProcessingRecipe;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -14,17 +15,17 @@ public class LegacyProcessingRecipeSerializer<R extends StandardProcessingRecipe
         super(factory);
     }
 
-    protected void writeToJson(JsonObject json, R recipe) {
+    protected void writeToJson(JsonObject json, ProcessingRecipe<?, ?> recipe) {
     }
 
-    protected R readFromJson(ResourceLocation id, JsonObject json) {
+    protected ProcessingRecipe<?, ?> readFromJson(ResourceLocation id, JsonObject json) {
         throw new UnsupportedOperationException("1.20.1 JSON recipe reading is not used on Create 6");
     }
 
-    protected void writeToBuffer(FriendlyByteBuf buffer, R recipe) {
+    protected void writeToBuffer(FriendlyByteBuf buffer, ProcessingRecipe<?, ?> recipe) {
     }
 
-    protected R readFromBuffer(ResourceLocation id, FriendlyByteBuf buffer) {
+    protected ProcessingRecipe<?, ?> readFromBuffer(ResourceLocation id, FriendlyByteBuf buffer) {
         throw new UnsupportedOperationException("1.20.1 buffer recipe reading is not used on Create 6");
     }
 }
