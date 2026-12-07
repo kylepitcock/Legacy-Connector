@@ -37,6 +37,6 @@ public class SwitchBiomeSource1122 extends BiomeSource {
 
     @Override
     public Holder<Biome> getNoiseBiome(int qx, int qy, int qz, Climate.Sampler sampler) {
-        return SwitchGenerator1122.replaced() ? legacy.getNoiseBiome(qx, qy, qz, sampler) : vanilla.getNoiseBiome(qx, qy, qz, sampler);
+        return SwitchGenerator1122.replacesTerrain() ? legacy.getNoiseBiome(qx, qy, qz, sampler) : vanilla.getNoiseBiome(qx, qy, qz, sampler);
     }
 }
