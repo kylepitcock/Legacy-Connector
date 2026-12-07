@@ -104,6 +104,11 @@ public class RenderManager {
         this.viewerPosZ = net.minecraft.util.Mth.lerp(partialTicks, m.zOld, m.getZ());
     }
 
+    /** The renderer a mod registered for exactly this class, or null. */
+    public Render registeredRenderer(Class<?> cls) {
+        return ((RenderMap) entityRenderMap).registered(cls);
+    }
+
     /** The renderer of a legacy entity class (the closest registered superclass). */
     public Render getEntityClassRenderObject(Class<?> cls) {
         for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
