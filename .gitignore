@@ -70,3 +70,4 @@ tools/dev/verify/suites/zz-*
 /tmp_ac/
 .claude/tmp/
 .claude/worktrees/
+test-mods-*/
