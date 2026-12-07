@@ -185,6 +185,15 @@ public final class EntityBridge {
             client.addEntity(entity.mcc$entity);
             return true;
         }
+        // A populator spawning past its generation region (1.7.10 loaded any chunk): the region throws and takes the chunk down with it,
+        // so the entity joins the level on the server thread.
+        if (world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion region
+                && !region.hasChunk(entity.mcc$entity.blockPosition().getX() >> 4, entity.mcc$entity.blockPosition().getZ() >> 4)) {
+            ServerLevel server = region.getLevel();
+            var late = entity.mcc$entity;
+            server.getServer().execute(() -> server.addFreshEntity(late));
+            return true;
+        }
         return world.mcc$level().addFreshEntity(entity.mcc$entity);
     }
 
