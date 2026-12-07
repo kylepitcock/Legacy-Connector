@@ -150,7 +150,9 @@ public final class SilentFailureChecks {
         var level = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().overworld();
         var pig = EntityType.PIG.create(level);
         if (pig == null) return List.of("could not create a pig");
-        pig.moveTo(0.5, 100, 0.5, 0, 0);
+        // in the spawn chunk, which is loaded: chunk (0, 0) is not when the seed puts the spawn a few chunks away, and the check failed
+        var spawn = level.getSharedSpawnPos();
+        pig.moveTo(spawn.getX() + 0.5, 100, spawn.getZ() + 0.5, 0, 0);
         level.addFreshEntity(pig);
         try {
             var view = org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(pig);
