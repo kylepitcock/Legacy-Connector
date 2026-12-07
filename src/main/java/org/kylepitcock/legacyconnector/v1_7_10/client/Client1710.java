@@ -186,6 +186,8 @@ public final class Client1710 {
     }
 
     /** Legacy items tinted per render pass (spawn eggs, dyed items): layer N of the item model is pass N. */
+    private static final java.util.Set<String> TINT_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private static void onRegisterItemColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
         for (Item item : ItemBridge.modItems()) {
             try {
@@ -200,6 +202,10 @@ public final class Client1710 {
                 try {
                     return 0xFF000000 | item.getColorFromItemStack(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack), tint);
                 } catch (RuntimeException | LinkageError e) {
+                    // a failing colour answers white: say so once per item class, or a whole mod's items silently lose their tint
+                    if (TINT_FAILED.add(item.getClass().getName())) {
+                        org.slf4j.LoggerFactory.getLogger("LegacyConnector/Client").warn("Item colour of {} failed (items drawn white): {}", item.getClass().getName(), e.toString(), e);
+                    }
                     return 0xFFFFFFFF;
                 }
             }, item.mcc$variants.values().toArray(new net.minecraft.world.item.Item[0]));

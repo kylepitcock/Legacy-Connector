@@ -196,6 +196,7 @@ public final class ItemCallbacks {
                 ? InteractionResult.sidedSuccess(player.level().isClientSide) : InteractionResult.PASS;
     }
 
+    private static final java.util.Set<String> NAME_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.concurrent.atomic.AtomicInteger TOOLTIP_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -261,8 +262,9 @@ public final class ItemCallbacks {
         } catch (RuntimeException | LinkageError e) {
             // Names are built for every item at once (the creative search), and a mod's name can depend on another mod that
             // failed to load (BuildCraft facades of MCFrames frames): a broken name must never take the game down.
-            if (TOOLTIP_FAILURES.incrementAndGet() <= 5) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Name of {} failed: {}", legacy, e.toString());
+            // once per item class (a first handful of unrelated failures must not hide a whole mod's items), plus the first few of any
+            if (NAME_FAILED.add(legacy.getClass().getName()) || TOOLTIP_FAILURES.incrementAndGet() <= 5) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Name of {} ({}) failed: {}", legacy, legacy.getClass().getName(), e.toString(), e);
             }
             // A name that depends on stack data the stack lacks (an item whose name reads its NBT, shown without it) still has the
             // item's own name: the stack-less key, as 1.4.7's getItemName() gave.
