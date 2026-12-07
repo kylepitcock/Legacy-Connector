@@ -26,7 +26,10 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
         TileEntitySpecialRenderer<TileEntity> renderer = dispatcher.getRenderer(te);
         if (renderer == null) return;
         if (dispatcher.renderEngine == null) dispatcher.renderEngine = TextureManager.mcc$instance();
-        if (dispatcher.world != te.getWorld()) dispatcher.setWorld(te.getWorld());
+        // the frame's viewer and its position, as 1.12 set them before drawing tile entities: renderers read rendererDispatcher.entity
+        // (devices that highlight the part the player aims at threw on it and drew nothing)
+        var mc = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft();
+        dispatcher.prepare(te.getWorld(), dispatcher.renderEngine, null, mc == null ? null : mc.getRenderViewEntity(), null, partialTick);
         RenderContext.beginWorld(pose, buffers, light, overlay);
         try {
             Tessellator.mcc$reset();
