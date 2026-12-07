@@ -1367,6 +1367,8 @@ public class World implements IBlockAccess {
             return;
         }
         TileEntityBridge.setAt(this, pos(x, y, z), te);
+        // client: the block may be drawn from its tile (a packet handler swaps in the tile that names the texture)
+        if (isRemote) markBlockRangeForRenderUpdate(x, y, z, x, y, z);
     }
 
     public void removeTileEntity(int x, int y, int z) {

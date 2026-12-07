@@ -339,7 +339,65 @@ public abstract class EntityMinecart extends Entity {
 
     /** Whether mobs it rolls into get in (only the rideable cart). */
     public boolean canBeRidden() {
-        return this instanceof EntityMinecartEmpty;
+        return this instanceof EntityMinecartEmpty || mcc$idEraRideable();
+    }
+
+    private Boolean mcc$ownType;
+
+    /**
+     * A cart of a pre-1.5 mod of the plain (rideable) kind: it does not override {@code getMinecartType} (1.7.10 made it abstract, so a
+     * 1.7.10 cart always does) and its {@link #minecartType} is 0.
+     */
+    private boolean mcc$idEraRideable() {
+        if (mcc$ownType == null) {
+            boolean own = false;
+            for (Class<?> c = getClass(); c != null && c != EntityMinecart.class; c = c.getSuperclass()) {
+                // the shim's own carts answer for themselves
+                if (c.getName().startsWith("legacyconnector.")) {
+                    own = true;
+                    break;
+                }
+                try {
+                    c.getDeclaredMethod("getMinecartType");
+                    own = true;
+                    break;
+                } catch (NoSuchMethodException e) {
+                    // the superclass
+                }
+            }
+            mcc$ownType = own || getClass() == EntityMinecart.class;
+        }
+        return !mcc$ownType && minecartType == 0;
+    }
+
+    /** Pre-1.5: right-clicking a rideable cart got in, in the one cart class every mod cart extended ({@code super.interact} did it). */
+    @Override
+    public boolean interactFirst(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
+        if (!mcc$idEraRideable() || !canBeRidden()) return super.interactFirst(player);
+        Entity rider = mcc$get$riddenByEntity(this);
+        if (rider instanceof EntityPlayer && rider != player) return true;
+        if (rider != null && rider != player) return false;
+        if (!mcc$world().isRemote) player.mountEntity(this);
+        return true;
+    }
+
+    /** Pre-1.5 {@code setDamage(int)} (the wobble damage was an int); a mod's cart breaks once it has added enough. */
+    public void setDamage(int damage) {
+        setDamage((float) damage);
+    }
+
+    /** Forge pre-1.5 {@code dropCartAsItem()}: removes the cart and drops {@link #getItemsDropped}. */
+    public void dropCartAsItem() {
+        if (mcc$world().isRemote) return;
+        setDead();
+        for (Object o : getItemsDropped()) {
+            if (o instanceof ItemStack stack && stack.getItem() != null) entityDropItem(stack, 0.0F);
+        }
+    }
+
+    /** Forge pre-1.7 {@code getMaxSpeedRail()}: a mod's own speed limit on rails. */
+    public float getMaxSpeedRail() {
+        return getMaxCartSpeedOnRail();
     }
 
     /** Whether the cart follows rails at all (Railcraft's elevator tracks switch it off). */
@@ -537,7 +595,7 @@ public abstract class EntityMinecart extends Entity {
         Block block = world.getBlock(x, y, z);
         int shape = mcc$railShape(world, block, x, y, z);
         if (canUseRail() && shape >= 0) {
-            double maxSpeed = Math.min(mcc$railMaxSpeed(world, block, x, y, z), getCurrentCartSpeedCapOnRail());
+            double maxSpeed = Math.min(Math.min(mcc$railMaxSpeed(world, block, x, y, z), getCurrentCartSpeedCapOnRail()), getMaxSpeedRail());
             func_145821_a(x, y, z, maxSpeed, getSlopeAdjustment(), block, shape);
             if (mcc$isActivatorRail(world, block, x, y, z)) onActivatorRailPass(x, y, z, mcc$railPowered(world, block, x, y, z));
         } else {
