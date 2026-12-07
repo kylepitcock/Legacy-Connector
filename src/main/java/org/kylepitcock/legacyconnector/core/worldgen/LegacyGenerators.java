@@ -154,7 +154,7 @@ public final class LegacyGenerators {
         String base = "legacy_worldgen/" + baseName(g.generator().getClass());
         ResourceLocation id = ResourceLocation.tryBuild(namespace, base);
         if (id == null) id = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_worldgen/generator");
-        for (int n = 2; IDS.containsValue(id); n++) id = id.withPath(base + "_" + n);
+        for (int n = 2; new java.util.HashSet<>(IDS.values()).contains(id); n++) id = id.withPath(base + "_" + n);
         return id;
     }
 
