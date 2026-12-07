@@ -305,3 +305,8 @@ net/createmod/catnip/net/ClientboundConfigPacket	net/createmod/catnip/net/packet
 net/createmod/catnip/net/ClientboundSimpleActionPacket	net/createmod/catnip/net/packets/ClientboundSimpleActionPacket
 net/createmod/catnip/net/ServerboundConfigPacket	net/createmod/catnip/net/packets/ServerboundConfigPacket
 # END generated (Create)
+# Create 0.5/6.0 (1.20.1) processing recipe types onto Create 6 (1.21.1): the old ProcessingRecipe base is StandardProcessingRecipe (a recipe class extending it extends the layer's LegacyProcessingRecipe, see Mc1201Migration), hand written
+com/simibubi/create/content/processing/recipe/ProcessingRecipeBuilder$ProcessingRecipeParams	com/simibubi/create/content/processing/recipe/ProcessingRecipeParams
+com/simibubi/create/content/processing/recipe/ProcessingRecipeBuilder$ProcessingRecipeFactory	com/simibubi/create/content/processing/recipe/StandardProcessingRecipe$Factory
+com/simibubi/create/content/processing/recipe/ProcessingRecipeSerializer	com/simibubi/create/content/processing/recipe/StandardProcessingRecipe$Serializer
+com/simibubi/create/foundation/fluid/FluidIngredient	net/neoforged/neoforge/fluids/crafting/SizedFluidIngredient
