@@ -108,6 +108,8 @@ public class Framebuffer {
             } else {
                 // Registration runs on a worker while the render thread waits inside client loading.
                 // Waiting here would deadlock: the render queue is drained only after loading ends.
+                // The caller reads the answer once (iChunUtil caches "stencils available" at init): report the pending enable as done.
+                mcc$stencilPending = true;
                 mcc$stencilRequests.submit(target, () -> mcc$isGameMain
                                 ? Minecraft.getInstance().getMainRenderTarget() : mcc$target,
                         call -> com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(call::run),
@@ -117,17 +119,20 @@ public class Framebuffer {
                             mcc$sync();
                         }
                     }, t -> {
+                        mcc$stencilPending = false;
                         if (mcc$stencilFailureLogged.compareAndSet(false, true))
                             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Framebuffer")
                                     .warn("Could not enable the requested legacy stencil buffer", t);
                 });
             }
         }
-        return target.isStencilEnabled();
+        return target.isStencilEnabled() || mcc$stencilPending;
     }
 
+    private volatile boolean mcc$stencilPending;
+
     public boolean isStencilEnabled() {
-        return mcc$target != null && mcc$target.isStencilEnabled();
+        return mcc$target != null && (mcc$target.isStencilEnabled() || mcc$stencilPending);
     }
 
     public void checkFramebufferComplete() {
