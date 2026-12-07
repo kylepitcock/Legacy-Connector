@@ -111,7 +111,8 @@ public class RenderBlocks {
     public static boolean renderItemIn3d(int renderType) {
         return switch (renderType) {
             case 0, 31, 39, 13, 10, 11, 27, 22, 21, 16, 26, 32, 34, 35 -> true;
-            default -> false;
+            // Forge asked the block render handler registered for a mod's own render type
+            default -> legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.instance().renderItemAsFull3DBlock(renderType);
         };
     }
 
