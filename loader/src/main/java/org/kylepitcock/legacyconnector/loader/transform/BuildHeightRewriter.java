@@ -35,6 +35,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * </ul>
  * <p>Two more y sources: a tile entity's local derived from {@code yCoord} ({@link #tileLocals}), and the {@code double y} of an
  * instance method {@code (double x, double y, double z, ...)} of a class holding one world field (rays, {@link #doubleY}).</p>
+ * <p>{@code (int)} of an entity's {@code posY} and of that ray {@code y} becomes floor (see {@link #floorPosY}).</p>
  * <p>{@code y == 0} tests and comparisons against other constants are left alone. Every rewrite keeps the stack empty at the
  * branch, so the existing stack map frames stay valid; the method's max stack grows by one. The runtime answers 0..256 for
  * generation views and dimensions that are that high, so world generation keeps 1.7.10's range (see the shim World's
@@ -56,6 +57,7 @@ public final class BuildHeightRewriter {
         int rewritten = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
+            rewritten += floorPosY(m);
             // IGuiHandler's (id, player, world, x, y, z): y is a marker there, not a height (Railcraft's entity GUIs pass x = entity id, y = -1)
             if (m.name.equals("getServerGuiElement") || m.name.equals("getClientGuiElement")) continue;
             int[] slots = slots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
@@ -201,7 +203,45 @@ public final class BuildHeightRewriter {
             n++;
         }
         if (n > 0) m.maxStack += 2;
+        // the same ray reads its blocks at (int) y, which truncates towards zero: below y=0 that is the block above
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DLOAD || ((VarInsnNode) insn).var != ySlot) continue;
+            if (insn.getNext() != null && insn.getNext().getOpcode() == Opcodes.D2I) {
+                insn = floor(m, insn.getNext());
+                n++;
+            }
+        }
         return n;
+    }
+
+    /**
+     * {@code (int) posY} (also {@code (int) (posY + 0.5)}) is the block an entity is in only while y is not negative, which
+     * 1.7.10 guaranteed: IC2's dynamite centres its 3x3x3 blast on it, so below y=0 it missed the floor. Floor gives the same
+     * result for every y a 1.7.10 world had.
+     */
+    private static int floorPosY(MethodNode m) {
+        int n = 0;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.GETFIELD) continue;
+            FieldInsnNode f = (FieldInsnNode) insn;
+            if (!f.desc.equals("D") || !(f.name.equals("posY") || f.name.equals("prevPosY") || f.name.equals("lastTickPosY"))) continue;
+            AbstractInsnNode next = insn.getNext();
+            if (next != null && (next.getOpcode() == Opcodes.LDC || next.getOpcode() == Opcodes.DCONST_1) && next.getNext() != null
+                    && (next.getNext().getOpcode() == Opcodes.DADD || next.getNext().getOpcode() == Opcodes.DSUB)) {
+                next = next.getNext().getNext();
+            }
+            if (next != null && next.getOpcode() == Opcodes.D2I) {
+                insn = floor(m, next);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static AbstractInsnNode floor(MethodNode m, AbstractInsnNode d2i) {
+        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "floor", "(D)I", false);
+        m.instructions.set(d2i, call);
+        return call;
     }
 
     private static InsnList helper(int worldSlot, String name, String desc) {

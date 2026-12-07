@@ -40,6 +40,11 @@ public final class BuildHeight {
         return world == null ? floor : world.mcc$buildBottom() + floor;
     }
 
+    /** The block coordinate of a position: the loader's replacement for {@code (int) posY}, which is wrong below y=0. */
+    public static int floor(double y) {
+        return (int) Math.floor(y);
+    }
+
     /** The highest y (255 in 1.7.10). */
     public static int lastY(IBlockAccess world) {
         return top(world) - 1;
