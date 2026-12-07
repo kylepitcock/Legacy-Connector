@@ -102,6 +102,7 @@ public final class Mc1201Migration {
         migratePoseEyeHeight(node, h, c);
         swapMobBucketSuper(node);
         swapPathPackSuper(node);
+        swapProcessingRecipeSuper(node);
         swapItemPredicateSuper(node, c);
         renameBusConstant(node);
         dropEmptySubscriber(node);
@@ -357,6 +358,26 @@ public final class Mc1201Migration {
         }
         node.superName = standIn;
         counts.itemPredicateStandIns.add(standIn);
+    }
+
+    /**
+     * A class extending Create's {@code ProcessingRecipe} (an addon's own machine recipe; Create 6 renamed the 1.20.1 class to {@code StandardProcessingRecipe} and
+     * made {@code ProcessingRecipe} a generic base with no id): it extends the stand-in {@code LegacyProcessingRecipe}, which has the 1.20.1 constructor and
+     * {@code rollResults()}, instead; the superclass constructor call follows.
+     */
+    private static void swapProcessingRecipeSuper(ClassNode node) {
+        final String base = "com/simibubi/create/content/processing/recipe/ProcessingRecipe";
+        final String standIn = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyProcessingRecipe";
+        if (!base.equals(node.superName)) return;
+        for (MethodNode m : node.methods) {
+            for (AbstractInsnNode in : m.instructions.toArray()) {
+                if (in instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(base) && call.name.equals("<init>")) {
+                    call.owner = standIn;
+                    call.desc = "(Lcom/simibubi/create/foundation/recipe/IRecipeTypeInfo;Lcom/simibubi/create/content/processing/recipe/ProcessingRecipeParams;)V";
+                }
+            }
+        }
+        node.superName = standIn;
     }
 
     /**
