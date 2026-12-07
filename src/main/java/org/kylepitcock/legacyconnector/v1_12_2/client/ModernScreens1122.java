@@ -33,6 +33,7 @@ public final class ModernScreens1122 {
             if (screen instanceof net.minecraft.client.gui.screens.options.controls.ControlsScreen cs) return new ControlsView(cs);
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen ws) return new WorldSelectionView(ws);
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) return new CreateWorldView(screen);
+            if (screen instanceof net.minecraft.client.gui.screens.options.SoundOptionsScreen) return new SoundOptionsView(screen);
             if (screen instanceof CreativeModeInventoryScreen cs) return new CreativeView(cs);
             if (screen instanceof InventoryScreen is) return new InventoryView(is);
             if (screen instanceof net.minecraft.client.gui.screens.inventory.MerchantScreen ms) return new MerchantView(ms);
@@ -53,6 +54,28 @@ public final class ModernScreens1122 {
 
         CreateWorldView(Screen modern) {
             super(null);
+            this.modern = new java.lang.ref.WeakReference<>(modern);
+            init(this, modern);
+        }
+
+        @Override
+        public Screen mcc$modern() {
+            return modern.get();
+        }
+
+        @Override
+        public void mcc$sync() {
+            Screen s = modern.get();
+            if (s != null) setGuiSize(s.width, s.height);
+        }
+    }
+
+    /** The modern sound options as GuiScreenOptionsSounds, which mods with their own volume sliders put a chooser in front of. */
+    public static final class SoundOptionsView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenOptionsSounds implements ScreenEvents1122.Modern {
+        private final java.lang.ref.WeakReference<Screen> modern;
+
+        SoundOptionsView(Screen modern) {
+            super(null, null);
             this.modern = new java.lang.ref.WeakReference<>(modern);
             init(this, modern);
         }
