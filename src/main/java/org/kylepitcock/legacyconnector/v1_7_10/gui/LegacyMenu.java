@@ -36,7 +36,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         this.clientGui = clientGui;
         this.player = playerInventory.player;
         this.overridesSlotClick = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "slotClick", int.class, int.class, int.class, EntityPlayer.class);
-        this.preDragEra = isPreDragEra(versionOf(legacy.getClass()));
+        this.preDragEra = isPreDragEraClass(legacy.getClass());
         legacy.windowId = windowId;
         legacy.mcc$menu = this;
         for (Object o : legacy.inventorySlots) addSlot(new LegacySlot((legacyconnector.v1_7_10.net.minecraft.inventory.Slot) o));
@@ -101,6 +101,18 @@ public class LegacyMenu extends AbstractContainerMenu {
             return null;
         }
         return org.kylepitcock.legacyconnector.api.internal.VersionLookup.of(cls).orElse(null);
+    }
+
+    private static final ClassValue<Boolean> PRE_1_5 = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return isPreDragEra(versionOf(type));
+        }
+    };
+
+    /** Whether the class is one of a Minecraft 1.4.7 (or 1.2.5) mod. */
+    public static boolean isPreDragEraClass(Class<?> cls) {
+        return PRE_1_5.get(cls);
     }
 
     /** 1.4.7 and older containers have no click modes 4 (throw), 5 (drag split, arrived in 1.5) and 6 (collect). */
