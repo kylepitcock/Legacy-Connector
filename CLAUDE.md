@@ -8,6 +8,11 @@ so the folder can be pushed to the GitHub wiki as is). (Architecture summary: lo
 holding the hand-written shim under `src/main/java/legacyconnector/v1_7_10`, bridges under
 `src/main/java/org/kylepitcock/legacyconnector/v1_7_10/bridge`, synthesized API generator under `loader/.../synth`).
 
+## Picking up the project
+
+Read `AGENTS.md` ("Taking over"), `tools/dev/agent-tasks/BRIEF.md` and `docs/agent-notes/README.md`. "Continue working" means: check new GitHub issues and comments first, then the backlog in the newest `docs/agent-notes/unfinished-*.md`.
+Say plainly in commits and replies what was not tested in a game client. Pushing, commenting, releasing and closing issues need the maintainer's authority.
+
 ## Roadmap and rules
 
 - **Do not stop to report.** In a long or unattended run keep going (test, fix, commit, next problem) until the user says stop; post status in GitHub issue
@@ -118,7 +123,7 @@ holding the hand-written shim under `src/main/java/legacyconnector/v1_7_10`, bri
 
 ## Generated site data and the protected branch
 
-master requires a reviewed pull request, so workflows cannot push to it. Jobs that generate site data (`compat-data.yml`, `probe.yml`)
+master is meant to take reviewed pull requests, and workflows do not push to it (on 2026-12-08 GitHub reported branch protection as disabled; the new owner decides whether to turn it back on). Jobs that generate site data (`compat-data.yml`, `probe.yml`)
 write `docs/data/{mods,probe,reports,resources}.json` to the unprotected branch `site-data` through `tools/compat/site_data.sh`
 (`pull` takes the newer copy before a job runs, `push` commits there). The site (`docs/assets/site.js`) reads that branch first and
 falls back to master. `site-data-sync.yml` copies the files to `site-data` whenever they change on master, so results committed by a

@@ -9,6 +9,48 @@ Legacy Connector runs unmodified old Forge/ModLoader mods on NeoForge 1.21.1 by 
 - **shim**: hand-written copies of the old Minecraft/Forge classes (`src/main/java/legacyconnector/v<version>`) whose methods call the modern game.
 - **bridges**: turn legacy registrations into modern ones (blocks, items, recipes, world generation, capabilities).
 
+## Taking over (new developer or new AI session)
+
+### First hour
+
+1. Install JDK 21 and the `gh` CLI (`gh auth login`). On macOS run `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
+2. Run `bash tools/dev/gate.sh`. Its last line must be `gate: ok`.
+3. Read `CLAUDE.md`, then `tools/dev/agent-tasks/BRIEF.md` (where everything lives; read it instead of exploring).
+4. Read `docs/agent-notes/README.md`: what earlier sessions learned and left open. Start with the newest `unfinished-*` note. These are dated snapshots; the code and the issues win.
+
+### What a fresh clone does not contain
+
+- **Test mods.** All `test-mods*/` folders are gitignored and mods must never be committed or redistributed. Get jars from the issue's links, Modrinth, CurseForge or mcarchive; `tools/compat/fetch_probe_mods.py` and `tools/dev/fetch_test_mods_1122.py` fetch sets.
+- **`run-perfmods/`** (the performance mods for client tests; the list is in `CLAUDE.md`).
+- **`.claude/agents/issue-worker.md`** (Claude Code only): copy it from `tools/dev/agent-tasks/issue-worker.md` as that file says, then restart.
+
+### A "continue working" session
+
+1. `git fetch`, then read every issue and comment newer than the last session. `python3 tools/dev/issue_digest.py <n>` summarises one issue and downloads its attachments.
+2. Take regressions and fresh retests first, then older open items. Skip closed issues and ones that only wait for the reporter.
+3. Reproduce or find the cause, fix, verify, commit one defect at a time.
+4. Reply on the issues (rules below), if you have that role.
+5. Before ending, record what is left in a new `docs/agent-notes/unfinished-<date>.md`.
+
+### Running several agents at once
+
+Optional; it costs more usage. The setup that has worked: one lead and four workers, each in its own worktree with a group of related issues (same Minecraft version or subsystem).
+- Workers commit each fix as soon as it is done, and gate about once per 10 fixes, so little is lost if a run is cut off.
+- Workers do not push or comment. The lead merges with `tools/dev/merge-workers.sh <branch>...` (gates the merged result before master moves; `--push` publishes it) whenever a worker reports, not only at the end.
+- One game server at a time, or give each its own ports (`VERIFY_PORT_BASE`).
+- Unmerged branches exist only on the machine that made them. Push or merge them before handing the machine over.
+
+### Platforms
+
+- `tools/dev/gate.sh` works on Windows and macOS.
+- `tools/dev/verify.sh` is written for Windows (it needs `python`); on macOS its suites have been skipped as missing jars. Use `tools/dev/run-subset.sh` there.
+- `run-subtest` has no fixed world seed: set `level-seed` before comparing two runs.
+- Client tests: Docker (`tools/dev/docker-headless.sh`) on macOS, `tools/dev/quick-shots.sh` on Windows.
+
+### Maintainer-only access
+
+Releases and store publishing use repository secrets (`MODRINTH_TOKEN`, `CURSEFORGE_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` for the Claude workflows). A new owner must set their own; never commit them. Every push to master publishes a nightly build that players use.
+
 ## Design rules (a change that breaks one is rejected)
 
 1. **Fix generically.** Implement the missing legacy API so every mod that uses it works. Code keyed by a mod's name is allowed only under a `compat/` package, when no general fix exists and the mod is popular. A checker enforces this (`tools/dev/check_mod_specific.py`).
@@ -46,7 +88,7 @@ Things that bite:
 ## Merging
 
 - One branch per task, in its own git worktree. Merge commits, no rebases, no force pushes.
-- master is protected and feeds an automatic nightly build. A change goes to master only after the gate and the suites of the versions it touches pass on the merged result.
+- master takes reviewed pull requests (see `CLAUDE.md`) and feeds an automatic nightly build. A change goes to master only after the gate and the suites of the versions it touches pass on the merged result.
 - Client-visible changes that were never run in a client are held back or labeled as untested; they are not announced as fixed.
 - Generated site data is pushed by workflows to the `site-data` branch, not to master.
 
