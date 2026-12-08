@@ -102,6 +102,18 @@ public class RenderBiped extends RenderLiving {
         model.heldItemLeft = modelBipedMain.heldItemLeft;
         model.isSneak = modelBipedMain.isSneak;
         model.aimedBow = modelBipedMain.aimedBow;
+        // Forge: the item's own armour model replaces the vanilla one (robe hoods and flaps), as on players
+        ModelBiped own = armor.getArmorModel(entity, stack, pass);
+        if (own != null) {
+            own.heldItemRight = modelBipedMain.heldItemRight;
+            own.heldItemLeft = modelBipedMain.heldItemLeft;
+            own.isSneak = modelBipedMain.isSneak;
+            own.aimedBow = modelBipedMain.aimedBow;
+            model = own;
+        }
+        model.onGround = modelBipedMain.onGround;
+        model.isRiding = modelBipedMain.isRiding;
+        model.isChild = modelBipedMain.isChild;
         setRenderPassModel(model);
         return 1;
     }
