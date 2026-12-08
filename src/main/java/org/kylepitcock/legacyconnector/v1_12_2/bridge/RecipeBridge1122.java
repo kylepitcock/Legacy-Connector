@@ -77,13 +77,18 @@ public final class RecipeBridge1122 {
             if (!Registries1122.RECIPES.containsValue(r)) continue; // removed (CraftTweaker, mods)
             try {
                 JsonObject json = r instanceof ShapedRecipes s ? shaped(s) : r instanceof ShapelessRecipes s ? shapeless(s) : null;
-                if (json == null) {
-                    if (!(r instanceof ShapedRecipes) && !(r instanceof ShapelessRecipes)) LOG.debug("Recipe class {} is not bridged yet", r.getClass().getName());
-                    else dropped(r, "an ingredient cannot be expressed (missing item or empty ore name)");
-                    continue;
-                }
                 var name = r.getRegistryName();
-                if (LegacyRecipes1122.overridesLogic(r)) {
+                if (json == null) {
+                    if (r instanceof ShapedRecipes || r instanceof ShapelessRecipes) {
+                        dropped(r, "an ingredient cannot be expressed (missing item or empty ore name)");
+                        continue;
+                    }
+                    if (name == null || !LegacyRecipes1122.overridesLogic(r)) continue;
+                    // a recipe class of the mod's own (IC2's electric-item recipes): the legacy object decides everything
+                    json = new JsonObject();
+                    json.addProperty("type", LegacyRecipes1122.customType());
+                    json.addProperty("legacy", name.toString());
+                } else if (LegacyRecipes1122.overridesLogic(r)) {
                     // the mod's own matching or result (upgrades keeping NBT, kits that fit one tier): the pattern is the data pack's, the logic the legacy object's
                     json.addProperty("type", r instanceof ShapedRecipes ? LegacyRecipes1122.shapedType() : LegacyRecipes1122.shapelessType());
                     json.addProperty("legacy", name.toString());

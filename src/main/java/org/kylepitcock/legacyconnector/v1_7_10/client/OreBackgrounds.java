@@ -129,6 +129,7 @@ public final class OreBackgrounds {
                     result = sprite + "_deepslate";
                     String file = "assets/" + Ids.namespace(domain) + "/textures/" + path + "_deepslate.png";
                     out.put(file, () -> recolored);
+                    copyAnimation(domain, path, file, out);
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -136,6 +137,11 @@ public final class OreBackgrounds {
         }
         DEEP_DONE.put(sprite, result);
         return result;
+    }
+
+    private static void copyAnimation(String domain, String path, String file, Map<String, Supplier<byte[]>> out) {
+        byte[] meta = LegacySprites.modTexture(domain, "textures/" + path + ".png.mcmeta");
+        if (meta != null) out.put(file + ".mcmeta", () -> meta);
     }
 
     private static void generated(String sprite, String deep, Map<String, Supplier<byte[]>> out) {
@@ -148,7 +154,10 @@ public final class OreBackgrounds {
         byte[] original = LegacySprites.modTexture(domain, "textures/" + path + ".png");
         try {
             byte[] recolored = original == null || deepslate == null ? null : recolor(original, new BufferedImage[] {deepslate, null, null}, path.toLowerCase(Locale.ROOT));
-            if (recolored != null) out.put(file, () -> recolored);
+            if (recolored != null) {
+                out.put(file, () -> recolored);
+                copyAnimation(domain, path, file, out);
+            }
         } catch (IOException | RuntimeException e) {
             // keep going
         }
@@ -167,12 +176,13 @@ public final class OreBackgrounds {
         }
     }
 
-    /** The texture with its host rock pixels replaced, or null when it has no recognisable host rock (or is animated). */
+    /** The texture (or animation strip) with its host rock pixels replaced, or null when it has no recognisable host rock. */
     static byte[] recolor(byte[] png, BufferedImage[] hosts, String lowerName) throws IOException {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
-        if (image == null || image.getWidth() != image.getHeight()) return null;
+        if (image == null || image.getHeight() % image.getWidth() != 0) return null;
         int size = image.getWidth();
-        int[] pixels = image.getRGB(0, 0, size, size, null, 0, size);
+        int height = image.getHeight(); // an animation is a vertical strip of square frames
+        int[] pixels = image.getRGB(0, 0, size, height, null, 0, size);
         int best = -1;
         double bestShare = 0;
         for (int host = 0; host < LEGACY_HOSTS.length; host++) {
@@ -188,19 +198,19 @@ public final class OreBackgrounds {
         if (best < 0 || bestShare < MIN_BACKGROUND_SHARE) return null;
         BufferedImage replacement = hosts[best];
         int changed = 0;
-        for (int y = 0; y < size; y++) {
+        for (int y = 0; y < height; y++) {
             for (int x = 0; x < size; x++) {
                 int p = pixels[y * size + x];
                 if (!isHost(p, best) || (p >>> 24) < 200) continue;
                 int hx = x * replacement.getWidth() / size;
-                int hy = y * replacement.getHeight() / size;
+                int hy = (y % size) * replacement.getHeight() / size;
                 pixels[y * size + x] = pixel(replacement, hx, hy);
                 changed++;
             }
         }
         if (changed == 0) return null;
-        BufferedImage result = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        result.setRGB(0, 0, size, size, pixels, 0, size);
+        BufferedImage result = new BufferedImage(size, height, BufferedImage.TYPE_INT_ARGB);
+        result.setRGB(0, 0, size, height, pixels, 0, size);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(result, "png", bytes);
         return bytes.toByteArray();

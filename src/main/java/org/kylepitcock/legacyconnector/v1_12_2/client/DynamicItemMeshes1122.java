@@ -21,11 +21,23 @@ final class DynamicItemMeshes1122 {
 
     private DynamicItemMeshes1122() {}
 
-    static void wrap(Map<ModelResourceLocation, BakedModel> models) {
+    /** The mesh definitions that exist now; those added later were registered during the bake. */
+    static java.util.Set<Object> registered() {
+        java.util.Set<Object> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (var item : ItemBridge1122.modItems()) {
             var mesh = ModelLoader.mcc$mesh(item);
-            // Declared variants already use the generated mesh-property model. Preserve that path.
-            if (mesh == null || !ModelLoader.mcc$variantList(item).isEmpty()) continue;
+            if (mesh != null) out.add(mesh);
+        }
+        return out;
+    }
+
+    /** @param before the mesh definitions registered before ModelBakeEvent (the generated assets know only those) */
+    static void wrap(Map<ModelResourceLocation, BakedModel> models, java.util.Set<Object> before) {
+        for (var item : ItemBridge1122.modItems()) {
+            var mesh = ModelLoader.mcc$mesh(item);
+            // Variants declared with an earlier mesh already use the generated mesh-property model. Preserve that path. A mesh set in
+            // ModelBakeEvent (IC2 registers its models, variants and meshes there) has only the models the event put.
+            if (mesh == null || before.contains(mesh) && !ModelLoader.mcc$variantList(item).isEmpty()) continue;
             for (var modern : ItemBridge1122.variants(item).values()) {
                 if (modern == null) continue;
                 var key = ModelResourceLocation.inventory(BuiltInRegistries.ITEM.getKey(modern));

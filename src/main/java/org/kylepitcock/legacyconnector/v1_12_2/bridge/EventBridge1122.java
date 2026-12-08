@@ -54,7 +54,7 @@ public final class EventBridge1122 {
     /** Set while a legacy item's onBlockStartBreak runs, so the blocks it breaks do not start it again. */
     private static final ThreadLocal<Boolean> START_BREAK = ThreadLocal.withInitial(() -> false);
 
-    private static EntityPlayer player(net.minecraft.world.entity.player.Player p) {
+    static EntityPlayer player(net.minecraft.world.entity.player.Player p) {
         return EntityBridge1122.wrap(p) instanceof EntityPlayer player ? player : null;
     }
 
@@ -180,6 +180,7 @@ public final class EventBridge1122 {
             else if (legacy.getComponent() != component && legacy.getComponent() != null) e.setMessage(legacy.getComponent().mcc$modern());
         });
         registerLiving(bus);
+        ArmorBridge1122.register(bus);
         registerInteractions(bus);
         registerAreaF(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Client.register(bus);
@@ -523,6 +524,7 @@ public final class EventBridge1122 {
                 if (wants(FMLNetworkEvent.ClientDisconnectionFromServerEvent.class))
                     post(new FMLNetworkEvent.ClientDisconnectionFromServerEvent(legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(e.getConnection())));
             });
+            bus.addListener((net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) -> itemTooltip(e));
             bus.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Pre e) -> {
                 if (wants(TickEvent.ClientTickEvent.class)) post(new TickEvent.ClientTickEvent(TickEvent.Phase.START));
             });
@@ -537,6 +539,43 @@ public final class EventBridge1122 {
                 // normally posted from the GUI pass (renderTickEnd); a frame that drew neither a screen nor the HUD (F1) still ends here
                 if (!frameEndPosted && wants(TickEvent.RenderTickEvent.class) && net.minecraft.client.Minecraft.getInstance().screen == null) post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, e.getPartialTick().getGameTimeDeltaPartialTick(false)));
             });
+        }
+    }
+
+    /** In a class of its own: verifying the bridge must not load the local player class on a dedicated server. */
+    private static final class LocalViewer {
+        static net.minecraft.world.entity.player.Player get() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
+    }
+
+    /** 1.12.2 tooltip handlers edit a list of formatted strings: unchanged lines keep their modern component. */
+    private static void itemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
+        var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.ItemTooltipEvent.class;
+        if (!wants(type) || e.getItemStack().isEmpty()) return;
+        // the creative search index builds tooltips with no player; handlers read the player's world unguarded
+        var modern = e.getEntity() != null ? e.getEntity() : LocalViewer.get();
+        if (modern == null) return;
+        EntityPlayer player = player(modern);
+        if (player == null) return;
+        java.util.List<net.minecraft.network.chat.Component> original = new java.util.ArrayList<>(e.getToolTip());
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (var c : original) lines.add(c.getString());
+        var before = java.util.List.copyOf(lines);
+        post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.ItemTooltipEvent(Stacks1122.fromModern(e.getItemStack()), player, lines,
+                e.getFlags().isAdvanced()));
+        if (lines.equals(before)) return;
+        e.getToolTip().clear();
+        int from = 0;
+        for (String line : lines) {
+            int at = from;
+            while (at < before.size() && !before.get(at).equals(line)) at++;
+            if (at < before.size()) {
+                e.getToolTip().add(original.get(at));
+                from = at + 1;
+            } else {
+                e.getToolTip().add(net.minecraft.network.chat.Component.literal(String.valueOf(line)));
+            }
         }
     }
 

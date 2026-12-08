@@ -76,7 +76,34 @@ public final class TwinOres1122 {
         return t.block().defaultBlockState().setValue(Legacy1122Block.META, meta);
     }
 
+    /** Variant blocks removed in the current tick, per level and position. */
+    private record Removed(net.minecraft.world.level.Level level, long pos) {}
+
+    private static final Map<Removed, Map.Entry<Long, net.minecraft.world.level.block.Block>> REMOVED = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean listening;
+
+    public static void removed(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.Block twin) {
+        long now = level.getGameTime();
+        if (REMOVED.size() > 256) REMOVED.values().removeIf(e -> e.getKey() != now);
+        REMOVED.put(new Removed(level, pos.asLong()), Map.entry(now, twin));
+    }
+
+    /** An item entity of the stone ore's item appearing where the variant was just mined is the variant's. */
+    private static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (REMOVED.isEmpty() || event.loadedFromDisk() || !(event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity entity)) return;
+        var twin = ITEMS.get(entity.getItem().getItem());
+        if (!(twin instanceof net.minecraft.world.item.BlockItem item)) return;
+        var removed = REMOVED.get(new Removed(event.getLevel(), entity.blockPosition().asLong()));
+        if (removed == null || removed.getKey() != event.getLevel().getGameTime() || removed.getValue() != item.getBlock()) return;
+        var stack = entity.getItem();
+        entity.setItem(new net.minecraft.world.item.ItemStack(twin.builtInRegistryHolder(), stack.getCount(), stack.getComponentsPatch()));
+    }
+
     public static synchronized void register() {
+        if (!listening) {
+            listening = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(TwinOres1122::onJoin);
+        }
         // block -> metadata that the ore dictionary lists as stone-hosted ores (WILDCARD for all), and the names
         Map<Block, Set<Integer>> metas = new IdentityHashMap<>();
         Map<Block, Set<String>> names = new IdentityHashMap<>();

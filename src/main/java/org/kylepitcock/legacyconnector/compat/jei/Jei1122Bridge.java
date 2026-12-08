@@ -1130,6 +1130,16 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             }
         }
 
+        /** An input that is a mod ore also takes its deepslate variant (legacy code sees the same item), so a lookup of that finds the recipe. */
+        private static void addDeepslate(List<net.minecraft.world.item.ItemStack> stacks) {
+            for (var stack : List.copyOf(stacks)) {
+                var twin = org.kylepitcock.legacyconnector.v1_12_2.bridge.TwinOres1122.twinItem(stack.getItem());
+                if (twin != null && stacks.stream().noneMatch(o -> o.is(twin))) {
+                    stacks.add(new net.minecraft.world.item.ItemStack(twin.builtInRegistryHolder(), stack.getCount(), stack.getComponentsPatch()));
+                }
+            }
+        }
+
         /** The legacy slots as modern ones (an item slot's item sat one pixel inside its frame). */
         void emit(IRecipeLayoutBuilder builder) {
             for (var e : items.slots.entrySet()) {
@@ -1139,6 +1149,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                 List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>();
                 // a slot of an ingredient type of the mod's own (Mekanism's gases) holds objects of that type: left out, not bridged
                 for (Object o : s.stacks) if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack st && !st.isEmpty()) stacks.add(Stacks1122.toModern(st));
+                if (s.input) addDeepslate(stacks);
                 slot.addItemStacks(stacks);
                 if (s.background != null) slot.setBackground(modern(s.background), -1, -1);
                 if (!items.tooltips.isEmpty()) {

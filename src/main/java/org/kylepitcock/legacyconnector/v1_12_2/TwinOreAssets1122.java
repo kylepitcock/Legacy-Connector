@@ -112,6 +112,8 @@ final class TwinOreAssets1122 {
         byte[] recolored = png == null ? null : org.kylepitcock.legacyconnector.v1_7_10.client.OreBackgrounds.onDeepslate(png, id.getPath());
         if (recolored == null) return null;
         out.put("assets/" + id.getNamespace() + "/textures/" + id.getPath() + "_deepslate.png", () -> recolored);
+        byte[] animation = bytes("assets/" + id.getNamespace() + "/textures/" + id.getPath() + ".png.mcmeta");
+        if (animation != null) out.put("assets/" + id.getNamespace() + "/textures/" + id.getPath() + "_deepslate.png.mcmeta", () -> animation);
         return id + "_deepslate";
     }
 

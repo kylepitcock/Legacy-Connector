@@ -8,3 +8,9 @@ net/minecraft/network/codec/StreamEncoder	accept	(Ljava/lang/Object;Ljava/lang/O
 net/minecraft/network/FriendlyByteBuf$Writer	accept	(Ljava/lang/Object;Ljava/lang/Object;)V	encode
 net/minecraft/network/codec/StreamDecoder	apply	(Ljava/lang/Object;)Ljava/lang/Object;	decode
 net/minecraft/network/FriendlyByteBuf$Reader	apply	(Ljava/lang/Object;)Ljava/lang/Object;	decode
+# renamed methods that mods override in subclasses (mc-members.tsv only renames them on the Minecraft class itself)
+net/minecraft/world/effect/MobEffect	isDurationEffectTick	(II)Z	shouldApplyEffectTickThisTick
+net/minecraft/world/entity/Entity	onAddedToWorld	()V	onAddedToLevel
+net/minecraft/world/entity/Entity	onRemovedFromWorld	()V	onRemovedFromLevel
+net/minecraft/world/level/block/ChangeOverTimeBlock	onRandomTick	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	changeOverTime
+net/minecraft/client/gui/components/AbstractSelectionList	renderList	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	renderListItems

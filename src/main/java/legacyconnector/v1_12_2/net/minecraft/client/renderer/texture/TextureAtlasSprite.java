@@ -13,7 +13,6 @@ import org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122;
  * A 1.12.2 atlas sprite. The modern block atlas does the stitching: once it is built, every legacy sprite takes its position, size and
  * uv range from the modern sprite of the same name ({@link #mcc$sync}), and its first frame's pixels for code that reads them.
  */
-@net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
 public class TextureAtlasSprite {
     private ResourceLocation[] dependencies = new ResourceLocation[0];
     protected final String iconName;
@@ -82,58 +81,12 @@ public class TextureAtlasSprite {
      * texture's). Called after each atlas build for the sprites legacy code holds.
      */
     public void mcc$sync(net.minecraft.client.renderer.texture.TextureAtlasSprite modern) {
-        if (modern == null) return;
-        mcc$pinned = false;
-        mcc$modern = modern;
-        var contents = modern.contents();
-        width = contents.width();
-        height = contents.height();
-        originX = modern.getX();
-        originY = modern.getY();
-        rotated = false;
-        minU = modern.getU0();
-        maxU = modern.getU1();
-        minV = modern.getV0();
-        maxV = modern.getV1();
-        framesTextureData = Lists.newArrayList();
-        try {
-            var image = contents.getOriginalImage();
-            if (image != null) {
-                int frames = Math.max(1, image.getHeight() / Math.max(1, height));
-                int w = Math.min(width, image.getWidth());
-                for (int frame = 0; frame < frames; frame++) {
-                    int[] pixels = new int[width * height];
-                    for (int y = 0; y < height && frame * height + y < image.getHeight(); y++) {
-                        for (int x = 0; x < w; x++) {
-                            int abgr = image.getPixelRGBA(x, frame * height + y);
-                            pixels[y * width + x] = abgr & 0xFF00FF00 | (abgr >> 16 & 255) | (abgr & 255) << 16;
-                        }
-                    }
-                    framesTextureData.add(new int[][] {pixels});
-                }
-            }
-        } catch (RuntimeException e) {
-            // pixels not available (the image was released); the sprite still has its position
-        }
+        Client.sync(this, modern);
     }
 
     /** The modern sprite this one shows (stitched lazily if legacy code asks before the atlas reload told it). */
     public net.minecraft.client.renderer.texture.TextureAtlasSprite mcc$modern() {
-        // a private sprite keeps its own uv range (the atlas has no sprite of its name: syncing gave it the missing sprite's)
-        if (mcc$modern == null && !mcc$ownSheet) {
-            // Model texture getters can return a private sprite already placed within a stitched sheet.
-            // Let its own UV and pixel callbacks describe that region before resolving a texture by name.
-            if (!mcc$pinned && width > 0 && height > 0) {
-                mcc$pinned = true;
-                try {
-                    mcc$modern = org.kylepitcock.legacyconnector.v1_12_2.client.SpriteRegion1122.of(this);
-                } finally {
-                    mcc$pinned = false;
-                }
-            }
-            if (mcc$modern == null) mcc$sync(Sprites1122.sprite(getIconName()));
-        }
-        return mcc$modern;
+        return Client.modern(this);
     }
 
     /** The modern sprite last synchronized with, without looking one up. */
@@ -149,7 +102,10 @@ public class TextureAtlasSprite {
     }
 
     private void ensure() {
-        if (!mcc$pinned && mcc$modern == null && maxU == 0.0F && maxV == 0.0F) mcc$sync(Sprites1122.sprite(getIconName()));
+        // a dedicated server has no atlas: the sprite keeps whatever the mod set on it
+        if (!mcc$pinned && mcc$modern == null && maxU == 0.0F && maxV == 0.0F && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            Client.lookUp(this);
+        }
     }
 
     public int getOriginX() {
@@ -330,8 +286,7 @@ public class TextureAtlasSprite {
     }
 
     public boolean hasAnimationMetadata() {
-        net.minecraft.client.renderer.texture.TextureAtlasSprite m = mcc$modern();
-        return m != null && m.contents().getUniqueFrames().count() > 1;
+        return Client.animated(this);
     }
 
     public void setFramesTextureData(List<int[][]> newFramesTextureData) {
@@ -375,7 +330,80 @@ public class TextureAtlasSprite {
     }
 
     public int getPixelRGBA(int frameIndex, int x, int y) {
-        net.minecraft.client.renderer.texture.TextureAtlasSprite m = mcc$modern();
-        return m == null ? 0 : m.getPixelRGBA(frameIndex, x, y);
+        return Client.pixel(this, frameIndex, x, y);
+    }
+
+    /** Everything that touches the modern atlas: in a class of its own, so the sprite verifies and loads on a dedicated server. */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    private static final class Client {
+        static void sync(TextureAtlasSprite self, net.minecraft.client.renderer.texture.TextureAtlasSprite modern) {
+            if (modern == null) return;
+            self.mcc$pinned = false;
+            self.mcc$modern = modern;
+            var contents = modern.contents();
+            int width = contents.width();
+            int height = contents.height();
+            self.width = width;
+            self.height = height;
+            self.originX = modern.getX();
+            self.originY = modern.getY();
+            self.rotated = false;
+            self.minU = modern.getU0();
+            self.maxU = modern.getU1();
+            self.minV = modern.getV0();
+            self.maxV = modern.getV1();
+            self.framesTextureData = Lists.newArrayList();
+            try {
+                var image = contents.getOriginalImage();
+                if (image != null) {
+                    int frames = Math.max(1, image.getHeight() / Math.max(1, height));
+                    int w = Math.min(width, image.getWidth());
+                    for (int frame = 0; frame < frames; frame++) {
+                        int[] pixels = new int[width * height];
+                        for (int y = 0; y < height && frame * height + y < image.getHeight(); y++) {
+                            for (int x = 0; x < w; x++) {
+                                int abgr = image.getPixelRGBA(x, frame * height + y);
+                                pixels[y * width + x] = abgr & 0xFF00FF00 | (abgr >> 16 & 255) | (abgr & 255) << 16;
+                            }
+                        }
+                        self.framesTextureData.add(new int[][] {pixels});
+                    }
+                }
+            } catch (RuntimeException e) {
+                // pixels not available (the image was released); the sprite still has its position
+            }
+        }
+
+        static void lookUp(TextureAtlasSprite self) {
+            sync(self, Sprites1122.sprite(self.getIconName()));
+        }
+
+        static net.minecraft.client.renderer.texture.TextureAtlasSprite modern(TextureAtlasSprite self) {
+            // a private sprite keeps its own uv range (the atlas has no sprite of its name: syncing gave it the missing sprite's)
+            if (self.mcc$modern == null && !self.mcc$ownSheet) {
+                // Model texture getters can return a private sprite already placed within a stitched sheet.
+                // Let its own UV and pixel callbacks describe that region before resolving a texture by name.
+                if (!self.mcc$pinned && self.width > 0 && self.height > 0) {
+                    self.mcc$pinned = true;
+                    try {
+                        self.mcc$modern = org.kylepitcock.legacyconnector.v1_12_2.client.SpriteRegion1122.of(self);
+                    } finally {
+                        self.mcc$pinned = false;
+                    }
+                }
+                if (self.mcc$modern == null) lookUp(self);
+            }
+            return self.mcc$modern;
+        }
+
+        static boolean animated(TextureAtlasSprite self) {
+            var m = modern(self);
+            return m != null && m.contents().getUniqueFrames().count() > 1;
+        }
+
+        static int pixel(TextureAtlasSprite self, int frameIndex, int x, int y) {
+            var m = modern(self);
+            return m == null ? 0 : m.getPixelRGBA(frameIndex, x, y);
+        }
     }
 }

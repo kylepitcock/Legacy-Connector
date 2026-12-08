@@ -25,6 +25,13 @@ public class TwinOreBlock1122 extends Legacy1122Block {
         return Component.translatable("block.legacyconnector.deepslate_ore", super.getName());
     }
 
+    /** Legacy mining code (area hammers, drills) drops the stone ore's item for this block: remembered so those drops become the variant's. */
+    @Override
+    public void onRemove(BlockState state, net.minecraft.world.level.Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide && newState.getBlock() != this) TwinOres1122.removed(level, pos, this);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> out = new ArrayList<>();
