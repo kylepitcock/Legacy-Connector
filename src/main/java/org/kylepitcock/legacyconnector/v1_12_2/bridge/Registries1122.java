@@ -139,6 +139,16 @@ public final class Registries1122 {
     public static final Reg<legacyconnector.v1_12_2.net.minecraft.potion.Potion> POTIONS = new Reg<>(legacyconnector.v1_12_2.net.minecraft.potion.Potion.class, org.kylepitcock.legacyconnector.v1_12_2.entity.Effects1122::register);
     public static final Reg<legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment> ENCHANTMENTS =
             new Reg<>(legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.class, e -> {});
+
+    static {
+        POTIONS.vanillaIds(1, "speed slowness haste mining_fatigue strength instant_health instant_damage jump_boost nausea regeneration resistance "
+                + "fire_resistance water_breathing invisibility blindness night_vision hunger weakness poison wither health_boost absorption "
+                + "saturation glowing levitation luck unluck");
+        ENCHANTMENTS.vanillaIds(0, "protection fire_protection feather_falling blast_protection projectile_protection respiration aqua_affinity thorns "
+                + "depth_strider frost_walker binding_curse - - - - - sharpness smite bane_of_arthropods knockback fire_aspect looting sweeping - - - - - - - - - "
+                + "efficiency silk_touch unbreaking fortune - - - - - - - - - - - - power punch flame infinity - - - - - - - - - luck_of_the_sea lure "
+                + "- - - - - - - mending vanishing_curse");
+    }
     public static final Reg<legacyconnector.v1_12_2.net.minecraft.util.SoundEvent> SOUND_EVENTS =
             new Reg<>(legacyconnector.v1_12_2.net.minecraft.util.SoundEvent.class, s -> {});
 
@@ -281,7 +291,22 @@ public final class Registries1122 {
             }
         }
 
-        /** Numeric ids are registration order; the numbering is rebuilt after the registry grows, so lookups stay O(1). */
+        /** The numbers 1.12 gave vanilla entries, by path (potions and enchantments, which mods name by number). */
+        private Map<String, Integer> vanillaIds = Map.of();
+        private int numbered;
+
+        /** @param names the vanilla entries in id order from {@code first}, null or empty for a gap */
+        void vanillaIds(int first, String names) {
+            Map<String, Integer> ids = new java.util.HashMap<>();
+            String[] split = names.split(" ", -1);
+            for (int i = 0; i < split.length; i++) if (!split[i].equals("-")) ids.put(split[i], first + i);
+            vanillaIds = ids;
+        }
+
+        /**
+         * Numeric ids are registration order (after the vanilla numbers, where those are fixed); the numbering is rebuilt after the registry
+         * grows, so lookups stay O(1).
+         */
         private java.util.List<V> byId;
         private Map<V, Integer> idOf;
         /** The answer of {@link #getValues()} until the next change (cleared by every write to {@link #byName}). */
@@ -289,10 +314,26 @@ public final class Registries1122 {
 
         private void numbering() {
             ensureVanilla();
-            if (byId != null && byId.size() == byName.size()) return;
-            byId = new ArrayList<>(byName.values());
+            if (byId != null && numbered == byName.size()) return;
+            numbered = byName.size();
             idOf = new IdentityHashMap<>();
-            for (int i = 0; i < byId.size(); i++) idOf.putIfAbsent(byId.get(i), i);
+            if (vanillaIds.isEmpty()) {
+                byId = new ArrayList<>(byName.values());
+                for (int i = 0; i < byId.size(); i++) idOf.putIfAbsent(byId.get(i), i);
+                return;
+            }
+            int next = java.util.Collections.max(vanillaIds.values()) + 1;
+            byId = new ArrayList<>(java.util.Collections.nCopies(next, (V) null));
+            for (var e : byName.entrySet()) {
+                Integer fixed = "minecraft".equals(e.getKey().getNamespace()) ? vanillaIds.get(e.getKey().getPath()) : null;
+                if (fixed == null) {
+                    fixed = byId.size();
+                    byId.add(e.getValue());
+                } else {
+                    byId.set(fixed, e.getValue());
+                }
+                idOf.putIfAbsent(e.getValue(), fixed);
+            }
         }
 
         @Override
