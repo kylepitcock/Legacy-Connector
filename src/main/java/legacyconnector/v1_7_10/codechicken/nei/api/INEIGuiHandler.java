@@ -4,8 +4,8 @@ import legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 
 /**
- * NEI's per-GUI hook (item panel layout, slots hidden under a GUI, drag and drop). JEI lays out its own panel, so handlers are
- * accepted and never asked; the type exists because mods subclass {@link INEIGuiAdapter} and register the instance (DragonAPI's
+ * NEI's per-GUI hook (item panel layout, slots hidden under a GUI, drag and drop). JEI lays out its own panel; the layer only asks
+ * {@link #hideItemPanelSlot} for the areas to keep free. the type exists because mods subclass {@link INEIGuiAdapter} and register the instance (DragonAPI's
  * TooltipOccluder: with a synthesized adapter that did not implement this interface, its NEI config failed verification and
  * DragonAPI with every Reika mod failed to load).
  */

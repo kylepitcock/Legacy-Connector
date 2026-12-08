@@ -146,6 +146,50 @@ public final class NeiBridge {
 
     private NeiBridge() {}
 
+    private static final List<legacyconnector.v1_7_10.codechicken.nei.api.INEIGuiHandler> GUI_HANDLERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void registerGuiHandler(legacyconnector.v1_7_10.codechicken.nei.api.INEIGuiHandler handler) {
+        if (handler != null) GUI_HANDLERS.add(handler);
+    }
+
+    /**
+     * The areas beside a legacy GUI that its mods asked NEI to keep free ({@code hideItemPanelSlot}: CoFH's side tabs opening to the right),
+     * as {x, y, width, height} in screen coordinates: every item panel cell outside the GUI is asked, as NEI asked its slots.
+     */
+    public static List<int[]> hiddenPanelAreas(legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gui, int left, int width,
+            int screenWidth, int screenHeight) {
+        List<int[]> out = new ArrayList<>();
+        if (GUI_HANDLERS.isEmpty()) return out;
+        int cell = 18;
+        for (int y = 0; y < screenHeight; y += cell) {
+            for (int side = 0; side < 2; side++) {
+                int from = side == 0 ? 0 : left + width, to = side == 0 ? left : screenWidth;
+                int start = -1;
+                for (int x = from; x < to + cell; x += cell) {
+                    boolean hidden = x < to && hidden(gui, x, y, cell);
+                    if (hidden && start < 0) start = x;
+                    if (!hidden && start >= 0) {
+                        out.add(new int[] {start, y, Math.min(x, to) - start, cell});
+                        start = -1;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean hidden(legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gui, int x, int y, int cell) {
+        for (var handler : GUI_HANDLERS) {
+            try {
+                if (handler.hideItemPanelSlot(gui, x, y, cell, cell)) return true;
+            } catch (RuntimeException | LinkageError e) {
+                GUI_HANDLERS.remove(handler);
+                LOG.warn("NEI GUI handler {} failed: {}", handler.getClass().getName(), e.toString());
+            }
+        }
+        return false;
+    }
+
     public static synchronized void registerCraftingHandler(ICraftingHandler handler) {
         if (handler != null) CRAFTING.putIfAbsent(handler.getClass(), handler);
     }

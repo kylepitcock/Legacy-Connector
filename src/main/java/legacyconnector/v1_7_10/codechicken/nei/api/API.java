@@ -104,6 +104,7 @@ public class API {
     }
 
     public static void registerNEIGuiHandler(INEIGuiHandler handler) {
+        org.kylepitcock.legacyconnector.compat.nei.NeiBridge.registerGuiHandler(handler);
     }
 
     public static void setGuiOffset(Class<? extends GuiContainer> gui, int x, int y) {
