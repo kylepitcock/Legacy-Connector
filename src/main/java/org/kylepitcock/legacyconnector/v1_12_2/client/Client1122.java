@@ -206,6 +206,7 @@ public final class Client1122 {
             if (baked != null) event.getModels().put(destination, baked);
         }
         BakedRegistry1122 registry = new BakedRegistry1122(event.getModels());
+        var meshesBefore = DynamicItemMeshes1122.registered();
         try {
             MinecraftForge.EVENT_BUS.post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.ModelBakeEvent(
                     legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelManager.mcc$instance(), registry,
@@ -226,7 +227,7 @@ public final class Client1122 {
             RenderErrors1122.report("wrapping the models of custom render types", e);
         }
         try {
-            DynamicItemMeshes1122.wrap(event.getModels());
+            DynamicItemMeshes1122.wrap(event.getModels(), meshesBefore);
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("installing dynamic item meshes", e);
         }
