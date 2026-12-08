@@ -36,8 +36,103 @@ public class Tessellator {
     public int brightness;
     private final LegacyVertices vertices = new LegacyVertices();
 
+    /**
+     * 1.7.10's raw buffer view of the draw: 8 ints per vertex (x, y, z, u, v as float bits, colour ABGR, normal, brightness). Mods take
+     * {@code rawBufferIndex}, let a block render, then rewrite the new vertices in place (Thermal Dynamics clamps a block into a cover's
+     * thin slab; without this its covers were whole blocks, drawn outside their slots). What they write goes back into the draw.
+     */
+    /** Declared for linking; mod code reads and writes them through the accessors below. */
+    public int[] rawBuffer;
+    public int rawBufferIndex;
+    public double xOffset, yOffset, zOffset;
+    private int[] rawView, rawBefore;
+    private static final boolean LITTLE = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN;
+
+    public static int mcc$get$rawBufferIndex(Tessellator t) {
+        return t.vertices.mcc$vertices().size() * 8;
+    }
+
+    public static int[] mcc$get$rawBuffer(Tessellator t) {
+        java.util.List<double[]> list = t.vertices.mcc$vertices();
+        if (t.rawView != null && t.rawView.length == list.size() * 8) return t.rawView;
+        t.mcc$applyRaw();
+        int[] raw = new int[list.size() * 8];
+        for (int i = 0; i < list.size(); i++) {
+            double[] v = list.get(i);
+            for (int k = 0; k < 5; k++) raw[i * 8 + k] = Float.floatToRawIntBits((float) v[k]);
+            raw[i * 8 + 5] = mcc$swap((int) (long) v[5]);
+            raw[i * 8 + 7] = (int) v[6];
+        }
+        t.rawView = raw;
+        t.rawBefore = raw.clone();
+        return raw;
+    }
+
+    public static double mcc$get$xOffset(Tessellator t) {
+        return t.vertices.mcc$tx();
+    }
+
+    public static double mcc$get$yOffset(Tessellator t) {
+        return t.vertices.mcc$ty();
+    }
+
+    public static double mcc$get$zOffset(Tessellator t) {
+        return t.vertices.mcc$tz();
+    }
+
+    /** Writing the index drops the vertices past it, as the next ones overwrote them. */
+    public static void mcc$set$rawBufferIndex(Tessellator t, int index) {
+        java.util.List<double[]> list = t.vertices.mcc$vertices();
+        while (list.size() > Math.max(0, index / 8)) list.remove(list.size() - 1);
+    }
+
+    /** A replaced buffer takes the place of the view; vertices past the draw's count are not added. */
+    public static void mcc$set$rawBuffer(Tessellator t, int[] raw) {
+        if (raw == null) return;
+        mcc$get$rawBuffer(t);
+        t.rawView = raw;
+    }
+
+    public static void mcc$set$xOffset(Tessellator t, double x) {
+        t.vertices.translation(x, t.vertices.mcc$ty(), t.vertices.mcc$tz());
+    }
+
+    public static void mcc$set$yOffset(Tessellator t, double y) {
+        t.vertices.translation(t.vertices.mcc$tx(), y, t.vertices.mcc$tz());
+    }
+
+    public static void mcc$set$zOffset(Tessellator t, double z) {
+        t.vertices.translation(t.vertices.mcc$tx(), t.vertices.mcc$ty(), z);
+    }
+
+    /** ARGB to the raw buffer's colour (ABGR on a little-endian machine) and back. */
+    private static int mcc$swap(int c) {
+        return LITTLE ? c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF : Integer.rotateLeft(c, 8);
+    }
+
+    private void mcc$applyRaw() {
+        int[] raw = rawView;
+        if (raw == null) return;
+        rawView = null;
+        java.util.List<double[]> list = vertices.mcc$vertices();
+        for (int i = 0; i < list.size() && i * 8 + 7 < raw.length; i++) {
+            double[] v = list.get(i);
+            for (int k = 0; k < 5; k++) if (raw[i * 8 + k] != rawBefore[i * 8 + k]) v[k] = Float.intBitsToFloat(raw[i * 8 + k]);
+            if (raw[i * 8 + 5] != rawBefore[i * 8 + 5]) {
+                int c = raw[i * 8 + 5];
+                v[5] = (LITTLE ? mcc$swap(c) : Integer.rotateRight(c, 8)) & 0xFFFFFFFFL;
+                v[7] = 1.0D;
+            }
+            if (raw[i * 8 + 7] != rawBefore[i * 8 + 7]) {
+                v[6] = raw[i * 8 + 7];
+                v[8] = 1.0D;
+            }
+        }
+    }
+
     public int draw() {
         if (!isDrawing) throw new IllegalStateException("Not tesselating!");
+        mcc$applyRaw();
         isDrawing = false;
         if (DisplayLists.recording()) {
             // compiling a display list: the draw is kept and replayed by glCallList (also run now when compiling and executing)
@@ -60,6 +155,7 @@ public class Tessellator {
     public void mcc$reset() {
         if (!isDrawing) return;
         isDrawing = false;
+        rawView = null;
         vertices.cancel();
     }
 
