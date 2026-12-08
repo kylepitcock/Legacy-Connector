@@ -19,6 +19,10 @@ public final class Stacks1122 {
         // Forge's universal bucket (not a registered item): the modern bucket of the fluid in its tag
         if (modern == null && item instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.UniversalBucket) return FluidBridge1122.modernUniversalBucket(stack);
         if (modern == null) return net.minecraft.world.item.ItemStack.EMPTY;
+        if (stack.mcc$deepslate) {
+            var twin = TwinOres1122.twinItem(modern);
+            if (twin != null) modern = twin;
+        }
         var out = new net.minecraft.world.item.ItemStack(modern, stack.getCount());
         // a subtype item that merely claims isDamageable (CoFH's multi-tier items, for the charge bar) has its metadata in the item, not in a damage the
         // modern item would clamp to its durability (every tier above Hardened became Hardened, #311)
@@ -369,6 +373,7 @@ public final class Stacks1122 {
         if (standIn) keepComponents(stack, out);
         else out.mcc$modernExtra = modernOnly(stack);
         out.mcc$capKey(stack);
+        out.mcc$deepslate = stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.TwinOreItem1122;
         for (Hook hook : HOOKS) hook.fromModern(stack, out);
         return out;
     }
