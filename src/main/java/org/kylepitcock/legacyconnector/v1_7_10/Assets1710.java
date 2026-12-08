@@ -642,7 +642,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             // 22: chest; -1: not drawn as a block at all (a TileEntitySpecialRenderer draws it, e.g. BiblioCraft); a standard
             // block that draws none of its sides is the same (Witchery's oven, distillery, candelabra: TESR models).
             // Chest-style: no geometry, the tile entity renderer draws it; keep the particle texture for breaking.
-            tex.addProperty("particle", faces[1]);
+            tex.addProperty("particle", faces[0]);
             model.add("textures", tex);
             return model;
         }
@@ -697,7 +697,8 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             }
             if (!b.isOpaqueCube()) model.addProperty("render_type", b.getRenderBlockPass() == 1 ? "minecraft:translucent" : "minecraft:cutout");
         }
-        tex.addProperty("particle", faces[1]);
+        // 1.7.10's digging and breaking particles took getIcon(0, meta): the other sides may be other variants (painted cable rows)
+        tex.addProperty("particle", faces[0]);
         model.add("textures", tex);
         return model;
     }
