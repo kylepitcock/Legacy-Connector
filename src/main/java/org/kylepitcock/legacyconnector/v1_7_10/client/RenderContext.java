@@ -1104,7 +1104,7 @@ public final class RenderContext {
         if (func == s.depthFunc) return;
         Frame frame=s.frames.peek();
         // An EQUAL overlay needs the body in depth first, even when its texture uses a fixed buffer.
-        if (gui(s) != null || frame!=null&&frame.exactDepthState) flushBatch(s);
+        if (gui(s) != null || frame!=null&&frame.exactDepthState || itemMask(s, func)) flushBatch(s);
         s.depthFunc = func;
     }
 
@@ -1112,8 +1112,16 @@ public final class RenderContext {
         State s = st();
         if (on == s.depthWrite) return;
         Frame frame = s.frames.peek();
-        if (gui(s) != null || frame != null && frame.exactDepthState) flushBatch(s);
+        if (gui(s) != null || frame != null && frame.exactDepthState || itemMask(s, s.depthFunc)) flushBatch(s);
         s.depthWrite = on;
+    }
+
+    /**
+     * An item renderer's depth mask: it draws a cut-out shape and then fills it with {@code GL_EQUAL} (CoFH's {@code renderMask}: florbs,
+     * fluid containers). Without the legacy depth function the fill covered the whole slot as a square.
+     */
+    private static boolean itemMask(State s, int func) {
+        return !s.itemBrightness.isEmpty() && (func == 514 || s.depthFunc == 514);
     }
 
     public static void setColorWrite(boolean r, boolean g, boolean b, boolean a) {
@@ -1151,7 +1159,7 @@ public final class RenderContext {
     private static RenderType stated(State s, RenderType base) {
         Frame frame=s.frames.peek();boolean exactDepthState=frame!=null&&frame.exactDepthState;
         // Untextured world glows (AM2's lectern rays) must not occlude geometry behind their transparent edges.
-        boolean depthState = (gui(s) != null || exactDepthState) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
+        boolean depthState = (gui(s) != null || exactDepthState || itemMask(s, s.depthFunc)) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
                 || !s.texture2d && s.blend && !s.depthWrite;
         boolean blendState = s.blend && (exactDepthState || s.blendSrc != 770 || s.blendDst != 771);
         if (!depthState && !blendState) return base;
