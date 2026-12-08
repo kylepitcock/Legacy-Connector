@@ -228,11 +228,21 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
                     GuiButton b = (GuiButton) o;
                     if (b.enabled && b.visible && x >= b.xPosition && y >= b.yPosition && x < b.xPosition + b.width && y < b.yPosition + b.height) onButton[0] = true;
                 }
-                legacy.mcc$mouseClicked((int) x, (int) y, button);
+                // on a button the host never clicks a slot (see below)
+                HostSlotClicks.during(menu.containerId, onButton[0] ? HostSlotClicks.none() : clickedSlot(x, y, button),
+                        () -> legacy.mcc$mouseClicked((int) x, (int) y, button));
             });
             if (onButton[0]) return true;
         }
         return super.mouseClicked(x, y, button);
+    }
+
+    /** The slot id the host's own click at this position has: a slot's, -999 outside the window, else none. */
+    private int clickedSlot(double x, double y, int button) {
+        for (var slot : menu.slots) {
+            if (slot.isActive() && isHovering(slot.x, slot.y, 16, 16, x, y)) return slot.index;
+        }
+        return hasClickedOutside(x, y, leftPos, topPos, button) ? -999 : HostSlotClicks.none();
     }
 
     /**
@@ -251,7 +261,8 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        if (legacy != null && !failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseReleased((int) x, (int) y, button));
+        if (legacy != null && !failed) failed = !ScreenGuard.run(this, () -> HostSlotClicks.during(menu.containerId,
+                clickedSlot(x, y, button), () -> legacy.mcc$mouseReleased((int) x, (int) y, button)));
         return super.mouseReleased(x, y, button);
     }
 

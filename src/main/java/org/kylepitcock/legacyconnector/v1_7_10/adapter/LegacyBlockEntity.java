@@ -81,6 +81,9 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
      */
     public void refreshForMeta(int oldMeta, int newMeta) {
         if (legacy == null || oldMeta == newMeta) return;
+        // Minecraft 1.4.7 and older never recreated a tile entity for a metadata change (Railcraft's client track lost its kind when
+        // the rail turned, and drew as plain track until the chunk was sent again)
+        if (org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(legacy.getClass())) return;
         boolean refresh;
         try {
             Block block = (Block) ((LegacyBlockAdapter) getBlockState().getBlock()).legacy();

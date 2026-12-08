@@ -36,7 +36,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         this.clientGui = clientGui;
         this.player = playerInventory.player;
         this.overridesSlotClick = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "slotClick", int.class, int.class, int.class, EntityPlayer.class);
-        this.preDragEra = isPreDragEra(versionOf(legacy.getClass()));
+        this.preDragEra = isPreDragEraClass(legacy.getClass());
         legacy.windowId = windowId;
         legacy.mcc$menu = this;
         for (Object o : legacy.inventorySlots) addSlot(new LegacySlot((legacyconnector.v1_7_10.net.minecraft.inventory.Slot) o));
@@ -90,17 +90,29 @@ public class LegacyMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The legacy version of the mod whose class loader defined the class (the hosted layer's version string of its record), else the shim package's. */
+    /** The legacy version of the mod whose module (translated jar) holds the class (all mods share one class loader), else the shim package's. */
     private static org.kylepitcock.legacyconnector.api.LegacyVersion versionOf(Class<?> cls) {
         ClassLoader loader = cls.getClassLoader();
         for (var r : org.kylepitcock.legacyconnector.core.LegacyMods.all()) {
-            if (r.mainClass == null || r.mainClass.getClassLoader() != loader) continue;
+            if (r.mainClass == null || r.mainClass.getModule() != cls.getModule() || r.mainClass.getClassLoader() != loader) continue;
             String v = r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : r.version;
             if ("1.2.5".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_2_5;
             if ("1.4.7".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_4_7;
             return null;
         }
         return org.kylepitcock.legacyconnector.api.internal.VersionLookup.of(cls).orElse(null);
+    }
+
+    private static final ClassValue<Boolean> PRE_1_5 = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return isPreDragEra(versionOf(type));
+        }
+    };
+
+    /** Whether the class is one of a Minecraft 1.4.7 (or 1.2.5) mod. */
+    public static boolean isPreDragEraClass(Class<?> cls) {
+        return PRE_1_5.get(cls);
     }
 
     /** 1.4.7 and older containers have no click modes 4 (throw), 5 (drag split, arrived in 1.5) and 6 (collect). */
@@ -137,7 +149,28 @@ public class LegacyMenu extends AbstractContainerMenu {
 
     @Override
     public boolean canTakeItemForPickAll(net.minecraft.world.item.ItemStack stack, net.minecraft.world.inventory.Slot slot) {
-        return !(slot instanceof LegacySlot legacySlot && legacySlot.isAm2SpellBook()) && super.canTakeItemForPickAll(stack, slot);
+        if (slot instanceof LegacySlot legacySlot && (legacySlot.isAm2SpellBook() || preDragEra && isPhantom(legacySlot.legacy())
+                || !legacy.func_94530_a(ItemStack.mcc$wrap(stack), legacySlot.legacy()))) return false;
+        return super.canTakeItemForPickAll(stack, slot);
+    }
+
+    @Override
+    public boolean canDragTo(net.minecraft.world.inventory.Slot slot) {
+        if (!(slot instanceof LegacySlot legacySlot)) return super.canDragTo(slot);
+        return !(preDragEra && isPhantom(legacySlot.legacy())) && legacy.canDragIntoSlot(legacySlot.legacy());
+    }
+
+    /**
+     * A pre-1.5 ghost slot (a recipe or filter pattern, marked by an {@code isPhantom()} of the mod's slot class) was filled only by the
+     * container's own click code: a drag would move real items into it and gathering would take its pattern out as real items.
+     */
+    private static boolean isPhantom(legacyconnector.v1_7_10.net.minecraft.inventory.Slot slot) {
+        try {
+            var method = slot.getClass().getMethod("isPhantom");
+            return method.getReturnType() == boolean.class && (boolean) method.invoke(slot);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
     }
 
     /** The modern click algorithm, for {@code Container.slotClick} to fall back to. */

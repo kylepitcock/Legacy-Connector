@@ -44,7 +44,7 @@ public class BlockRailBase extends Block {
     /** {@code func_150051_a}. */
     /** 1.6.4: by block id. */
     public static boolean isRailBlock(int id) {
-        return isRailBlock(Block.getBlockById(id));
+        return isRailBlock(legacyconnector.v1_6_4.net.minecraft.util.Ids.blockOrAir(id));
     }
 
     public static boolean isRailBlock(Block block) {

@@ -45,6 +45,7 @@ public class PlayerControllerMP {
         var m = mode();
         var modern = net.minecraft.client.Minecraft.getInstance().player;
         if (m == null || modern == null) return null;
+        if (org.kylepitcock.legacyconnector.v1_7_10.client.HostSlotClicks.ownedByHost(windowId, slot, mode)) return null;
         ClickType type = mode >= 0 && mode < ClickType.values().length ? ClickType.values()[mode] : ClickType.PICKUP;
         m.handleInventoryMouseClick(windowId, slot, button, type, modern);
         return null;

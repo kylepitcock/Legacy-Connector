@@ -27,7 +27,7 @@ public class BlockBush extends legacyconnector.v1_7_10.net.minecraft.block.Block
 
     /** 1.6.4's name of the support test (by block id); mods override it. The default is the 1.7.10 test. */
     protected boolean canThisPlantGrowOnThisBlockID(int id) {
-        return canPlaceBlockOn(legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockById(id));
+        return canPlaceBlockOn(legacyconnector.v1_6_4.net.minecraft.util.Ids.blockOrAir(id));
     }
 
     /** The blocks this plant may stand on. */
