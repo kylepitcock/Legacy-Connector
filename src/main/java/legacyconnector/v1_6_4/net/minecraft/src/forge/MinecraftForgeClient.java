@@ -33,15 +33,19 @@ public class MinecraftForgeClient {
     /** The sheets of a mod are cut from its jar when the mod loads, so there is nothing to upload ahead of use. */
     public static void preloadTexture(String texture) {}
 
+    /** Forge 1.2.5 gave every bound sheet its own Tessellator: what was drawn before keeps the sheet it was drawn under. */
     public static void bindTexture(String texture) {
-        TextureManager.INSTANCE.bindTexture(texture);
+        legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.bindTexture(texture, 0);
     }
 
     public static void bindTexture(String texture, int subid) {
-        TextureManager.INSTANCE.bindTexture(texture);
+        bindTexture(texture);
     }
 
-    public static void unbindTexture() {}
+    /** Back to the game's block sheet: renderers draw vanilla tiles after a mod sheet (RedPower's gate torches took the gate sheet). */
+    public static void unbindTexture() {
+        legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.unbindTexture();
+    }
 
     public static int getRenderPass() {
         return legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.getRenderPass();
