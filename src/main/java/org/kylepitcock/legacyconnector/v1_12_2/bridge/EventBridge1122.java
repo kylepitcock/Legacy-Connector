@@ -542,12 +542,19 @@ public final class EventBridge1122 {
         }
     }
 
+    /** In a class of its own: verifying the bridge must not load the local player class on a dedicated server. */
+    private static final class LocalViewer {
+        static net.minecraft.world.entity.player.Player get() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
+    }
+
     /** 1.12.2 tooltip handlers edit a list of formatted strings: unchanged lines keep their modern component. */
     private static void itemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
         var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.ItemTooltipEvent.class;
         if (!wants(type) || e.getItemStack().isEmpty()) return;
         // the creative search index builds tooltips with no player; handlers read the player's world unguarded
-        var modern = e.getEntity() != null ? e.getEntity() : net.minecraft.client.Minecraft.getInstance().player;
+        var modern = e.getEntity() != null ? e.getEntity() : LocalViewer.get();
         if (modern == null) return;
         EntityPlayer player = player(modern);
         if (player == null) return;
