@@ -175,6 +175,6 @@ public class BlockPane extends legacyconnector.v1_7_10.net.minecraft.block.Block
 
     /** 1.2.5's {@code canThisPaneConnectToThisBlockID(id)}: whether a pane connects to the block with this id (glass, full blocks, other panes). */
     public boolean canThisPaneConnectToThisBlockID(int id) {
-        return canPaneConnectToBlock(Block.getBlockById(id));
+        return canPaneConnectToBlock(legacyconnector.v1_6_4.net.minecraft.util.Ids.blockOrAir(id));
     }
 }

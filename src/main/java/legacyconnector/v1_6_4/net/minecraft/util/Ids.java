@@ -148,6 +148,15 @@ public final class Ids {
     }
 
     /**
+     * The block a pre-1.7 mod means by an id it passes to a shim method: ids of this space (what {@code world.getBlockId} answers), not the host's
+     * registry numbers of {@code Block.getBlockById}. Air for 0 and unused ids.
+     */
+    public static Block blockOrAir(int id) {
+        Block b = block(id);
+        return b != null ? b : legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
+    }
+
+    /**
      * {@code Block.blocksList[id]} looked up later, in the id space of the caller now. 1.6.4 world generators took block ids
      * ({@code new WorldGenFlowers(id)}) and read {@code blocksList[id]} only when generating: a mod may build its biome decorator
      * before it constructs the block. Never switches the global space (generation runs on worker threads).
