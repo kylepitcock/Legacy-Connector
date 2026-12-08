@@ -49,7 +49,7 @@ public class ForgeHooksClient {
 
     /** Forge 1.4.7: back to the block sheet. */
     public static void unbindTexture() {
-        legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager.INSTANCE.bindTexture("/terrain.png");
+        bindTexture("/terrain.png", 0); // draws what was collected under the mod's sheet first, as binding does
     }
 
     /** The item/entity render pass legacy renderers query through {@code MinecraftForgeClient.getRenderPass()}. */

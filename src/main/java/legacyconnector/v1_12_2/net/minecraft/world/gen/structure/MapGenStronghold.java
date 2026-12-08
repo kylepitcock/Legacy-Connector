@@ -27,7 +27,16 @@ public class MapGenStronghold extends MapGenStructure {
 
     @Override
     protected StructureStart getStructureStart(int chunkX, int chunkZ) {
-        return StructureStart.mcc$empty(chunkX, chunkZ);
+        StructureStart start = StructureStart.mcc$empty(chunkX, chunkZ);
+        // a mod's own stronghold generator takes the vanilla start and moves it: it gets a real one; the plain class leaves strongholds to the game
+        if (getClass() != MapGenStronghold.class && this.world != null) {
+            StructureStrongholdPieces.Stairs2 stairs = new StructureStrongholdPieces.Stairs2(0, this.rand, (chunkX << 4) + 2, (chunkZ << 4) + 2);
+            start.components.add(stairs);
+            stairs.buildComponent(stairs, start.components, this.rand);
+            start.updateBoundingBox();
+            start.markAvailableHeight(this.world, this.rand, 10);
+        }
+        return start;
     }
 
     @Override
