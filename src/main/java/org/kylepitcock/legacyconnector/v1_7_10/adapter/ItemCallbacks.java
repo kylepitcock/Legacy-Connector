@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_7_10.adapter;
 
+import org.kylepitcock.legacyconnector.core.degraded.LegacyCall;
 import java.util.ArrayList;
 import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
@@ -239,6 +240,20 @@ public final class ItemCallbacks {
         if (!tag.contains("display", 10)) return null;
         var display = tag.getCompound("display");
         return display.contains("Name", 8) ? display.getString("Name") : null;
+    }
+
+    /** The name in the colour of the item's own {@code getRarity} (IC2's blue teleporter, yellow rotary macerator); white keeps the modern style. */
+    static Component rarityName(Item legacy, net.minecraft.world.item.ItemStack stack, Component name, boolean customRarity) {
+        if (!customRarity) return name;
+        try {
+            ItemStack view = ItemStack.mcc$wrap(stack);
+            var rarity = view == null ? null : legacy.getRarity(view);
+            if (rarity == null || rarity == legacyconnector.v1_7_10.net.minecraft.item.EnumRarity.common) return name;
+            return name.copy().withStyle(rarity.mcc$modern().color());
+        } catch (RuntimeException | LinkageError e) {
+            LegacyCall.failed("getRarity", legacy, e, null);
+            return name;
+        }
     }
 
     static Component name(Item legacy, net.minecraft.world.item.ItemStack stack, boolean customName) {

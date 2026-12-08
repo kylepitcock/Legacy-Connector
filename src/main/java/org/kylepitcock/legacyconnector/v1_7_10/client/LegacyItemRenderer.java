@@ -29,6 +29,23 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
  */
 public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
     private final RenderBlocks renderBlocks = new RenderBlocks();
+
+    /**
+     * A block render handler starts from the block's item bounds (IC2's charge pad, a quarter block high, draws its faces without setting
+     * any). A block whose bounds move with the world has no item bounds of its own here (they are whatever the last query left): full cube.
+     */
+    private void itemBounds(legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        renderBlocks.unlockBlockBounds();
+        renderBlocks.setRenderBounds(0, 0, 0, 1, 1, 1);
+        try {
+            block.setBlockBoundsForItemRender();
+            if (block.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter adapter && adapter.staticBounds()) {
+                renderBlocks.setRenderBoundsFromBlock(block);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("setBlockBoundsForItemRender", block, e, null);
+        }
+    }
     private EntityItem entityItem;
     private Object entityItemLevel;
 
@@ -194,6 +211,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             long before = RenderContext.quadCount();
             boolean debug = context == ItemDisplayContext.GUI && DEBUG_BOUNDS;
             if (debug) RenderContext.setBounds(new double[] {1e9, 1e9, 1e9, -1e9, -1e9, -1e9});
+            itemBounds(block);
             handler.renderInventoryBlock(block, view.getItemDamage(), renderId, renderBlocks); // RenderItem passed the damage, not getMetadata (Factorization's ItemBlock answers 15 for every subtype)
             if (debug) {
                 var b = RenderContext.bounds();

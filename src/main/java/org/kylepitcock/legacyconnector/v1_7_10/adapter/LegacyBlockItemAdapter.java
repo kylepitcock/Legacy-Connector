@@ -29,6 +29,7 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     private final Item legacy;
     private final int meta;
     private final boolean customName;
+    private final boolean customRarity;
 
     /** The flattened subtype block this subtype places (see BlockFlattening1710), or null: the legacy block's base block. */
     private volatile LegacyBlockAdapter flattened;
@@ -38,6 +39,7 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
         this.legacy = legacy;
         this.meta = meta;
         this.customName = LegacyBlockAdapter.overrides(legacy, "getItemStackDisplayName", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
+        this.customRarity = LegacyBlockAdapter.overrides(legacy, "getRarity", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
     }
 
     /**
@@ -139,7 +141,7 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
 
     @Override
     public Component getName(ItemStack stack) {
-        return ItemCallbacks.name(legacy, stack, customName);
+        return ItemCallbacks.rarityName(legacy, stack, ItemCallbacks.name(legacy, stack, customName), customRarity);
     }
 
     @Override

@@ -992,6 +992,16 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
             try {
                 var hit = legacy.collisionRayTrace(world(level), pos.getX(), pos.getY(), pos.getZ(), from, to);
                 if (hit == null) return Shapes.empty();
+                // 1.7.10 outlined the selection box asked for right after the ray trace; a block that answers one from its tile entity
+                // (IC2's cables) leaves its own bounds at the full cube
+                if (selectedBox) {
+                    AxisAlignedBB box = legacy.getSelectedBoundingBoxFromPool(world(level), pos.getX(), pos.getY(), pos.getZ());
+                    if (box != null) {
+                        VoxelShape selected = Shapes.create(Math.max(0, box.minX - pos.getX()), Math.max(0, box.minY - pos.getY()), Math.max(0, box.minZ - pos.getZ()),
+                                Math.min(1, box.maxX - pos.getX()), Math.min(1, box.maxY - pos.getY()), Math.min(1, box.maxZ - pos.getZ()));
+                        if (!selected.isEmpty()) return selected;
+                    }
+                }
                 double minX = legacy.getBlockBoundsMinX(), minY = legacy.getBlockBoundsMinY(), minZ = legacy.getBlockBoundsMinZ();
                 double maxX = legacy.getBlockBoundsMaxX(), maxY = legacy.getBlockBoundsMaxY(), maxZ = legacy.getBlockBoundsMaxZ();
                 if (maxX <= minX || maxY <= minY || maxZ <= minZ) return null;
@@ -1019,6 +1029,11 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
                 return false;
             }
         }
+    }
+
+    /** Whether the block's bounds are its own for good: nothing moves them with the world. */
+    public boolean staticBounds() {
+        return !dynamicBounds && !ownRaycast;
     }
 
     private boolean reportedShapeFailure;

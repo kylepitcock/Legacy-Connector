@@ -256,6 +256,18 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     }
 
     @Override
+    public void mouseMoved(double x, double y) {
+        if (legacy != null && !failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseMoved((int) x, (int) y));
+        super.mouseMoved(x, y);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (legacy != null && !failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseDragged((int) x, (int) y, button));
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         if (legacy != null && !failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseScrolled((int) x, (int) y, scrollY));
         return super.mouseScrolled(x, y, scrollX, scrollY);

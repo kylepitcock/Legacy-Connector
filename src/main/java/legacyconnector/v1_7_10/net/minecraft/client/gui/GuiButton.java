@@ -52,6 +52,9 @@ public class GuiButton extends Gui {
         if (gui == null) return;
         hovered = mouseX >= xPosition && mouseY >= yPosition && mouseX < xPosition + width && mouseY < yPosition + height;
         mcc$drawBackground(getHoverState(hovered), xPosition, yPosition, width, height);
+        // 1.7.10 drew the background from widgets.png and left it bound (white): slider buttons draw their knob from it in mouseDragged
+        mc.getTextureManager().bindTexture(buttonTextures);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         mouseDragged(mc, mouseX, mouseY);
         int color = packedFGColour != 0 ? packedFGColour : !enabled ? 10526880 : hovered ? 16777120 : 14737632;
         drawCenteredString(mc.fontRenderer, displayString, xPosition + width / 2, yPosition + (height - 8) / 2, color);

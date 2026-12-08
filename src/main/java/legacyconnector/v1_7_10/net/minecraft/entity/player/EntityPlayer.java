@@ -517,9 +517,11 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     /** Achievements earned are remembered in the player's persistent data; other stats count in the modern statistics. */
     public boolean hasAchievementUnlocked(legacyconnector.v1_7_10.net.minecraft.stats.Achievement achievement) {
         var data = mcc$player().getPersistentData();
-        if (!data.contains(ACHIEVEMENTS_TAG, 9)) return false;
-        for (var tag : data.getList(ACHIEVEMENTS_TAG, 8)) if (tag.getAsString().equals(achievement.statId)) return true;
-        return false;
+        if (data.contains(ACHIEVEMENTS_TAG, 9)) {
+            for (var tag : data.getList(ACHIEVEMENTS_TAG, 8)) if (tag.getAsString().equals(achievement.statId)) return true;
+        }
+        return mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp
+                && Boolean.TRUE.equals(org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.vanillaUnlocked(sp, achievement));
     }
 
     public void addStat(legacyconnector.v1_7_10.net.minecraft.stats.StatBase stat, int amount) {

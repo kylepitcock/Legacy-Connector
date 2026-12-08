@@ -235,6 +235,11 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         mcc$dispatchMouse(x, y, button, false, 0);
     }
 
+    /** A movement with no button held: 1.7.10 to 1.12 sent it through handleMouseInput too (CoFH GUIs take their tooltip position from it). */
+    public void mcc$mouseMoved(int x, int y) {
+        mcc$dispatchMouse(x, y, -1, false, 0);
+    }
+
     public void mcc$mouseDragged(int x, int y, int button) {
         mcc$dispatchMouse(x, y, -1, false, 0);
     }
