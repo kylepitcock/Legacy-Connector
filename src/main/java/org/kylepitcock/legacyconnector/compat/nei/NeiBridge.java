@@ -67,6 +67,54 @@ public final class NeiBridge {
         }
     }
 
+    /**
+     * A handler's recipe, split when its result depends on which alternative of an ingredient is drawn: NEI cycled the ingredient and
+     * {@code getResult()} followed it (a machine taking its tier from the frame used), while JEI cycles slots independently. One recipe
+     * per distinct result, each with the alternatives that give it.
+     */
+    private static List<Recipe> recipesOf(TemplateRecipeHandler h, int i) {
+        Recipe base = recipeOf(h, i);
+        if (base.outputs().size() != 1) return List.of(base);
+        for (PositionedStack ps : h.getIngredientStacks(i)) {
+            if (ps == null || ps.items == null || ps.items.length < 2 || ps.items.length > 16) continue;
+            ItemStack drawn = ps.item;
+            List<net.minecraft.world.item.ItemStack> results = new ArrayList<>();
+            List<List<net.minecraft.world.item.ItemStack>> takes = new ArrayList<>();
+            try {
+                for (int k = 0; k < ps.items.length; k++) {
+                    ps.setPermutationToRender(k);
+                    PositionedStack result = h.getResultStack(i);
+                    if (result == null || result.item == null || result.items == null || result.items.length != 1) break;
+                    net.minecraft.world.item.ItemStack made = result.item.mcc$modern().copy();
+                    net.minecraft.world.item.ItemStack taken = ps.item.mcc$modern().copy();
+                    if (made.isEmpty() || taken.isEmpty()) continue;
+                    int at = 0;
+                    while (at < results.size() && !net.minecraft.world.item.ItemStack.matches(results.get(at), made)) at++;
+                    if (at == results.size()) {
+                        results.add(made);
+                        takes.add(new ArrayList<>());
+                    }
+                    takes.get(at).add(taken);
+                }
+            } finally {
+                ps.item = drawn;
+            }
+            if (results.size() < 2) continue;
+            List<Recipe> out = new ArrayList<>();
+            for (int v = 0; v < results.size(); v++) {
+                List<Slot> inputs = new ArrayList<>(base.inputs());
+                for (int s = 0; s < inputs.size(); s++) {
+                    Slot slot = inputs.get(s);
+                    if (slot.x() == ps.relx && slot.y() == ps.rely) inputs.set(s, new Slot(slot.x(), slot.y(), takes.get(v)));
+                }
+                Slot output = base.outputs().get(0);
+                out.add(new Recipe(inputs, List.of(new Slot(output.x(), output.y(), List.of(results.get(v)))), base.others(), h, i));
+            }
+            return out;
+        }
+        return List.of(base);
+    }
+
     /** Recipe {@code i} of a handler that has loaded its recipes, as plain data (item slots, plus the fluid slots of {@link FluidSlots} recipes). */
     private static Recipe recipeOf(TemplateRecipeHandler h, int i) {
         PositionedStack result = h.getResultStack(i);
@@ -97,6 +145,50 @@ public final class NeiBridge {
     }
 
     private NeiBridge() {}
+
+    private static final List<legacyconnector.v1_7_10.codechicken.nei.api.INEIGuiHandler> GUI_HANDLERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void registerGuiHandler(legacyconnector.v1_7_10.codechicken.nei.api.INEIGuiHandler handler) {
+        if (handler != null) GUI_HANDLERS.add(handler);
+    }
+
+    /**
+     * The areas beside a legacy GUI that its mods asked NEI to keep free ({@code hideItemPanelSlot}: CoFH's side tabs opening to the right),
+     * as {x, y, width, height} in screen coordinates: every item panel cell outside the GUI is asked, as NEI asked its slots.
+     */
+    public static List<int[]> hiddenPanelAreas(legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gui, int left, int width,
+            int screenWidth, int screenHeight) {
+        List<int[]> out = new ArrayList<>();
+        if (GUI_HANDLERS.isEmpty()) return out;
+        int cell = 18;
+        for (int y = 0; y < screenHeight; y += cell) {
+            for (int side = 0; side < 2; side++) {
+                int from = side == 0 ? 0 : left + width, to = side == 0 ? left : screenWidth;
+                int start = -1;
+                for (int x = from; x < to + cell; x += cell) {
+                    boolean hidden = x < to && hidden(gui, x, y, cell);
+                    if (hidden && start < 0) start = x;
+                    if (!hidden && start >= 0) {
+                        out.add(new int[] {start, y, Math.min(x, to) - start, cell});
+                        start = -1;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean hidden(legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gui, int x, int y, int cell) {
+        for (var handler : GUI_HANDLERS) {
+            try {
+                if (handler.hideItemPanelSlot(gui, x, y, cell, cell)) return true;
+            } catch (RuntimeException | LinkageError e) {
+                GUI_HANDLERS.remove(handler);
+                LOG.warn("NEI GUI handler {} failed: {}", handler.getClass().getName(), e.toString());
+            }
+        }
+        return false;
+    }
 
     public static synchronized void registerCraftingHandler(ICraftingHandler handler) {
         if (handler != null) CRAFTING.putIfAbsent(handler.getClass(), handler);
@@ -287,7 +379,7 @@ public final class NeiBridge {
                 h.loadCraftingRecipes(id.getKey(), id.getValue());
                 for (int i = 0; i < h.numRecipes(); i++) {
                     try {
-                        out.add(promote(handler, recipeOf(h, i)).identifiedBy(recipeIds));
+                        for (Recipe r : recipesOf(h, i)) out.add(promote(handler, r).identifiedBy(recipeIds));
                     } catch (RuntimeException | LinkageError e) {
                         // skip a broken recipe
                     }
@@ -457,7 +549,7 @@ public final class NeiBridge {
             NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
             for (int i = 0; i < h.numRecipes(); i++) {
                 try {
-                    out.add(promote(handler, recipeOf(h, i)).identifiedBy(recipeIds));
+                    for (Recipe r : recipesOf(h, i)) out.add(promote(handler, r).identifiedBy(recipeIds));
                 } catch (RuntimeException | LinkageError e) {
                     // skip a broken recipe
                 }
@@ -491,7 +583,7 @@ public final class NeiBridge {
                 NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
                 for (int i = 0; i < h.numRecipes(); i++) {
                     try {
-                        out.add(promote(handler, recipeOf(h, i)).identifiedBy(recipeIds));
+                        for (Recipe r : recipesOf(h, i)) out.add(promote(handler, r).identifiedBy(recipeIds));
                     } catch (RuntimeException | LinkageError e) {
                         // skip a broken recipe
                     }

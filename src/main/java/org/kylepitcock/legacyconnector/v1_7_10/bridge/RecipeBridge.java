@@ -488,6 +488,8 @@ public final class RecipeBridge {
             if (e.getKey() == ' ' || used.indexOf(e.getKey()) < 0) continue;
             JsonElement ing = ingredient(e.getValue());
             if (ing == null) return null;
+            // the legacy object decides what a live recipe takes, so its ingredient can show the NBT the mod listed (a machine upgrade's input tier)
+            if (s.live >= 0 && e.getValue() instanceof ItemStack stack) ing = withData(ing, stack);
             key.add(String.valueOf(e.getKey()), ing);
         }
         o.add("key", key);
@@ -496,6 +498,22 @@ public final class RecipeBridge {
             o.addProperty("type", "legacyconnector:legacy_shaped_recipe");
             o.addProperty("index", s.live);
         }
+        return o;
+    }
+
+    /** A one-item ingredient that also names the stack's NBT, for recipe viewers; other ingredient forms stay as they are. */
+    private static JsonElement withData(JsonElement ingredient, ItemStack stack) {
+        if (!(ingredient instanceof JsonObject one) || stack.getItem() == null) return ingredient;
+        var data = stack.mcc$modern().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (data == null || data.isEmpty() || !one.has("item") && !one.has("components")) return ingredient;
+        JsonObject o = one.deepCopy();
+        if (one.has("item")) {
+            o = new JsonObject();
+            o.addProperty("type", "neoforge:components");
+            o.addProperty("items", one.get("item").getAsString());
+            o.add("components", new JsonObject());
+        }
+        o.getAsJsonObject("components").addProperty("minecraft:custom_data", data.copyTag().toString());
         return o;
     }
 
