@@ -1,0 +1,111 @@
+---
+name: shim-gaps-1122-missing
+description: 1.12.2: legacy API classes and members the shim lacks (mods throw), ranked by mods affected, from the probe (2026-11-03)
+metadata:
+  type: project
+---
+
+Worklist for making the 1.12.2 shim complete (goal: [[shim-completeness-goal]]). Each entry is a class or member a real mod references that nothing provides: implement it generically in the shim (src/main/java/legacyconnector/v*/...) or, for NEI/Baubles/Waila/CodeChickenLib, in the bridge. Entries for another mod's API (thaumcraft.api, appeng, ic2, ...) are the layer's only when the layer is meant to provide that API. Regenerate: `python3 tools/compat/probe.py <dir> --mc 1.12.2 --json out.json` then `python3 tools/compat/worklist.py out.json --mc 1.12.2 --out <memory dir>`.
+
+121 classes in total (646 mods probed); the 100 most needed are listed. Format: `class` (mods) then members (mods): a class `SYNTH:` is one the shim lacks entirely, otherwise the members are missing from an existing shim class.
+
+- `baubles.api.BaubleType` (24): BODY:BaubleType (13); HEAD:BaubleType (10); TRINKET:BaubleType (10); getValidSlots()[I (9); CHARM:BaubleType (7) | e.g. botania, colytra, corail tombstone
+- `v1_12_2.net.minecraft.world.WorldServer` (5): <init>(MinecraftServerISaveHandlerWorldInfoIProfiler)V (5) | e.g. advanced rocketry, doubleslabs, industrialcraft 2
+- `com.mojang.util.UUIDTypeAdapter` (4): fromString(String)UUID (3); fromUUID(UUID)String (1) | e.g. carbon config library, craftify, in-game account switcher
+- `baubles.api.BaublesApi` (3): isBaubleEquipped(EntityPlayerItem)I (3); getBaublesHandler(EntityPlayer)IBaublesItemHandler (1) | e.g. hbm's nuclear tech - community edition, hbm's nuclear tech - extended edition, rlartifacts
+- `com.mojang.authlib.minecraft.MinecraftSessionService` (3): joinServer(GameProfileStringString)V (2); getTextures(GameProfileZ)Map (1) | e.g. journeymap, viaforge, wynntils
+- `com.supermartijn642.core.generator.ModelGenerator$ElementBuilder` (3): shape(FFIFFF)ModelGenerator$ElementBuilder (3) | e.g. connected glass, moving elevators, wormhole (portals)
+- `com.dhanantry.scapeandrunparasites.util.ParasiteEventWorld` (2): directionToSpread(BlockPosI)BlockPos (2); spawnGenFeatureInfested(WorldBlockPosRandom)V (2); spawnGenRoofInfested(WorldBlockPosRandom)V (2); SpreadBiome(WorldBlockPosI)V (1); blockInfestedCount:I (1); blockParasiteCount:I (1); getTimer(I)I (1); killBiome(WorldBlockPosI)V (1); positionToParasiteBiome(WorldBlockPos)V (1); spawnGenFeatureParasite(WorldBlockPosRandom)V (1); spawnGenRoofParasite(WorldBlockPosRandom)V (1) | e.g. cotesia glomerata, scape and run: parasites extra
+- `xaero.common.minimap.waypoints.Waypoint` (2): getPurpose()WaypointPurpose (2); getWaypointColor()WaypointColor (2); getInitials()String (1); getThirdPartyOrigin()ResourceLocation (1); getVisibility()WaypointVisibilityType (1); isDestination()Z (1); isThirdParty()Z (1); isThirdPartyDeleted()Z (1); setThirdPartyDeleted(Z)V (1) | e.g. xaero's world map, xaeroplus
+- `xaero.hud.minimap.module.MinimapSession` (2): getDimensionHelper()MinimapDimensionHelper (1); getWaypointSession()WaypointSession (1); getWorldManager()MinimapWorldManager (1); getWorldManagerIO()MinimapWorldManagerIO (1); getWorldState()MinimapWorldState (1) | e.g. xaero's world map, xaeroplus
+- `com.dhanantry.scapeandrunparasites.util.ParasiteEventEntity` (2): merge(EntityParasiteBaseIString)Z (1); spawnM(EntityParasiteBase[StringIZString)V (1) | e.g. cotesia glomerata, scape and run: parasites extra
+- `java.lang.StringBuilder` (2): append(B)StringBuilder (2); append(S)StringBuilder (2) | e.g. replay mod, viaforge
+- `v1_12_2.net.minecraft.client.resources.ResourcePackRepository$Entry` (2): <init>(ResourcePackRepositoryFile)V (1); <init>(ResourcePackRepositoryIResourcePack)V (1) | e.g. obscure tooltips, patcher
+- `com.dhanantry.scapeandrunparasites.init.SRPBlocks` (2): Gore:BlockGore (2) | e.g. cotesia glomerata, scape and run: parasites extra
+- `com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService` (2): <init>(ProxyString)V (2) | e.g. minetogetherserver, viaforge
+- `v1_12_2.net.minecraftforge.client.model.ModelLoader` (2): getVariantNames(Item)List (static.instance mismatch) (2) | e.g. codechicken lib, doubleslabs
+- `mekanism.common.integration.MekanismHooks` (2): loadCCPeripheralProviders()V (2) | e.g. mekanism, mekanism community edition
+- `xaero.common.HudMod` (2): getHudConfigs()ConfigChannel (2) | e.g. xaero's world map, xaeroplus
+- `xaero.map.settings.ModSettings` (1): adjustHeightForCarpetLikeBlocks:Z (1); biomeBlending:Z (1); biomeColorsVanillaMode:Z (1); caveModeDepth:I (1); caveModeStart:I (1); colours:I (1); defaultCaveModeType:I (1); displayStainedGlass:Z (1); flowers:Z (1); isCaveMapsAllowed()Z (1); legibleCaveMaps:Z (1); lighting:Z (1); +7 more | e.g. xaero's minimap
+- `org.objectweb.asm.AnnotationWriter` (1): <init>(ClassWriterZByteVectorByteVectorI)V (1); getSize()I (1); next:AnnotationWriter (1); put(ByteVector)V (1); putTarget(ITypePathByteVector)V (1) | e.g. foreverlovesword
+- `com.the9grounds.aeadditions.api.gas.IAEGasStack` (1): getCountRequestable()J (1); getStackSize()J (1); isCraftable()Z (1); isMeaningful()Z (1) | e.g. ae additions
+- `org.objectweb.asm.Attribute` (1): getCount()I (1); getSize(ClassWriter[BIII)I (1); next:Attribute (1); put(ClassWriter[BIIIByteVector)V (1) | e.g. foreverlovesword
+- `com.brandon3055.brandonscore.integration.PIHelper` (1): getETGuiKey()KeyBinding (1); getRelatedPages(ItemStack)List (1); openGui(GuiScreenList)V (1) | e.g. brandon's core
+- `com.creativemd.creativecore.common.utils.math.RotationUtils` (1): get(EnumFacing$AxisTuple3d)D (1); get(EnumFacing$AxisVec3i)I (1); setValue(Tuple3dDEnumFacing$Axis)V (1) | e.g. creativecore
+- `com.github.alexthe666.iceandfire.item.IafItemRegistry` (1): dragonbone_arrow_fire:Item (1); dragonbone_arrow_ice:Item (1); dragonbone_arrow_lightning:Item (1) | e.g. spartan fire: rlcraft
+- `com.supermartijn642.rechiseled.api.ChiselingRecipeProvider$ChiselingRecipeBuilder` (1): add(ItemIItemI)ChiselingRecipeProvider$ChiselingRecipeBuilder (1); add(ItemItem)ChiselingRecipeProvider$ChiselingRecipeBuilder (1); addConnectingItem(Item)ChiselingRecipeProvider$ChiselingRecipeBuilder (1) | e.g. connected glass
+- `li.cil.oc.common.tileentity.traits.power.AppliedEnergistics2$class` (1): loadNode(AppliedEnergistics2NBTTagCompound)V (1); saveNode(AppliedEnergistics2NBTTagCompound)V (1); updateEnergy(AppliedEnergistics2)V (1) | e.g. opencomputers
+- `org.objectweb.asm.FieldWriter` (1): <init>(ClassWriterIStringStringStringObject)V (1); getSize()I (1); put(ByteVector)V (1) | e.g. foreverlovesword
+- `org.objectweb.asm.MethodWriter` (1): <init>(ClassWriterIStringStringString[StringI)V (1); getSize()I (1); put(ByteVector)V (1) | e.g. foreverlovesword
+- `asmodeuscore.core.utils.UtilsGC` (1): hasUnlocks(EntityPlayerSPSolarSystem)Z (1); isReasearched(EntityPlayerSPCelestialBody)Z (1) | e.g. asmodeuscore
+- `com.cleanroommc.modularui.widgets.ListWidget` (1): add(ObjectI)Z (1); getValues()List (1) | e.g. beyond dimensions
+- `com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService` (1): hasJoinedServer(GameProfileStringInetAddress)GameProfile (1); joinServer(GameProfileStringString)V (1) | e.g. minetogetherserver
+- `com.the9grounds.aeadditions.AEAdditionsApi` (1): checkGas(Fluid)Z (1); createFluidFromGas(Object)Fluid (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.api.IAEAdditionsStorageCell` (1): getConfigInventory(ItemStack)IItemHandler (1); getUpgradesInventory(ItemStack)IItemHandler (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.api.IWirelessGasFluidTermHandler` (1): getEncryptionKey(ItemStack)String (1); setEncryptionKey(ItemStackStringString)V (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.PartECBase` (1): getCapability(Capability)Object (1); updateCheckGasTank(TileEntity)V (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.gas.PartGasImport` (1): fillToNetwork(FluidI)Z (1); getFacingGasTank()IGasHandler (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.gas.PartGasStorageMonitor` (1): onActivateGas(EntityPlayerEnumHandVec3d)Z (1); onStackChange()V (1) | e.g. ae additions
+- `com.zeitheron.hammercore.utils.XYZMap` (1): VALUES:Long2ObjectMap (1); setOnPos(BlockPosObject)V (1) | e.g. terrariacraft
+- `forestry.energy.compat.tesla.TeslaHelper` (1): _isEnergyReceiver(TileEntityEnumFacing)Z (1); _sendEnergy(TileEntityEnumFacingIZ)I (1) | e.g. forestry
+- `org.objectweb.asm.Handle` (1): desc:String (1); itf:Z (1) | e.g. foreverlovesword
+- `xaero.common.minimap.waypoints.WaypointWorldContainer` (1): getRoot()MinimapWorldRootContainer (1); getThirdPartyWaypointManager()ThirdPartyWaypointManager (1) | e.g. xaero's world map
+- `xaero.map.gui.GuiWorldMapSettings` (1): <init>(GuiScreen)V (1); <init>(GuiScreenGuiScreen)V (1) | e.g. xaero's minimap
+- `c4.colytra.util.ColytraUtil` (1): wornElytraBauble(EntityLivingBase)ItemStack (1) | e.g. colytra
+- `c4.comforts.proxy.CommonProxy` (1): morpheusInit()V (1) | e.g. comforts
+- `c4.consecration.integrations.ModuleToolbox` (1): isHolyToolbox(ItemStack)Z (1) | e.g. consecration
+- `cn.mcmod.sakura.api.recipes.PotRecipes` (1): registerPotmanRecipe(ItemStack[ObjectList)V (1) | e.g. sakura
+- `cn.mcmod.sakura.util.SakuraRecipeRegister` (1): CuisineCompat()V (1) | e.g. sakura
+- `cn.mmf.lastsmith.blades.compat.BladeFortressSlashBlade` (1): recipe()V (1) | e.g. the last smith
+- `cn.mmf.lastsmith.blades.compat.BladeRoukanTC` (1): recipe()V (1) | e.g. the last smith
+- `com.blakebr0.cucumber.guide.GuideEntry` (1): getComponents()ArrayList (1) | e.g. cucumber library
+- `com.brandon3055.draconicevolution.integration.BaublesHelper` (1): getBaubles(EntityPlayer)List (1) | e.g. draconic evolution
+- `com.brandon3055.draconicevolution.integration.computers.CCOCIntegration` (1): initCC()V (1) | e.g. draconic evolution
+- `com.cleanroommc.modularui.screen.viewport.GuiContext` (1): getTheme()ITheme (1) | e.g. beyond dimensions
+- `com.cleanroommc.modularui.widgets.CycleButtonWidget` (1): texture(UITexture)CycleButtonWidget (1) | e.g. beyond dimensions
+- `com.creativemd.creativecore.client.rendering.model.CreativeBakedQuad` (1): <init>(BakedQuadRenderCubeObjectIZEnumFacing)V (1) | e.g. creativecore
+- `com.creativemd.creativecore.common.config.ConfigTypeConveration` (1): set(ConfigHolderObject$ConfigKeyFieldObject)Object (1) | e.g. creativecore
+- `com.dhanantry.scapeandrunparasites.entity.ai.EntityAIAttackMeleeStatus` (1): <init>(EntityParasiteBaseDZDI)V (1) | e.g. scape and run: parasites extra
+- `com.dhanantry.scapeandrunparasites.entity.ai.EntityAIAvoidOrAttack` (1): <init>(EntityParasiteBaseF)V (1) | e.g. scape and run: parasites extra
+- `com.dhanantry.scapeandrunparasites.init.SRPSpawning` (1): getSpawns(B)List (1) | e.g. scape and run: parasites extra
+- `com.dhanantry.scapeandrunparasites.network.SRPPacketBiomeChange` (1): <init>(BlockPosZ)V (1) | e.g. cotesia glomerata
+- `com.dhanantry.scapeandrunparasites.util.config.SRPConfig` (1): useVinniT:Z (1) | e.g. cotesia glomerata
+- `com.dhanantry.scapeandrunparasites.util.config.SRPConfigSystems` (1): epelChanceCOTH:D (1) | e.g. cotesia glomerata
+- `com.dhanantry.scapeandrunparasites.world.biome.BiomeParasiteDecorator` (1): <init>()V (1) | e.g. cotesia glomerata
+- `com.github.alexthe666.iceandfire.recipe.DragonForgeRecipe` (1): <init>(ItemStackItemStackItemStackZ)V (1) | e.g. spartan fire: rlcraft
+- `com.google.common.base.CharMatcher` (1): JAVA_UPPER_CASE:CharMatcher (1) | e.g. carry on
+- `com.google.common.io.Files` (1): fileTreeTraverser()TreeTraverser (1) | e.g. journeymap
+- `com.google.common.util.concurrent.Futures` (1): immediateCheckedFuture(Object)CheckedFuture (1) | e.g. buildcraft compat
+- `com.google.common.util.concurrent.Futures$FutureCombiner` (1): call(Callable)ListenableFuture (1) | e.g. xaeroplus
+- `com.lothrazar.cyclicmagic.event.EventKeyInput` (1): tryCloseFastbench(GuiScreenEvent$KeyboardInputEvent$PreEntityPlayer)V (1) | e.g. cyclic
+- `com.mjr.extraplanets.compatibility.PlanetProgressionCompatibility` (1): isResearched(EntityPlayerSPCelestialBody)Z (1) | e.g. extra planets
+- `com.mojang.authlib.GameProfileRepository` (1): findProfilesByNames([StringAgentProfileLookupCallback)V (1) | e.g. viaforge
+- `com.the9grounds.aeadditions.gui.widget.fluid.WidgetFluidSlot` (1): handleGasContainer(ItemStack)V (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.gas.PartGasConversionMonitor` (1): onActivateGas(EntityPlayerEnumHandVec3d)Z (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.gas.PartGasExport` (1): getFacingGasTank()IGasHandler (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.gas.PartGasStorage` (1): updateNeighborGases()V (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.part.gas.PartGasTerminal` (1): doWorkGas()V (1) | e.g. ae additions
+- `com.the9grounds.aeadditions.util.FuelBurnTime` (1): getBCBurnTime(Fluid)I (1) | e.g. ae additions
+- `com.wintercogs.beyonddimensions.Gui.Widgets.SyncAbleSlotGroupWidget` (1): child(IWidget)ParentWidget (1) | e.g. beyond dimensions
+- `crazypants.enderio.base.recipe.Recipe` (1): <init>(IRecipeInputIRecipeBonusType[RecipeOutput)V (1) | e.g. rawore_on_1.12.2
+- `forestry.core.utils.InventoryUtil` (1): internal_moveOneItemToPipe(IItemHandlerAdjacentTileCache[EnumFacing)Z (1) | e.g. forestry
+- `igentuman.galacticresearch.util.GRHooks` (1): loadCCPeripheralProviders()V (1) | e.g. galactic research
+- `io.github.lxgaming.sledgehammer.mixin.armorunder.item.GooPakMixin` (1): onUpdateTickBonusTemperature(ItemStackWorldEntityIZ)Z (1) | e.g. sledgehammer
+- `it.unimi.dsi.fastutil.objects.ObjectArrayList` (1): rem(Object)Z (1) | e.g. cubicchunks
+- `java.lang.Thread` (1): destroy()V (1) | e.g. terrariacraft
+- `javazoom.jl.player.advanced.AdvancedPlayer` (1): <init>(InputStream)V (1) | e.g. wynntils
+- `kotlinx.coroutines.EventLoopKt` (1): processNextEventInCurrentThread()J (1) | e.g. craftify
+- `kotlinx.coroutines.internal.LockFreeLinkedListHead` (1): addLast(LockFreeLinkedListNode)V (1) | e.g. craftify
+- `v1_12_2.net.minecraft.advancements.Advancement` (1): <init>(ResourceLocationAdvancementDisplayInfoAdvancementRewardsMap[[String)V (1) | e.g. cherry_on_1.12.2
+- `v1_12_2.net.minecraft.advancements.AdvancementRewards` (1): <init>(I[ResourceLocation[ResourceLocationFunctionObject$CacheableFunction)V (1) | e.g. cherry_on_1.12.2
+- `v1_12_2.net.minecraft.client.shader.Shader` (1): <init>(IResourceManagerStringFramebufferFramebuffer)V (1) | e.g. modern warfare cubed
+- `v1_12_2.net.minecraft.world.WorldServerDemo` (1): <init>(MinecraftServerISaveHandlerWorldInfoIProfiler)V (1) | e.g. advanced rocketry
+- `v1_12_2.net.minecraftforge.fml.common.event.FMLPreInitializationEvent` (1): <init>([Object)V (1) | e.g. dimensional doors
+- `li.cil.oc.common.EventHandler$` (1): scheduleAE2Add(AppliedEnergistics2)V (1) | e.g. opencomputers
+- `li.cil.oc.common.tileentity.traits.power.AppliedEnergistics2` (1): securityBreak()V (1) | e.g. opencomputers
+- `li.cil.oc.server.component.Redstone$BundledWireless` (1): getAttachedEntity()Null$ (1) | e.g. opencomputers
+- `li.cil.oc.server.component.Redstone$VanillaWireless` (1): getAttachedEntity()Null$ (1) | e.g. opencomputers
+- `li.cil.oc.server.component.Redstone$Wireless` (1): getAttachedEntity()Null$ (1) | e.g. opencomputers
+- `lucraft.mods.speedsterheroes.SpeedsterHeroes$Items` (1): earliestTony:Item (1) | e.g. speedsterheroes
+- `lucraft.mods.speedsterheroes.abilities.AbilityChangeSpeed` (1): <init>(EntityPlayerZ)V (1) | e.g. speedsterheroes
+- `lucraft.mods.speedsterheroes.config.SHConfig` (1): generateHeater:Z (1) | e.g. speedsterheroes

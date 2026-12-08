@@ -1,0 +1,111 @@
+---
+name: shim-gaps-1710-missing
+description: 1.7.10: legacy API classes and members the shim lacks (mods throw), ranked by mods affected, from the probe (2026-11-03)
+metadata:
+  type: project
+---
+
+Worklist for making the 1.7.10 shim complete (goal: [[shim-completeness-goal]]). Each entry is a class or member a real mod references that nothing provides: implement it generically in the shim (src/main/java/legacyconnector/v*/...) or, for NEI/Baubles/Waila/CodeChickenLib, in the bridge. Entries for another mod's API (thaumcraft.api, appeng, ic2, ...) are the layer's only when the layer is meant to provide that API. Regenerate: `python3 tools/compat/probe.py <dir> --mc 1.7.10 --json out.json` then `python3 tools/compat/worklist.py out.json --mc 1.7.10 --out <memory dir>`.
+
+261 classes in total (811 mods probed); the 100 most needed are listed. Format: `class` (mods) then members (mods): a class `SYNTH:` is one the shim lacks entirely, otherwise the members are missing from an existing shim class.
+
+- `codechicken.nei.api.API` (20): registerBookmarkContainerHandler(ClassIBookmarkContainerHandler)V (6); addRecipeCatalyst(ItemStackString)V (5); addRecipeCatalyst(ItemStackStringI)V (3); addSearchProvider(SearchTokenParser$ISearchParserProvider)V (3); hideItem(String)V (3); addRecipeCatalyst(ItemStackIRecipeHandler)V (2); registerStackStringifyHandler(IStackStringifyHandler)V (2); addHashBind(StringI)V (1); hasGuiOverlayHandler(ClassString)Z (1); removeRecipeCatalyst(ItemStackString)V (1) | e.g. ae2 fluid crafting, ae2 probability pattern, avaritiaddons
+- `thaumcraft.api.aspects.AspectList` (18): add(AspectList)AspectList (15); merge(AspectList)AspectList (4); readFromNBT(NBTTagCompoundString)V (2); writeToNBT(NBTTagCompoundString)V (2) | e.g. am2 playground, cybersus, ender io
+- `thaumcraft.api.ThaumcraftApiHelper` (13): areItemStackTagsEqualForCrafting(ItemStackItemStack)Z (6); addStickyWarpToPlayer(EntityPlayerI)V (3); rayTraceIgnoringSource(WorldVec3Vec3ZZZ)MovingObjectPosition (3); hasDiscoveredAspect(StringAspect)Z (2) | e.g. automagy, electro-magic tools, gadomancy
+- `codechicken.nei.LayoutManager` (6): searchField:SearchField (4); bookmarkPanel:BookmarkPanel (1); bookmarksButton:ButtonCycled (1); options:ButtonCycled (1) | e.g. ae2 fluid crafting, applied energistics 2, blockrenderer6343
+- `codechicken.nei.recipe.IRecipeHandler` (6): getOverlayIdentifier()String (6); getRecipeTabName()String (1) | e.g. ae2 auto pattern upload fork, ae2 fluid crafting, emi
+- `v1_7_10.net.minecraft.tileentity.TileEntityBrewingStand` (6): <init>()V (6) | e.g. ancient warfare core, emi, et futurum requiem
+- `codechicken.nei.NEIClientConfig` (5): isKeyHashDown(String)Z (2); bootNEI()V (1); getKeyName(StringII)String (1); getWorldPath()String (1); isMouseScrollTransferEnabled()Z (1) | e.g. findit, gregory tweaks for crafting, jfmuy
+- `codechicken.nei.NEIServerUtils` (5): areStacksSameTypeCraftingWithNBT(ItemStackItemStack)Z (5) | e.g. avaritia, blood magic: alchemical wizardry, command blocks for better questing
+- `codechicken.nei.PositionedStack` (4): containsWithNBT(ItemStack)Z (2); getFilteredPermutations()List (2); setPermutationToRender(ItemStack)Z (2) | e.g. blood magic: alchemical wizardry, jfmuy, mobsinfo
+- `thaumcraft.api.ThaumcraftApi` (4): addLootBagItem(ItemStackI[I)V (2); groupedObjectTags:ConcurrentHashMap (1); internalMethods:IInternalMethodHandler (1) | e.g. gadomancy, manametalmod, optimizations and tweaks
+- `com.google.common.base.CharMatcher` (4): JAVA_LETTER_OR_DIGIT:CharMatcher (3); WHITESPACE:CharMatcher (1) | e.g. asjcore, forge essentials, mo' creatures legacy
+- `xonin.backhand.api.core.BackhandUtils` (4): getOffhandSlot(EntityPlayer)I (3); isUsingOffhand(EntityPlayer)Z (2) | e.g. armored arms, gregory tweaks for crafting, gregtech: new horizons customizer
+- `v1_7_10.net.minecraft.client.entity.EntityClientPlayerMP` (4): <init>(MinecraftWorldSessionNetHandlerPlayClientStatFileWriter)V (4) | e.g. factorization miscellaneous nonsense, galacticraft core, remoteio
+- `appeng.api.networking.crafting.ICraftingPatternDetails` (3): getAEInputs()[IAEStack (2); getAEOutputs()[IAEStack (2); getCondensedAEOutputs()[IAEStack (2); getCondensedAEInputs()[IAEStack (1); isInputOnly()Z (1); isValidItemForSlot(IIAEStackWorld)Z (1) | e.g. ae2 auto pattern upload fork, ae2 web integration, neo eco ae extension
+- `appeng.api.networking.crafting.ICraftingGrid` (3): getCraftingMultiPatterns()ImmutableMap (2); beginCraftingJob(WorldIGridBaseActionSourceIAEStackICraftingCallback)Future (1); canEmitFor(IAEStack)Z (1) | e.g. ae2 auto pattern upload fork, ae2 web integration, neo eco ae extension
+- `codechicken.nei.ItemPanel` (3): getGrid()ItemsGrid (2); containsWithSubpanels(II)Z (1); historyPanel:ItemHistoryPanel (1) | e.g. ae2 auto pattern upload fork, emi, opencomputers
+- `codechicken.nei.SearchField` (3): getFilter(String)ItemFilter (3); getEscapedSearchText(String)String (1); searchParser:SearchTokenParser (1) | e.g. applied energistics 2, holo inventory, projectred illumination
+- `codechicken.nei.NEIClientUtils` (3): gl2DRenderContext(Runnable)V (2); areStacksSameTypeWithNBT(ItemStackItemStack)Z (1) | e.g. blockrenderer6343, emi, neo eco ae extension
+- `com.mojang.util.UUIDTypeAdapter` (3): fromString(String)UUID (2); fromUUID(UUID)String (1) | e.g. carbon config library, in-game account switcher, industrialcraft 2 classic
+- `ic2.core.util.Util` (3): map(DDD)D (2); formatPosition(TileEntity)String (1) | e.g. afsu mod, ic2 additions, optimizations and tweaks
+- `mods.battlegear2.api.core.IBattlePlayer` (3): battlegear2$isBattlemode()Z (3) | e.g. angelica, embeddium, tinkers' construct
+- `appeng.me.cluster.implementations.CraftingCPUCluster` (2): addEmitable(IAEStack)V (1); addStorage(IAEStack)V (1); getFinalMultiOutput()IAEStack (1); getModernListOfItem(IItemListCraftingItemList)V (1); getSourcePlayer()String (1); isCraftingLinkStandalone()Z (1); isSuspended()Z (1); setSuspended(Z)V (1) | e.g. ae2 web integration, neo eco ae extension
+- `JinRyuu.DragonBC.common.DBCConfig` (2): AaiDisabled:Z (1); EnemyDefaultAttackTimer:I (1); EnemyDefaultShortRangeAttackTimer:I (1); MysticKaiokenOn:Z (1) | e.g. customnpc+ dbc addon, ninjin entities unofficial
+- `JinRyuu.JRMCore.JRMCoreHDBC` (2): DBCsizeBasedOnRace(II)F (1); DBCsizeBasedOnRace2(II)F (1); JRMCoreEHonLivingHurtSafeZone(EntityLivingBase)Z (1); getPlayerColor2(IIIIIZZZZ)I (1) | e.g. customnpc+ dbc addon, havencore custom transformations public distribution
+- `com.cleanroommc.modularui.widgets.ButtonWidget` (2): draw(ModularGuiContextWidgetThemeEntry)V (1); drawBackground(ModularGuiContextWidgetThemeEntry)V (1); drawOverlay(ModularGuiContextWidgetThemeEntry)V (1); name(String)Widget (1) | e.g. common capabilities, neo eco ae extension
+- `ic2.core.IHasGui` (2): getGui(EntityPlayerZ)GuiScreen (1); getSizeInventory()I (1); getStackInSlot(I)ItemStack (1); setInventorySlotContents(IItemStack)V (1) | e.g. gt nei ore plugin gt:nh mod, ic2 additions
+- `appeng.api.util.IInterfaceViewable` (2): getRawName()String (2); getNameSuffix()IChatComponent (1); numSlots()I (1) | e.g. ae2 auto pattern upload fork, neo eco ae extension
+- `appeng.me.cache.CraftingGridCache` (2): beginCraftingJob(WorldIGridBaseActionSourceIAEStackCraftingModeZICraftingCallback)Future (1); getAvailableItems(IItemListIOptional)IItemList (1); getCraftingMultiPatterns()ImmutableMap (1) | e.g. ae2 web integration, neo eco ae extension
+- `codechicken.nei.guihook.GuiContainerManager` (2): applyItemCountDetails(ListItemStack)V (2); fluidAmountDetails(FluidStack)String (2); drawPagedTooltip(FontRendererIIList)V (1) | e.g. modular ui 2, modularui
+- `com.cleanroommc.modularui.widgets.TextWidget` (2): color(I)TextWidget (1); drawBackground(ModularGuiContextWidgetThemeEntry)V (1); textAlign(Alignment)TextWidget (1) | e.g. common capabilities, neo eco ae extension
+- `JinRyuu.JRMCore.JRMCoreCliTicH` (2): lockOn:EntityLivingBase (2); counterValue:F (1) | e.g. customnpc+ dbc addon, dcs recipes
+- `appeng.util.Platform` (2): convertStack(IAEItemStack)IAEStack (1); readStackNBT(NBTTagCompoundZ)IAEStack (1) | e.g. ae2 auto pattern upload fork, neo eco ae extension
+- `codechicken.nei.recipe.TemplateRecipeHandler` (2): getRecipeHeight(I)I (1); mouseScrolled(GuiRecipeII)Z (1) | e.g. jfmuy, mobsinfo
+- `com.cleanroommc.modularui.drawable.UITexture$Builder` (2): subAreaXYWH(IIII)UITexture$Builder (1); xy(IIII)UITexture$Builder (1) | e.g. common capabilities, neo eco ae extension
+- `com.cleanroommc.modularui.value.sync.PanelSyncManager` (2): findSyncHandler(StringClass)SyncHandler (1); syncedPanel(StringZPanelSyncHandler$IPanelBuilder)IPanelHandler (1) | e.g. gtnh lib, neo eco ae extension
+- `ic2.core.util.StackUtil` (2): equals(BlockItemStack)Z (1); getBlock(ItemStack)Block (1) | e.g. crops++, ic2 additions
+- `net.coderbot.iris.Iris` (2): enabled:Z (1); getCurrentDimensionName()String (1) | e.g. crosstie, stereocraft: stereoscopic 3d
+- `vazkii.botania.common.core.handler.ConfigHandler` (2): noMobSpawnOnBlocks:Z (1); showF3Debug:Z (1) | e.g. angelica, botanichorizons
+- `appeng.api.storage.IStorageHelper` (2): createAEStackList()IItemList (2) | e.g. ae2 web integration, neo eco ae extension
+- `com.cleanroommc.modularui.api.widget.IWidget` (2): getName()String (2) | e.g. angellib, neo eco ae extension
+- `com.cleanroommc.modularui.value.sync.BooleanSyncValue` (2): allowC2S()SyncHandler (2) | e.g. gtnh lib, ok progressions
+- `com.google.common.util.concurrent.Futures` (2): immediateFailedCheckedFuture(Exception)CheckedFuture (2) | e.g. command blocks for better questing, gtnh lib
+- `com.gtnewhorizon.gtnhlib.client.renderer.vertex.VertexFormat` (2): writeQuad(QuadViewByteBuffer)V (2) | e.g. embeddium, matter manipulator
+- `com.mojang.authlib.GameProfileRepository` (2): findProfilesByNames([StringAgentProfileLookupCallback)V (2) | e.g. legends mod, pets mod
+- `com.mojang.authlib.minecraft.MinecraftSessionService` (2): getTextures(GameProfileZ)Map (2) | e.g. journeymap, moreplayermodels+
+- `com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService` (2): <init>(ProxyString)V (2) | e.g. optimizations and tweaks, pets mod
+- `v1_7_10.net.minecraft.client.multiplayer.WorldClient` (2): <init>(NetHandlerPlayClientWorldSettingsIEnumDifficultyProfiler)V (2) | e.g. factorization miscellaneous nonsense, rftools
+- `org.apache.logging.log4j.ThreadContext` (2): clear()V (2) | e.g. craftpresence, unilib
+- `org.objectweb.asm.commons.MethodRemapper` (2): <init>(IStringMethodVisitorRemapper)V (2) | e.g. compatlib, serene seasons
+- `org.objectweb.asm.Context` (1): access:I (1); attrs:[Attribute (1); bootstrapMethods:[I (1); buffer:[C (1); desc:String (1); end:[Label (1); flags:I (1); index:[I (1); labels:[Label (1); local:[Object (1); localCount:I (1); localDiff:I (1); +8 more | e.g. foreverlovesword
+- `org.objectweb.asm.MethodWriter` (1): <init>(ClassWriterIStringStringString[StringZZ)V (1); classReaderLength:I (1); classReaderOffset:I (1); cw:ClassWriter (1); exceptionCount:I (1); exceptions:[I (1); getSize()I (1); put(ByteVector)V (1); signature:String (1) | e.g. foreverlovesword
+- `binnie.core.nei.NEIHook` (1): addHandler()V (1); handleMouseWheelImpl()V (1); lastKeyTypedImpl(IC)V (1); mouseClickedImpl(III)V (1); mouseUpImpl(III)V (1); preDrawImpl()V (1); renderObjectsImpl(WindowII)V (1); renderToolTipsImpl(II)V (1) | e.g. extra bees
+- `appeng.api.storage.data.IAEStack` (1): drawInGui(MinecraftII)V (1); getAmountPerUnit()I (1); getItemStackForNEI()ItemStack (1); getModId()String (1); isSameType(Object)Z (1) | e.g. neo eco ae extension
+- `codechicken.nei.api.IOverlayHandler` (1): canCraft(GuiContainerIRecipeHandlerI)Z (1); canFillCraftingGrid(GuiContainerIRecipeHandlerI)Z (1); craft(GuiContainerIRecipeHandlerII)Z (1); presenceOverlay(GuiContainerIRecipeHandlerI)List (1); transferRecipe(GuiContainerIRecipeHandlerII)I (1) | e.g. modular ui 2
+- `decok.dfcdvadstf.catframe.ui.components.tab.GridLayoutTab` (1): <init>(IText)V (1); drawScreen(IIF)V (1); initGui(TabManagerII)V (1); keyTyped(CI)V (1); mouseClicked(III)V (1) | e.g. createworldui
+- `decok.dfcdvadstf.catframe.ui.components.tab.TabManager` (1): drawScreen(IIF)V (1); getScreen()GuiScreen (1); keyTyped(CI)V (1); mouseClicked(III)V (1); reinitializeTabs(II)V (1) | e.g. createworldui
+- `mods.railcraft.common.plugins.rf.RedstoneFluxPlugin` (1): canTileReceivePower(TileEntityForgeDirection)Z (1); createEnergyStorage(II)Object (1); createEnergyStorage(III)Object (1); pushToTile(TileEntityForgeDirectionI)I (1); pushToTiles(IEnergyProviderAdjacentTileCacheI)I (1) | e.g. railcraft
+- `net.bdew.ae2stuff.nei.EncoderOverlayHandler$` (1): canCraft(GuiContainerIRecipeHandlerI)Z (1); canFillCraftingGrid(GuiContainerIRecipeHandlerI)Z (1); craft(GuiContainerIRecipeHandlerII)Z (1); presenceOverlay(GuiContainerIRecipeHandlerI)List (1); transferRecipe(GuiContainerIRecipeHandlerII)I (1) | e.g. ae2 stuff
+- `org.objectweb.asm.AnnotationWriter` (1): <init>(ClassWriterZByteVectorByteVectorI)V (1); getSize()I (1); next:AnnotationWriter (1); put(ByteVector)V (1); putTarget(ITypePathByteVector)V (1) | e.g. foreverlovesword
+- `alexiil.mods.load.MinecraftDisplayer` (1): getLastPercent()F (1); isRegisteringBartWorks:Z (1); isRegisteringGTmaterials:Z (1); isReplacingVanillaMaterials:Z (1) | e.g. gt nei ore plugin gt:nh mod
+- `alfheim.common.integration.travellersgear.ITravellersGearSynced` (1): onTravelGearEquip(EntityPlayerItemStack)V (1); onTravelGearTick(EntityPlayerItemStack)V (1); onTravelGearTickSynced(EntityPlayerItemStack)V (1); onTravelGearUnequip(EntityPlayerItemStack)V (1) | e.g. alfheim
+- `org.objectweb.asm.Attribute` (1): getCount()I (1); getSize(ClassWriter[BIII)I (1); next:Attribute (1); put(ClassWriter[BIIIByteVector)V (1) | e.g. foreverlovesword
+- `appeng.crafting.MECraftingInventory` (1): <init>(IStorageMonitorableZZZ)V (1); extractItems(IAEStackActionable)IAEStack (1); injectItems(IAEStackActionable)V (1) | e.g. neo eco ae extension
+- `chylex.hee.init.ItemList` (1): amulet_of_recovery:Item (1); energy_receptacle:Item (1); portal_token:Item (1) | e.g. hardcore ender expansion
+- `chylex.hee.mechanics.compendium.content.KnowledgeCategory` (1): getDisplayItem()ItemStack (1); getTargetObj()KnowledgeObject (1); getTranslatedTooltip()String (1) | e.g. hardcore ender expansion
+- `cn.dancingsnow.neoecoae.platform.ui.NativeItemSlot` (1): draw(ModularGuiContextWidgetThemeEntry)V (1); drawOverlay(ModularGuiContextWidgetThemeEntry)V (1); getItemStackForRendering(ItemStackZ)ItemStack (1) | e.g. neo eco ae extension
+- `com.cleanroommc.modularui.api.drawable.IRichTextBuilder` (1): moveCursorToEnd()IRichTextBuilder (1); moveCursorToStart()IRichTextBuilder (1); replace(PatternUnaryOperator)IRichTextBuilder (1) | e.g. common capabilities
+- `com.gtnewhorizon.gtnhlib.util.ItemUtil` (1): getDSUIO(Object)ItemIO (1); getDSUSink(Object)ItemSink (1); getDSUSource(Object)ItemSource (1) | e.g. gtnh lib
+- `com.tom.cpm.shared.config.Player` (1): animState:AnimationState (1); currentPose:IPose (1); updatePlayer(Object)V (1) | e.g. cpm osc compat
+- `crazypants.enderio.conduit.gas.AbstractGasTankConduit` (1): getExternalHandler(ForgeDirection)IGasHandler (1); getGasType()GasStack (1); setGasType(GasStack)V (1) | e.g. ender io
+- `decok.dfcdvadstf.createworldui.ui.tab.GameTab` (1): mc:Minecraft (1); verticalAlignment:F (1); visible:Z (1) | e.g. createworldui
+- `org.objectweb.asm.FieldWriter` (1): <init>(ClassWriterIStringStringStringObject)V (1); getSize()I (1); put(ByteVector)V (1) | e.g. foreverlovesword
+- `pl.asie.computronics.integration.tis3d.IntegrationTIS3D` (1): init(Compat)V (1); postInit()V (1); preInit()V (1) | e.g. computronics
+- `WayofTime.alchemicalWizardry.AlchemicalWizardry` (1): lpPerSacrificeBase:I (1); lpPerSactificeCustom:HashMap (1) | e.g. blood arsenal
+- `akkamaddi.ashenwheat.code.agricraft.AgriAkkamaddiCrop` (1): getBlock()Block (1); getRandomFruit(Random)ItemStack (1) | e.g. ashenwheat
+- `appeng.client.gui.widgets.GuiCraftingCPUTable` (1): actionPerformed(GuiButtonZ)Z (1); addButtons(ListII)V (1) | e.g. neo eco ae extension
+- `appeng.core.localization.PlayerMessages` (1): MachineHighlightedNamed:PlayerMessages (1); MachineInOtherDimNamed:PlayerMessages (1) | e.g. neo eco ae extension
+- `astrotibs.notenoughpets.util.SkinVariations` (1): catSkinArray:[[ResourceLocation (1); dogSkinArray:[[ResourceLocation (1) | e.g. optimizations and tweaks
+- `chylex.hee.proxy.ModCommonProxy` (1): renderIdGloomtorch:I (1); renderIdLootChest:I (1) | e.g. hardcore ender expansion
+- `cn.dancingsnow.neoecoae.platform.ae2.crafting.nativecpu.NativeECOCpu` (1): postChange(IAEStackBaseActionSource)V (1); postCraftingStatusChange(IAEStack)V (1) | e.g. neo eco ae extension
+- `codechicken.nei.LayoutStyleMinecraft` (1): buttonCount:I (1); numButtons:I (1) | e.g. emi
+- `codechicken.nei.VisiblityData` (1): showBookmarkPanel:Z (1); showSubsetDropdown:Z (1) | e.g. jfmuy
+- `com.cleanroommc.modularui.drawable.GuiTextures` (1): CHECK_BOX_EMPTY:UITexture (1); CHECK_BOX_FULL:UITexture (1) | e.g. ok progressions
+- `com.cleanroommc.modularui.screen.viewport.ModularGuiContext` (1): getRecipeViewerSettings()RecipeViewerSettingsImpl (1); getTopHovered()IWidget (1) | e.g. jfmuy
+- `com.gtnewhorizons.tcwands.api.wandinfo.WandProps` (1): baseCost()I (1); capCost()I (1) | e.g. salis arcana
+- `de.keridos.floodlights.compatability.ModCompatibility` (1): hideNEIItems()V (1); isBlockValidAgriCraftSeed(BlockWorldBlockPos)Z (1) | e.g. flood lights
+- `decok.dfcdvadstf.createworldui.ui.tab.MoreTab` (1): mc:Minecraft (1); visible:Z (1) | e.g. createworldui
+- `decok.dfcdvadstf.createworldui.ui.tab.WorldTab` (1): mc:Minecraft (1); visible:Z (1) | e.g. createworldui
+- `eclipse.euphoriacompanion.integration.NEIIntegration` (1): getVisibleItems()List (1); init()V (1) | e.g. euphoria companion
+- `gtPlusPlus.xmod.gregtech.common.blocks.textures.TexturesGtBlock` (1): oMCAIndustrialMultiMachine:TexturesGtBlock$CustomIcon (1); oMCAIndustrialMultiMachineActive:TexturesGtBlock$CustomIcon (1) | e.g. gtnn
+- `ic2.core.network.DataEncoder` (1): readVarInt(DataInputStream)I (1); writeVarInt(DataOutputStreamI)V (1) | e.g. infinistack
+- `journeymap.client.data.DataCache` (1): INSTANCE:DataCache (1); getAmbientCreatures(Z)Map (1) | e.g. journeymap webmap
+- `me.eigenraven.lwjgl3ify.api.InputEvents` (1): beginTextInput()V (1); endTextInput()V (1) | e.g. modular ui 2
+- `net.coderbot.iris.block_rendering.BlockRenderingSettings` (1): getBlockMetaMatches()Reference2ObjectMap (1); getItemIds()Object2IntFunction (1) | e.g. crosstie
+- `org.lwjglx.input.KeyCodes` (1): lwjglToSdlKeycode(I)I (1); lwjglToSdlScancode(I)I (1) | e.g. crosstie
+- `org.objectweb.asm.Label` (1): line:I (1); status:I (1) | e.g. foreverlovesword
+- `pl.asie.computronics.cc.multiperipheral.MultiPeripheralProvider` (1): getOpenPeripheral(WorldIII)IMultiPeripheral (1); isOpenPeripheral(Object)Z (1) | e.g. computronics
+- `xonin.backhand.client.ClientTickHandler` (1): invTweaksSwapPatch()V (1); restoreInvTweaksConfigs()V (1) | e.g. backhand
+- `JinRyuu.DragonBC.common.DBCClientTickHandler` (1): nuller()V (1) | e.g. customnpc+ dbc addon
+- `JinRyuu.DragonBC.common.Npcs.EntityAura` (1): <init>(WorldStringIFFIZF)V (1) | e.g. havencore custom transformations public distribution
