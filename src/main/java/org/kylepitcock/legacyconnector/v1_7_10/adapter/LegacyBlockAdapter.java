@@ -1031,6 +1031,11 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         }
     }
 
+    /** Whether the block's bounds are its own for good: nothing moves them with the world. */
+    public boolean staticBounds() {
+        return !dynamicBounds && !ownRaycast;
+    }
+
     private boolean reportedShapeFailure;
 
     private void shapeFailure(Throwable e) {
