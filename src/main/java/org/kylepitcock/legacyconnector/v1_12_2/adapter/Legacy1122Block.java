@@ -994,9 +994,10 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
             IBlockState state, int fortune) {
         try {
             if (dropsList) {
-                legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> drops = legacyconnector.v1_12_2.net.minecraft.util.NonNullList.create();
-                legacy.getDrops(drops, world, pos, state, fortune);
-                return drops;
+                // Forge asked the List form, which by default fills through the NonNullList one: a mod may override either (IC2's machines
+                // and cables override the List form, whose drops were never asked)
+                var drops = legacy.getDrops(world, pos, state, fortune);
+                return drops == null ? List.of() : drops;
             }
             return legacy.mcc$defaultDrops(state, fortune);
         } catch (RuntimeException | LinkageError e) {
