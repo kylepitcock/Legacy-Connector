@@ -87,6 +87,7 @@ public final class CraftingStations {
                 }
             }
         }
+        if (out.isEmpty() && listed > 0) askTiles(items, out);
         if (out.isEmpty() || LOG.isDebugEnabled()) {
             // diagnostic: why nothing (or what) was found
             for (Map.Entry<Class<?>, Set<String>> e : createdByBlock.entrySet()) {
@@ -94,10 +95,14 @@ public final class CraftingStations {
                     if (CRAFTS.getOrDefault(c, false)) scanned.add(e.getKey().getName() + " creates " + c);
                 }
             }
+            // by simple names: package names such as "minecraft" or "buildcraft" say nothing
             List<String> likely = new ArrayList<>();
             for (Map.Entry<Class<?>, Set<String>> e : createdByBlock.entrySet()) {
-                String n = (e.getKey().getName() + " " + e.getValue()).toLowerCase(java.util.Locale.ROOT);
-                if (likely.size() < 12 && (n.contains("workbench") || n.contains("craft"))) likely.add(e.getKey().getName() + " creates " + e.getValue());
+                StringBuilder created = new StringBuilder();
+                for (String c : e.getValue()) {
+                    if (workbenchName(c)) created.append(' ').append(c).append('=').append(CRAFTS.get(c));
+                }
+                if (likely.size() < 40 && (!created.isEmpty() || workbenchName(e.getKey().getName()))) likely.add(e.getKey().getName() + " creates" + created);
             }
             LOG.info("Crafting station scan: {} class file(s) read from mod files, {} verdict(s); workbench-like blocks: {}", fromModFiles, CRAFTS.size(), likely);
             LOG.info("Crafting station scan: {} stacks, {} not block items, {} block items without a block, {} listed, {} candidate(s), {} block class(es) scanned, crafting tile classes: {}",
@@ -108,6 +113,37 @@ public final class CraftingStations {
         // an empty item list is not an answer: ask again once it is filled
         if (listed > 0) stations = out;
         return out;
+    }
+
+    private static boolean workbenchName(String className) {
+        String n = className.substring(className.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        return n.contains("workbench") || n.contains("crafting") || n.contains("autocraft");
+    }
+
+    /**
+     * Second way when the blocks' bytecode named no station: every block item's tile entity is created and asked. It does not depend on how
+     * the block builds its tile (a client found none among the blocks a server finds two in).
+     */
+    private static void askTiles(List<ItemStack> items, List<net.minecraft.world.item.ItemStack> out) {
+        Set<String> asked = new LinkedHashSet<>();
+        for (ItemStack s : items) {
+            try {
+                if (s == null || !(s.getItem() instanceof ItemBlock ib) || ib.mcc$block() == null) continue;
+                Block block = ib.mcc$block();
+                int meta = ib.getMetadata(s.getItemDamage());
+                if (!block.hasTileEntity(meta)) continue;
+                TileEntity te = block.createTileEntity(null, meta);
+                if (te == null) continue;
+                boolean crafts = crafts(te.getClass().getName(), te.getClass().getClassLoader());
+                if (workbenchName(te.getClass().getName())) asked.add(te.getClass().getName() + "=" + crafts);
+                if (!crafts) continue;
+                net.minecraft.world.item.ItemStack modern = s.mcc$modern();
+                if (!modern.isEmpty()) out.add(modern.copyWithCount(1));
+            } catch (RuntimeException | LinkageError e) {
+                // a block that needs a world to build its tile entity
+            }
+        }
+        LOG.info("Crafting station scan by tile entities: {} station(s); workbench-like tiles: {}", out.size(), asked);
     }
 
     /** The classes a block's class (and its superclasses below the shim) instantiate: its tile entities among them. */
