@@ -24,6 +24,13 @@ public class ModernPiece1122 extends StructureComponent {
         this.setCoordBaseMode(ModernPieces1122.facing(this.modern));
     }
 
+    /** Stands for another modern piece from now on. */
+    protected void mcc$use(net.minecraft.world.level.levelgen.structure.StructurePiece piece) {
+        this.modern = new java.util.ArrayList<>(List.of(piece));
+        this.boundingBox = ModernPieces1122.box(this.modern);
+        this.setCoordBaseMode(ModernPieces1122.facing(this.modern));
+    }
+
     public net.minecraft.world.level.levelgen.structure.StructurePiece mcc$modern() {
         return modern.isEmpty() ? null : modern.get(0);
     }
