@@ -9,6 +9,7 @@ public final class Compat1710 {
     /** Run before the ore dictionary tags and recipes are generated. */
     public static void beforeRecipes() {
         org.kylepitcock.legacyconnector.compat.mods.redpower.RedPowerOreNames.register();
+        org.kylepitcock.legacyconnector.compat.mods.redpower.RedPowerCopper.register();
     }
 
     public static void register() {
