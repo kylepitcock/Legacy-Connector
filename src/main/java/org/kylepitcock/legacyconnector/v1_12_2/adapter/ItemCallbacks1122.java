@@ -88,7 +88,8 @@ final class ItemCallbacks1122 {
         boolean damageBar = legacy.getHasSubtypes() && legacy.getMaxDamage() > 0;
         durabilityBar = damageBar || o("showDurabilityBar", S);
         durability = damageBar || o("getDurabilityForDisplay", S);
-        durabilityColor = damageBar || o("getRGBDurabilityForDisplay", S);
+        // 1.12 colours the bar from getDurabilityForDisplay; an item that answers that itself (charge) has no modern max damage to colour from
+        durabilityColor = durabilityBar || durability || o("getRGBDurabilityForDisplay", S);
         created = o("onCreated", S, W, P);
         entityItemUpdate = o("onEntityItemUpdate", legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class);
         sneakBypass = o("doesSneakBypassUse", S, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class, B, P);
