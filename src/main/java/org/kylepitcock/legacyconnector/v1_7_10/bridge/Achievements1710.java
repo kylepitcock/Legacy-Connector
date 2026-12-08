@@ -149,6 +149,34 @@ public final class Achievements1710 {
     }
 
     /** Achievements recorded before the advancements existed (or earned with the advancement removed) are awarded when the player joins. */
+    /**
+     * Whether a vanilla 1.7.10 achievement counts as earned. The game no longer awards them, so a mod achievement below one (IC2's start
+     * under "Getting Wood" and "Acquire Hardware") could never be earned: the modern advancement for the same step decides, and a step
+     * without one counts as done. Null for a mod's own achievement.
+     */
+    public static Boolean vanillaUnlocked(ServerPlayer sp, Achievement a) {
+        if (!vanilla().contains(a)) return null;
+        String modern = switch (a.statId) {
+            case "achievement.buildWorkBench", "achievement.buildPickaxe" -> "story/root";
+            case "achievement.buildFurnace" -> "story/mine_stone";
+            case "achievement.buildBetterPickaxe" -> "story/upgrade_tools";
+            case "achievement.acquireIron" -> "story/smelt_iron";
+            case "achievement.diamonds" -> "story/mine_diamond";
+            case "achievement.enchantments" -> "story/enchant_item";
+            case "achievement.portal" -> "story/enter_the_nether";
+            case "achievement.blazeRod" -> "nether/obtain_blaze_rod";
+            case "achievement.potion" -> "nether/brew_potion";
+            case "achievement.theEnd" -> "story/enter_the_end";
+            case "achievement.theEnd2" -> "end/kill_dragon";
+            case "achievement.killEnemy" -> "adventure/kill_a_mob";
+            default -> null;
+        };
+        if (modern == null) return true;
+        var advancement = sp.getServer().getAdvancements().get(ResourceLocation.withDefaultNamespace(modern));
+        // a pack that removed the vanilla advancement does not lock the mod's
+        return advancement == null || sp.getAdvancements().getOrStartProgress(advancement).isDone();
+    }
+
     public static void register() {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
