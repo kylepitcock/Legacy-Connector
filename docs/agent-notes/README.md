@@ -22,3 +22,4 @@ Working notes kept by the AI agent across sessions, copied here on 2026-12-08. T
 - [Merge before usage runs out](merge-before-usage-runs-out.md) — gate+merge worker commits continuously with tools/dev/merge-workers.sh; workers commit per fix
 - [Continue-working routine](continue-working-routine.md) — "continue working" = check all new issues/comments first; downloading test mods from any site is pre-approved
 - [Batch worker verification](batch-worker-verification.md) — agents gate/test once per ~10 fixes (2026-12-04); lead merges several batches per gate (repeated 2026-12-03)
+- [Archive branches](archive-branches.md) — unmerged work saved to origin under archive/ (2026-12-08)
