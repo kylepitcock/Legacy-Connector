@@ -68,6 +68,12 @@ public class LegacyScreen1122 extends Screen {
     }
 
     @Override
+    public void mouseMoved(double x, double y) {
+        guard(() -> legacy.mcc$mouseMoved((int) x, (int) y));
+        super.mouseMoved(x, y);
+    }
+
+    @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         guard(() -> legacy.mcc$mouseDragged((int) x, (int) y));
         return true;

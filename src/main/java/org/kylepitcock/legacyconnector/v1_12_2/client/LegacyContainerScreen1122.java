@@ -161,6 +161,12 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
     }
 
     @Override
+    public void mouseMoved(double x, double y) {
+        if (legacy != null) guard(() -> legacy.mcc$mouseMoved((int) x, (int) y));
+        super.mouseMoved(x, y);
+    }
+
+    @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         syncSlots();
         if (legacy != null) guard(() -> legacy.mcc$mouseDragged((int) x, (int) y));
