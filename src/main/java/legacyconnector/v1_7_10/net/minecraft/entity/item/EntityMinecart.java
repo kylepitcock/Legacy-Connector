@@ -150,7 +150,22 @@ public abstract class EntityMinecart extends Entity {
 
     /** 1.2.x {@code isPoweredCart()} under its Feather name: whether the cart is a furnace cart. */
     protected boolean isMinecartPowered() {
-        return isPoweredCart();
+        return mcc$powered != null ? mcc$powered : isPoweredCart();
+    }
+
+    private Boolean mcc$powered;
+
+    /** Pre-1.5: the "burning fuel" flag a powered cart set (the smoke, and {@code isMinecartPowered}). */
+    protected void setMinecartPowered(boolean powered) {
+        mcc$powered = powered;
+    }
+
+    /**
+     * Forge before 1.5, called every server tick: a furnace cart burns its fuel; Railcraft's locomotives and tunnel bore take new fuel from
+     * their inventory here (never called, they had none and did not move).
+     */
+    protected void updateFuel() {
+        if (fuel > 0) --fuel;
     }
 
     /** Forge 3.x {@code getDrag()}: the rolling friction factor of one tick (0.997 with a rider, 0.96 without); {@link #applyDrag} uses it, so a mod's cart can change it. */
@@ -324,6 +339,9 @@ public abstract class EntityMinecart extends Entity {
 
     /** The item this cart drops and is picked with (the plain minecart for mods' carts that do not say). */
     public ItemStack getCartItem() {
+        // Forge before 1.5: the item a mod registered for its cart class (Railcraft's Tunnel Bore dropped a plain minecart)
+        ItemStack registered = legacyconnector.v1_7_10.net.minecraftforge.common.MinecartRegistry.getItemForCart(this);
+        if (registered != null) return registered;
         if (this instanceof EntityMinecartChest) return new ItemStack(Items.chest_minecart);
         if (this instanceof EntityMinecartTNT) return new ItemStack(Items.tnt_minecart);
         if (this instanceof EntityMinecartFurnace) return new ItemStack(Items.furnace_minecart);
@@ -532,6 +550,11 @@ public abstract class EntityMinecart extends Entity {
 
     /** Breaks the cart and drops it as an item (named after the cart). */
     public void killMinecart(DamageSource source) {
+        // a pre-1.5 mod's cart drops what it lists in getItemsDropped (its own item), not a plain minecart
+        if (org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(getClass())) {
+            dropCartAsItem();
+            return;
+        }
         setDead();
         ItemStack stack = new ItemStack(Items.minecart, 1);
         if (entityName != null) stack.setStackDisplayName(entityName);
@@ -626,6 +649,7 @@ public abstract class EntityMinecart extends Entity {
         }
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                 new legacyconnector.v1_7_10.net.minecraftforge.event.entity.minecart.MinecartUpdateEvent(this, x, y, z));
+        updateFuel();
     }
 
     /** An activator rail under the cart, powered or not (the hopper cart locks, the TNT cart primes). */

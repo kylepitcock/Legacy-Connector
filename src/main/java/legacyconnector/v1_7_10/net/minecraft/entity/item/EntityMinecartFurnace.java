@@ -72,6 +72,11 @@ public class EntityMinecartFurnace extends EntityMinecart {
         dataWatcher.addObject(16, Byte.valueOf((byte) 0));
     }
 
+    /** This cart burns its fuel in {@link #onUpdate}. */
+    @Override
+    protected void updateFuel() {
+    }
+
     /** Burns fuel; out of fuel it stops pushing. Smokes while lit. */
     @Override
     public void onUpdate() {

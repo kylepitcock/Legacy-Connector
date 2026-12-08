@@ -105,3 +105,5 @@ S	net/minecraft/world/storage/MapData	dimension	B	org/kylepitcock/legacyconnecto
 # Forge 1.4.7 WorldGenMinable(id, meta, count) (always into stone): 1.5 made the three-int constructor (id, count, targetId) for nether quartz, so the
 # meta was read as the vein size and the count as the target id (Applied Energistics' quartz ore went into cobblestone: no ore anywhere, #359)
 C	net/minecraft/world/gen/feature/WorldGenMinable	(III)V	(IIII)V	args	0	1	2	-1:legacyconnector/v1_6_4/forward/Forward152#stoneId#()I
+# the heuristic pairs it with 1.5's setHasDisplayTile; it is the powered cart's own flag (kept by the shim)
+M	net/minecraft/entity/item/EntityMinecart	setMinecartPowered	(Z)V	setMinecartPowered
