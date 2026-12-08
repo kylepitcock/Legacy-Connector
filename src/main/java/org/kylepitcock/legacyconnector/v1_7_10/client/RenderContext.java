@@ -115,6 +115,8 @@ public final class RenderContext {
         final Deque<GuiMatrices> guiMatrices = new ArrayDeque<>();
         Capture capture;
         final Deque<float[]> itemBrightness = new ArrayDeque<>();
+        /** The slot's own pose while an item renderer draws a flat slot icon, else null (see {@link #setFlatSlot}). */
+        PoseStack.Pose flatSlot;
         /** The 1.4.7 sprite sheet path last bound by string (null when a texture was bound by location). */
         String sheet;
         /** 1.4.7: the sheet of the block being captured, which Forge had bound before its renderer ran (see {@link #setDefaultSheet}). */
@@ -323,6 +325,11 @@ public final class RenderContext {
      * from one frame to the next (Thermal Expansion in slots, #293). The light the item is drawn with is also what
      * {@code OpenGlHelper.lastBrightnessX/Y} holds for the draw, nested in another legacy frame or not, and is restored afterwards.
      */
+    /** An item renderer is drawing a flat (not block-like) slot icon, lit from the front; {@code front} is the slot's pose, null to end. */
+    static void setFlatSlot(PoseStack.Pose front) {
+        st().flatSlot = front;
+    }
+
     public static void beginItem(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         float[] saved = {legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX,
                 legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY};
@@ -1390,7 +1397,9 @@ public final class RenderContext {
             vc.setLight(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT); // lightmap unit off: its brightness was not applied
             // GL lighting off in the world: no directional shading (the lit entity shader dimmed Thaumcraft's aspect icons above a node,
             // #152). A normal straight up, not turned by the pose, takes the full diffuse light; the lightmap above still applies.
-            if (!s.lighting && gui(s) == null) vc.setNormal(0.0F, 1.0F, 0.0F);
+            // in a flat slot the full light comes from the front: the straight-up normal got none and the icon was drawn at ambient light
+            if (!s.lighting && s.flatSlot != null && gui(s) == null) vc.setNormal(s.flatSlot, 0.0F, 0.0F, 1.0F);
+            else if (!s.lighting && gui(s) == null) vc.setNormal(0.0F, 1.0F, 0.0F);
             else vc.setNormal(last, nx, ny, nz);
         }
     }

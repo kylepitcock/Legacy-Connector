@@ -98,6 +98,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                         pose.mulPose(Axis.XP.rotationDegrees(30));
                         pose.mulPose(Axis.YP.rotationDegrees(-45)); // 1.7.10: rotate(45) then rotate(-90) about Y
                     } else {
+                        if (context == ItemDisplayContext.GUI) RenderContext.setFlatSlot(pose.last().copy());
                         pose.translate(0, 1, 0);
                         pose.scale(1 / 16F, -1 / 16F, 1 / 16F);
                     }
@@ -127,6 +128,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             // a broken legacy renderer must not take the inventory down
             logOnce(renderer.getClass().getName(), e);
         } finally {
+            RenderContext.setFlatSlot(null);
             RenderContext.endItem();
             pose.popPose();
         }
@@ -208,6 +210,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             return true; // a broken legacy renderer must not take the inventory down
         } finally {
             RenderContext.setSheet(null);
+            RenderContext.setFlatSlot(null);
             RenderContext.endItem();
             pose.popPose();
         }
