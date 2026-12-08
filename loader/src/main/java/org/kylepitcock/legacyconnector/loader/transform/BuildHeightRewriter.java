@@ -222,9 +222,7 @@ public final class BuildHeightRewriter {
     private static int floorPosY(MethodNode m) {
         int n = 0;
         for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-            if (insn.getOpcode() != Opcodes.GETFIELD) continue;
-            FieldInsnNode f = (FieldInsnNode) insn;
-            if (!f.desc.equals("D") || !(f.name.equals("posY") || f.name.equals("prevPosY") || f.name.equals("lastTickPosY"))) continue;
+            if (!readsEntityY(insn)) continue;
             AbstractInsnNode next = insn.getNext();
             if (next != null && (next.getOpcode() == Opcodes.LDC || next.getOpcode() == Opcodes.DCONST_1) && next.getNext() != null
                     && (next.getNext().getOpcode() == Opcodes.DADD || next.getNext().getOpcode() == Opcodes.DSUB)) {
@@ -236,6 +234,16 @@ public final class BuildHeightRewriter {
             }
         }
         return n;
+    }
+
+    /** A read of an entity's height: the field, or (once the linker made it a virtual field) its {@code mcc$get$} accessor. */
+    private static boolean readsEntityY(AbstractInsnNode insn) {
+        String name;
+        if (insn instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETFIELD && f.desc.equals("D")) name = f.name;
+        else if (insn instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESTATIC && c.name.startsWith("mcc$get$") && c.desc.endsWith(")D")) {
+            name = c.name.substring("mcc$get$".length());
+        } else return false;
+        return name.equals("posY") || name.equals("prevPosY") || name.equals("lastTickPosY");
     }
 
     private static AbstractInsnNode floor(MethodNode m, AbstractInsnNode d2i) {
