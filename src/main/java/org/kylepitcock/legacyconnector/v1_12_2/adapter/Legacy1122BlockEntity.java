@@ -74,6 +74,19 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
         return legacy;
     }
 
+    /** The state changed under a kept tile entity: 1.12 called updateContainingBlockInfo for that too. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setBlockState(net.minecraft.world.level.block.state.BlockState state) {
+        super.setBlockState(state);
+        if (legacy == null) return;
+        try {
+            legacy.updateContainingBlockInfo();
+        } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("updateContainingBlockInfo", legacy, e, null);
+        }
+    }
+
     @Override
     public void setLevel(net.minecraft.world.level.Level level) {
         super.setLevel(level);
@@ -85,6 +98,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
             try {
                 var block = StatesBridge1122.legacyBlock(getBlockState());
                 var state = StatesBridge1122.toLegacy(getBlockState());
+                boolean fresh = pending == null;
                 if (pending != null) {
                     legacy = TileEntityBridge1122.createAndLoad(block, world, state, new NBTTagCompound(pending));
                     pending = null;
@@ -92,7 +106,12 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
                     legacy = block.createTileEntity(world, placedState != null ? placedState : state);
                 }
                 placedState = null;
-                if (legacy != null) bind(legacy, world);
+                if (legacy != null) {
+                    bind(legacy, world);
+                    // 1.12's Chunk.setBlockState told a newly placed tile entity about its block (RedstoneControl's gates take their
+                    // orientation there); a loaded one restores that from its data
+                    if (fresh) legacy.updateContainingBlockInfo();
+                }
             } catch (RuntimeException | LinkageError e) {
                 failed = true;
                 if (e instanceof NoClassDefFoundError missing) {
