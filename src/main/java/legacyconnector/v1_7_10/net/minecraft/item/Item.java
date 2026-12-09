@@ -315,6 +315,12 @@ public class Item {
     }
 
     public String getArmorTexture(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int slot, String type) {
+        // 1.5 and 1.6 mods override the form with the texture layer instead (2 for leggings, else 1)
+        return getArmorTexture(stack, entity, slot, slot == 2 ? 2 : 1);
+    }
+
+    /** Forge 1.5/1.6 shape of {@link #getArmorTexture(ItemStack, legacyconnector.v1_7_10.net.minecraft.entity.Entity, int, String)}. */
+    public String getArmorTexture(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int slot, int layer) {
         return null;
     }
 
