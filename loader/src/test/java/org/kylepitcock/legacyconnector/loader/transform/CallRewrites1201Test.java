@@ -89,6 +89,39 @@ class CallRewrites1201Test {
     }
 
     @Test
+    void stemConstructorsAndStemLookupsAcceptVanillaFruitBlocks() {
+        String block = "net/minecraft/world/level/block/Block";
+        String grown = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock";
+        String stem = "net/minecraft/world/level/block/StemBlock";
+        String rest = "Ljava/util/function/Supplier;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "(" + rest, null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/world/level/block/Blocks", "MELON", "L" + block + ";"));
+        TypeInsnNode constructorCast = new TypeInsnNode(Opcodes.CHECKCAST, grown);
+        method.instructions.add(constructorCast);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        MethodInsnNode constructor = new MethodInsnNode(Opcodes.INVOKESPECIAL, stem, "<init>", "(L" + grown + ";" + rest, false);
+        method.instructions.add(constructor);
+        method.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/world/level/block/Blocks", "PUMPKIN", "L" + block + ";"));
+        TypeInsnNode lookupCast = new TypeInsnNode(Opcodes.CHECKCAST, grown);
+        method.instructions.add(lookupCast);
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, grown, "getStem", "()L" + stem + ";", false));
+        method.instructions.add(new InsnNode(Opcodes.POP));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+
+        assertEquals(2, CallRewrites1201.apply(node("example/Stem", method)));
+
+        assertEquals(block, constructorCast.desc);
+        assertEquals("(L" + block + ";" + rest, constructor.desc);
+        assertEquals(block, lookupCast.desc);
+        MethodInsnNode lookup = (MethodInsnNode) lookupCast.getNext();
+        assertEquals(Opcodes.INVOKESTATIC, lookup.getOpcode());
+        assertEquals("stemOf", lookup.name);
+        assertEquals("(L" + block + ";)L" + stem + ";", lookup.desc);
+    }
+
+    @Test
     void amethystClusterIntegerDimensionsAreWidenedToFloat() {
         String properties = "net/minecraft/world/level/block/state/BlockBehaviour$Properties";
         MethodNode method = new MethodNode(

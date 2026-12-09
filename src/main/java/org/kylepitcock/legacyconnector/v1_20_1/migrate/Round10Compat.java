@@ -166,8 +166,9 @@ public final class Round10Compat {
 
     // ---- stem grown blocks --------------------------------------------------------------------------------------------------------------------
 
-    /** {@code StemGrownBlock.getStem()} (the class is {@code Block} now): the stem of the vanilla melon and pumpkin, null for another block. */
+    /** {@code StemGrownBlock.getStem()} (the class is {@code Block} now): a mod fruit's own answer, the stem of the vanilla melon and pumpkin, null for another block. */
     public static net.minecraft.world.level.block.StemBlock stemOf(net.minecraft.world.level.block.Block block) {
+        if (block instanceof LegacyStemGrownBlock fruit) return fruit.getStem();
         if (block == net.minecraft.world.level.block.Blocks.MELON) return (net.minecraft.world.level.block.StemBlock) net.minecraft.world.level.block.Blocks.MELON_STEM;
         if (block == net.minecraft.world.level.block.Blocks.PUMPKIN) return (net.minecraft.world.level.block.StemBlock) net.minecraft.world.level.block.Blocks.PUMPKIN_STEM;
         return null;
@@ -175,6 +176,7 @@ public final class Round10Compat {
 
     /** {@code StemGrownBlock.getAttachedStem()}. */
     public static net.minecraft.world.level.block.AttachedStemBlock attachedStemOf(net.minecraft.world.level.block.Block block) {
+        if (block instanceof LegacyStemGrownBlock fruit) return fruit.getAttachedStem();
         if (block == net.minecraft.world.level.block.Blocks.MELON) return (net.minecraft.world.level.block.AttachedStemBlock) net.minecraft.world.level.block.Blocks.ATTACHED_MELON_STEM;
         if (block == net.minecraft.world.level.block.Blocks.PUMPKIN) return (net.minecraft.world.level.block.AttachedStemBlock) net.minecraft.world.level.block.Blocks.ATTACHED_PUMPKIN_STEM;
         return null;
