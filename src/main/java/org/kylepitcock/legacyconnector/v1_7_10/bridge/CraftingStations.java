@@ -18,7 +18,8 @@ import org.objectweb.asm.Opcodes;
 
 /**
  * Legacy blocks that craft vanilla crafting-table recipes (an automatic or advanced workbench): their tile entity looks recipes up in the
- * crafting manager ({@code CraftingManager.findMatchingRecipe}, or walks {@code getRecipeList()} testing {@code IRecipe.matches}). JEI lists
+ * crafting manager ({@code CraftingManager.findMatchingRecipe}, or walks {@code getRecipeList()} testing {@code IRecipe.matches}), itself or
+ * through a static helper of the mod that does ({@code CraftingHelper.findMatchingRecipe} of BuildCraft 3.4.6). JEI lists
  * such blocks as catalysts of the crafting category, so a station's "uses" show every crafting recipe, as a crafting table's do. Found from
  * the bytecode (block -> the tile classes it creates -> their crafting lookups), then confirmed per subtype by creating the subtype's tile
  * entity (a block holding several machines creates a different tile per metadata).
@@ -26,6 +27,7 @@ import org.objectweb.asm.Opcodes;
 public final class CraftingStations {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/CraftingStations");
     private static final Map<String, Boolean> CRAFTS = new HashMap<>();
+    private static final Map<String, Set<String>> LOOKUPS = new HashMap<>();
     private static List<net.minecraft.world.item.ItemStack> stations;
 
     private CraftingStations() {}
@@ -179,6 +181,10 @@ public final class CraftingStations {
             if (bytes == null) break;
             Scan scan = scan(bytes);
             result = scan.crafts();
+            for (Call call : scan.staticCalls) {
+                if (result) break;
+                if (!isShim(call.owner())) result = looksUpRecipes(call, loader);
+            }
             for (String nested : scan.nested) {
                 if (result) break;
                 if (nested.startsWith(current + "$")) result = crafts(nested, loader);
@@ -189,11 +195,28 @@ public final class CraftingStations {
         return result;
     }
 
+    /** Whether the called static method itself does the crafting lookup. */
+    private static boolean looksUpRecipes(Call call, ClassLoader loader) {
+        Set<String> lookups = LOOKUPS.get(call.owner());
+        if (lookups == null) {
+            byte[] bytes = bytes(call.owner(), loader);
+            lookups = bytes == null ? Set.of() : scan(bytes).lookupMethods;
+            LOOKUPS.put(call.owner(), lookups);
+        }
+        return lookups.contains(call.method());
+    }
+
     private static boolean isShim(String name) {
         return name.startsWith("legacyconnector.") || name.startsWith("java.") || name.startsWith("net.minecraft.") || name.startsWith("org.kylepitcock.");
     }
 
+    /** A static method call: the owner's class name, and the method's name and descriptor. */
+    private record Call(String owner, String method) {}
+
     private static final class Scan {
+        final Set<Call> staticCalls = new LinkedHashSet<>();
+        /** The methods (name and descriptor) of the class that do the lookup within their own code. */
+        final Set<String> lookupMethods = new java.util.HashSet<>();
         boolean findMatching;
         boolean recipeList;
         boolean matches;
@@ -220,15 +243,26 @@ public final class CraftingStations {
 
             @Override
             public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                String self = name + descriptor;
                 return new MethodVisitor(Opcodes.ASM9) {
+                    private boolean recipeList;
+                    private boolean matches;
+
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
                         if (owner.endsWith("/item/crafting/CraftingManager")) {
-                            if (method.equals("findMatchingRecipe")) scan.findMatching = true;
-                            else if (method.equals("getRecipeList")) scan.recipeList = true;
+                            if (method.equals("findMatchingRecipe")) {
+                                scan.findMatching = true;
+                                scan.lookupMethods.add(self);
+                            } else if (method.equals("getRecipeList")) {
+                                scan.recipeList = recipeList = true;
+                            }
                         } else if (owner.endsWith("/item/crafting/IRecipe") && method.equals("matches")) {
-                            scan.matches = true;
+                            scan.matches = matches = true;
+                        } else if (opcode == Opcodes.INVOKESTATIC) {
+                            scan.staticCalls.add(new Call(owner.replace('/', '.'), method + desc));
                         }
+                        if (recipeList && matches) scan.lookupMethods.add(self);
                     }
                 };
             }
