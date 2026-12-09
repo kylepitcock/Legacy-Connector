@@ -79,6 +79,8 @@ public final class ClientGui {
             return;
         }
         if (vanilla != null && vanilla == mc.screen) return; // the screen was opened while it was built (the connect screen)
+        // a mod that swaps the title screen from its tick would put a broken screen back every time
+        if (vanilla == null && mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen && ScreenGuard.broken(screen)) return;
         mc.setScreen(vanilla != null ? vanilla : new LegacyScreen(screen));
     }
 

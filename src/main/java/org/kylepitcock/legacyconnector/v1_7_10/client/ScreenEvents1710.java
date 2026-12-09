@@ -74,7 +74,7 @@ public final class ScreenEvents1710 {
         GuiOpenEvent legacy = new GuiOpenEvent(original);
         if (MinecraftForge.EVENT_BUS.post(legacy)) {
             e.setCanceled(true);
-        } else if (legacy.gui != original) {
+        } else if (legacy.gui != original && !ScreenGuard.broken(legacy.gui)) {
             e.setNewScreen(legacy.gui == null ? null : new LegacyScreen(legacy.gui));
         }
     }

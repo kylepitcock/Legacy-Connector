@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /** Hosts a legacy {@link GuiScreen} that has no container (config screens, books, client-only GUIs). */
-public class LegacyScreen extends Screen {
+public class LegacyScreen extends Screen implements ScreenGuard.Host {
     private final GuiScreen legacy;
     private boolean failed;
 
@@ -17,6 +17,11 @@ public class LegacyScreen extends Screen {
     }
 
     public GuiScreen legacy() {
+        return legacy;
+    }
+
+    @Override
+    public Object mcc$hosted() {
         return legacy;
     }
 

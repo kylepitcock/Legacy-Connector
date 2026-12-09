@@ -60,6 +60,8 @@ public final class ClientGui1122 {
         }
         GuiScreen[] replace = new GuiScreen[1];
         if (ScreenEvents1122.openLegacy(screen, replace)) return;
+        // a mod that swaps the title screen from its tick would put a broken screen back every time
+        if (mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen && org.kylepitcock.legacyconnector.v1_7_10.client.ScreenGuard.broken(replace[0])) return;
         mc.setScreen(host(replace[0]));
     }
 

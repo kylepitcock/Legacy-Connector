@@ -239,7 +239,7 @@ public final class ScreenEvents1122 {
         }
         if (cancelled) {
             e.setCanceled(true);
-        } else if (legacy.getGui() != original && !(original instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection
+        } else if (legacy.getGui() != original && !org.kylepitcock.legacyconnector.v1_7_10.client.ScreenGuard.broken(legacy.getGui()) && !(original instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection
                 && legacy.getGui() instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection)) { // the modern world list stays
             e.setNewScreen(legacy.getGui() == null ? null : ClientGui1122.host(legacy.getGui()));
         }
