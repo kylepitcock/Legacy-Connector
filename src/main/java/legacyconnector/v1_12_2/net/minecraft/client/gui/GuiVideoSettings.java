@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.settings.GameSettings;
  * 1.12.2's video settings screen. Displaying this class itself shows the modern video settings; mods' subclasses run this screen:
  * the 1.12 option rows ({@code optionsRowList}) and Done.
  */
-public class GuiVideoSettings extends GuiScreen {
+public class GuiVideoSettings extends GuiScreen implements MccParented {
     private static final GameSettings.Options[] VIDEO_OPTIONS = {GameSettings.Options.GRAPHICS, GameSettings.Options.RENDER_DISTANCE,
             GameSettings.Options.AMBIENT_OCCLUSION, GameSettings.Options.FRAMERATE_LIMIT, GameSettings.Options.ANAGLYPH, GameSettings.Options.VIEW_BOBBING,
             GameSettings.Options.GUI_SCALE, GameSettings.Options.ATTACK_INDICATOR, GameSettings.Options.GAMMA, GameSettings.Options.RENDER_CLOUDS,
@@ -76,5 +76,10 @@ public class GuiVideoSettings extends GuiScreen {
         if (optionsRowList != null) optionsRowList.drawScreen(mouseX, mouseY, partialTicks);
         drawCenteredString(fontRenderer, screenTitle, width / 2, 5, 16777215);
         super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    @Override
+    public GuiScreen mcc$parent() {
+        return parentGuiScreen;
     }
 }

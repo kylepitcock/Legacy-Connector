@@ -66,15 +66,15 @@ public final class ScreenEvents1710 {
         if (e.getNewScreen() instanceof TitleScreen) original = new GuiMainMenu();
         // IC2 puts a chooser for its own volume sliders in front of the sound options
         else if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.options.SoundOptionsScreen) {
-            original = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreenOptionsSounds(null,
-                    legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(null));
+            // a view of the real screen: a mod that shows it later gets that screen, going back where it did
+            original = new ModernViews1710.Sounds(e.getNewScreen());
         }
         else if (e.getNewScreen() instanceof LegacyScreen ls) original = ls.legacy();
         else return;
         GuiOpenEvent legacy = new GuiOpenEvent(original);
         if (MinecraftForge.EVENT_BUS.post(legacy)) {
             e.setCanceled(true);
-        } else if (legacy.gui != original) {
+        } else if (legacy.gui != original && !ScreenGuard.broken(legacy.gui)) {
             e.setNewScreen(legacy.gui == null ? null : new LegacyScreen(legacy.gui));
         }
     }

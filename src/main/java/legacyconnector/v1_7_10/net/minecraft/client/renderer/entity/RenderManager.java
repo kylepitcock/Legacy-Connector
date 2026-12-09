@@ -143,8 +143,29 @@ public class RenderManager {
         if (r == RenderModernEntity.INSTANCE && entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost) {
             Render projectile = mcc$projectileRenderer(entity.getClass());
             if (projectile != null) return projectile;
+            if (mcc$plainThrowable(entity.getClass())) return mcc$box();
         }
         return r;
+    }
+
+    private RenderEntity mcc$box;
+
+    private synchronized RenderEntity mcc$box() {
+        if (mcc$box == null) {
+            mcc$box = new RenderEntity();
+            mcc$box.setRenderManager(this);
+        }
+        return mcc$box;
+    }
+
+    /**
+     * Whether a class is a mod's projectile directly on {@code EntityThrowable}: with no renderer registered 1.7.10 reached
+     * {@code Entity}'s, the white box (a mod's thrown letter is meant to look like that).
+     */
+    private static boolean mcc$plainThrowable(Class<?> cls) {
+        Class<?> c = cls;
+        while (c != null && !c.getName().startsWith("legacyconnector.")) c = c.getSuperclass();
+        return c == legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable.class;
     }
 
     /** 1.7.10's renderers of the vanilla projectiles and block-like entities, by class (created on first use): what a hosted entity without a renderer of its own is drawn with. */

@@ -32,13 +32,16 @@ public class GuiMainMenu extends GuiScreen {
 
     /**
      * The 1.12 title screen's buttons, for the subclasses that draw their own title screen and call {@code super.initGui()} for the
-     * buttons (Singleplayer, Multiplayer, Options, Language, Quit: the 1.12 layout); the modern title screen has them itself.
+     * buttons; the modern title screen has them itself. Some pick them by their place in {@code buttonList}, so all seven of Forge
+     * 1.12.2 are there in its order: singleplayer, multiplayer, Realms, mods, options, quit, language.
      */
     @Override
     public void initGui() {
         int j = this.height / 4 + 48;
         this.buttonList.add(new GuiButton(1, this.width / 2 - 100, j, legacyconnector.v1_12_2.net.minecraft.client.resources.I18n.format("menu.singleplayer")));
         this.buttonList.add(new GuiButton(2, this.width / 2 - 100, j + 24, legacyconnector.v1_12_2.net.minecraft.client.resources.I18n.format("menu.multiplayer")));
+        this.buttonList.add(new GuiButton(14, this.width / 2 + 2, j + 48, 98, 20, legacyconnector.v1_12_2.net.minecraft.client.resources.I18n.format("menu.online")));
+        this.buttonList.add(new GuiButton(6, this.width / 2 - 100, j + 48, 98, 20, legacyconnector.v1_12_2.net.minecraft.client.resources.I18n.format("fml.menu.mods")));
         this.buttonList.add(new GuiButton(0, this.width / 2 - 100, j + 72 + 12, 98, 20, legacyconnector.v1_12_2.net.minecraft.client.resources.I18n.format("menu.options")));
         this.buttonList.add(new GuiButton(4, this.width / 2 + 2, j + 72 + 12, 98, 20, legacyconnector.v1_12_2.net.minecraft.client.resources.I18n.format("menu.quit")));
         this.buttonList.add(new GuiButtonLanguage(5, this.width / 2 - 124, j + 72 + 12));
@@ -52,6 +55,11 @@ public class GuiMainMenu extends GuiScreen {
             case 1 -> this.mc.displayGuiScreen(new GuiWorldSelection(this));
             case 2 -> this.mc.displayGuiScreen(new GuiMultiplayer(this));
             case 4 -> this.mc.shutdown();
+            case 6 -> this.mc.displayGuiScreen(new legacyconnector.v1_12_2.net.minecraftforge.fml.client.GuiModList(this));
+            case 14 -> {
+                var modern = net.minecraft.client.Minecraft.getInstance();
+                modern.setScreen(new com.mojang.realmsclient.RealmsMainScreen(modern.screen));
+            }
             default -> { }
         }
     }

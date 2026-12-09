@@ -214,6 +214,9 @@ public final class Client1710 {
 
     private static void onRegisterExtensions(RegisterClientExtensionsEvent event) {
         LegacyEffectIcons.register(event);
+        for (var block : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.modBlocks()) {
+            if (block.mcc$modern != null) LegacyBlockEffects.register(event, block, familyBlocks(block.mcc$modern));
+        }
         IClientItemExtensions chest = new IClientItemExtensions() {
             private BlockEntityWithoutLevelRenderer renderer;
 

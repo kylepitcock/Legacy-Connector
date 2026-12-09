@@ -53,6 +53,7 @@ public final class VanillaEntities {
         put("item.EntityEnderPearl", () -> EntityType.ENDER_PEARL);
         put("item.EntityExpBottle", () -> EntityType.EXPERIENCE_BOTTLE);
         put("item.EntityEnderCrystal", () -> EntityType.END_CRYSTAL);
+        put("item.EntityXPOrb", () -> EntityType.EXPERIENCE_ORB);
         put("EntityLeashKnot", () -> EntityType.LEASH_KNOT);
         put("item.EntityItemFrame", () -> EntityType.ITEM_FRAME);
         put("item.EntityPainting", () -> EntityType.PAINTING);
@@ -90,6 +91,21 @@ public final class VanillaEntities {
         return n != null && TYPES.containsKey(n);
     }
 
+    /** Whether a mod's experience orb class has a tick of its own. */
+    private static boolean ticksItself(Class<?> cls) {
+        for (Class<?> c = cls; c != null && c != legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb.class; c = c.getSuperclass()) {
+            try {
+                c.getDeclaredMethod("onUpdate");
+                return true;
+            } catch (NoSuchMethodException e) {
+                // not this class
+            } catch (LinkageError e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     /**
      * Called by the legacy {@code Entity(World)} constructor: the modern entity this object is a view of, or null when it is a
      * legacy entity (any class that is not exactly a vanilla one, or no real level).
@@ -97,6 +113,10 @@ public final class VanillaEntities {
     public static net.minecraft.world.entity.Entity create(Entity legacy, World world) {
         String n = legacyName(legacy.getClass());
         Supplier<EntityType<?>> type = n == null ? null : TYPES.get(n);
+        // a mod's experience orb that only changes what it is worth or looks like stays a real orb; one with its own tick needs a host
+        if (n == null && legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb && !ticksItself(legacy.getClass())) {
+            type = () -> EntityType.EXPERIENCE_ORB;
+        }
         if (type == null) return null;
         Level level = world == null ? null : world.mcc$levelObject();
         if (level == null) return null;

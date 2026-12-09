@@ -60,6 +60,8 @@ public final class ClientGui1122 {
         }
         GuiScreen[] replace = new GuiScreen[1];
         if (ScreenEvents1122.openLegacy(screen, replace)) return;
+        // a mod that swaps the title screen from its tick would put a broken screen back every time
+        if (mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen && org.kylepitcock.legacyconnector.v1_7_10.client.ScreenGuard.broken(replace[0])) return;
         mc.setScreen(host(replace[0]));
     }
 
@@ -73,7 +75,7 @@ public final class ClientGui1122 {
         Minecraft mc = Minecraft.getInstance();
         // a mod's replacement of the world list builds on 1.12's own list and buttons, which only the modern screen has (World Book, #393)
         if (screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection) {
-            return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(mc.screen);
+            return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parentOf(mc, screen));
         }
         net.minecraft.client.gui.screens.Screen vanilla = vanillaEquivalent(mc, screen);
         if (vanilla != null) return vanilla;
@@ -85,13 +87,28 @@ public final class ClientGui1122 {
     }
 
     /**
+     * The modern screen "back" returns to. A screen built with a parent goes back to that one, as in 1.12 (null closes it): taking the
+     * open screen instead made a mod's chooser in front of the sound options and the options screen each other's way back. Screens the
+     * game builds without a parent return to the open screen.
+     */
+    private static net.minecraft.client.gui.screens.Screen parentOf(Minecraft mc, GuiScreen screen) {
+        if (!(screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.MccParented parented)) return mc.screen;
+        GuiScreen given = parented.mcc$parent();
+        if (given == null) return null;
+        if (mc.screen != null && ScreenEvents1122.legacyOf(mc.screen) == given) return mc.screen;
+        // a container needs its menu to be shown again, which is gone once another screen opened
+        if (given instanceof GuiContainer) return mc.screen;
+        return host(given);
+    }
+
+    /**
      * 1.12's own screens are not implemented as legacy GUIs: a mod that opens one (a main menu button, the options) gets the modern screen
-     * doing the same job, with the open screen as its parent.
+     * doing the same job, going back to the parent it was built with (see {@link #parentOf}).
      */
     private static net.minecraft.client.gui.screens.Screen vanillaEquivalent(Minecraft mc, GuiScreen screen) {
         String name = screen.getClass().getName();
         if (!name.startsWith("legacyconnector.") && !name.contains("net.minecraft.client.gui.")) return null;
-        net.minecraft.client.gui.screens.Screen parent = mc.screen;
+        net.minecraft.client.gui.screens.Screen parent = parentOf(mc, screen);
         return switch (screen.getClass().getSimpleName()) {
             case "GuiMainMenu" -> new net.minecraft.client.gui.screens.TitleScreen();
             case "GuiWorldSelection" -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parent);

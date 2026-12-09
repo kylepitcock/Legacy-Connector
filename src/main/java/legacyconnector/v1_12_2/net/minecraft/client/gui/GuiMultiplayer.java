@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraft.client.gui;
 
 /** The server list; displaying it shows the modern server list with the open screen as its parent. */
-public class GuiMultiplayer extends GuiScreen {
+public class GuiMultiplayer extends GuiScreen implements MccParented {
     private final GuiScreen parentScreen;
     /** True while the add-server screen opened from this list is showing. */
     public boolean addingServer;
@@ -51,5 +51,10 @@ public class GuiMultiplayer extends GuiScreen {
 
     public void connectToServer(legacyconnector.v1_12_2.net.minecraft.client.multiplayer.ServerData server) {
         if (server != null) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connect(this, server.serverIP, server);
+    }
+
+    @Override
+    public GuiScreen mcc$parent() {
+        return parentScreen;
     }
 }

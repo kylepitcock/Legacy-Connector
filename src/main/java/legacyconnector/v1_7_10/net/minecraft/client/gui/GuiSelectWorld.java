@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.gui;
 import legacyconnector.v1_7_10.net.minecraft.client.resources.I18n;
 
 /** 1.7.10's world list; displaying it opens the modern world selection screen (see ClientGui). */
-public class GuiSelectWorld extends GuiScreen implements GuiYesNoCallback {
+public class GuiSelectWorld extends GuiScreen implements GuiYesNoCallback, MccParented {
     protected GuiScreen field_146632_a;
     protected String field_146628_f = "Select world";
     private boolean field_146634_i;

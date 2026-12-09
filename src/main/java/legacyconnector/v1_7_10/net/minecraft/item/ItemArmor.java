@@ -94,8 +94,9 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
     }
 
     /** Forge: texture of the worn armor ("modid:textures/models/armor/x_layer_1.png"), or null for the default. */
+    @Override
     public String getArmorTexture(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int slot, String type) {
-        return null;
+        return super.getArmorTexture(stack, entity, slot, type);
     }
 
     /** Armor tiers. Mods add their own through {@code EnumHelper.addArmorMaterial}. */
