@@ -16,6 +16,8 @@ public class BlockPortal extends legacyconnector.v1_7_10.net.minecraft.block.Blo
 
     public BlockPortal() {
         this(legacyconnector.v1_7_10.net.minecraft.block.material.Material.portal);
+        // 1.7.10's constructor named the vanilla texture: a mod portal that sets none looks like the nether portal
+        this.textureName = "portal";
     }
 
     /** Frame-size table by axis (1 = along x, 2 = along z): {width direction, other direction}; read by mods' portal-size helpers. */
