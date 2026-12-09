@@ -60,7 +60,29 @@ public final class ReflectiveEventBus {
         }
     }
 
-    private record Listener(Object owner, Class<?> eventType, int priority, boolean receiveCanceled, MethodHandle handle, String name, Class<?> generic, Object ownerToken) {}
+    private static final class Listener {
+        final Object owner;
+        final Class<?> eventType;
+        final int priority;
+        final boolean receiveCanceled;
+        final MethodHandle handle;
+        final String name;
+        final Class<?> generic;
+        final Object ownerToken;
+        /** Last event class already checked against {@link #CANCELLERS}, avoiding per-cancel String + map work on hot events. */
+        volatile Class<?> lastReportedCancelClass;
+
+        Listener(Object owner, Class<?> eventType, int priority, boolean receiveCanceled, MethodHandle handle, String name, Class<?> generic, Object ownerToken) {
+            this.owner = owner;
+            this.eventType = eventType;
+            this.priority = priority;
+            this.receiveCanceled = receiveCanceled;
+            this.handle = handle;
+            this.name = name;
+            this.generic = generic;
+            this.ownerToken = ownerToken;
+        }
+    }
 
     /** The type argument of a handler's event parameter ({@code Register<Item>} gives Item), or null for raw and wildcard parameters. */
     private static Class<?> genericOf(Method m) {
@@ -256,7 +278,8 @@ public final class ReflectiveEventBus {
 
     /** @return true if the event was canceled */
     public boolean post(Object event) {
-        List<Listener> targets = targets(event.getClass());
+        Class<?> eventClass = event.getClass();
+        List<Listener> targets = targets(eventClass);
         // indexed: posted for every entity every tick and for HUD elements every frame (no iterator, no lambda per post)
         for (int i = 0, count = targets.size(); i < count; i++) {
             Listener l = targets.get(i);
@@ -266,21 +289,24 @@ public final class ReflectiveEventBus {
             Object previousOwner = l.ownerToken == null ? null : adapter.enter(l.ownerToken);
             try {
                 if (TRACE_HANDLERS != null && l.name.contains(TRACE_HANDLERS) && traceCount++ < 60) {
-                    LOG.info("[{}] Legacy handler {} runs for {}", name, l.name, event.getClass().getName());
+                    LOG.info("[{}] Legacy handler {} runs for {}", name, l.name, eventClass.getName());
                 }
                 l.handle.invoke(event);
                 if (!STREAKS.isEmpty()) {
                     var streak = STREAKS.get(l.name);
                     if (streak != null) streak.set(0);
                 }
-                if (!canceledBefore && adapter.isCanceled(event) && CANCELLERS.add(l.name + " " + event.getClass().getName())) {
-                    LOG.info("[{}] Legacy handler {} cancels {} (reported once)", name, l.name, event.getClass().getName());
+                if (!canceledBefore && adapter.isCanceled(event) && l.lastReportedCancelClass != eventClass) {
+                    l.lastReportedCancelClass = eventClass;
+                    if (CANCELLERS.add(l.name + " " + eventClass.getName())) {
+                        LOG.info("[{}] Legacy handler {} cancels {} (reported once)", name, l.name, eventClass.getName());
+                    }
                 }
             } catch (Throwable t) {
                 // A handler that fails every tick would flood the log (and the disk) in seconds: say so a few times.
                 int n = FAILURES.computeIfAbsent(l.name, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
                 if (n <= 3) {
-                    LOG.error("[{}] Exception in legacy event handler {} for {}", name, l.name, event.getClass().getName(), t);
+                    LOG.error("[{}] Exception in legacy event handler {} for {}", name, l.name, eventClass.getName(), t);
                 } else if (n == 4 || n % 5000 == 0) {
                     LOG.error("[{}] Legacy event handler {} keeps failing ({} times so far, last: {}); further failures are not logged", name,
                             l.name, n, t.toString());
