@@ -120,6 +120,7 @@ public class Gui {
             RenderContext.mcc$fill(gui, x, y, x + width, y + height, RenderContext.argb());
             return;
         }
+        org.kylepitcock.legacyconnector.v1_7_10.client.SidePanels.drawn(gui.pose(), x, y, width, height);
         if (mcc$blitVanillaSheet(gui, x, y, u, v, width, height)) return;
         gui.blit(RenderContext.texture(), x, y, u, v, width, height);
     }

@@ -88,6 +88,7 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
             }
             legacy.mcc$setDragSplitting(isQuickCrafting, dragged);
         }
+        sidePanels.begin(leftPos, imageWidth, width);
         // The slot tooltip waits until the legacy screen has drawn: its drawScreen draws on top of the slots (ProjectE's menus showed none).
         deferTooltip = legacy != null && !failed;
         try {
@@ -95,7 +96,10 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
         } finally {
             deferTooltip = false;
         }
-        if (legacy == null || failed) return;
+        if (legacy == null || failed) {
+            sidePanels.end();
+            return;
+        }
         legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen.mcc$beginFrame();
         // Items and slot decorations sit at z 150-200 in the modern GUI, legacy GUIs had no depth: what the mod draws now goes in front.
         graphics.pose().pushPose();
@@ -107,9 +111,17 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
         } finally {
             RenderContext.end();
             graphics.pose().popPose();
+            sidePanels.end();
         }
         if (!failed && modTooltip(graphics, mouseX, mouseY)) return;
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    private final SidePanels sidePanels = new SidePanels();
+
+    /** What the legacy GUI drew beside its window in the last frame, as {x, y, width, height}. */
+    public java.util.List<int[]> sidePanelAreas() {
+        return sidePanels.areas();
     }
 
     private boolean tooltipFailed;
