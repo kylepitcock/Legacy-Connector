@@ -1751,6 +1751,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/scape-and-run-parasites",
    "date": "2026-12-09",
    "open": true
+  },
+  {
+   "issue": 470,
+   "mod": "Botania",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "Seems as though Functional issues: Crafty crate doesnt craft. Tested with the recipe for iron nuggets with a 1x1 shape and iron blocks !!! Flowers could not be found while exploring the world, effectively making the mod unplayable since it cant be started without cheats, tested with default settings and dramatically increased spawn rates Cosmetic issues: Generating and Functional flower inventory…",
+   "lc": "0.5.5",
+   "neoforge": "21.1.268",
+   "link": "",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
