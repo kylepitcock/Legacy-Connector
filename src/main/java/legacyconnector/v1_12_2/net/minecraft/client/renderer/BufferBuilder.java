@@ -432,7 +432,9 @@ public class BufferBuilder {
         if (!isDrawing) throw new IllegalStateException("Not building!");
         isDrawing = false;
         byteBuffer.position(0);
-        byteBuffer.limit(getBufferSize() * 4);
+        // Counted in bytes: a mod's own format need not be a multiple of 4 (Botania's position/uv/lightmap/normal has 27 bytes), and a limit
+        // in whole ints cut the last vertex off, so no quad was complete. GL read through pointers and never saw the limit.
+        byteBuffer.limit(vertexCount * vertexFormat.getSize());
     }
 
     public ByteBuffer getByteBuffer() {
