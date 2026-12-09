@@ -27,7 +27,9 @@ public final class FoundryMaterials1122 {
     }
 
     private static void write(PackType type, Map<String, Supplier<byte[]>> files) {
-        if (type != PackType.SERVER_DATA || !ModList.get().isLoaded("modernfoundry")) return;
+        if (type != PackType.SERVER_DATA) return;
+        String nativeId = NativeTinkers.id();
+        if (nativeId == null) return;
         try {
             ClassLoader loader = Thread.currentThread().getContextClassLoader();
             Class<?> registry = Class.forName(API + "TinkerRegistry", false, loader);
@@ -61,21 +63,21 @@ public final class FoundryMaterials1122 {
                 headStats.addProperty("melee_attack", head.getClass().getField("attack").getFloat(head));
                 headStats.addProperty("mining_tier", "minecraft:" + TIERS[level]);
                 JsonObject nativeStats = new JsonObject();
-                nativeStats.add("modernfoundry:head", headStats);
+                nativeStats.add(nativeId + ":head", headStats);
                 Object handle = stats.invoke(value, "handle");
                 if (handle != null) {
                     JsonObject h = new JsonObject();
                     h.addProperty("durability", handle.getClass().getField("modifier").getFloat(handle) - 1);
-                    nativeStats.add("modernfoundry:handle", h);
+                    nativeStats.add(nativeId + ":handle", h);
                 }
-                if (stats.invoke(value, "extra") != null) nativeStats.add("modernfoundry:binding", new JsonObject());
+                if (stats.invoke(value, "extra") != null) nativeStats.add(nativeId + ":binding", new JsonObject());
                 JsonObject wrapped = new JsonObject();
                 wrapped.add("stats", nativeStats);
                 put(files, id, "definition", definition);
                 put(files, id, "stats", wrapped);
                 count++;
             }
-            if (count > 0) LOG.info("Exported {} original addon material definitions and stats to Modern Foundry", count);
+            if (count > 0) LOG.info("Exported {} original addon material definitions and stats to {}", count, NativeTinkers.displayName(nativeId));
         } catch (ClassNotFoundException ignored) {
             // Only the native mod is loaded.
         } catch (ReflectiveOperationException | LinkageError ex) {

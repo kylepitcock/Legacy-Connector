@@ -1,6 +1,5 @@
 package org.kylepitcock.legacyconnector.compat.tinkers;
 
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,12 +12,14 @@ public final class FoundryClientApi1122 {
     private FoundryClientApi1122() {}
 
     public static void initialize() {
-        if (!ModList.get().isLoaded("modernfoundry") || !FMLEnvironment.dist.isClient()) return;
-        initialize("modernfoundry", true, Thread.currentThread().getContextClassLoader(), CLIENT_PROXY);
+        if (!FMLEnvironment.dist.isClient()) return;
+        String nativeId = NativeTinkers.id();
+        if (nativeId == null) return;
+        initialize(nativeId, true, Thread.currentThread().getContextClassLoader(), CLIENT_PROXY);
     }
 
     static boolean initialize(String nativeId, boolean client, ClassLoader loader, String proxyName) {
-        if (!client || !"modernfoundry".equals(nativeId)) return false;
+        if (!client || !"modernfoundry".equals(nativeId) && !"tconstruct".equals(nativeId)) return false;
         try {
             Class<?> proxy = Class.forName(proxyName, true, loader);
             // The upstream preInit path calls initClient first, but that also registers legacy model loaders.

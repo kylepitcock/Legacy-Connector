@@ -16,7 +16,8 @@ import java.util.function.Predicate;
 public final class FoundryData1710 {
     private FoundryData1710() {}
 
-    public static final String NS = "modernfoundry";
+    /** Namespace of the installed native mod ({@code NativeTinkers}); set before anything is written. */
+    public static String NS = "modernfoundry";
     /** Namespace of the materials this layer adds (the 1.7.10 add-on materials have no owner mod id). */
     public static final String MATERIAL_NS = "legacyconnector";
     private static final String[] TIERS = {"wood", "stone", "iron", "diamond", "netherite"};
