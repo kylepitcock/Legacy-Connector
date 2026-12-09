@@ -64,9 +64,10 @@ public final class TextureLocations {
 
     public static ResourceLocation modern(String domain, String path) {
         // "/Reika/RotaryCraft/Textures/GUI/x.png": a class path file, not an asset (an empty path segment is invalid in every pack)
-        if (ClasspathTextures.isClasspath(path)) return ClasspathTextures.location(path);
         String ns = Ids.namespace(domain);
+        if (ns.equals("minecraft") && ClasspathTextures.isClasspath(path)) return ClasspathTextures.location(path);
         String p = Ids.normalizePath(path);
+        while (p.startsWith("/")) p = p.substring(1);
         if (p.contains("//")) p = p.replaceAll("/{2,}", "/");
         if (ns.equals("minecraft")) {
             p = RENAMES.getOrDefault(p, p);
