@@ -120,6 +120,7 @@ public final class ConfigManager {
                 Class<?> t = f.getType();
                 boolean categoryObject = isCategoryObject(t);
                 if (Modifier.isFinal(mod) && !categoryObject) continue;
+                if (!categoryObject) dropIfChanged(cfg, category, key, cls, f, null);
                 if (t == int.class) {
                     Config.RangeInt r = f.getAnnotation(Config.RangeInt.class);
                     int min = r == null ? Integer.MIN_VALUE : r.min();
@@ -160,6 +161,7 @@ public final class ConfigManager {
                     Object holder = f.get(null);
                     if (holder != null) syncInstance(cfg, holder, childCategory(category, key));
                 }
+                if (!categoryObject) remember(cls, f, null);
             } catch (ReflectiveOperationException | RuntimeException e) {
                 LOG.warn("Could not sync the config field {}: {}", f, e.toString());
             }
@@ -181,6 +183,7 @@ public final class ConfigManager {
             String key = nameOf(f);
             boolean categoryObject = isCategoryObject(t);
             if (Modifier.isFinal(mod) && !categoryObject) continue;
+            if (!categoryObject) dropIfChanged(cfg, category, key, holder, f, holder);
             if (t == int.class) f.setInt(holder, cfg.get(category, key, f.getInt(holder)).getInt());
             else if (t == boolean.class) f.setBoolean(holder, cfg.get(category, key, f.getBoolean(holder)).getBoolean());
             else if (t == double.class) f.setDouble(holder, cfg.get(category, key, f.getDouble(holder)).getDouble());
@@ -198,6 +201,41 @@ public final class ConfigManager {
                 Object child = f.get(holder);
                 if (child != null) syncInstance(cfg, child, childCategory(category, key));
             }
+            if (!categoryObject) remember(holder, f, holder);
         }
+    }
+
+    /** What each config field held after the last sync, by owner (class or instance) and field: tells a field the mod changed since. */
+    private static final Map<String, Object> LAST = new ConcurrentHashMap<>();
+
+    private static String snapshotKey(Object owner, Field f) {
+        return (owner instanceof Class<?> c ? c.getName() : String.valueOf(System.identityHashCode(owner))) + "#" + f.getName();
+    }
+
+    private static Object valueOf(Field f, Object holder) throws IllegalAccessException {
+        Object v = f.get(holder);
+        if (v instanceof Object[] a) return a.clone();
+        if (v instanceof int[] a) return a.clone();
+        if (v instanceof boolean[] a) return a.clone();
+        if (v instanceof double[] a) return a.clone();
+        return v;
+    }
+
+    private static void remember(Object owner, Field f, Object holder) throws IllegalAccessException {
+        Object v = valueOf(f, holder);
+        if (v != null) LAST.put(snapshotKey(owner, f), v);
+    }
+
+    /**
+     * Forge 1.12 read the file into the fields only the first time; a later sync wrote the fields back to the file, so a mod that sets a field
+     * (Traveler's Backpack's "show the warning once") and then syncs keeps its value. A field changed since the last sync therefore wins over the
+     * file here, by dropping the file's value (the default then is the field's own, and the save writes it); an unchanged field is read from the
+     * file as before, so edits to the file or the config screen still reach the fields.
+     */
+    private static void dropIfChanged(Configuration cfg, String category, String key, Object owner, Field f, Object holder) throws IllegalAccessException {
+        Object before = LAST.get(snapshotKey(owner, f));
+        if (before == null) return;
+        Object now = valueOf(f, holder);
+        if (!java.util.Objects.deepEquals(before, now)) cfg.getCategory(category).remove(key);
     }
 }
