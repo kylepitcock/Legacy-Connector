@@ -766,7 +766,12 @@ public final class RoundCompat {
 
     /** The plant a 1.20.1 {@code IPlantable} stands for, as 1.21.1 passes it. */
     public static legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable(net.minecraft.world.level.block.state.BlockState plant) {
-        return (level, pos) -> plant;
+        return new legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable() {
+            @Override
+            public net.minecraft.world.level.block.state.BlockState getPlant(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+                return plant;
+            }
+        };
     }
 
     public static net.neoforged.neoforge.common.util.TriState triState(boolean value) {
