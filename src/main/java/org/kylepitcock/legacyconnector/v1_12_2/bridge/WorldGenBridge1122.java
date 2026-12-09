@@ -68,7 +68,7 @@ public final class WorldGenBridge1122 {
         hooked = true;
         if (TIMING) Runtime.getRuntime().addShutdownHook(new Thread(WorldGenBridge1122::logTimes));
         LegacyWorldGenFeature.addDecorator((level, chunkX, chunkZ, seed) -> decorate(level, chunkX, chunkZ, seed, false));
-        org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.addSource(WorldGenBridge1122::features);
+        org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.addObservableSource(WorldGenBridge1122::features);
     }
 
     /** The generators in GameRegistry order (weight, then registration), each run as a feature of its own. */
@@ -135,7 +135,9 @@ public final class WorldGenBridge1122 {
                 == org.kylepitcock.legacyconnector.core.LegacyConfig.DeepMode.SHIFTED;
         if (shifted) World.mcc$setRefuseOres(true);
         try {
-            runOne(world, chunkX, chunkZ, g, new Random(chunkSeed(level.getSeed(), chunkX, chunkZ)), world.getChunkProvider());
+            // what the generator builds in place is recorded as a locatable structure, and a call that builds into a modern structure is undone
+            org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.run(level, g,
+                    () -> runOne(world, chunkX, chunkZ, g, new Random(chunkSeed(level.getSeed(), chunkX, chunkZ)), world.getChunkProvider()));
         } finally {
             if (shifted) World.mcc$setRefuseOres(false);
             legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$endPopulating();

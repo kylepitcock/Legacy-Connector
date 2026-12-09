@@ -34,7 +34,7 @@ public final class CustomSprites1122 {
         long start = System.nanoTime();
         for (TextureAtlasSprite sprite : map.mcc$registeredSprites()) {
             try {
-                if (!sprite.hasCustomLoader(manager, new ResourceLocation(sprite.getIconName()))) continue;
+                if (!sprite.hasCustomLoader(manager, fileLocation(sprite.getIconName()))) continue;
             } catch (RuntimeException | LinkageError e) {
                 continue;
             }
@@ -43,12 +43,22 @@ public final class CustomSprites1122 {
         if (generated > 0) LOG.info("Generated {} 1.12.2 sprite(s) that make their own pixels in {} ms", generated, (System.nanoTime() - start) / 1_000_000L);
     }
 
+    /**
+     * What Forge 1.12 passed a custom loader as its location: the texture file of the sprite ({@code TextureMap.getResourceLocation}:
+     * {@code domain:textures/<path>.png}), not the icon name. A sprite class that derives its source file from it (HBM's pellets, named
+     * {@code items/x-variant}) reads the wrong file with the bare name.
+     */
+    private static ResourceLocation fileLocation(String iconName) {
+        ResourceLocation id = new ResourceLocation(iconName);
+        return new ResourceLocation(id.getNamespace(), "textures/" + id.getPath() + ".png");
+    }
+
     private static boolean generateOne(TextureMap map, IResourceManager manager, TextureAtlasSprite sprite, Set<String> done,
             Map<String, Supplier<byte[]>> out, int depth) {
         String name = sprite.getIconName();
         if (!done.add(name)) return false;
         if (depth > 8) return false;
-        ResourceLocation location = new ResourceLocation(name);
+        ResourceLocation location = fileLocation(name);
         sprite.mcc$pin(true);
         Function<ResourceLocation, TextureAtlasSprite> getter = source -> {
             String sourceName = source.toString();

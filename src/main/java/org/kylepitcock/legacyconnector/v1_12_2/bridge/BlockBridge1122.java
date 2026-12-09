@@ -115,6 +115,7 @@ public final class BlockBridge1122 {
         synchronized (MODERN) {
             MODERN.put(block, modern);
         }
+        ItemBridge1122.blockRegistered(block);
     }
 
     /** The legacy blocks registered so far (mods', not vanilla's). */

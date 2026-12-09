@@ -58,8 +58,13 @@ public final class ObjAssets1122 {
                 modernTextures.addProperty(name, value.startsWith("#") ? value : sprite(value, namespace));
             }
         }
-        if (modernTextures.size() > 0) model.add("textures", modernTextures);
         String mtl = rewriteMtl(namespace, objPath, modernTextures);
+        // Forge 1.12 broke an OBJ block with the texture of its first material; the modern loader reads the break particle only from "particle"
+        if (!modernTextures.has("particle")) {
+            String particle = firstMaterialSprite(mtl, modernTextures);
+            if (particle != null) modernTextures.addProperty("particle", particle);
+        }
+        if (modernTextures.size() > 0) model.add("textures", modernTextures);
         if (mtl != null) {
             String mtlPath = "models/" + base + ".mtl";
             byte[] bytes = mtl.getBytes(StandardCharsets.UTF_8);
@@ -168,6 +173,20 @@ public final class ObjAssets1122 {
             }
         }
         return sb.toString();
+    }
+
+    /** The sprite of the first textured material of a rewritten mtl ("#name" resolved through the model's textures), or null. */
+    private static String firstMaterialSprite(String mtl, JsonObject textures) {
+        if (mtl == null) return null;
+        for (String line : mtl.split("\n")) {
+            String l = line.trim();
+            if (!l.startsWith("map_Kd ")) continue;
+            String ref = l.substring(7).trim();
+            if (!ref.startsWith("#")) return ref;
+            var t = textures.get(ref.substring(1));
+            if (t != null && t.isJsonPrimitive() && !t.getAsString().startsWith("#")) return t.getAsString();
+        }
+        return null;
     }
 
     private static String read(String path) {
