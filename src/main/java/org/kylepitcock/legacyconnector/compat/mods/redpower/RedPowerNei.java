@@ -33,6 +33,15 @@ public final class RedPowerNei {
         ClassLoader cl = Thread.currentThread().getContextClassLoader();
         for (String pkg : PACKAGES) {
             try {
+                Class.forName(pkg + "core.CoverRecipe", false, cl);
+                RedPowerMicroblocksNei.register(pkg, cl);
+                break;
+            } catch (ClassNotFoundException e) {
+                // not this build of the mod, or no mod
+            }
+        }
+        for (String pkg : PACKAGES) {
+            try {
                 Field list = Class.forName(pkg + "core.CraftLib", true, cl).getDeclaredField("alloyRecipes");
                 list.setAccessible(true);
                 recipes = list;

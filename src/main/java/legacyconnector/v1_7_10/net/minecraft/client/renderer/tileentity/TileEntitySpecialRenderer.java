@@ -20,6 +20,7 @@ public abstract class TileEntitySpecialRenderer {
     protected void bindTextureByName(String path) {
         ResourceLocation location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         if (location != null) bindTexture(location);
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.noteTerrainSheet(path);
     }
 
     public void func_147497_a(TileEntityRendererDispatcher dispatcher) {

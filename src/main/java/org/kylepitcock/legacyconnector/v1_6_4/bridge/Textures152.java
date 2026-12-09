@@ -88,6 +88,14 @@ public final class Textures152 {
         }
     }
 
+    /**
+     * After a renderer bound {@code path}: with the 1.4.7 terrain sheet bound, its raw tile UVs are positions in that 256x256 image, which
+     * the modern atlas is not (RedPower's pointer on a placed timer, drawn by a tile entity renderer, sampled a missing texture).
+     */
+    public static void noteTerrainSheet(String path) {
+        if (SpriteSheets147.TERRAIN.equals(path)) org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setSheet(path);
+    }
+
     /** The location a 1.5.2 texture path names. */
     public static ResourceLocation location(String path) {
         if (path == null) return null;
