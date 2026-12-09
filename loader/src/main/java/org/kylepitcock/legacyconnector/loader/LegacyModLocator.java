@@ -224,10 +224,11 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     /**
      * A zip whose whole content sits in one top-level folder ("Advanced Survival/mymod/Main.class", "Advanced Survival/assets/...", often next to a
      * __MACOSX folder): Forge's zip reader took classes by their package, but assets and mcmod.info under the folder were never found. Repacked here with
-     * the folder removed; null when the archive is not shaped like that.
+     * the folder removed and unpacked to a sibling directory so {@code ModContainer.getSource()} is a real folder for mods that list their own files;
+     * returns {@code [unwrappedJar, unpackedDir]} or null when the archive is not shaped like that.
      */
-    private static Path unwrapRootFolder(Path archive, Path nestedDir) {
-        if (!archive.getFileName().toString().toLowerCase().endsWith(".zip")) return null;
+    static Path[] unwrapRootFolder(Path archive, Path nestedDir) {
+        if (!archive.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) return null;
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive.toFile())) {
             String root = null;
             var entries = zip.entries();
@@ -244,21 +245,39 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             // a mod's own package folder is not a wrapper: the folder has to hold the archive's root files (assets, mcmod.info)
             if (zip.getEntry(root + "assets/") == null && zip.getEntry(root + "mcmod.info") == null && zip.getEntry(root + "pack.mcmeta") == null) return null;
             Files.createDirectories(nestedDir);
-            Path target = nestedDir.resolve(archive.getFileName().toString().replaceAll("[.]zip$", "") + "-unwrapped.jar");
+            String base = archive.getFileName().toString().replaceAll("(?i)[.]zip$", "");
+            Path target = nestedDir.resolve(base + "-unwrapped.jar");
+            Path dir = nestedDir.resolve(base + "-dir").normalize();
+            Path stampFile = nestedDir.resolve(base + "-unwrapped.stamp");
+            String stamp = Files.size(archive) + ":" + Files.getLastModifiedTime(archive).toMillis();
+            if (Files.isRegularFile(target) && Files.isDirectory(dir) && Files.isRegularFile(stampFile)
+                    && stamp.equals(Files.readString(stampFile).trim())) {
+                return new Path[] {target, dir};
+            }
+            Files.createDirectories(dir);
             try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(target))) {
                 entries = zip.entries();
                 while (entries.hasMoreElements()) {
                     ZipEntry e = entries.nextElement();
                     String n = e.getName();
                     if (n.startsWith("__MACOSX/") || n.endsWith(".DS_Store") || n.equals(root) || e.isDirectory()) continue;
-                    out.putNextEntry(new ZipEntry(n.substring(root.length())));
+                    String rel = n.substring(root.length());
+                    byte[] bytes;
                     try (var in = zip.getInputStream(e)) {
-                        in.transferTo(out);
+                        bytes = in.readAllBytes();
                     }
+                    out.putNextEntry(new ZipEntry(rel));
+                    out.write(bytes);
                     out.closeEntry();
+                    Path dest = dir.resolve(rel).normalize();
+                    if (dest.startsWith(dir)) {
+                        Files.createDirectories(dest.getParent());
+                        Files.write(dest, bytes);
+                    }
                 }
             }
-            return target;
+            Files.writeString(stampFile, stamp);
+            return new Path[] {target, dir};
         } catch (IOException | RuntimeException e) {
             LOG.debug("Legacy Connector: could not unwrap the root folder of {}", archive, e);
             return null;
@@ -356,8 +375,15 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                                 }
                                 continue;
                             }
-                            Path packaged = packagedMod(p, gameDir.resolve(".legacyconnector").resolve("nested"));
-                            if (packaged == null) packaged = unwrapRootFolder(p, gameDir.resolve(".legacyconnector").resolve("nested"));
+                            Path packaged = packagedMod(p, nestedRoot);
+                            Path unwrappedDir = null;
+                            if (packaged == null) {
+                                Path[] unwrapped = unwrapRootFolder(p, nestedRoot);
+                                if (unwrapped != null) {
+                                    packaged = unwrapped[0];
+                                    unwrappedDir = unwrapped[1];
+                                }
+                            }
                             LegacyJar jar = LegacyJarInspector.inspect(packaged != null ? packaged : p);
                             if (jar != null && !Mc125Jars.enabled() && jar.sourceVersion != LegacyVersion.V1_2_5 && dir.getFileName().toString().equals(Mc125Jars.FOLDER)) {
                                 // mods/1.2.5 holds 1.2.5 jars only: with the experiment off they are reported, never half-loaded
@@ -404,7 +430,10 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                                     p = moved;
                                 }
                             }
-                            if (jar != null) legacy.add(jar);
+                            if (jar != null) {
+                                if (unwrappedDir != null) jar.sourceDir = unwrappedDir;
+                                legacy.add(jar);
+                            }
                             addContainedDeps(p, gameDir.resolve(".legacyconnector").resolve("nested"), legacy, seenNames);
                         } catch (IOException | RuntimeException e) {
                             // a truncated or corrupt archive: skipped with a warning and a report line, the other mods are translated as usual
