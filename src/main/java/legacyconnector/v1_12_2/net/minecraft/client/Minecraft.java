@@ -87,7 +87,8 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public boolean isCallingFromMinecraftThread() {
-        return !net.neoforged.fml.loading.FMLEnvironment.dist.isClient() || mc().isSameThread();
+        // legacy mod loading (preInit..postInit) runs on a mod loading worker; 1.12 ran it on the Minecraft thread, and mods (Xaero's) check that
+        return !net.neoforged.fml.loading.FMLEnvironment.dist.isClient() || mc().isSameThread() || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen();
     }
 
     public com.google.common.util.concurrent.ListenableFuture<Object> addScheduledTask(Runnable task) {
