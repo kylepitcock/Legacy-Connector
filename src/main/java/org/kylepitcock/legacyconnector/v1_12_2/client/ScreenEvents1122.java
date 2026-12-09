@@ -288,6 +288,8 @@ public final class ScreenEvents1122 {
         if (view instanceof Modern m) m.mcc$sync();
         List<GuiButton> buttons = view.mcc$buttons();
         buttons.clear();
+        // as in 1.12 the list is empty for Pre (a listener of the base InitGuiEvent gets Pre and Post and would add its buttons twice); the screen's own buttons come after
+        post(new GuiScreenEvent.InitGuiEvent.Pre(view, buttons));
         // the screen's own buttons, as GuiButtons, so handlers can find "Mods", place theirs beside it, move or remove vanilla ones
         List<Mirror> mirrors = new ArrayList<>();
         int index = 0;
@@ -298,7 +300,6 @@ public final class ScreenEvents1122 {
                 buttons.add(m);
             }
         }
-        post(new GuiScreenEvent.InitGuiEvent.Pre(view, buttons));
         post(new GuiScreenEvent.InitGuiEvent.Post(view, buttons));
         List<int[]> taken = new ArrayList<>();
         for (Mirror m : mirrors) {
