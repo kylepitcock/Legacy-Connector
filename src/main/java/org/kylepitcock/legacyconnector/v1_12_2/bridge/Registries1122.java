@@ -504,7 +504,11 @@ public final class Registries1122 {
         @Override
         public synchronized ResourceLocation getKey(V value) {
             ensureVanilla();
-            return byValue.get(value);
+            ResourceLocation key = byValue.get(value);
+            // a stand-in for a modern vanilla item 1.12.2 never had (copper ingot) is named but joins the registry only once its numeric id is
+            // asked: mods that hash their stacks by registry name (NTM's ComparableStack) would otherwise swap it for a stick
+            if (key == null && value instanceof Item item && item.mcc$vanillaModern != null) return item.getRegistryName();
+            return key;
         }
 
         @Override
