@@ -107,6 +107,7 @@ public final class Client1122 {
         // 1.12.2 fluids: textures and colours of their fluid types, render layers of those placed in the world
         modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) -> {
             if (present()) Fluids1122.onRegisterClientExtensions(e);
+            if (present()) BlockEffects1122.register(e);
         });
         // items whose model is built in (a mod's TileEntityItemStackRenderer or registerTESRItemStack): drawn by the legacy renderer
         modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) -> {
