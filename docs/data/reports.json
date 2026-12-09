@@ -1679,6 +1679,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/mana-and-artifice",
    "date": "2026-12-08",
    "open": true
+  },
+  {
+   "issue": 464,
+   "mod": "The Mists of RioV 2.1.9",
+   "mc": "1.6.4 (in development)",
+   "status": "partial",
+   "details": "What works: - Mod loads, all items show up in creative tab with correct textures - All dimensions generate and portals work (Blind Oasis, Flamonor, etc.) - All mobs/entities spawn and render correctly - Crafting works What doesn't work: - ALL RioV armor renders with default iron textures (worn and on the armor overlay). The armor textures exist in the jar under textures/armor/, and no missing-tex…",
+   "lc": "0.5.5-nightly.309.2367f12",
+   "neoforge": "21.1.235",
+   "link": "https://dl2.worldofmods.com/en/manual/4411/1796802627/1126a8e3c4c5c1be3259919b7cb7163a19b5c2b9/",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
