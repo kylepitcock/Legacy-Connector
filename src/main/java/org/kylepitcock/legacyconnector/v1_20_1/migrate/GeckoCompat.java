@@ -33,6 +33,21 @@ public final class GeckoCompat {
         return ((argb >>> 24) & 255) / 255.0F;
     }
 
+    /**
+     * {@code GeckoLibNetwork.registerSyncedAnimatable(animatable)} (items whose triggered animations are sent to clients): 4.9 has it as a static
+     * method of {@code SingletonGeoAnimatable}. Reflective because GeckoLib is no compile dependency.
+     */
+    public static void registerSyncedAnimatable(Object animatable) {
+        try {
+            ClassLoader loader = animatable.getClass().getClassLoader();
+            Class<?> type = Class.forName("software.bernie.geckolib.animatable.GeoAnimatable", false, loader);
+            Class.forName("software.bernie.geckolib.animatable.SingletonGeoAnimatable", true, loader)
+                    .getMethod("registerSyncedAnimatable", type).invoke(null, animatable);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("GeckoLib's registerSyncedAnimatable is not there", e);
+        }
+    }
+
     /** {@code GeckoLib.initialize()}: 4.9 initialises itself as a mod. */
     public static void initialize() {
     }
