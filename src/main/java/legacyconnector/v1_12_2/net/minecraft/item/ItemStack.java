@@ -727,7 +727,16 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     public static boolean areItemStackTagsEqual(ItemStack a, ItemStack b) {
         if (a.isEmpty() && b.isEmpty()) return true;
         if (a.isEmpty() || b.isEmpty()) return false;
+        if (!mcc$sameVariant(a, b)) return false;
         return a.stackTagCompound == null ? b.stackTagCompound == null : a.stackTagCompound.equals(b.stackTagCompound);
+    }
+
+    /**
+     * Whether two stacks of the same item and metadata are one modern item: a deepslate ore reads as the ore's own item to legacy code
+     * (recipes accept it), but it must not stack onto the stone one. Asked wherever stacks are compared for merging, with the tags.
+     */
+    public static boolean mcc$sameVariant(ItemStack a, ItemStack b) {
+        return a.mcc$deepslate == b.mcc$deepslate || a.item != b.item || a.itemDamage != b.itemDamage;
     }
 
     public static boolean areItemStacksEqual(ItemStack a, ItemStack b) {
