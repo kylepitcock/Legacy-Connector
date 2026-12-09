@@ -43,9 +43,9 @@ it logs `JOIN SIZE TEST`: raw and zlib-compressed size of the recipe packet (als
 Reference measurement (GTNH-style corpus of 1.7.10 mods, 23,081 recipes): recipes 467 KB compressed (3.98 MB raw), registry id sync of
 `minecraft:item` 103 KB, tags 54 KB, everything else under 50 KB each; total about 760 KB, well under the limit.
 
-## The game stops with "Module ... contains package org.spongepowered..."
+## The game stops with "... package org.spongepowered..."
 
-A jar bundles its own Mixin (common in 1.12.2: Spartan Weaponry, MixinBooter mods, SuperMartijn642's Core Lib). NeoForge loads such a jar from `mods/` as a launcher plugin before any mod code, including Legacy Connector, can run, so this cannot be fixed from inside the mod. Move the jar into its version folder (`mods/1.12.2/`, `mods/1.7.10/`, ...) before the first launch; Legacy Connector reads those folders and removes the bundled Mixin when it translates the jar. Cubic Chunks (OpenCubicChunks, issue #304) hits this error too, but it is not supported anyway: it replaces vanilla chunk storage, world generation and lighting, so Legacy Connector skips it with a message when it is in a version folder.
+Both `Module ... contains package org.spongepowered...` and `java.lang.module.ResolutionException: Modules org.spongepowered.mixin and SRParasites export package org.spongepowered.asm.mixin.injection ...` (a crash before the game window opens) mean that a jar bundles its own Mixin (common in 1.12.2: Scape and Run: Parasites 1.10, Spartan Weaponry, MixinBooter mods, SuperMartijn642's Core Lib). NeoForge loads such a jar from `mods/` as a launcher plugin before any mod code, including Legacy Connector, can run, so this cannot be fixed from inside the mod. Move the jar into its version folder (`mods/1.12.2/`, `mods/1.7.10/`, ...) before the first launch; Legacy Connector reads those folders and removes the bundled Mixin when it translates the jar. Cubic Chunks (OpenCubicChunks, issue #304) hits this error too, but it is not supported anyway: it replaces vanilla chunk storage, world generation and lighting, so Legacy Connector skips it with a message when it is in a version folder.
 
 ## NeoForge rejects a jar by its file name
 
