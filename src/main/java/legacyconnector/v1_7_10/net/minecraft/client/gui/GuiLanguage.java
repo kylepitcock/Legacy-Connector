@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.client.gui;
 
 /** 1.7.10's language screen; displaying it opens the modern language screen (see ClientGui). */
-public class GuiLanguage extends GuiScreen {
+public class GuiLanguage extends GuiScreen implements MccParented {
     protected GuiScreen field_146453_a;
     protected legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings game_settings_3;
     protected legacyconnector.v1_7_10.net.minecraft.client.resources.LanguageManager field_146454_h;

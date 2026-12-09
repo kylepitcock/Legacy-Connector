@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.client.settings.KeyModifier;
  * announced to mods as one of these; mods' subclasses run this screen: the key binding list, Done and Reset All. The mouse option
  * buttons of 1.12 are on the modern mouse settings screen.
  */
-public class GuiControls extends GuiScreen {
+public class GuiControls extends GuiScreen implements MccParented {
     protected GuiScreen parentScreen;
     protected String screenTitle = "Controls";
     private final GameSettings options;

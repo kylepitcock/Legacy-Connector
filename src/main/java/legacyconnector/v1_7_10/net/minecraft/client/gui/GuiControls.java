@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.client.gui;
 
 /** 1.7.10's controls screen; displaying it opens the modern key binds screen (see ClientGui). */
-public class GuiControls extends GuiScreen {
+public class GuiControls extends GuiScreen implements MccParented {
     protected GuiScreen parentScreen;
     protected String screenTitle = "Controls";
     protected legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings options;

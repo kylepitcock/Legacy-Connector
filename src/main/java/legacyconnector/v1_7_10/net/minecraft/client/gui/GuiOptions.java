@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.client.gui;
 
 /** 1.7.10's options screen; displaying it opens the modern options screen (see ClientGui). */
-public class GuiOptions extends GuiScreen implements GuiYesNoCallback {
+public class GuiOptions extends GuiScreen implements GuiYesNoCallback, MccParented {
     protected GuiScreen field_146441_g;
     protected legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings game_settings_1;
     protected String field_146442_a = "Options";

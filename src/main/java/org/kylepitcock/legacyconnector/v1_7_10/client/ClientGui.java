@@ -84,13 +84,13 @@ public final class ClientGui {
 
     /**
      * 1.7.10's own screens (world list, options, ...) are not implemented as legacy GUIs: a mod that opens one (Custom Main Menu's buttons) gets
-     * the modern screen that does the same job, with the screen showing now as its parent.
+     * the modern screen that does the same job, going back to the parent it was built with (see {@link #parentOf}).
      */
     private static net.minecraft.client.gui.screens.Screen vanillaEquivalent(Minecraft mc, GuiScreen screen) {
         Class<?> cls = screen.getClass();
         if (!cls.getName().contains("net.minecraft.client.gui.") && !cls.getName().contains("cpw.mods.fml.client.")
                 && !cls.getName().contains("net.minecraft.client.multiplayer.")) return null;
-        net.minecraft.client.gui.screens.Screen parent = mc.screen;
+        net.minecraft.client.gui.screens.Screen parent = parentOf(mc, screen);
         return switch (cls.getSimpleName()) {
             case "GuiMainMenu" -> new net.minecraft.client.gui.screens.TitleScreen();
             case "GuiSelectWorld" -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parent);
@@ -125,6 +125,24 @@ public final class ClientGui {
             case "GuiStreamOptions" -> new LegacyScreen(new legacyconnector.v1_7_10.net.minecraft.client.gui.stream.GuiStreamUnavailable(screen));
             default -> null;
         };
+    }
+
+    /**
+     * The modern screen "back" returns to. A screen built with a parent goes back to that one, as in 1.7.10 (null closes it): taking the
+     * open screen instead made a mod's chooser in front of the sound options and the options screen each other's way back. Screens the
+     * game builds without a parent return to the open screen.
+     */
+    private static net.minecraft.client.gui.screens.Screen parentOf(Minecraft mc, GuiScreen screen) {
+        if (!(screen instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.MccParented parented)) return mc.screen;
+        GuiScreen given = parented.mcc$parent();
+        if (given == null) return null;
+        if (given instanceof ModernViews1710.View view) return view.modern();
+        if (given instanceof LegacyConfigScreens.ModernParent modern) return modern.modern();
+        if (mc.screen instanceof LegacyScreen open && open.legacy() == given) return mc.screen;
+        // a container needs its menu to be shown again, which is gone once another screen opened
+        if (given instanceof GuiContainer) return mc.screen;
+        net.minecraft.client.gui.screens.Screen vanilla = vanillaEquivalent(mc, given);
+        return vanilla != null ? vanilla : new LegacyScreen(given);
     }
 
     /** The container of a container screen the client opened by itself and no server menu has claimed, or null. */
