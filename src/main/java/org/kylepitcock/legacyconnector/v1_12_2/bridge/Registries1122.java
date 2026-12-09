@@ -41,6 +41,7 @@ public final class Registries1122 {
             new Reg<>(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry.class, e -> org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.register(e));
 
     static {
+        RECIPES.trailing = ModernRecipes1122::iterated;
         ENTITIES.vanilla = Registries1122::vanillaEntities;
         // the vanilla biomes register themselves when the constants class loads: a mod walking Biome.REGISTRY (BiomeDictionary spawn setups) must see them
         BIOMES.vanilla = reg -> {
@@ -222,7 +223,7 @@ public final class Registries1122 {
 
             @Override
             public java.util.Iterator<V> iterator() {
-                return reg.getValues().iterator();
+                return reg.walk();
             }
         };
     }
@@ -249,6 +250,15 @@ public final class Registries1122 {
         private final Consumer<V> onRegister;
         /** Adds the vanilla entries on first read, for registries whose vanilla objects nobody names through a constant. */
         Consumer<Reg<V>> vanilla;
+        /** An entry that only a walk of the registry sees, after the registered ones; null from the supplier for none. */
+        java.util.function.Supplier<V> trailing;
+
+        private java.util.Iterator<V> walk() {
+            java.util.List<V> values = getValues();
+            V last = trailing == null ? null : trailing.get();
+            if (last == null) return values.iterator();
+            return java.util.stream.Stream.concat(values.stream(), java.util.stream.Stream.of(last)).iterator();
+        }
 
         Reg(Class<V> type, Consumer<V> onRegister) {
             this(type, onRegister, null);
@@ -529,7 +539,7 @@ public final class Registries1122 {
 
         @Override
         public java.util.Iterator<V> iterator() {
-            return getValues().iterator();
+            return walk();
         }
 
         @Override

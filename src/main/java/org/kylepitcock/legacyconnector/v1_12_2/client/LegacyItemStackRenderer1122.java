@@ -19,7 +19,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
 /**
  * Draws the 1.12.2 items whose model is built in ({@code IBakedModel.isBuiltInRenderer}), as 1.12's RenderItem did: through the item's
  * {@code TileEntityItemStackRenderer} (Item.setTileEntityItemStackRenderer), else through the tile entity renderer bound to the class
- * the mod gave {@code ForgeHooksClient.registerTESRItemStack}, drawing a fresh tile entity of that class at the origin.
+ * the mod gave {@code ForgeHooksClient.registerTESRItemStack}, drawing no tile entity at the origin (a fresh one for fast renderers).
  */
 public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRenderer {
     private final java.util.Map<Class<?>, TileEntity> tiles = new java.util.HashMap<>();
@@ -103,6 +103,17 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
             }
             Class<?> cls = legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.mcc$tesrItem(item, view.getMetadata());
             if (cls == null) return;
+            TileEntityRendererDispatcher dispatcher = TileEntityRendererDispatcher.instance;
+            if (dispatcher.renderEngine == null) dispatcher.renderEngine = TextureManager.mcc$instance();
+            @SuppressWarnings("unchecked")
+            var renderer = dispatcher.<TileEntity>getRenderer((Class<? extends TileEntity>) cls);
+            if (renderer == null) return;
+            if (!renderer.hasFastRenderer()) {
+                // Forge passed no tile entity here: renderers test for null to tell the item from a placed block, and one that got a
+                // tile without a world threw (Botania's avatar and bellows)
+                renderer.render(null, 0.0D, 0.0D, 0.0D, 0.0F, -1, 1.0F);
+                return;
+            }
             TileEntity te = tiles.get(cls);
             if (te == null) {
                 var ctor = cls.getDeclaredConstructor();
@@ -110,8 +121,6 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
                 te = (TileEntity) ctor.newInstance();
                 tiles.put(cls, te);
             }
-            TileEntityRendererDispatcher dispatcher = TileEntityRendererDispatcher.instance;
-            if (dispatcher.renderEngine == null) dispatcher.renderEngine = TextureManager.mcc$instance();
             dispatcher.render(te, 0.0D, 0.0D, 0.0D, 0.0F, -1, 1.0F);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             RenderErrors1122.report("drawing a built-in item model", e);

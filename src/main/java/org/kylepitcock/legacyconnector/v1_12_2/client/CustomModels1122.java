@@ -269,9 +269,10 @@ public final class CustomModels1122 {
      * The loader model of a block's {@code inventory} blockstate variant ({@code "inventory": [{}]} with {@code defaults.model} a loader file such as
      * Mekanism's glow_panel.obj.mek) for an item registered at {@code mod:block#inventory} that has no item json: Forge loaded that variant for the
      * item. Without it the item drew the plain converted model and lost the loader model's own item transforms (Mekanism's glow panels).
+     * An item registered at another variant of the blockstate file ({@code mod:block#normal}) gets that variant's model the same way.
      */
-    /** An item's {@code inventory} blockstate variant: its loader model, with the textures and custom data of the defaults and the variant. */
-    private record InventoryVariant(ResourceLocation model, com.google.common.collect.ImmutableMap<String, String> textures,
+    /** The blockstate variant an item is registered at: its loader model, with the textures and custom data of the defaults and the variant. */
+    private record ItemVariant(ResourceLocation model, com.google.common.collect.ImmutableMap<String, String> textures,
             com.google.common.collect.ImmutableMap<String, String> custom) {
         /** The model set up as Forge's variant loader did: retextured, then given the custom data (Techguns' OBJ guns need their flip-v). */
         IModel apply(IModel loaded) {
@@ -282,18 +283,18 @@ public final class CustomModels1122 {
         }
     }
 
-    private static InventoryVariant inventoryVariant(String key) {
+    private static ItemVariant itemVariant(String key) {
         try {
             ModelResourceLocation mrl = new ModelResourceLocation(key);
-            if (!"inventory".equals(mrl.getVariant())) return null;
+            String name = mrl.getVariant();
             var resource = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager()
                     .getResource(new ResourceLocation(mrl.getNamespace(), "blockstates/" + mrl.getPath() + ".json"));
             try (java.io.Reader reader = new java.io.InputStreamReader(resource.getInputStream(), java.nio.charset.StandardCharsets.UTF_8)) {
                 var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
                 var variants = json.has("variants") && json.get("variants").isJsonObject() ? json.getAsJsonObject("variants") : null;
-                if (variants == null || !variants.has("inventory")) return null;
+                if (variants == null || !variants.has(name)) return null;
                 String model = null;
-                var inv = variants.get("inventory");
+                var inv = variants.get(name);
                 if (inv.isJsonArray() && inv.getAsJsonArray().size() > 0) inv = inv.getAsJsonArray().get(0);
                 if (inv.isJsonObject() && inv.getAsJsonObject().has("model")) model = inv.getAsJsonObject().get("model").getAsString();
                 if (model == null && json.has("defaults") && json.get("defaults").isJsonObject() && json.getAsJsonObject("defaults").has("model")) {
@@ -319,7 +320,7 @@ public final class CustomModels1122 {
                         for (var c : o.getAsJsonObject("custom").entrySet()) custom.put(c.getKey(), c.getValue().toString());
                     }
                 }
-                return new InventoryVariant(actual, com.google.common.collect.ImmutableMap.copyOf(textures), com.google.common.collect.ImmutableMap.copyOf(custom));
+                return new ItemVariant(actual, com.google.common.collect.ImmutableMap.copyOf(textures), com.google.common.collect.ImmutableMap.copyOf(custom));
             }
         } catch (java.io.IOException | RuntimeException | LinkageError e) {
             return null;
@@ -330,7 +331,7 @@ public final class CustomModels1122 {
     static IModel load(String key) {
         ResourceLocation location;
         ResourceLocation fallback = null;
-        InventoryVariant variant = null;
+        ItemVariant variant = null;
         try {
             ModelResourceLocation mrl = Models1122.originalLocation(key);
             if (mrl == null) mrl = new ModelResourceLocation(key);
@@ -357,7 +358,7 @@ public final class CustomModels1122 {
             // loaders too, so the item draws the loader's model (the modern bakery cannot, the name is no valid id)
             ResourceLocation parent = loaderParent(location);
             if (parent == null) {
-                variant = inventoryVariant(key);
+                variant = itemVariant(key);
                 if (variant != null) parent = variant.model();
             }
             if (parent == null) return null;

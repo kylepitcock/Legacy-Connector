@@ -121,7 +121,9 @@ measures vein connectivity over 11x11 chunks of one seed, for before/after compa
 **Deepslate ore variants.** A legacy ore written into deepslate during generation becomes a deepslate variant, `<modid>:<ore>_deepslate`, the same
 legacy block (and metadata) with deepslate textures. 1.7.10 (and 1.4.7-1.6.4) variants have no item. 1.12.2 variants (`TwinOres1122`: ore-named or
 ore-dictionary rock blocks) have one item per ore metadata, listed after the ore in creative tabs, in the ore's recipes and `c:ores` tags; legacy
-code sees the ore's own item. Only newly generated chunks have them.
+code sees the ore's own item, but the two do not stack. Only newly generated chunks have them. Subtypes that sit in sand, gravel, netherrack or end
+stone (told by their names and harvest tool, `OreHost`) get none. Item tags (`c:ores`, `c:ores_in_ground/*`) are exact per subtype; a block tag covers
+every metadata of its legacy block (one modern block), so a block holding ores of several grounds has no ground tag.
 
 **The split scheme.** 1.7.10 worlds ended at y=0 (bedrock); modern ones reach down to -64. Each legacy `IWorldGenerator` therefore runs a
 second time per chunk with the world shifted so that legacy y=0 is the dimension's bottom: ores, bedrock ores and
