@@ -1,0 +1,31 @@
+package org.kylepitcock.legacyconnector.v1_12_2.bridge;
+
+import java.util.Collection;
+import java.util.Locale;
+
+/** Which ground an old ore sits in, told by its names and harvest tool (1.12 had no such notion beyond them). */
+final class OreHost {
+    private OreHost() {}
+
+    /**
+     * @param texts ore dictionary names and display name
+     * @param tool the harvest tool the block declares for this subtype, or null
+     * @return null for a stone ore; else {@code netherrack}, {@code end_stone}, {@code gravel}, {@code sand}, or {@code ""} for
+     *     another soft ground
+     */
+    static String of(Collection<String> texts, String tool) {
+        StringBuilder words = new StringBuilder(" ");
+        for (String text : texts) {
+            String spaced = text.replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(Locale.ROOT);
+            for (String w : spaced.split("[^a-z]+")) if (!w.isEmpty()) words.append(w).append(' ');
+            words.append("| ");
+        }
+        String s = words.toString();
+        if (s.contains(" netherrack ") || s.contains(" nether ")) return "netherrack";
+        if (s.contains(" end stone ") || s.contains(" endstone ") || s.contains(" ore end ")) return "end_stone";
+        boolean shovel = "shovel".equals(tool);
+        if (s.contains(" gravel ") || shovel && s.contains(" shale ")) return "gravel";
+        if (s.contains(" sand ")) return "sand";
+        return shovel ? "" : null;
+    }
+}
