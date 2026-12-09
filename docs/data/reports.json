@@ -1715,6 +1715,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/scape-and-run-parasites/files/5370258",
    "date": "2026-12-09",
    "open": true
+  },
+  {
+   "issue": 467,
+   "mod": "rei_minimap @MinecraftAPI-1.24.190503.zip [1.2.5]MineAll v2.5.zip [1.2.5]mod_Re…",
+   "mc": "1.2.5 (experimental, opt-in)",
+   "status": "works",
+   "details": "Some mods don’t load properly",
+   "lc": "legacyconnector-0.5.5-nightly.309.2367f…",
+   "neoforge": "21.1.268",
+   "link": "",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
