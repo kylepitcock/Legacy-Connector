@@ -156,6 +156,9 @@ public final class Achievements1710 {
      */
     public static Boolean vanillaUnlocked(ServerPlayer sp, Achievement a) {
         if (!vanilla().contains(a)) return null;
+        // 1.7.10 gave "Getting an Upgrade" for any pickaxe better than wood; the modern advancement asks for a stone one, which a player
+        // who got a better one another way never held (IC2's "Ore Miner" below it stayed locked)
+        if (a.statId.equals("achievement.buildBetterPickaxe") && (done(sp, "story/iron_tools") || holdsBetterPickaxe(sp))) return true;
         String modern = switch (a.statId) {
             case "achievement.buildWorkBench", "achievement.buildPickaxe" -> "story/root";
             case "achievement.buildFurnace" -> "story/mine_stone";
@@ -171,7 +174,15 @@ public final class Achievements1710 {
             case "achievement.killEnemy" -> "adventure/kill_a_mob";
             default -> null;
         };
-        if (modern == null) return true;
+        return modern == null || done(sp, modern);
+    }
+
+    private static boolean holdsBetterPickaxe(ServerPlayer sp) {
+        return sp.getInventory().contains((net.minecraft.world.item.ItemStack s) ->
+                s.getItem() instanceof net.minecraft.world.item.PickaxeItem && !s.is(net.minecraft.world.item.Items.WOODEN_PICKAXE));
+    }
+
+    private static boolean done(ServerPlayer sp, String modern) {
         var advancement = sp.getServer().getAdvancements().get(ResourceLocation.withDefaultNamespace(modern));
         // a pack that removed the vanilla advancement does not lock the mod's
         return advancement == null || sp.getAdvancements().getOrStartProgress(advancement).isDone();
