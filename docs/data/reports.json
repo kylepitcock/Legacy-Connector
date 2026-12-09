@@ -1763,6 +1763,18 @@
    "link": "",
    "date": "2026-12-09",
    "open": true
+  },
+  {
+   "issue": 473,
+   "mod": "Lockdown-1.7.2-2.0.0-universal",
+   "mc": "1.7.10",
+   "status": "crashes",
+   "details": "Crashes upon main menu loading. My Agent's theory: 1. Legacy Connector's translation (ScreenEvents1710.onOpening): when it sees a modern TitleScreen opening, it fires a legacy GuiOpenEvent with a legacy GuiMainMenu so old mods can replace the menu. Lockdown's handler responded and swapped in its GuiNonMultiplayerMainMenu, hosted in a LegacyScreen. 2. Lockdown's GUI is layout-incompatible. Disasse…",
+   "lc": "0.5.5",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/lockdown/files/2294194",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
