@@ -99,6 +99,12 @@ public interface IForgeRegistry<V> extends Iterable<V> {
         void onValidate(IForgeRegistryInternal<V> owner, RegistryManager stage, int id, ResourceLocation key, V obj);
     }
 
+    /** Makes the stand-in for an entry a saved world names but no mod registers any more (not called: NeoForge drops such entries itself). */
+    @FunctionalInterface
+    interface MissingFactory<V> {
+        V createMissing(ResourceLocation key, boolean isNetwork);
+    }
+
     /** The vanilla registry behind this handle (not part of Forge's API). */
     Registry<V> mcc$registry();
 }

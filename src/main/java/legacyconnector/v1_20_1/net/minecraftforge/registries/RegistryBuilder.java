@@ -94,6 +94,19 @@ public class RegistryBuilder<T> {
         return this;
     }
 
+    /** NeoForge has no missing-entry factory: accepted and ignored. */
+    public RegistryBuilder<T> set(IForgeRegistry.MissingFactory<T> factory) {
+        return this;
+    }
+
+    public RegistryBuilder<T> add(IForgeRegistry.MissingFactory<T> factory) {
+        return this;
+    }
+
+    public RegistryBuilder<T> missing(IForgeRegistry.MissingFactory<T> factory) {
+        return this;
+    }
+
     public ResourceLocation mcc$name() {
         return registryName;
     }
