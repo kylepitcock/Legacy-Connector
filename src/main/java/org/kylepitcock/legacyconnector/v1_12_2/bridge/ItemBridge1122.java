@@ -154,7 +154,38 @@ public final class ItemBridge1122 {
         return i != null ? i : v.values().iterator().next();
     }
 
+    /** ItemBlocks whose block is not registered yet (a mod that registers its items before its blocks), by block: registered once the block is. */
+    private static final Map<Object, List<Item>> PENDING_BLOCK_ITEMS = new java.util.IdentityHashMap<>();
+    private static boolean flushingPending;
+
     static synchronized void register(Item item) {
+        if (!flushingPending && item instanceof ItemBlock ib && ib.getBlock() != null && BlockBridge1122.modern(ib.getBlock()) == null
+                && Registries1122.BLOCKS.getKey(ib.getBlock()) == null) {
+            PENDING_BLOCK_ITEMS.computeIfAbsent(ib.getBlock(), k -> new java.util.ArrayList<>()).add(item);
+            return;
+        }
+        registerNow(item);
+    }
+
+    /** Registers the ItemBlocks that waited for this block. */
+    static synchronized void blockRegistered(Object block) {
+        var items = PENDING_BLOCK_ITEMS.remove(block);
+        if (items != null) for (Item i : items) registerNow(i);
+    }
+
+    /** End of the registry events: ItemBlocks whose block never came are registered as they are (plain items). */
+    public static synchronized void flushPendingBlockItems() {
+        flushingPending = true;
+        try {
+            var all = new java.util.ArrayList<>(PENDING_BLOCK_ITEMS.values());
+            PENDING_BLOCK_ITEMS.clear();
+            for (var l : all) for (Item i : l) registerNow(i);
+        } finally {
+            flushingPending = false;
+        }
+    }
+
+    private static void registerNow(Item item) {
         ResourceLocation base = BlockBridge1122.modernId(item.getRegistryName());
         if (item instanceof ItemBlock ib && ib.getBlock() != null && BlockBridge1122.modern(ib.getBlock()) != null) {
             var block = BlockBridge1122.modern(ib.getBlock());
