@@ -1703,6 +1703,18 @@
    "link": "https://www.mediafire.com/download/9laxfze9cpx5xdu/Pun+Mod+1.6+-1.7.10.jar",
    "date": "2026-12-09",
    "open": true
+  },
+  {
+   "issue": 466,
+   "mod": "SRParasites-1.12.2v1.9.21",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "Nodes do not work. They do appear, but there is no parasite biome spreading. Caution not to mistake it with all stages of beckons \"infesting\" terrain under itself, that feature works, im talking only about node that is placed by stage IV beckon or via command (i tested both, same result). Correctly working node (1.12.2 srparasites on 1.12.2): As we can see node immediately creates a small chunk o…",
+   "lc": "tested with both 0.3.10 (newest on curs…",
+   "neoforge": "21.1.268 (default c…",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/scape-and-run-parasites/files/5370258",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
