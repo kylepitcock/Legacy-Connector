@@ -40,6 +40,8 @@ public final class ClientEvents1710 {
 
     public static void register(IEventBus bus) {
         bus.addListener(ClientEvents1710::onFog);
+        bus.addListener(ClientEvents1710::onFov);
+        bus.addListener(ClientEvents1710::onCameraAngles);
         bus.addListener(ClientEvents1710::onBlockOverlay);
         bus.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> frame++);
         bus.addListener(ClientEvents1710::onHand);
@@ -52,7 +54,53 @@ public final class ClientEvents1710 {
         bus.addListener(org.kylepitcock.legacyconnector.v1_7_10.compat.am2.Am2Camera::onMovementInput);
     }
 
-    // ---------------------------------------------------------------- fog
+    // ---------------------------------------------------------------- fog and camera
+
+    /**
+     * Applies 1.7.10 {@code EntityPlayerSP.getFOVMultiplier()} on a custom camera entity and
+     * {@code EntityRenderer.cameraZoom} (set via reflection by scopes/vehicles) to the modern FOV.
+     */
+    private static void onFov(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) {
+        double fov = e.getFOV();
+        var modernMc = Minecraft.getInstance();
+        var cam = modernMc.getCameraEntity();
+        if (cam != null && cam != modernMc.player
+                && EntityBridge.wrap(cam) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP sp) {
+            fov = applyCameraEntityFov(fov, sp.getFOVMultiplier());
+        }
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var er = mc == null ? null : mc.entityRenderer;
+        if (er != null) {
+            fov = zoomedFov(fov, er.cameraZoom);
+        }
+        if (fov != e.getFOV()) e.setFOV(fov);
+    }
+
+    /** Scales {@code fovDegrees} by a custom camera entity's 1.7.10 {@code getFOVMultiplier()}. */
+    static double applyCameraEntityFov(double fovDegrees, float multiplier) {
+        if (!Float.isFinite(multiplier) || multiplier <= 0.01F || multiplier >= 10.0F || multiplier == 1.0F
+                || !Double.isFinite(fovDegrees)) {
+            return fovDegrees;
+        }
+        double scaled = fovDegrees * multiplier;
+        return Double.isFinite(scaled) ? Math.clamp(scaled, 0.5D, 179.0D) : fovDegrees;
+    }
+
+    /** 1.7.10 scaled the projection matrix by {@code cameraZoom}: {@code tan(fov'/2) = tan(fov/2) / cameraZoom}. */
+    static double zoomedFov(double fovDegrees, double cameraZoom) {
+        if (cameraZoom == 1.0D || cameraZoom <= 0.01D || !Double.isFinite(cameraZoom) || !Double.isFinite(fovDegrees)) return fovDegrees;
+        double zoomed = Math.toDegrees(2.0D * Math.atan(Math.tan(Math.toRadians(fovDegrees * 0.5D)) / cameraZoom));
+        return Double.isFinite(zoomed) && zoomed > 0.5D && zoomed < 179.0D ? zoomed : fovDegrees;
+    }
+
+    /** Applies 1.7.10 {@code EntityRenderer.camRoll} / {@code prevCamRoll} to the modern camera roll. */
+    private static void onCameraAngles(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var er = mc == null ? null : mc.entityRenderer;
+        if (er == null) return;
+        float roll = er.prevCamRoll + (er.camRoll - er.prevCamRoll) * (float) e.getPartialTick();
+        if (roll != 0.0F && Float.isFinite(roll)) e.setRoll(e.getRoll() + roll);
+    }
 
     /**
      * 1.7.10's setupFog: FogDensity first (cancelled, the handler's density makes exponential fog, drawn here as linear fog

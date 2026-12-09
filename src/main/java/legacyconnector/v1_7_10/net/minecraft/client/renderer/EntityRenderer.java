@@ -72,6 +72,11 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
     /** How far behind the player the third person camera sits (mods set it by reflection: Legends' giant characters). */
     public float thirdPersonDistance = 4.0F;
     public float thirdPersonDistanceTemp = 4.0F;
+    /** Projection zoom factor (1.0 = normal; mods set it by reflection for scopes, binoculars and vehicle cameras). */
+    public double cameraZoom = 1.0D;
+    /** Camera roll angle in degrees (mods set it by reflection for vehicle banking). */
+    public float camRoll;
+    public float prevCamRoll;
 
     /**
      * The frame. A mod's subclass overrides this to set things up, calls {@code super} and undoes them afterwards: the call to here is the point where the

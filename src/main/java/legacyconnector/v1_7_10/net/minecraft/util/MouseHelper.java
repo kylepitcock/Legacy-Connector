@@ -4,11 +4,14 @@ package legacyconnector.v1_7_10.net.minecraft.util;
 public class MouseHelper {
     public int deltaX;
     public int deltaY;
+    private double mcc$lastX = Double.NaN;
+    private double mcc$lastY = Double.NaN;
 
     /** Captures the mouse again for playing (no screen open). */
     public void grabMouseCursor() {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.screen == null && mc.isWindowActive()) mc.mouseHandler.grabMouse();
+        mcc$resetCursor();
     }
 
     /**
@@ -17,8 +20,41 @@ public class MouseHelper {
      */
     public void ungrabMouseCursor() {
         net.minecraft.client.Minecraft.getInstance().mouseHandler.releaseMouse();
+        mcc$resetCursor();
     }
 
     public void mouseXYChange() {
+        try {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc == null || mc.mouseHandler == null) return;
+            mcc$updateDelta(mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
+        } catch (RuntimeException | LinkageError e) {
+            deltaX = 0;
+            deltaY = 0;
+        }
+    }
+
+    void mcc$resetCursor() {
+        deltaX = 0;
+        deltaY = 0;
+        mcc$lastX = Double.NaN;
+        mcc$lastY = Double.NaN;
+    }
+
+    /** Updates {@link #deltaX}/{@link #deltaY} in LWJGL 2 convention (up is positive Y), preserving sub-pixel remainders. */
+    void mcc$updateDelta(double x, double y) {
+        if (Double.isNaN(mcc$lastX) || Double.isNaN(mcc$lastY)) {
+            mcc$lastX = x;
+            mcc$lastY = y;
+            deltaX = 0;
+            deltaY = 0;
+            return;
+        }
+        int dx = (int) (x - mcc$lastX);
+        int dy = (int) (mcc$lastY - y);
+        mcc$lastX += dx;
+        mcc$lastY -= dy;
+        deltaX = dx;
+        deltaY = dy;
     }
 }
