@@ -3,6 +3,7 @@ package legacyconnector.v1_7_10.org.lwjgl.opengl;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import com.mojang.blaze3d.systems.RenderSystem;
 import org.kylepitcock.legacyconnector.v1_7_10.client.ClientArrays;
 
 /**
@@ -26,7 +27,7 @@ public class GL15 extends org.lwjgl.opengl.GL15 {
 
     public static void glDeleteBuffers(int buffer) {
         if (ClientArrays.isEmulated(buffer)) ClientArrays.deleteBuffer(buffer);
-        else org.lwjgl.opengl.GL15.glDeleteBuffers(buffer);
+        else if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glDeleteBuffers(buffer);
     }
 
     public static void glDeleteBuffers(IntBuffer buffers) {
@@ -35,22 +36,22 @@ public class GL15 extends org.lwjgl.opengl.GL15 {
 
     public static void glBindBuffer(int target, int buffer) {
         ClientArrays.bind(target, buffer);
-        if (buffer != 0 && !ClientArrays.isEmulated(buffer)) org.lwjgl.opengl.GL15.glBindBuffer(target, buffer);
+        if (buffer != 0 && !ClientArrays.isEmulated(buffer) && RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glBindBuffer(target, buffer);
     }
 
     public static void glBufferData(int target, FloatBuffer data, int usage) {
-        if (!ClientArrays.data(target, data)) org.lwjgl.opengl.GL15.glBufferData(target, data, usage);
+        if (!ClientArrays.data(target, data) && RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glBufferData(target, data, usage);
     }
 
     public static void glBufferData(int target, IntBuffer data, int usage) {
-        if (!ClientArrays.data(target, data)) org.lwjgl.opengl.GL15.glBufferData(target, data, usage);
+        if (!ClientArrays.data(target, data) && RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glBufferData(target, data, usage);
     }
 
     public static void glBufferData(int target, ByteBuffer data, int usage) {
-        if (!ClientArrays.data(target, data)) org.lwjgl.opengl.GL15.glBufferData(target, data, usage);
+        if (!ClientArrays.data(target, data) && RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glBufferData(target, data, usage);
     }
 
     public static void glBufferData(int target, long size, int usage) {
-        if (!ClientArrays.dataSize(target, size)) org.lwjgl.opengl.GL15.glBufferData(target, size, usage);
+        if (!ClientArrays.dataSize(target, size) && RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glBufferData(target, size, usage);
     }
 }
