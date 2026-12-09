@@ -177,7 +177,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         return value instanceof net.minecraft.world.item.ItemStack s ? s : null;
     }
 
-    /** JEI keeps its item list out of the areas a 1.7.10 mod's NEI handler hides (side tabs that open over it). */
+    /** JEI keeps its item list out of the side tabs that open over it: what a mod's NEI handler hides, and what the GUI drew beside itself. */
     @Override
     public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
         registration.addGuiContainerHandler(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyContainerScreen.class,
@@ -189,6 +189,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                         for (int[] a : NeiBridge.hiddenPanelAreas(screen.legacy(), screen.getGuiLeft(), screen.getXSize(), screen.width, screen.height)) {
                             out.add(new net.minecraft.client.renderer.Rect2i(a[0], a[1], a[2], a[3]));
                         }
+                        for (int[] a : screen.sidePanelAreas()) out.add(new net.minecraft.client.renderer.Rect2i(a[0], a[1], a[2], a[3]));
                         return out;
                     }
                 });

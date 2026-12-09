@@ -18,6 +18,8 @@ public final class LegacyVertices {
      * current when the vertex was added (three signed bytes like 1.7.10's Tessellator, bit 24 set; 0 = none), atlas UV (1 when its UVs came
      * from an atlas icon while a block was captured, see {@link RenderContext#takeAtlasUv}). */
     public static final int STRIDE = 11;
+    /** A vertex's normal slot after the mod wrote the normal into the raw buffer itself. */
+    public static final int RAW_NORMAL = 0x2000000;
     /** Index of the atlas-UV tag in a vertex array. */
     public static final int ATLAS_UV = 10;
     /** Vertex arrays kept for reuse at most (a huge draw must not keep its memory for good). */
@@ -565,7 +567,13 @@ public final class LegacyVertices {
         float fx = s.nx(), fy = s.ny(), fz = s.nz();
         boolean gui = RenderContext.gui(st) != null;
         float[] own = variedNormal(s, a, b, c);
-        if (own != null) {
+        if (!st.itemBrightness.isEmpty() && a.length > 9 && a[9] == RAW_NORMAL) {
+            // Such an item is lit evenly and fully (1.7.10 had its lights relative to the item there): as a block's top face here,
+            // not each face by its own direction, which left the cover darker than its block (#293)
+            fx = 0.0F;
+            fy = 1.0F;
+            fz = 0.0F;
+        } else if (own != null) {
             fx = own[0];
             fy = own[1];
             fz = own[2];

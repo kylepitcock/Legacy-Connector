@@ -382,6 +382,16 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     /** 1.12's per-column biome ids (z << 4 | x), from the biomes at the surface. */
     public byte[] getBiomeArray() {
         if (blockBiomeArray != null) return blockBiomeArray;
+        // a loaded server chunk: writing into the array changes the world's biomes
+        if (access instanceof net.minecraft.world.level.chunk.LevelChunk chunk && chunk.getLevel() instanceof net.minecraft.server.level.ServerLevel level
+                && level.getServer().isSameThread()) {
+            return org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkBiomes1122.array(level, chunk, this::mcc$readBiomes);
+        }
+        blockBiomeArray = mcc$readBiomes();
+        return blockBiomeArray;
+    }
+
+    private byte[] mcc$readBiomes() {
         byte[] out = new byte[256];
         java.util.Arrays.fill(out, (byte) -1);
         if (access != null) {
@@ -394,12 +404,17 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
                 }
             }
         }
-        blockBiomeArray = out;
         return out;
     }
 
     public void setBiomeArray(byte[] biomes) {
-        if (biomes != null && biomes.length == 256) blockBiomeArray = biomes;
+        if (biomes == null || biomes.length != 256) return;
+        if (access instanceof net.minecraft.world.level.chunk.LevelChunk chunk && chunk.getLevel() instanceof net.minecraft.server.level.ServerLevel) {
+            byte[] current = getBiomeArray();
+            if (current != biomes) System.arraycopy(biomes, 0, current, 0, 256);
+        } else {
+            blockBiomeArray = biomes;
+        }
     }
 
     public boolean isLoaded() {

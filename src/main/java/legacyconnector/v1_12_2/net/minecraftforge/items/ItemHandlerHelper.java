@@ -13,7 +13,7 @@ public class ItemHandlerHelper {
     }
 
     public static boolean canItemStacksStack(ItemStack a, ItemStack b) {
-        if (a.isEmpty() || !a.isItemEqual(b) || a.hasTagCompound() != b.hasTagCompound()) return false;
+        if (a.isEmpty() || !a.isItemEqual(b) || a.hasTagCompound() != b.hasTagCompound() || !ItemStack.mcc$sameVariant(a, b)) return false;
         return !a.hasTagCompound() || a.getTagCompound().equals(b.getTagCompound());
     }
 
@@ -22,7 +22,7 @@ public class ItemHandlerHelper {
         if (a.isEmpty() || b.isEmpty() || a.getItem() != b.getItem()) return false;
         if (!a.isStackable()) return false;
         if (a.getHasSubtypes() && a.getMetadata() != b.getMetadata()) return false;
-        if (a.hasTagCompound() != b.hasTagCompound()) return false;
+        if (a.hasTagCompound() != b.hasTagCompound() || !ItemStack.mcc$sameVariant(a, b)) return false;
         return !a.hasTagCompound() || a.getTagCompound().equals(b.getTagCompound());
     }
 

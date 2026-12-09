@@ -104,27 +104,22 @@ public final class TwinOres1122 {
             listening = true;
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(TwinOres1122::onJoin);
         }
-        // block -> metadata that the ore dictionary lists as stone-hosted ores (WILDCARD for all), and the names
-        Map<Block, Set<Integer>> metas = new IdentityHashMap<>();
-        Map<Block, Set<String>> names = new IdentityHashMap<>();
-        for (var e : OreDictionary.mcc$registrations().entrySet()) {
-            String name = e.getKey();
-            if (!isOreEntry(name)) continue;
-            for (ItemStack s : e.getValue()) {
-                if (s == null || s.isEmpty() || !(s.getItem() instanceof ItemBlock ib) || ib.getBlock() == null) continue;
-                metas.computeIfAbsent(ib.getBlock(), k -> new LinkedHashSet<>()).add(s.getMetadata());
-                names.computeIfAbsent(ib.getBlock(), k -> new LinkedHashSet<>()).add(name);
-            }
-        }
+        var entries = oreEntries();
         for (Block block : BlockBridge1122.modBlocks()) {
             try {
                 var base = BlockBridge1122.modern(block);
                 if (base == null || base.getClass() != Legacy1122Block.class || BY_BASE.containsKey(base)) continue;
                 ResourceLocation id = BuiltInRegistries.BLOCK.getKey(base);
                 if ("minecraft".equals(id.getNamespace()) || "legacyconnector".equals(id.getNamespace())) continue;
-                if (foreignHost(id.getPath()) || !metas.containsKey(block) && !oreNamed(id.getPath())) continue;
+                // stone-hosted entries only: the nether and end ore names say another rock
+                Map<Integer, Set<String>> ores = new LinkedHashMap<>();
+                entries.getOrDefault(block, Map.of()).forEach((meta, names) -> {
+                    var stone = names.stream().filter(TwinOres1122::isOreEntry).toList();
+                    if (!stone.isEmpty()) ores.put(meta, new LinkedHashSet<>(stone));
+                });
+                if (foreignHost(id.getPath()) || ores.isEmpty() && !oreNamed(id.getPath())) continue;
                 if (block.getMaterialLegacy() != Material.ROCK || !block.getDefaultState().isFullCube()) continue;
-                register(block, (Legacy1122Block) base, id, metas.getOrDefault(block, Set.of()), names.getOrDefault(block, Set.of()));
+                register(block, (Legacy1122Block) base, id, ores);
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("No deepslate variant for {}: {}", block.getRegistryName(), e.toString());
             }
@@ -133,17 +128,67 @@ public final class TwinOres1122 {
                 TWINS.stream().map(t -> BuiltInRegistries.BLOCK.getKey(t.block()).toString()).sorted().limit(40).toList());
     }
 
-    private static void register(Block legacy, Legacy1122Block base, ResourceLocation id, Set<Integer> listed, Set<String> oreNames) {
+    /** Every {@code ore*} ore dictionary entry of a block: block, then stack metadata (may be the wildcard), then the names. */
+    static Map<Block, Map<Integer, Set<String>>> oreEntries() {
+        Map<Block, Map<Integer, Set<String>>> out = new IdentityHashMap<>();
+        for (var e : OreDictionary.mcc$registrations().entrySet()) {
+            String name = e.getKey();
+            if (name.length() <= 3 || !name.startsWith("ore") || !Character.isUpperCase(name.charAt(3))) continue;
+            for (ItemStack s : e.getValue()) {
+                if (s == null || s.isEmpty() || !(s.getItem() instanceof ItemBlock ib) || ib.getBlock() == null) continue;
+                out.computeIfAbsent(ib.getBlock(), k -> new LinkedHashMap<>()).computeIfAbsent(s.getMetadata(), k -> new LinkedHashSet<>()).add(name);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The ground one ore subtype sits in when that is not stone ({@link OreHost#of}): one block often holds ores of several grounds
+     * (sand, gravel, stone, netherrack and end stone), so the question is asked per metadata.
+     */
+    static String ground(Block block, Item item, int meta, Set<String> oreNames) {
+        List<String> texts = new ArrayList<>(oreNames);
+        String tool = null;
+        try {
+            texts.add(new ItemStack(item, 1, meta).getDisplayName());
+        } catch (RuntimeException | LinkageError e) {
+            // no name without a client: the ore names and the tool still tell
+        }
+        try {
+            tool = block.getHarvestTool(block.getStateFromMeta(item.getMetadata(meta) & 15));
+        } catch (RuntimeException | LinkageError e) {
+            // a harvest rule that needs a world
+        }
+        return OreHost.of(texts, tool);
+    }
+
+    private static void register(Block legacy, Legacy1122Block base, ResourceLocation id, Map<Integer, Set<String>> ores) {
         ResourceLocation twinId = id.withSuffix("_deepslate");
         if (BuiltInRegistries.BLOCK.containsKey(twinId)) return;
+        Item item = ItemBridge1122.itemOf(legacy);
+        Set<Integer> metas = ores.containsKey(OreDictionary.WILDCARD_VALUE) ? Set.of() : Set.copyOf(ores.keySet());
+        Set<String> oreNames = new LinkedHashSet<>();
+        if (item != null) {
+            // only the subtypes that sit in stone have a deepslate form
+            Set<Integer> candidates = new LinkedHashSet<>(metas.isEmpty() ? ItemBridge1122.variants(item).keySet() : metas);
+            Set<Integer> stone = new LinkedHashSet<>();
+            for (int meta : candidates) {
+                Set<String> names = namesOf(ores, meta);
+                if (ground(legacy, item, meta, names) != null) continue;
+                stone.add(meta);
+                oreNames.addAll(names);
+            }
+            if (!candidates.isEmpty() && stone.isEmpty()) return;
+            if (stone.size() < candidates.size()) metas = Set.copyOf(stone);
+        } else {
+            ores.values().forEach(oreNames::addAll);
+        }
         BlockBehaviour.Properties p = BlockBehaviour.Properties.ofFullCopy(base).sound(SoundType.DEEPSLATE);
         float hardness = base.defaultDestroyTime();
         if (hardness > 0) p.destroyTime(hardness * 1.5F);
         Legacy1122Block twin = new TwinOreBlock1122(legacy, p);
         if (LegacyRegistrar.register(BuiltInRegistries.BLOCK, twinId, (net.minecraft.world.level.block.Block) twin) != twin) return;
-        Set<Integer> metas = listed.contains(OreDictionary.WILDCARD_VALUE) ? Set.of() : Set.copyOf(listed);
         Map<Integer, net.minecraft.world.item.Item> items = new LinkedHashMap<>();
-        Item item = ItemBridge1122.itemOf(legacy);
         if (item != null) {
             for (var v : ItemBridge1122.variants(item).entrySet()) {
                 if (!metas.isEmpty() && !metas.contains(v.getKey())) continue;
@@ -159,6 +204,12 @@ public final class TwinOres1122 {
         Twin t = new Twin(legacy, base, twin, items, metas, Set.copyOf(oreNames));
         TWINS.add(t);
         BY_BASE.put(base, t);
+    }
+
+    static Set<String> namesOf(Map<Integer, Set<String>> ores, int meta) {
+        Set<String> out = new LinkedHashSet<>(ores.getOrDefault(meta, Set.of()));
+        out.addAll(ores.getOrDefault(OreDictionary.WILDCARD_VALUE, Set.of()));
+        return out;
     }
 
     /** {@code oreCopper}, not the nether and end variants (their host rock is never deepslate). */
