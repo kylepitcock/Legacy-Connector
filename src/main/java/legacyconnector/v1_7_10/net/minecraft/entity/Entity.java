@@ -365,11 +365,13 @@ public abstract class Entity implements ICommandSender {
 
     /**
      * Whether a write to {@code posX/posY/posZ} also moves {@code boundingBox}. In 1.7.10 it never did (only setPosition and
-     * moveEntity moved the box), and a rail-following cart writes posY and then offsets the box and derives its position from
-     * it (Traincraft's diagonal track); the modern entity's box follows its position, so carts opt out ({@link #mcc$writePos}).
+     * moveEntity moved the box): entities that override {@code moveEntity} offset {@code boundingBox} and then write
+     * {@code posX}, {@code posY}, {@code posZ} from it, and a rail-following cart writes {@code posY} and then offsets the
+     * box; the modern {@code setPos} would snap the box back to the old Y on the {@code posX} write before {@code posY}
+     * is read, so those entities opt out ({@link #mcc$writePos}).
      */
     public boolean mcc$posWriteMovesBox() {
-        return true;
+        return !org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(), "moveEntity", double.class, double.class, double.class);
     }
 
     /** A position field write: the modern position, with the legacy box left where it was for entities that opt out. */
