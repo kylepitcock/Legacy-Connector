@@ -128,16 +128,7 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
             for (int i = 0; i < getSizeInventory(); ++i) {
                 ItemStack stack = getStackInSlot(i);
                 if (stack == null) continue;
-                float dx = rand.nextFloat() * 0.8F + 0.1F;
-                float dy = rand.nextFloat() * 0.8F + 0.1F;
-                float dz = rand.nextFloat() * 0.8F + 0.1F;
-                while (stack.mcc$count() > 0) {
-                    int n = Math.min(rand.nextInt(21) + 10, stack.mcc$count());
-                    ItemStack part = stack.splitStack(n);
-                    EntityItem item = new EntityItem(mcc$world(), mcc$x() + dx, mcc$y() + dy, mcc$z() + dz, part);
-                    item.setVelocity(rand.nextGaussian() * 0.05F, rand.nextGaussian() * 0.05F + 0.2F, rand.nextGaussian() * 0.05F);
-                    mcc$world().spawnEntityInWorld(item);
-                }
+                mcc$spill(stack);
                 minecartContainerItems[i] = null;
             }
         }

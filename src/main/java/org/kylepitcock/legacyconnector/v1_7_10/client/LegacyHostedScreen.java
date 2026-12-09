@@ -12,14 +12,28 @@ import org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu;
  * Hosts a legacy GUI that is a plain {@link GuiScreen} with a container of its own (Tinkers' Construct's {@code NewContainerGui}: a copy of
  * GuiContainer that draws its slots and handles its clicks itself, through {@code playerController.windowClick}). The server still opens a modern
  * menu for the container; this screen leaves everything to the legacy code and only forwards input, so slots are not drawn or clicked twice.
+ * <p>
+ * The one thing it adds, for a 1.4.7 (or 1.2.5) mod's copy (Forestry's), is what the host's own containers have and that copy never had:
+ * dragging a held stack over slots to split it, and double-clicking to gather it. The pickup click the GUI sends with a stack on the mouse
+ * waits for the button's release, which then sends it as it was, as a drag split, or as a collect.
  */
 public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     private final GuiScreen legacy;
     private boolean failed;
+    private final boolean addSlotGestures;
+    /** The click waiting for the release, or null. */
+    private HostSlotClicks.Held held;
+    private boolean heldIsDoubleClick;
+    /** The slots the held stack has been dragged over, the clicked one first. */
+    private final java.util.Set<net.minecraft.world.inventory.Slot> draggedOver = new java.util.LinkedHashSet<>();
+    private int lastClickSlot = -1;
+    private long lastClickTime;
+    private static final long DOUBLE_CLICK_MILLIS = 250;
 
     public LegacyHostedScreen(LegacyMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.legacy = (GuiScreen) menu.clientGui();
+        this.addSlotGestures = LegacyMenu.isPreDragEraClass(legacy.getClass());
     }
 
     /** The container a screen keeps in its own field (not a GuiContainer's {@code inventorySlots}), or null. */
@@ -92,6 +106,13 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         for (var slot : menu.slots) {
             if (slot.isActive() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) hoveredSlot = slot;
         }
+        // the legacy GUI draws its own slots and knows nothing of the drag: mark the slots the stack will be split over
+        if (held != null && draggedOver.size() > 1) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, 0.0F, 300.0F);
+            for (var slot : draggedOver) graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0x60FFFFFF);
+            graphics.pose().popPose();
+        }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background(this, graphics, mouseX, mouseY));
         graphics.pose().pushPose();
         graphics.pose().translate(leftPos, topPos, 0.0F);
@@ -118,12 +139,78 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (failed) return super.mouseClicked(x, y, button);
-        failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseClicked((int) x, (int) y, button));
+        Runnable dispatch = () -> failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseClicked((int) x, (int) y, button));
+        if (!addSlotGestures) {
+            dispatch.run();
+            return true;
+        }
+        if (held != null) release(); // a second button pressed during a drag
+        if (menu.getCarried().isEmpty()) {
+            dispatch.run();
+            var slot = slotAt(x, y);
+            rememberClick(button == 0 && slot != null ? slot.index : -1);
+            return true;
+        }
+        HostSlotClicks.Held click = HostSlotClicks.holdPickup(menu.containerId, dispatch);
+        if (click == null || click.slot() >= menu.slots.size()) return true;
+        held = click;
+        heldIsDoubleClick = click.button() == 0 && click.slot() == lastClickSlot
+                && net.minecraft.Util.getMillis() - lastClickTime < DOUBLE_CLICK_MILLIS;
+        rememberClick(click.button() == 0 ? click.slot() : -1);
+        draggedOver.clear();
+        addDragged(menu.getSlot(click.slot()));
         return true;
+    }
+
+    private void rememberClick(int slot) {
+        lastClickSlot = slot;
+        lastClickTime = net.minecraft.Util.getMillis();
+    }
+
+    private net.minecraft.world.inventory.Slot slotAt(double x, double y) {
+        for (var slot : menu.slots) {
+            if (slot.isActive() && isHovering(slot.x, slot.y, 16, 16, x, y)) return slot;
+        }
+        return null;
+    }
+
+    /** The conditions of the modern screen's drag: the slot takes the held item, and there is one left for it. */
+    private void addDragged(net.minecraft.world.inventory.Slot slot) {
+        var carried = menu.getCarried();
+        if (carried.getCount() > draggedOver.size() && net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+                && slot.mayPlace(carried) && menu.canDragTo(slot)) draggedOver.add(slot);
+    }
+
+    /** Sends the held click: as a drag split over several slots, as a collect after a double click, else unchanged. */
+    private void release() {
+        HostSlotClicks.Held click = held;
+        held = null;
+        if (draggedOver.size() > 1) {
+            int kind = click.button();
+            send(-999, net.minecraft.world.inventory.AbstractContainerMenu.getQuickcraftMask(0, kind), net.minecraft.world.inventory.ClickType.QUICK_CRAFT);
+            for (var slot : draggedOver) {
+                send(slot.index, net.minecraft.world.inventory.AbstractContainerMenu.getQuickcraftMask(1, kind), net.minecraft.world.inventory.ClickType.QUICK_CRAFT);
+            }
+            send(-999, net.minecraft.world.inventory.AbstractContainerMenu.getQuickcraftMask(2, kind), net.minecraft.world.inventory.ClickType.QUICK_CRAFT);
+            lastClickSlot = -1;
+        } else if (heldIsDoubleClick) {
+            send(click.slot(), 0, net.minecraft.world.inventory.ClickType.PICKUP_ALL);
+            lastClickSlot = -1;
+        } else {
+            send(click.slot(), click.button(), net.minecraft.world.inventory.ClickType.PICKUP);
+        }
+        draggedOver.clear();
+    }
+
+    private void send(int slot, int button, net.minecraft.world.inventory.ClickType type) {
+        if (minecraft != null && minecraft.gameMode != null && minecraft.player != null) {
+            minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot, button, type, minecraft.player);
+        }
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (held != null && held.button() == button) release();
         if (failed) return super.mouseReleased(x, y, button);
         failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseReleased((int) x, (int) y, button));
         return true;
@@ -131,6 +218,10 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (held != null && held.button() == button) {
+            var slot = slotAt(x, y);
+            if (slot != null) addDragged(slot);
+        }
         if (failed) return super.mouseDragged(x, y, button, dx, dy);
         failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseDragged((int) x, (int) y, button));
         return true;

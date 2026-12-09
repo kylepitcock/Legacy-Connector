@@ -409,7 +409,51 @@ public abstract class EntityMinecart extends Entity {
         if (mcc$world().isRemote) return;
         setDead();
         for (Object o : getItemsDropped()) {
-            if (o instanceof ItemStack stack && stack.getItem() != null) entityDropItem(stack, 0.0F);
+            // a cart that lists a vanilla cart item meant whatever had its id: the item of a mod that replaced it
+            if (o instanceof ItemStack stack && stack.getItem() != null) {
+                entityDropItem(org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.held(stack), 0.0F);
+            }
+        }
+    }
+
+    private boolean mcc$keepContents;
+
+    /** A cart leaving for another dimension is copied there, so this copy must not spill its items. */
+    @Override
+    public void travelToDimension(int dimension) {
+        mcc$keepContents = true;
+        super.travelToDimension(dimension);
+    }
+
+    /**
+     * Before 1.5 the one cart class was an inventory, and a dying cart spilled it from {@code setDead} (Railcraft's chest cart and tunnel
+     * bore). From 1.5 on that is {@link EntityMinecartContainer}'s, which does it itself.
+     */
+    @Override
+    public void setDead() {
+        if (!mcc$keepContents && !(this instanceof EntityMinecartContainer) && mcc$cart() == null && isEntityAlive() && !mcc$world().isRemote
+                && org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(getClass())) {
+            for (int i = 0; i < getSizeInventory(); ++i) {
+                ItemStack stack = getStackInSlot(i);
+                if (stack == null) continue;
+                setInventorySlotContents(i, null);
+                mcc$spill(stack);
+            }
+        }
+        super.setDead();
+    }
+
+    /** One stack of a broken cart's contents, thrown out in small random stacks. */
+    void mcc$spill(ItemStack stack) {
+        float dx = rand.nextFloat() * 0.8F + 0.1F;
+        float dy = rand.nextFloat() * 0.8F + 0.1F;
+        float dz = rand.nextFloat() * 0.8F + 0.1F;
+        while (stack.mcc$count() > 0) {
+            int n = Math.min(rand.nextInt(21) + 10, stack.mcc$count());
+            ItemStack part = stack.splitStack(n);
+            EntityItem item = new EntityItem(mcc$world(), mcc$x() + dx, mcc$y() + dy, mcc$z() + dz, part);
+            item.setVelocity(rand.nextGaussian() * 0.05F, rand.nextGaussian() * 0.05F + 0.2F, rand.nextGaussian() * 0.05F);
+            mcc$world().spawnEntityInWorld(item);
         }
     }
 
