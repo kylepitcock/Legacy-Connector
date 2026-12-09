@@ -12,9 +12,10 @@ import legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.PopulateChunk
 
 /**
  * The terrain events 1.12.2 posted while it populated a chunk, before the mods' world generators ran: populate Pre, the biome
- * decorator's decorate Pre, ore Pre and Post (around vanilla's ores), decorate Post, populate Post. The modern generator makes the
- * vanilla features, so only the events go out; mods generate from them (ores on ore Post, structures on populate Post). Nothing is
- * built when no handler listens.
+ * decorator's decorate Pre, ore Pre and Post (around vanilla's ores), one Decorate per kind of decoration (terrain bus), decorate Post,
+ * populate Post. The modern generator makes the vanilla features, so only the events go out; mods generate from them (ores on ore Post,
+ * flowers on Decorate FLOWERS, structures on populate Post). A DENY result cannot take the modern feature away. Nothing is built when no
+ * handler listens.
  */
 public final class TerrainEvents1122 {
     /** Handlers keep a chunk's state in plain fields between the events: one chunk at a time. */
@@ -30,6 +31,8 @@ public final class TerrainEvents1122 {
         return bus.mcc$hasListeners(PopulateChunkEvent.Pre.class) || bus.mcc$hasListeners(PopulateChunkEvent.Post.class)
                 || bus.mcc$hasListeners(PopulateChunkEvent.class) || bus.mcc$hasListeners(DecorateBiomeEvent.Pre.class)
                 || bus.mcc$hasListeners(DecorateBiomeEvent.Post.class) || bus.mcc$hasListeners(DecorateBiomeEvent.class)
+                || MinecraftForge.TERRAIN_GEN_BUS.mcc$hasListeners(DecorateBiomeEvent.Decorate.class)
+                || MinecraftForge.TERRAIN_GEN_BUS.mcc$hasListeners(DecorateBiomeEvent.class)
                 || ores.mcc$hasListeners(OreGenEvent.Pre.class) || ores.mcc$hasListeners(OreGenEvent.Post.class) || ores.mcc$hasListeners(OreGenEvent.class);
     }
 
@@ -48,6 +51,10 @@ public final class TerrainEvents1122 {
                 MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Pre(world, rand, chunk));
                 MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Pre(world, rand, corner));
                 MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Post(world, rand, corner));
+                for (var type : DecorateBiomeEvent.Decorate.EventType.values()) {
+                    if (type == DecorateBiomeEvent.Decorate.EventType.CUSTOM) continue;
+                    MinecraftForge.TERRAIN_GEN_BUS.post(new DecorateBiomeEvent.Decorate(world, rand, chunk, corner, type));
+                }
                 MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Post(world, rand, chunk));
                 MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(generator, world, rand, chunkX, chunkZ, false));
             } catch (RuntimeException | LinkageError e) {
