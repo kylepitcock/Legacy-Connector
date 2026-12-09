@@ -632,6 +632,7 @@ public class World implements IBlockAccess {
         if (refusedByOrePartition(p, modernState)) return false;
         modernState = deepslateVariant(p, modernState);
         modernState = joinChest(p, modernState, flags);
+        if (!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(acc(), p, modernState)) return false; // into a modern structure / observed as a build
         if (acc() instanceof net.minecraft.server.level.WorldGenRegion region) {
             boolean placed = region.setBlock(p, modernState, flags & ~1);
             if (placed) {
@@ -711,6 +712,7 @@ public class World implements IBlockAccess {
             return false;
         }
         if (refusedByOrePartition(p, modernState)) return false;
+        if (!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(acc(), p, modernState)) return false;
         if (acc() instanceof net.minecraft.server.level.WorldGenRegion region) {
             boolean placed = region.setBlock(p, modernState, flags & ~1);
             if (placed) {
