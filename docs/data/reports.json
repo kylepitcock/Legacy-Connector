@@ -1727,6 +1727,18 @@
    "link": "",
    "date": "2026-12-09",
    "open": false
+  },
+  {
+   "issue": 468,
+   "mod": "Koushin-General-Mod-1.1.jar",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "- While there are some minor issues, it generally functions as expected. - The ignited TNT that should appear when Nuke is triggered fails to spawn. - The small white rectangular object (Holy6Letter) that should appear when the \"Holy 6 Letter\" item is used fails to spawn.",
+   "lc": "0.3.10",
+   "neoforge": "21.1.268",
+   "link": "https://github.com/Koushinkyo-Minecraft-Department/Koushin-General-Mod/releases/tag/v1.1",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
