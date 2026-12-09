@@ -32,10 +32,7 @@ public class GuiMainMenu extends GuiScreen {
             case 2 -> mc.displayGuiScreen(new GuiMultiplayer(this));
             case 4 -> mc.shutdown();
             case 6 -> mc.displayGuiScreen(new legacyconnector.v1_7_10.cpw.mods.fml.client.GuiModList(this));
-            case 14 -> {
-                var modern = net.minecraft.client.Minecraft.getInstance();
-                modern.setScreen(new com.mojang.realmsclient.RealmsMainScreen(modern.screen));
-            }
+            case 14 -> org.kylepitcock.legacyconnector.core.RealmsMenu.open();
             case 5 -> mc.displayGuiScreen(new GuiLanguage(this, Minecraft.mcc$get$gameSettings(mc), mc.getLanguageManager()));
             default -> { }
         }
