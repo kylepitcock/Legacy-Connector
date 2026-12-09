@@ -455,6 +455,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
 
             List<LibraryBridges.Bridge> bridges = LibraryBridges.active(modsDir);
             org.kylepitcock.legacyconnector.loader.compat.TinkersApiRelocation1122.apply(modsDir, legacy, LibraryBridges.seenModernIds());
+            boolean tinkersReplaced = org.kylepitcock.legacyconnector.loader.compat.TinkersReplaced1710.apply(legacy, LibraryBridges.seenModernIds());
             List<SideBySide.Unit> apiUnits = SideBySide.enabled(LibraryBridges.readConfig(modsDir))
                     ? LegacyApiLibraries1122.discover(modsDir, gameDir.resolve(".legacyconnector/api"), LibraryBridges.seenModernIds(), legacy)
                     : List.of();
@@ -497,6 +498,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null).flatMap(j -> j.mods.stream())
                     .map(m -> m.legacyId).toList());
             for (SideBySide.Unit u : apiUnits) present.add(u.modId());
+            if (tinkersReplaced) present.add("TConstruct");
             for (LibraryBridges.Bridge b : bridges) if (b.legacyModId() != null) present.add(b.legacyModId());
             // APIs a jar declares (@API in a package-info) were mods to FML: @Optional and dependencies name them
             // (Forestry's BuildCraft pipe code is @Optional.Method(modid = "BuildCraftAPI|transport")).
@@ -528,8 +530,8 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             String loaderSwitches = LoaderFlags.nonDefaultSummary();
             if (!loaderSwitches.isEmpty()) LOG.info("Legacy Connector: loader switches set to a non-default value: {}", loaderSwitches);
             // Read by the runtime's Loader.isModLoaded: bridged libraries count as loaded.
-            LoaderFlags.BRIDGED_MODS.set(String.join(",", bridges.stream().map(LibraryBridges.Bridge::legacyModId)
-                    .filter(java.util.Objects::nonNull).toList()));
+            LoaderFlags.BRIDGED_MODS.set(String.join(",", java.util.stream.Stream.concat(bridges.stream().map(LibraryBridges.Bridge::legacyModId),
+                    java.util.stream.Stream.of(tinkersReplaced ? "TConstruct" : null)).filter(java.util.Objects::nonNull).toList()));
             if (!bridges.isEmpty()) LOG.info("Legacy Connector: bridging {} to their modern replacements", bridges);
             // Mods whose required dependency is not installed do not run: FML would not have started them either.
             MISSING_DEPENDENCIES.clear();
@@ -537,6 +539,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                 List<LegacyJar> checked = legacy.stream().filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null
                         && LibraryBridges.obsoleteReason(j) == null).toList();
                 Set<String> have = LegacyDependencies.presentIds(legacy, bridges, LibraryBridges.seenModernIds(), apis.keySet());
+                if (tinkersReplaced) have.add("tconstruct");
                 // mods a 1.20.1 jar carries in its Jar-in-Jar archives are installed too (a series' core library shipped inside its first module)
                 for (LegacyJar j : checked) {
                     if (j.version != LegacyVersion.V1_20_1) continue;

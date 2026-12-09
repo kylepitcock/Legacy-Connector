@@ -39,7 +39,6 @@ import org.slf4j.LoggerFactory;
 public final class FoundryTinkers1710 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/FoundryTinkers");
     private static final String LIB = "tconstruct.library.";
-    private static final String NATIVE = "modernfoundry";
 
     private FoundryTinkers1710() {}
 
@@ -48,7 +47,10 @@ public final class FoundryTinkers1710 {
     }
 
     static void contribute(PackType type, Map<String, Supplier<byte[]>> out) {
-        if (type != PackType.SERVER_DATA || !LegacyConfig.bridgeEnabled("tconstruct1710") || !ModList.get().isLoaded(NATIVE)) return;
+        if (type != PackType.SERVER_DATA || !LegacyConfig.bridgeEnabled("tconstruct1710")) return;
+        String nativeId = NativeTinkers.id();
+        if (nativeId == null) return;
+        FoundryData1710.NS = nativeId;
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         try {
             Class<?> registry = Class.forName(LIB + "TConstructRegistry", true, loader);
@@ -105,7 +107,7 @@ public final class FoundryTinkers1710 {
                 continue;
             }
             if (nativeMaterials.contains(snake)) {
-                ids.put(String.valueOf(e.getKey()), NATIVE + ":" + snake);
+                ids.put(String.valueOf(e.getKey()), FoundryData1710.NS + ":" + snake);
                 w.skipped("materials (already native)");
                 continue;
             }
@@ -151,7 +153,7 @@ public final class FoundryTinkers1710 {
             FluidStack melt = (FluidStack) smelteryClass.getMethod("getSmelteryResult", ItemStack.class).invoke(null, new ItemStack(item, 1, damage));
             Integer temperature = (Integer) smelteryClass.getMethod("getLiquifyTemperature", ItemStack.class).invoke(null, new ItemStack(item, 1, damage));
             String fluid = melt == null ? null : fluidId(melt);
-            if (fluid != null && temperature != null && value >= 2 && !materialId.startsWith(NATIVE + ":")) {
+            if (fluid != null && temperature != null && value >= 2 && !materialId.startsWith(FoundryData1710.NS + ":")) {
                 int unit = FoundryData1710.amount(melt.amount * 2 / value);
                 String base = "legacyconnector:foundry/";
                 w.recipe("material_fluid", FoundryData1710.materialFluid(base + "material_fluid_" + w.next("material_fluid"), fluid, unit, materialId, temperature));
@@ -185,6 +187,7 @@ public final class FoundryTinkers1710 {
         }
         for (boolean basin : new boolean[] {false, true}) {
             Object casting = registry.getMethod(basin ? "getBasinCasting" : "getTableCasting").invoke(null);
+            if (casting == null) continue; // the old mod creates these when it starts, and it does not run next to a native one
             for (Object recipe : (Collection<?>) casting.getClass().getMethod("getCastingRecipes").invoke(casting)) {
                 FluidStack metal = (FluidStack) get(recipe, "castingMetal");
                 ItemStack output = (ItemStack) get(recipe, "output");
@@ -235,7 +238,7 @@ public final class FoundryTinkers1710 {
         for (Map.Entry<?, ?> e : fuelMap.entrySet()) {
             Integer[] data = (Integer[]) e.getValue();
             String id = nativeFluidOf((Fluid) e.getKey());
-            if (id == null || id.equals("minecraft:lava") || id.equals("modernfoundry:blazing_blood") || data == null || data.length < 2) {
+            if (id == null || id.equals("minecraft:lava") || id.equals(FoundryData1710.NS + ":blazing_blood") || data == null || data.length < 2) {
                 w.skipped("fuels");
                 continue;
             }
@@ -265,7 +268,7 @@ public final class FoundryTinkers1710 {
                 w.skipped("modifiers");
                 continue;
             }
-            w.recipe("modifier", FoundryData1710.modifier("legacyconnector:foundry/modifier_" + w.next("modifier"), NATIVE + ":" + key, inputs));
+            w.recipe("modifier", FoundryData1710.modifier("legacyconnector:foundry/modifier_" + w.next("modifier"), FoundryData1710.NS + ":" + key, inputs));
         }
     }
 
@@ -281,8 +284,8 @@ public final class FoundryTinkers1710 {
         } catch (ClassNotFoundException | NoSuchFieldException ignored) {
             // older library
         }
-        LOG.info("Legacy Tinkers' Construct registrations exported to Modern Foundry:{}\n  not mapped (no Modern Foundry equivalent, kept in the "
-                + "legacy library): {} tool types, {} drying rack recipes, tool part and tool item classes, custom modifier code", sb, tools, drying);
+        LOG.info("Legacy Tinkers' Construct registrations exported to {}:{}\n  not mapped (no equivalent there, kept in the "
+                + "legacy library): {} tool types, {} drying rack recipes, tool part and tool item classes, custom modifier code", NativeTinkers.displayName(FoundryData1710.NS), sb, tools, drying);
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------------------------
@@ -316,14 +319,14 @@ public final class FoundryTinkers1710 {
     private static Set<String> nativeNames(String folder) {
         Set<String> names = new HashSet<>();
         try {
-            Path dir = ModList.get().getModFileById(NATIVE).getFile().findResource("data/" + NATIVE + "/" + folder);
+            Path dir = ModList.get().getModFileById(FoundryData1710.NS).getFile().findResource("data/" + FoundryData1710.NS + "/" + folder);
             if (dir == null || !Files.isDirectory(dir)) return names;
             try (Stream<Path> files = Files.walk(dir, 1)) {
                 files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".json"))
                         .forEach(n -> names.add(n.substring(0, n.length() - 5)));
             }
         } catch (java.io.IOException | RuntimeException e) {
-            LOG.warn("Could not list Modern Foundry data {}", folder, e);
+            LOG.warn("Could not list native Tinkers data {}", folder, e);
         }
         return names;
     }
