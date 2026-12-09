@@ -1739,6 +1739,18 @@
    "link": "https://github.com/Koushinkyo-Minecraft-Department/Koushin-General-Mod/releases/tag/v1.1",
    "date": "2026-12-09",
    "open": true
+  },
+  {
+   "issue": 469,
+   "mod": "scape and run parasite 1.10.9",
+   "mc": "1.12.2",
+   "status": "crashes",
+   "details": "i cant see due to crashes before game opens",
+   "lc": "0.5.5",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/scape-and-run-parasites",
+   "date": "2026-12-09",
+   "open": true
   }
  ]
 }
