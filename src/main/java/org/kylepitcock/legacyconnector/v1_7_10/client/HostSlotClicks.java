@@ -26,6 +26,37 @@ public final class HostSlotClicks {
         }
     }
 
+    /** A slot click a legacy GUI sent that the hosting screen holds back until the mouse button is released. */
+    record Held(int slot, int button) {}
+
+    private static boolean holding;
+    private static int holdingWindow;
+    private static Held held;
+
+    /**
+     * Runs {@code dispatch} and keeps back the first left or right pickup click it sends on a slot of the window: null when it sent none.
+     * For GUIs with their own copy of a pre-1.5 {@code GuiContainer}, which clicked on the press and knew no drag split.
+     */
+    static Held holdPickup(int windowId, Runnable dispatch) {
+        holding = true;
+        holdingWindow = windowId;
+        held = null;
+        try {
+            dispatch.run();
+            return held;
+        } finally {
+            holding = false;
+            held = null;
+        }
+    }
+
+    /** Whether the window click the legacy code sends now is one {@link #holdPickup} keeps back. */
+    public static boolean heldByHost(int windowId, int slotId, int button, int mode) {
+        if (!holding || held != null || windowId != holdingWindow || slotId < 0 || mode != 0 || button != 0 && button != 1) return false;
+        held = new Held(slotId, button);
+        return true;
+    }
+
     static int none() {
         return NONE;
     }
