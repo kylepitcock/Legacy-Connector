@@ -666,14 +666,41 @@ public final class RecipeBridge {
         for (String name : TAG_NAMES) tags.computeIfAbsent(name, k -> new LinkedHashSet<>());
         Set<String> wood = BlockTagMirror.woodBlocks();
         if (!wood.isEmpty()) tags.computeIfAbsent("logWood", k -> new LinkedHashSet<>()).addAll(BlockTagMirror.itemsOf(wood));
+        CommonTags items = new CommonTags();
+        CommonTags blockTags = new CommonTags();
+        Set<String> oreItems = new LinkedHashSet<>();
         for (var e : tags.entrySet()) {
             var tag = OreDictBridge.tagFor(e.getKey());
-            putTag(out, "item", tag, e.getValue());
+            items.add(tag.toString(), e.getValue());
+            if (tag.toString().startsWith("c:ores/")) oreItems.addAll(e.getValue());
             if (BlockTagMirror.mirrored(tag)) {
                 Set<String> blocks = BlockTagMirror.blocksOf(e.getValue());
                 if (tag.toString().equals("minecraft:logs")) blocks.addAll(wood);
-                if (!blocks.isEmpty()) putTag(out, "block", tag, blocks);
+                if (!blocks.isEmpty()) blockTags.add(tag.toString(), blocks);
             }
+        }
+        oreGroundTags(items, blockTags, oreItems);
+        items.tags().forEach((tag, ids) -> putTag(out, "item", ResourceLocation.parse(tag), ids));
+        blockTags.tags().forEach((tag, ids) -> putTag(out, "block", ResourceLocation.parse(tag), ids));
+    }
+
+    /**
+     * {@code c:ores} for blocks that hold several ores in one (Forestry's apatite, copper and tin are one block, so no single ore tag takes
+     * it), and the ground of the ores that have a deepslate form: those are stone ores, their twins deepslate ores.
+     */
+    private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems) {
+        Set<String> oreBlocks = BlockTagMirror.blocksOf(oreItems);
+        blockTags.add("c:ores", oreBlocks);
+        for (var legacy : BlockBridge.blocksWithDeepVariant()) {
+            if (!(legacy.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter adapter) || adapter.deepVariant() == null) continue;
+            String block = BuiltInRegistries.BLOCK.getKey(adapter).toString();
+            if (!oreBlocks.contains(block)) continue;
+            String deep = BuiltInRegistries.BLOCK.getKey(adapter.deepVariant()).toString();
+            blockTags.add("c:ores_in_ground/stone", Set.of(block));
+            blockTags.add("c:ores_in_ground/deepslate", Set.of(deep));
+            blockTags.add("c:ores", Set.of(deep));
+            blockTags.alsoWherever(block, deep, "c:ores/");
+            items.add("c:ores_in_ground/stone", BlockTagMirror.itemsOf(Set.of(block)));
         }
     }
 

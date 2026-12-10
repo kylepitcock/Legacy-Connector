@@ -193,6 +193,16 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                         return out;
                     }
                 });
+        // screens with their own copy of GuiContainer (Forestry's) open their ledgers over the list too
+        registration.addGuiContainerHandler(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyHostedScreen.class,
+                new mezz.jei.api.gui.handlers.IGuiContainerHandler<org.kylepitcock.legacyconnector.v1_7_10.client.LegacyHostedScreen>() {
+                    @Override
+                    public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyHostedScreen screen) {
+                        List<net.minecraft.client.renderer.Rect2i> out = new ArrayList<>();
+                        for (int[] a : screen.sidePanelAreas()) out.add(new net.minecraft.client.renderer.Rect2i(a[0], a[1], a[2], a[3]));
+                        return out;
+                    }
+                });
     }
 
     @Override
