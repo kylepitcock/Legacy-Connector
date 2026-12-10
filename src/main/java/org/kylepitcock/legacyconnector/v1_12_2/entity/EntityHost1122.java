@@ -176,8 +176,22 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
 
     @Override
     public boolean canBeCollidedWith() {
-        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "getCollisionBoundingBox")) return legacy.getCollisionBoundingBox() != null;
+        // a mod's boat inherits the 1.12 boat's solid hull
+        if (legacy != null && (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat
+                || Hosts1122.overrides(legacy.getClass(), "getCollisionBoundingBox"))) {
+            return legacy.getCollisionBoundingBox() != null;
+        }
         return super.canBeCollidedWith();
+    }
+
+    /** A boat's first passenger steers it (the client of a steering player moves the boat). */
+    @Override
+    public net.minecraft.world.entity.LivingEntity getControllingPassenger() {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat
+                && getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity rider) {
+            return rider;
+        }
+        return super.getControllingPassenger();
     }
 
     @Override
@@ -229,7 +243,7 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
 
     @Override
     protected void positionRider(net.minecraft.world.entity.Entity passenger, net.minecraft.world.entity.Entity.MoveFunction callback) {
-        if (legacy != null && HookState1122.customRider(legacy)) legacy.updatePassenger(EntityBridge1122.wrap(passenger));
+        if (legacy != null && (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat || HookState1122.customRider(legacy))) legacy.updatePassenger(EntityBridge1122.wrap(passenger));
         else super.positionRider(passenger, callback);
     }
 
