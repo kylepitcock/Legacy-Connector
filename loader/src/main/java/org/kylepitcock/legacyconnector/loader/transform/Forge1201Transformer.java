@@ -660,7 +660,7 @@ public final class Forge1201Transformer {
                 mixinStats.droppedClasses.add(node.name);
                 alienEvoMolangMixinDropped++;
             } else {
-                mixinResigned = Mixin1201.apply(node, srg, hierarchy, Mc1201Tables.get(), mixinStats);
+                mixinResigned = Mixin1201.apply(node, srg, hierarchy, Mc1201Tables.get(), mixinStats, this::mapClass);
             }
             migrated.put(node, vertexBridges + mixinResigned + viaCalls + changed.total() + palladiumChanges + palladiumAddonPackChange
                     + palladiumWidgetButtonChange + palladiumMixinChange + palladiumCrossbowChange + palladiumCrossbowApiChange + palladiumLootChange
