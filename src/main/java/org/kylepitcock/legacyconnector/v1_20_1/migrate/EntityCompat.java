@@ -3,6 +3,7 @@ package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
+import java.lang.reflect.InvocationTargetException;
 import java.util.UUID;
 import java.util.function.Supplier;
 import legacyconnector.v1_20_1.net.minecraftforge.common.util.LazyOptional;
@@ -239,6 +240,15 @@ public final class EntityCompat {
 
     private static java.lang.reflect.Method spawnRegister;
 
+    static void ignoreDuplicateSpawnPlacement(InvocationTargetException e) {
+        Throwable cause = e.getCause();
+        // Keep the native rule if another registration wins the check below. NeoForge's
+        // register method uses Map.put before throwing, so this is only a race fallback.
+        if (cause instanceof IllegalStateException && cause.getMessage() != null
+                && cause.getMessage().startsWith("Duplicate registration for type ")) return;
+        throw new IllegalStateException("SpawnPlacements.register failed", cause);
+    }
+
     /** {@code SpawnPlacements.register(..)}: private in 1.21.1 (NeoForge's {@code RegisterSpawnPlacementsEvent} is the public way); called through reflection. */
     public static <T extends net.minecraft.world.entity.Mob> void registerSpawnPlacement(EntityType<T> type, net.minecraft.world.entity.SpawnPlacementType placement,
             net.minecraft.world.level.levelgen.Heightmap.Types heightmap, net.minecraft.world.entity.SpawnPlacements.SpawnPredicate<T> predicate) {
@@ -249,7 +259,14 @@ public final class EntityCompat {
                         net.minecraft.world.entity.SpawnPlacements.SpawnPredicate.class);
                 spawnRegister.setAccessible(true);
             }
-            spawnRegister.invoke(null, type, placement, heightmap, predicate);
+            // NeoForge's register method replaces the existing map entry before it
+            // throws for a duplicate. Do not invoke it when the legacy rule is already
+            // present; preserving the first rule is the old API's effective behavior.
+            if (!net.minecraft.world.entity.SpawnPlacements.hasPlacement(type)) {
+                spawnRegister.invoke(null, type, placement, heightmap, predicate);
+            }
+        } catch (InvocationTargetException e) {
+            ignoreDuplicateSpawnPlacement(e);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("SpawnPlacements.register failed", e);
         }
