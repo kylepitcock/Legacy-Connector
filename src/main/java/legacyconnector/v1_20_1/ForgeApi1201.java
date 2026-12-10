@@ -357,8 +357,38 @@ public final class ForgeApi1201 {
         return register.register(name, () -> {
             Object value = supplier.get();
             if (value == null) throw new NullPointerException("The supplier of " + register.getRegistryKey().location() + " entry '" + name + "' returned null");
-            return value instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> m ? m.codec() : value;
+            return value instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> m ? m.codec() : unregistered(register.getRegistryKey().location(), value);
         });
+    }
+
+    /**
+     * The value itself, or a second instance of it when it already is in the registry. A supplier may register what it returns through a vanilla helper
+     * ({@code StructurePieceType.setPieceId}, {@code StructureType.register}) before the deferred register does; 1.20.1 let one object have both names,
+     * 1.21.1 throws "Adding duplicate value". Only for lambdas of interfaces: the second instance forwards every call to the first.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object unregistered(ResourceLocation registry, Object value) {
+        Class<?> type = value.getClass();
+        if (!type.isHidden() || type.getInterfaces().length == 0) return value;
+        net.minecraft.core.Registry r = net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(registry);
+        if (r == null || r.getResourceKey(value).isEmpty()) return value;
+        return java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), type.getInterfaces(), new Forwarding(value));
+    }
+
+    private record Forwarding(Object target) implements java.lang.reflect.InvocationHandler {
+        @Override
+        public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) throws Throwable {
+            if (method.getDeclaringClass() == Object.class) {
+                if (method.getName().equals("equals")) return proxy == args[0];
+                if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+            }
+            try {
+                method.setAccessible(true);
+                return method.invoke(target, args);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause();
+            }
+        }
     }
 
     /** RegisterEvent also accepts legacy codecs for host registries whose entries became map codecs. */
