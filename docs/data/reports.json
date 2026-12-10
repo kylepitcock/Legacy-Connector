@@ -1919,6 +1919,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/alexs-caves-revitalized",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 489,
+   "mod": "Alex's Caves: Cacophony",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "The game doesn’t load.",
+   "lc": "legacyconnector-0.5.6",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/alexs-caves-cacophony",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
