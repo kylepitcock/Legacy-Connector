@@ -47,8 +47,44 @@ public final class Network164 {
     private static final Map<String, List<Registration>> CHANNELS = new ConcurrentHashMap<>();
     private static final Map<String, ITinyPacketHandler> TINY = new ConcurrentHashMap<>();
 
+    /** The channel of mods' own packet classes (payload: the legacy wire format, id byte then data). */
+    private static final String PACKET_CHANNEL = "mcc|packet164";
+
     static {
         FmlChannelBridge.registerRaw(TINY_CHANNEL, Network164::receiveTiny);
+        FmlChannelBridge.registerRaw(PACKET_CHANNEL, Network164::receiveRegistered);
+    }
+
+    /** Runs the static registrations: a mod that registers a packet class may never send through this class before one arrives. */
+    public static void prepare() {
+    }
+
+    /**
+     * A mod's own {@code Packet} subclass, registered with {@code Packet.addIdClassMapping} (1.4.7 RedPower's GUI buttons): written as the
+     * legacy wire format and rebuilt on the other side, where its {@code processPacket} runs. {@code to} null sends it to the server.
+     */
+    public static void sendRegistered(Packet packet, ServerPlayer to) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            Packet.writePacket(packet, out);
+        } catch (IOException | RuntimeException | LinkageError e) {
+            LOG.error("The packet {} could not be written", packet.getClass().getName(), e);
+            return;
+        }
+        var payload = new Packet250CustomPayload(PACKET_CHANNEL, bytes.toByteArray());
+        if (to == null) payload.mcc$sendToServer();
+        else payload.mcc$send(to);
+    }
+
+    private static void receiveRegistered(String channel, byte[] data, Side side, Object netHandler) {
+        // only classes mods registered are built from the wire
+        if (data.length == 0 || !Packet.mcc$classById.containsKey(data[0] & 0xFF) || !(netHandler instanceof INetHandler handler)) return;
+        try {
+            Packet packet = legacyconnector.v1_6_4.forward.Packets164.readPacket(new DataInputStream(new ByteArrayInputStream(data)), side == Side.SERVER, null);
+            if (packet != null) packet.processPacket(handler);
+        } catch (IOException | RuntimeException | LinkageError e) {
+            LOG.error("The packet with id {} failed to arrive", data[0] & 0xFF, e);
+        }
     }
 
     private static final java.util.concurrent.atomic.AtomicLong RECEIVED = new java.util.concurrent.atomic.AtomicLong();

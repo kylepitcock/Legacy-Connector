@@ -118,11 +118,16 @@ public abstract class Packet {
         return blob;
     }
 
-    /** Delivers this packet to a player: packets with a modern equivalent send it; the others do nothing. */
+    /**
+     * Delivers this packet to a player: packets with a modern equivalent send it, a class a mod registered travels in its own wire format; the
+     * others do nothing.
+     */
     public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
+        if (player != null && mcc$idByClass.containsKey(getClass())) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.sendRegistered(this, player);
     }
 
-    /** Sends this packet from the client to the server: packets with a modern equivalent send it; the others do nothing. */
+    /** Sends this packet from the client to the server, like {@link #mcc$send}. */
     public void mcc$sendToServer() {
+        if (mcc$idByClass.containsKey(getClass())) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.sendRegistered(this, null);
     }
 }

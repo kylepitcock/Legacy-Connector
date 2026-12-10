@@ -73,6 +73,7 @@ public final class Packets164 {
         if (Packet.mcc$classById.containsKey(id)) throw new IllegalArgumentException("Duplicate packet id:" + id);
         Packet.mcc$classById.put(id, type);
         Packet.mcc$idByClass.put(type, id);
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.prepare();
     }
 
     private static final Class<?>[] BUILTIN = {
