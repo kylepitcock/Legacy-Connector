@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.Locale;
 
 /** Which ground an old ore sits in, told by its names and harvest tool (1.12 had no such notion beyond them). */
-final class OreHost {
+public final class OreHost {
     private OreHost() {}
 
     /**
@@ -13,7 +13,7 @@ final class OreHost {
      * @return null for a stone ore; else {@code netherrack}, {@code end_stone}, {@code gravel}, {@code sand}, or {@code ""} for
      *     another soft ground
      */
-    static String of(Collection<String> texts, String tool) {
+    public static String of(Collection<String> texts, String tool) {
         StringBuilder words = new StringBuilder(" ");
         for (String text : texts) {
             String spaced = text.replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(Locale.ROOT);

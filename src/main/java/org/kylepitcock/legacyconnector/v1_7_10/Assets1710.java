@@ -328,7 +328,15 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         if (b.mcc$modern == null) return;
         writeBlockModels(b, BuiltInRegistries.BLOCK.getKey(b.mcc$modern), false, out);
         if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a && a.deepVariant() != null) {
-            writeBlockModels(b, BuiltInRegistries.BLOCK.getKey(a.deepVariant()), true, out);
+            ResourceLocation deep = BuiltInRegistries.BLOCK.getKey(a.deepVariant());
+            writeBlockModels(b, deep, true, out);
+            for (var t : org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) {
+                if (t.item().getBlock() != a.deepVariant()) continue;
+                ResourceLocation item = BuiltInRegistries.ITEM.getKey(t.item());
+                JsonObject model = new JsonObject();
+                model.addProperty("parent", blockModel(deep.getNamespace() + ":block/" + deep.getPath() + "_m" + t.blockMeta()));
+                put(out, "assets/" + item.getNamespace() + "/models/item/" + item.getPath() + ".json", model);
+            }
         }
     }
 

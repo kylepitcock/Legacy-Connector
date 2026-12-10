@@ -63,7 +63,7 @@ public final class CreativeTabBridge {
                     .title(tabTitle(tab))
                     .icon(() -> icon(tab).copy())
                     .displayItems((params, output) -> {
-                        for (net.minecraft.world.item.ItemStack s : contents(tab)) output.accept(s);
+                        for (net.minecraft.world.item.ItemStack s : contents(tab)) acceptWithTwin(output, s);
                     })
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
                     .build();
@@ -98,6 +98,12 @@ public final class CreativeTabBridge {
      * own (technical blocks: multiblock parents, lit machines) stay hidden, as in the original.
      */
     private static final java.util.Map<String, List<Item>> UNLISTED_GROUPS = new java.util.LinkedHashMap<>();
+
+    private static void acceptWithTwin(CreativeModeTab.Output output, net.minecraft.world.item.ItemStack stack) {
+        output.accept(stack);
+        var twin = TwinOreItems1710.twinStack(stack);
+        if (twin != null) output.accept(twin);
+    }
 
     private static void registerUnlistedTabs() {
         java.util.Map<String, List<Item>> groups = new java.util.LinkedHashMap<>();
@@ -138,7 +144,7 @@ public final class CreativeTabBridge {
                         return new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOOK);
                     })
                     .displayItems((params, output) -> {
-                        for (net.minecraft.world.item.ItemStack s : unlistedContents(items)) output.accept(s);
+                        for (net.minecraft.world.item.ItemStack s : unlistedContents(items)) acceptWithTwin(output, s);
                     })
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
                     .build();

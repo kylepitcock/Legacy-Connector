@@ -613,6 +613,11 @@ public final class RecipeBridge {
             }
             ids.remove("minecraft:air");
             org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.widen(ids);
+            // a mod ore's deepslate variant is that ore: recipes take it
+            for (String id : new ArrayList<>(ids)) {
+                var twin = TwinOreItems1710.twinItem(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)));
+                if (twin != null) ids.add(BuiltInRegistries.ITEM.getKey(twin).toString());
+            }
             if (ids.isEmpty()) return null;
             if (ids.size() == 1) {
                 JsonObject j = new JsonObject();
@@ -706,6 +711,12 @@ public final class RecipeBridge {
             blockTags.add("c:ores", Set.of(deep));
             blockTags.alsoWherever(block, deep, "c:ores/");
             items.add("c:ores_in_ground/stone", BlockTagMirror.itemsOf(Set.of(block)));
+        }
+        for (var t : TwinOreItems1710.all()) {
+            String base = BuiltInRegistries.ITEM.getKey(t.base()).toString();
+            String deep = BuiltInRegistries.ITEM.getKey(t.item()).toString();
+            items.alsoWherever(base, deep, "c:ores");
+            items.add("c:ores_in_ground/deepslate", Set.of(deep));
         }
     }
 
