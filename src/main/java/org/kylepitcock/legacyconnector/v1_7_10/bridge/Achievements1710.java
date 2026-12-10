@@ -132,6 +132,9 @@ public final class Achievements1710 {
         desc.addProperty("translate", a.mcc$descriptionKey());
         display.add("title", title);
         display.add("description", desc);
+        // earning it pops the game's advancement toast and chat line, as 1.7.10 showed its achievement banner (the tab roots stay quiet)
+        display.addProperty("show_toast", true);
+        display.addProperty("announce_to_chat", true);
         JsonObject json = new JsonObject();
         json.addProperty("parent", parent.toString());
         json.add("display", display);
@@ -200,14 +203,17 @@ public final class Achievements1710 {
     }
 
     /** The player earned the achievement in legacy code: the advancement of it is awarded too. */
-    public static void award(ServerPlayer sp, Achievement a) {
+    public static boolean award(ServerPlayer sp, Achievement a) {
         try {
             var server = sp.getServer();
-            if (server == null) return;
+            if (server == null) return false;
             var holder = server.getAdvancements().get(idOf(a));
-            if (holder != null) sp.getAdvancements().award(holder, CRITERION);
+            if (holder == null) return false;
+            sp.getAdvancements().award(holder, CRITERION);
+            return true;
         } catch (RuntimeException e) {
             LOG.debug("Cannot award the advancement of {}: {}", a.statId, e.toString());
+            return false;
         }
     }
 }
