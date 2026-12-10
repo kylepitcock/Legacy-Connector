@@ -3,6 +3,7 @@ package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
+import java.lang.reflect.InvocationTargetException;
 import java.util.UUID;
 import java.util.function.Supplier;
 import legacyconnector.v1_20_1.net.minecraftforge.common.util.LazyOptional;
@@ -239,6 +240,16 @@ public final class EntityCompat {
 
     private static java.lang.reflect.Method spawnRegister;
 
+    static void ignoreDuplicateSpawnPlacement(InvocationTargetException e) {
+        Throwable cause = e.getCause();
+        // Another mod may already have installed a placement (often through a mixin
+        // into SpawnPlacements.register). Keep that native rule and let legacy setup
+        // continue; the 1.20.1 API has no replacement operation either.
+        if (cause instanceof IllegalStateException && cause.getMessage() != null
+                && cause.getMessage().startsWith("Duplicate registration for type ")) return;
+        throw new IllegalStateException("SpawnPlacements.register failed", cause);
+    }
+
     /** {@code SpawnPlacements.register(..)}: private in 1.21.1 (NeoForge's {@code RegisterSpawnPlacementsEvent} is the public way); called through reflection. */
     public static <T extends net.minecraft.world.entity.Mob> void registerSpawnPlacement(EntityType<T> type, net.minecraft.world.entity.SpawnPlacementType placement,
             net.minecraft.world.level.levelgen.Heightmap.Types heightmap, net.minecraft.world.entity.SpawnPlacements.SpawnPredicate<T> predicate) {
@@ -250,6 +261,8 @@ public final class EntityCompat {
                 spawnRegister.setAccessible(true);
             }
             spawnRegister.invoke(null, type, placement, heightmap, predicate);
+        } catch (InvocationTargetException e) {
+            ignoreDuplicateSpawnPlacement(e);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("SpawnPlacements.register failed", e);
         }
