@@ -29,6 +29,9 @@ public class TextureManager implements ITickable {
         if (named != null) {
             // a texture of a mod that the game has not loaded yet: bound by location, which loads it
             bindTexture(named);
+            // a 1.4.7 index sheet bound through its id: drawn rectangles are tiles of it, as after bindTexture(String) (the icon of
+            // Forestry's hydration ledger, a tile of /gui/items.png, drew a piece of the whole atlas)
+            if (viaPath != null && viaPath.indexOf(':') < 0 && viaPath.endsWith(".png")) RenderContext.setSheet(viaPath);
             return;
         }
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, glId);

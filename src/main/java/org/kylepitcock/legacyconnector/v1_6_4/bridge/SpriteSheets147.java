@@ -95,7 +95,27 @@ public final class SpriteSheets147 {
         Integer i = name == null ? null : REVERSE.get(name);
         if (i != null) return i;
         int vanilla = block ? terrainIndexOf(name) : itemsIndexOf(name);
+        if (vanilla < 0 && name != null) vanilla = modernIndexOf(name, block);
         return Math.max(vanilla, 0);
+    }
+
+    private static final Map<Boolean, Map<String, Integer>> MODERN_INDEX = new ConcurrentHashMap<>();
+
+    /**
+     * The vanilla tile that shows the same modern texture as the icon, -1 for none: a vanilla item's icon is named as 1.21.1 names it
+     * ("water_bucket"), the sheet tables as 1.7.10 did ("bucket_water").
+     */
+    private static int modernIndexOf(String name, boolean block) {
+        Map<String, Integer> map = MODERN_INDEX.computeIfAbsent(block, b -> {
+            Map<String, Integer> m = new HashMap<>();
+            for (int i = 0; i < 256; i++) {
+                String n = vanillaName(b, i);
+                if (n != null) m.putIfAbsent(Assets1710.texture("minecraft:" + n, b), i);
+            }
+            return m;
+        });
+        Integer i = map.get(Assets1710.texture(name.indexOf(':') < 0 ? "minecraft:" + name : name, block));
+        return i == null ? -1 : i;
     }
 
     private static volatile Map<String, Integer> itemsIndex;
