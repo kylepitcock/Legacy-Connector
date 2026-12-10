@@ -43,6 +43,7 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
     public void putObject(ModelResourceLocation key, IBakedModel value) {
         if (key == null || value == null) return;
         BakedModel modern = Models1122.modern(value);
+        putByName.put(key.toString(), modern);
         BakedModel[] override = LoaderChildModel1122.overrideSlot(key.toString());
         if (override != null) {
             override[0] = modern;
@@ -65,6 +66,9 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
             replaced++;
         }
     }
+
+    /** Every model put, by the legacy name it was put under (an item mesh may name a block state's model). */
+    final Map<String, BakedModel> putByName = new java.util.HashMap<>();
 
     /** Models put for block states beyond their metadata, by (canonical) legacy state. */
     final Map<legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState, BakedModel> stateModels = new java.util.HashMap<>();
