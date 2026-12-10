@@ -94,9 +94,11 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         GuiScreen.mcc$beginFrame();
         RenderContext.beginGui(graphics);
         RenderContext.mcc$beginScreenDepth(); // 1.7.10's screen depth state: cleared depth, depth test on
+        sidePanels.begin(leftPos, imageWidth, width);
         try {
             failed = !ScreenGuard.run(this, () -> legacy.drawScreen(mouseX, mouseY, partialTick));
         } finally {
+            sidePanels.end();
             RenderContext.end();
             com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
         }
@@ -116,6 +118,13 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         } finally {
             graphics.pose().popPose();
         }
+    }
+
+    private final SidePanels sidePanels = new SidePanels();
+
+    /** What the legacy GUI drew beside its window (Forestry's ledgers) in the last frame, as {x, y, width, height}. */
+    public java.util.List<int[]> sidePanelAreas() {
+        return sidePanels.areas();
     }
 
     /** The slots of a drag split: highlighted, each with the item and the count it gets when the button is released. */
