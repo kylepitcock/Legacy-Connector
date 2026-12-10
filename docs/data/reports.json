@@ -1895,6 +1895,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/shincolle-kai/files/10029875",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 487,
+   "mod": "Scape and Run Parasites",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "The following bugs exist: ・Changes in phase are not reflected in the game. (The types of enemies that appear do not change.) ・The inside of the Cyst cannot be opened. Please excuse any awkward phrasing, as this has been translated from Japanese.",
+   "lc": "0.3.10",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/scape-and-run-parasites/files/8787918",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
