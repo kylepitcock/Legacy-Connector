@@ -7,7 +7,6 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,7 +39,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class LegacyCoreModTransformers {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
-    private static final String API_RESOURCE = "legacyconnector/legacy/%s/coremod-api.jar";
+    private static final String API_RESOURCE = "/META-INF/legacyconnector/coremod-api/%s";
 
     /** @param afterDeobf its plugin sorts after FML's deobfuscation (sorting index above 1000): it saw Minecraft's classes in SRG names */
     /** {@code mc}: the Minecraft version of the jar the transformer comes from (one class loader serves 1.6.4, 1.5.2 and 1.4.7 jars). */
@@ -114,7 +113,7 @@ public final class LegacyCoreModTransformers {
         return api == LegacyVersion.V1_12_2 ? "net.minecraftforge.fml" : "cpw.mods.fml";
     }
 
-    /** The cache file name of an API flavour's nested jar. */
+    /** The cache file name of an API flavour's jar. */
     public static String apiJarName(LegacyVersion api) {
         return api == LegacyVersion.V1_6_4 ? "coremod-api-1.6.4.jar" : api == LegacyVersion.V1_12_2 ? "coremod-api-1.12.2.jar" : "coremod-api.jar";
     }
@@ -159,13 +158,12 @@ public final class LegacyCoreModTransformers {
         try {
             Path apiJar = cacheDir.resolve(apiJarName(api));
             String apiResource = API_RESOURCE.formatted(api.id());
-            try (InputStream in = LegacyCoreModTransformers.class.getClassLoader().getResourceAsStream(apiResource)) {
-                if (in == null) {
-                    LOG.warn("Legacy Connector: {} is missing; legacy coremod transformers are not applied", apiResource);
-                    return empty();
-                }
-                Files.copy(in, apiJar, StandardCopyOption.REPLACE_EXISTING);
+            var embeddedApi = org.kylepitcock.legacyconnector.loader.EmbeddedJar.find(apiResource);
+            if (embeddedApi == null) {
+                LOG.warn("Legacy Connector: {} is missing; legacy coremod transformers are not applied", apiResource);
+                return empty();
             }
+            embeddedApi.extract(apiJar);
             System.setProperty("java.awt.headless", "true");
             if (side != null) LoaderFlags.SIDE.set(side);
             ClassLoader parent = LegacyCoreModTransformers.class.getClassLoader();

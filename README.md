@@ -42,7 +42,7 @@ It is meant for the mods that **only exist on these old versions** and never got
 - **Old mods, unmodified.** For each version, Legacy Connector provides that old game's API itself: the engine, block and item ids, world generation, packets, and the rendering of old blocks and items. So even mods that use the game's internals run: Thaumcraft, Witchery, BuildCraft, Thermal Expansion, RedPower and more.
 - **Plays well with modern mods.** Legacy content enters the game through the hooks a modern mod uses: biomes, placed features, loot tables, village pools, data packs. It works with the pack's other mods, and data packs can tune it.
 - **Containers are capabilities.** Legacy tile entities and items are NeoForge item, fluid and energy capabilities: RF and Forge Energy, IC2 EU and BuildCraft MJ. Hoppers, Create and modern cables work with them.
-- **Outdated libraries and some mods are bridged** to their modern equivalents instead of being loaded (see [Bridges](#bridges)). TerraBlender (legacy biomes become a TerraBlender region) and Pehkui (entity size) are embedded; a separately installed newer copy wins.
+- **Outdated libraries and some mods are bridged** to their modern equivalents instead of being loaded (see [Bridges](#bridges)).
 - **Coremods** that patch other mods run as they did. Coremods that patch Minecraft's own classes are replayed at the matching places of the modern game. This is experimental; see the [FAQ](#faq).
 - **Servers too.** Legacy mods run on a dedicated server. Client-only mods are skipped there.
 - **Fast after the first launch.** Translations are cached, and `logs/legacyconnector-report.txt` lists what was detected for each jar.
@@ -104,7 +104,7 @@ More detail:
 
 ## Installation
 
-1. Install **NeoForge 21.1.x** for Minecraft 1.21.1 (Java 21) and put Legacy Connector into `mods/`.
+1. Install **NeoForge 21.1.x** for Minecraft 1.21.1 (Java 21) and put Legacy Connector into `mods/`, together with the two mods it requires: [TerraBlender](https://modrinth.com/mod/terrablender) (NeoForge) and [Pehkui](https://modrinth.com/mod/pehkui). The CurseForge and Modrinth apps install them for you.
 2. Put the legacy mods, and the libraries they need (CodeChickenLib, CoFH Core, ...), into the folder of their Minecraft version:
 
    ```

@@ -977,23 +977,36 @@ dependencies {
 }
 def coremodApiJar = tasks.register('coremodApiJar', Jar) {
     from sourceSets.coremodApi.output
-    archiveFileName = 'coremod-api.jar'
-    destinationDirectory = layout.buildDirectory.dir('generated/coremodApi/legacyconnector/legacy/1.7.10')
+    archiveFileName = 'coremod-api-1.7.10.jar'
+    destinationDirectory = layout.buildDirectory.dir('coremod-api-jars')
 }
 def coremodApi164Jar = tasks.register('coremodApi164Jar', Jar) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from sourceSets.coremodApi164.output // first: wins over the 1.7.10 classes of the same name
     from sourceSets.coremodApi.output
-    archiveFileName = 'coremod-api.jar'
-    destinationDirectory = layout.buildDirectory.dir('generated/coremodApi/legacyconnector/legacy/1.6.4')
+    archiveFileName = 'coremod-api-1.6.4.jar'
+    destinationDirectory = layout.buildDirectory.dir('coremod-api-jars')
 }
 def coremodApi1122Jar = tasks.register('coremodApi1122Jar', Jar) {
     from sourceSets.coremodApi1122.output
     from(sourceSets.coremodApi.output) { exclude 'cpw/**' } // the LaunchWrapper classes; the cpw.mods.fml flavour is not in this one
-    archiveFileName = 'coremod-api.jar'
-    destinationDirectory = layout.buildDirectory.dir('generated/coremodApi/legacyconnector/legacy/1.12.2')
+    archiveFileName = 'coremod-api-1.12.2.jar'
+    destinationDirectory = layout.buildDirectory.dir('coremod-api-jars')
 }
-sourceSets.main.resources.srcDir(files(layout.buildDirectory.dir('generated/coremodApi')).builtBy(coremodApiJar, coremodApi164Jar, coremodApi1122Jar))
+// Carried as plain entries, not as jar files inside the jar (gradle/embed-jar.gradle)
+apply from: rootProject.file('gradle/embed-jar.gradle')
+def embedCoremodApi = tasks.register('embedCoremodApi') {
+    def jars = ['1.7.10': coremodApiJar, '1.6.4': coremodApi164Jar, '1.12.2': coremodApi1122Jar]
+    def out = layout.buildDirectory.dir('generated/coremodApiEmbedded')
+    inputs.files jars.values()
+    inputs.file rootProject.file('gradle/embed-jar.gradle')
+    outputs.dir out
+    doLast {
+        delete out
+        jars.each { ver, task -> embedJar(task.get().archiveFile.get().asFile, out.get().asFile.toPath(), "META-INF/legacyconnector/coremod-api/${ver}") }
+    }
+}
+sourceSets.main.resources.srcDir(embedCoremodApi)
 
 
 

@@ -34,8 +34,8 @@ import org.slf4j.LoggerFactory;
  * The libraries Minecraft 1.7.10 / 1.12.2 shipped that legacy mods use directly (Scala 2.11, trove, vecmath, typesafe config, akka,
  * javax.activation). They are NOT jar-in-jar entries of the runtime: a jar-in-jar library always enters the game module layer, and
  * a modern mod bundling the same packages (ScalableCatsForce ships Scala 2.13) then breaks the whole launch with a
- * {@code ResolutionException: Modules X and Y export package ... to module Z}. Instead they are plain resources of the loader jar
- * ({@code META-INF/legacyconnector/libs/}); this class hands each library group to FML only when
+ * {@code ResolutionException: Modules X and Y export package ... to module Z}. Instead their files are plain resources of the loader
+ * jar ({@code META-INF/legacyconnector/libs/<library>/}, see {@link EmbeddedJar}); this class hands each library group to FML only when
  * <ol>
  *   <li>a legacy jar that will be loaded references it (or the runtime needs it), and</li>
  *   <li>no other jar of the mods folder (nor a jar nested in one) already contains a package of it.</li>
@@ -96,10 +96,9 @@ final class BundledLibraries {
     private static byte[] read(String file) throws IOException {
         String dir = LoaderFlags.LIBS_DIR.get();
         if (dir != null) return Files.readAllBytes(Path.of(dir).resolve(file));
-        try (InputStream in = BundledLibraries.class.getResourceAsStream(RESOURCE_DIR + file)) {
-            if (in == null) throw new IOException("missing embedded library " + file);
-            return in.readAllBytes();
-        }
+        EmbeddedJar library = EmbeddedJar.find(RESOURCE_DIR + file.substring(0, file.length() - ".jar".length()));
+        if (library == null) throw new IOException("missing embedded library " + file);
+        return library.bytes();
     }
 
     private static Group groupOf(String file) {

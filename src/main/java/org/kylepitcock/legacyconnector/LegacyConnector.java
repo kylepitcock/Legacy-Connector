@@ -288,9 +288,7 @@ public final class LegacyConnector {
         });
         org.kylepitcock.legacyconnector.core.ConfigPacketSizes.register(game);
         org.kylepitcock.legacyconnector.core.MixinSelfCheckHook.register(game);
-        org.kylepitcock.legacyconnector.core.ServerScript.register();
-        org.kylepitcock.legacyconnector.core.ServerTickScript.register(game);
-        org.kylepitcock.legacyconnector.core.ServerDevScript.register();
+        org.kylepitcock.legacyconnector.core.DevConsoles.register(game);
         org.kylepitcock.legacyconnector.core.TickProfile.register(game);
         int stopTicks = Flags.AUTOSTOP_TICKS.getInt(0);
         if (stopTicks > 0) {
