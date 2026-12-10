@@ -1787,6 +1787,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/thermal-cultivation",
    "date": "2026-12-09",
    "open": true
+  },
+  {
+   "issue": 477,
+   "mod": "mna-forge-1.20.1-3.1.11-all.jar",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "Game and world can be loaded. In Creative Mode, loading certain items in the menu will crash the game. Unsure as to which.",
+   "lc": "legacyconnector-0.5.5-nightly.315.ee71e…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/mana-and-artifice",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
