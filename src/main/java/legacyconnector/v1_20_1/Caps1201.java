@@ -163,17 +163,19 @@ public final class Caps1201 {
      */
     public static ICapabilityProvider asProvider(Object made) {
         if (made == null || made instanceof ICapabilityProvider) return (ICapabilityProvider) made;
-        return new ICapabilityProvider() {
-            @Override
-            @SuppressWarnings("unchecked")
-            public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
-                boolean answers = cap == (Object) ForgeCapabilities.FLUID_HANDLER && made instanceof IFluidHandler
-                        || cap == (Object) ForgeCapabilities.FLUID_HANDLER_ITEM && made instanceof IFluidHandlerItem
-                        || cap == (Object) ForgeCapabilities.ITEM_HANDLER && made instanceof IItemHandler
-                        || cap == (Object) ForgeCapabilities.ENERGY && made instanceof IEnergyStorage;
-                return answers ? LazyOptional.of(() -> (T) made) : LazyOptional.empty();
-            }
-        };
+        return new HandlerProvider(made);
+    }
+
+    private record HandlerProvider(Object made) implements ICapabilityProvider {
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
+            boolean answers = cap == (Object) ForgeCapabilities.FLUID_HANDLER && made instanceof IFluidHandler
+                    || cap == (Object) ForgeCapabilities.FLUID_HANDLER_ITEM && made instanceof IFluidHandlerItem
+                    || cap == (Object) ForgeCapabilities.ITEM_HANDLER && made instanceof IItemHandler
+                    || cap == (Object) ForgeCapabilities.ENERGY && made instanceof IEnergyStorage;
+            return answers ? LazyOptional.of(() -> (T) made) : LazyOptional.empty();
+        }
     }
 
     /** The serializable providers attached to an object, by their ids (what Forge saved as {@code ForgeCaps}), or null. */
