@@ -22,7 +22,8 @@ import org.objectweb.asm.Opcodes;
  * through a static helper of the mod that does ({@code CraftingHelper.findMatchingRecipe} of BuildCraft 3.4.6). JEI lists
  * such blocks as catalysts of the crafting category, so a station's "uses" show every crafting recipe, as a crafting table's do. Found from
  * the bytecode (block -> the tile classes it creates -> their crafting lookups), then confirmed per subtype by creating the subtype's tile
- * entity (a block holding several machines creates a different tile per metadata).
+ * entity (a block holding several machines creates a different tile per metadata). A manual workbench keeps the lookup in its container
+ * instead (RedPower's Project Table): a tile whose container looks recipes up and has a crafting result slot is a station too.
  */
 public final class CraftingStations {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/CraftingStations");
@@ -90,6 +91,7 @@ public final class CraftingStations {
             }
         }
         if (out.isEmpty() && listed > 0) askTiles(items, out);
+        if (listed > 0) addContainerStations(items, out);
         if (out.isEmpty() || LOG.isDebugEnabled()) {
             // diagnostic: why nothing (or what) was found
             for (Map.Entry<Class<?>, Set<String>> e : createdByBlock.entrySet()) {
@@ -146,6 +148,79 @@ public final class CraftingStations {
             }
         }
         LOG.info("Crafting station scan by tile entities: {} station(s); workbench-like tiles: {}", out.size(), asked);
+    }
+
+    /** The blocks whose tile entity is crafted at through a container that does the lookup itself. */
+    private static void addContainerStations(List<ItemStack> items, List<net.minecraft.world.item.ItemStack> out) {
+        Map<Class<?>, Boolean> served = new HashMap<>();
+        for (ItemStack s : items) {
+            try {
+                if (s == null || !(s.getItem() instanceof ItemBlock ib) || ib.mcc$block() == null) continue;
+                Block block = ib.mcc$block();
+                int meta = ib.getMetadata(s.getItemDamage());
+                if (!block.hasTileEntity(meta)) continue;
+                TileEntity te = block.createTileEntity(null, meta);
+                if (te == null || !served.computeIfAbsent(te.getClass(), CraftingStations::hasCraftingContainer)) continue;
+                net.minecraft.world.item.ItemStack modern = s.mcc$modern();
+                if (modern.isEmpty() || out.stream().anyMatch(o -> net.minecraft.world.item.ItemStack.isSameItemSameComponents(o, modern))) continue;
+                out.add(modern.copyWithCount(1));
+            } catch (RuntimeException | LinkageError e) {
+                // a block that needs a world to build its tile entity
+            }
+        }
+    }
+
+    /** Class names by package, over all mod files. */
+    private static final Map<String, List<String>> PACKAGES = new HashMap<>();
+
+    private static List<String> classesIn(String pkg) {
+        return PACKAGES.computeIfAbsent(pkg, p -> {
+            List<String> out = new ArrayList<>();
+            try {
+                for (var info : net.neoforged.fml.ModList.get().getModFiles()) {
+                    java.nio.file.Path dir = info.getFile().findResource(p.replace('.', '/'));
+                    if (!java.nio.file.Files.isDirectory(dir)) continue;
+                    try (var files = java.nio.file.Files.list(dir)) {
+                        files.map(f -> f.getFileName().toString()).filter(n -> n.endsWith(".class"))
+                                .forEach(n -> out.add(p + "." + n.substring(0, n.length() - 6)));
+                    }
+                }
+            } catch (Exception | LinkageError e) {
+                // outside a running game: no list
+            }
+            return out;
+        });
+    }
+
+    /**
+     * Whether a class beside the tile entity is a crafting container for it: its constructor takes the tile, it looks crafting recipes up
+     * and it makes a crafting result slot (a pattern encoder that only previews the result has none).
+     */
+    private static boolean hasCraftingContainer(Class<?> tile) {
+        String name = tile.getName();
+        if (isShim(name) || name.lastIndexOf('.') < 0) return false;
+        String parameter = "L" + name.replace('.', '/') + ";";
+        ClassLoader loader = tile.getClassLoader();
+        for (String candidate : classesIn(name.substring(0, name.lastIndexOf('.')))) {
+            byte[] bytes = bytes(candidate, loader);
+            if (bytes == null) continue;
+            Scan scan = scan(bytes);
+            if (!scan.crafts() || scan.constructors.stream().noneMatch(d -> d.contains(parameter))) continue;
+            for (String made : scan.created) {
+                if (isCraftingSlot(made, loader)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCraftingSlot(String name, ClassLoader loader) {
+        for (int depth = 0; name != null && depth < 8; depth++) {
+            if (name.endsWith(".inventory.SlotCrafting")) return true;
+            if (isShim(name)) return false;
+            byte[] bytes = bytes(name, loader);
+            name = bytes == null ? null : scan(bytes).superName;
+        }
+        return false;
     }
 
     /** The classes a block's class (and its superclasses below the shim) instantiate: its tile entities among them. */
@@ -222,6 +297,8 @@ public final class CraftingStations {
         boolean matches;
         String superName;
         final List<String> nested = new ArrayList<>();
+        final List<String> constructors = new ArrayList<>();
+        final Set<String> created = new LinkedHashSet<>();
 
         boolean crafts() {
             return findMatching || recipeList && matches;
@@ -244,9 +321,15 @@ public final class CraftingStations {
             @Override
             public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
                 String self = name + descriptor;
+                if (name.equals("<init>")) scan.constructors.add(descriptor);
                 return new MethodVisitor(Opcodes.ASM9) {
                     private boolean recipeList;
                     private boolean matches;
+
+                    @Override
+                    public void visitTypeInsn(int opcode, String type) {
+                        if (opcode == Opcodes.NEW) scan.created.add(type.replace('/', '.'));
+                    }
 
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
