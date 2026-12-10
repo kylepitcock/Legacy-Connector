@@ -13,4 +13,10 @@ class TextureLocationsTest {
         assertEquals("examplemod", rl.getNamespace());
         assertEquals("textures/desc/item_0.png", rl.getPath());
     }
+
+    @Test
+    void defaultSteveAndAlexMapToLegacy32PxSheets() {
+        assertEquals(LegacyEntityTextures.STEVE_32, TextureLocations.modern("minecraft", "textures/entity/steve.png"));
+        assertEquals(LegacyEntityTextures.ALEX_32, TextureLocations.modern("minecraft", "textures/entity/alex.png"));
+    }
 }
