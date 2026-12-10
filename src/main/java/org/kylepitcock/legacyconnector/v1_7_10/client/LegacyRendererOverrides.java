@@ -109,9 +109,16 @@ public final class LegacyRendererOverrides {
     /** The distance of the third person camera the mod set ({@code EntityRenderer.thirdPersonDistance}), or the normal 4. */
     public static float thirdPersonDistance(float normal) {
         var renderer = overriddenRenderer();
-        if (renderer == null) return normal;
-        float d = renderer.thirdPersonDistance;
-        return d > 0.0F ? d : normal;
+        if (renderer != null) return resolveThirdPersonDistance(normal, renderer.thirdPersonDistance, true);
+        if (!present()) return normal;
+        var mc = legacyMc();
+        var er = mc == null ? null : mc.entityRenderer;
+        return er == null ? normal : resolveThirdPersonDistance(normal, er.thirdPersonDistance, false);
+    }
+
+    static float resolveThirdPersonDistance(float normal, float configured, boolean overridden) {
+        if (overridden) return configured > 0.0F ? configured : normal;
+        return configured > 0.0F && Math.abs(configured - 4.0F) > 1e-4F ? configured : normal;
     }
 
     /** The client reach of a mod's {@code PlayerControllerMP} subclass, or {@code normal}. */

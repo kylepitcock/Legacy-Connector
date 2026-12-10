@@ -64,9 +64,10 @@ public final class TextureLocations {
 
     public static ResourceLocation modern(String domain, String path) {
         // "/Reika/RotaryCraft/Textures/GUI/x.png": a class path file, not an asset (an empty path segment is invalid in every pack)
-        if (ClasspathTextures.isClasspath(path)) return ClasspathTextures.location(path);
         String ns = Ids.namespace(domain);
+        if (ns.equals("minecraft") && ClasspathTextures.isClasspath(path)) return ClasspathTextures.location(path);
         String p = Ids.normalizePath(path);
+        while (p.startsWith("/")) p = p.substring(1);
         if (p.contains("//")) p = p.replaceAll("/{2,}", "/");
         if (ns.equals("minecraft")) {
             p = RENAMES.getOrDefault(p, p);
@@ -79,6 +80,9 @@ public final class TextureLocations {
                 if (colon > 0) return ResourceLocation.fromNamespaceAndPath(modern.substring(0, colon), "textures/" + modern.substring(colon + 1) + ".png");
             }
         }
+        // 1.7.10's default player skins are 64x32; modern 64x64 sheets make ModelBiped V-coordinates sample the torso/overlay
+        if (ns.equals("minecraft") && p.equals("textures/entity/player/wide/steve.png")) return LegacyEntityTextures.steve();
+        if (ns.equals("minecraft") && p.equals("textures/entity/player/slim/alex.png")) return LegacyEntityTextures.alex();
         // 1.7.10's zombie pigman skin (64x32 biped), composed from the zombified piglin's (1.12 asks for its 64x64 sheet before this)
         if (ns.equals("minecraft") && p.equals("textures/entity/zombie_pigman.png")) return LegacyEntityTextures.pigman(32);
         // the bat's 64x64 sheet of 1.7.10 and 1.12 (1.20.5 drew a new, 32x32 bat), composed from the modern one

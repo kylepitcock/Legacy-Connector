@@ -140,6 +140,8 @@ public abstract class Entity implements ICommandSender {
     @Deprecated
     public boolean ignoreFrustumCheck;
     private boolean mcc$local_ignoreFrustumCheck;
+    /** Vanilla 1.7.10 {@code field_70135_K}: allows sliding along remaining axes when another axis collides. */
+    public boolean field_70135_K = true;
     /** Phantom field: accesses are redirected to {@code mcc$get$width}. */
     @Deprecated
     public float width;
@@ -365,11 +367,13 @@ public abstract class Entity implements ICommandSender {
 
     /**
      * Whether a write to {@code posX/posY/posZ} also moves {@code boundingBox}. In 1.7.10 it never did (only setPosition and
-     * moveEntity moved the box), and a rail-following cart writes posY and then offsets the box and derives its position from
-     * it (Traincraft's diagonal track); the modern entity's box follows its position, so carts opt out ({@link #mcc$writePos}).
+     * moveEntity moved the box): entities that override {@code moveEntity} offset {@code boundingBox} and then write
+     * {@code posX}, {@code posY}, {@code posZ} from it, and a rail-following cart writes {@code posY} and then offsets the
+     * box; the modern {@code setPos} would snap the box back to the old Y on the {@code posX} write before {@code posY}
+     * is read, so those entities opt out ({@link #mcc$writePos}).
      */
     public boolean mcc$posWriteMovesBox() {
-        return true;
+        return !org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(), "moveEntity", double.class, double.class, double.class);
     }
 
     /** A position field write: the modern position, with the legacy box left where it was for entities that opt out. */
@@ -477,6 +481,7 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.xOld = v;
+            if (m.level() != null && m.level().isClientSide()) m.xo = v;
         } else {
             e.mcc$local_lastTickPosX = v;
         }
@@ -490,7 +495,9 @@ public abstract class Entity implements ICommandSender {
     public static void mcc$set$lastTickPosY(Entity e, double v) {
         var m = e.mcc$entity;
         if (m != null) {
-            m.yOld = v - e.mcc$yShift();
+            double y = v - e.mcc$yShift();
+            m.yOld = y;
+            if (m.level() != null && m.level().isClientSide()) m.yo = y;
         } else {
             e.mcc$local_lastTickPosY = v;
         }
@@ -505,6 +512,7 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.zOld = v;
+            if (m.level() != null && m.level().isClientSide()) m.zo = v;
         } else {
             e.mcc$local_lastTickPosZ = v;
         }
@@ -571,6 +579,7 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.setYRot(v);
+            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) ClientYaw.syncHead(m, v);
         } else {
             e.mcc$local_rotationYaw = v;
         }
@@ -599,8 +608,20 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.yRotO = v;
+            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) ClientYaw.syncPrevHead(m, v);
         } else {
             e.mcc$local_prevRotationYaw = v;
+        }
+    }
+
+    /** Client-only head-yaw sync for camera stand-ins, isolated so dedicated servers never load {@code RemotePlayer}. */
+    private static final class ClientYaw {
+        static void syncHead(net.minecraft.world.entity.Entity m, float v) {
+            if (m instanceof net.minecraft.client.player.RemotePlayer rp) rp.setYHeadRot(v);
+        }
+
+        static void syncPrevHead(net.minecraft.world.entity.Entity m, float v) {
+            if (m instanceof net.minecraft.client.player.RemotePlayer rp) rp.yHeadRotO = v;
         }
     }
 
@@ -811,31 +832,33 @@ public abstract class Entity implements ICommandSender {
         }
     }
 
+    public float mcc$localStepHeight() {
+        return mcc$local_stepHeight;
+    }
+
     public static float mcc$get$stepHeight(Entity e) {
         if (!Float.isNaN(e.mcc$oddStepHeight)) return e.mcc$oddStepHeight;
         var m = e.mcc$entity;
-        return m != null ? m.maxUpStep() : e.mcc$local_stepHeight;
+        return m instanceof net.minecraft.world.entity.LivingEntity ? m.maxUpStep() : e.mcc$local_stepHeight;
     }
 
     public static void mcc$set$stepHeight(Entity e, float v) {
         // the attribute clamps to 0..10: Advanced Lightsabers negates the field around its second draw of a mob and negates it back, which
         // left every highlighted mob with a step height of 0 and highlighted only once (force sight, battle meditation)
-        e.mcc$oddStepHeight = e.mcc$entity != null && (v < 0.0F || v > 10.0F) ? v : Float.NaN;
         var m = e.mcc$entity;
-        if (m != null) {
+        e.mcc$oddStepHeight = m instanceof net.minecraft.world.entity.LivingEntity && (v < 0.0F || v > 10.0F) ? v : Float.NaN;
+        if (m instanceof net.minecraft.world.entity.LivingEntity living) {
             // Modern step height is an attribute; a transient modifier makes the entity's value the assigned one (Gem boots, ...).
-            if (m instanceof net.minecraft.world.entity.LivingEntity living) {
-                var attr = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
-                if (attr != null) {
-                    var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_step_height");
-                    double wanted = v - attr.getBaseValue();
-                    var old = attr.getModifier(id);
-                    if (old != null && old.amount() == wanted) return;
-                    attr.removeModifier(id);
-                    if (wanted != 0.0D) {
-                        attr.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, wanted,
-                                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
-                    }
+            var attr = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
+            if (attr != null) {
+                var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_step_height");
+                double wanted = v - attr.getBaseValue();
+                var old = attr.getModifier(id);
+                if (old != null && old.amount() == wanted) return;
+                attr.removeModifier(id);
+                if (wanted != 0.0D) {
+                    attr.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, wanted,
+                            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
                 }
             }
         } else {
@@ -944,7 +967,17 @@ public abstract class Entity implements ICommandSender {
      */
     public static AxisAlignedBB mcc$get$boundingBox(Entity e) {
         var m = e.mcc$entity;
-        if (m == null) return AxisAlignedBB.getBoundingBox(e.mcc$local_posX - 0.3, e.mcc$local_posY, e.mcc$local_posZ - 0.3, e.mcc$local_posX + 0.3, e.mcc$local_posY + 1.8, e.mcc$local_posZ + 0.3);
+        if (m == null) {
+            if (e.mcc$bbLive == null) {
+                double hw = (e.mcc$local_width > 0.0F ? e.mcc$local_width : 0.6F) * 0.5D;
+                double h = e.mcc$local_height > 0.0F ? e.mcc$local_height : 1.8F;
+                double minY = e.mcc$local_posY - e.yOffset;
+                e.mcc$bbLive = AxisAlignedBB.getBoundingBox(
+                        e.mcc$local_posX - hw, minY, e.mcc$local_posZ - hw,
+                        e.mcc$local_posX + hw, minY + h, e.mcc$local_posZ + hw);
+            }
+            return e.mcc$bbLive;
+        }
         var live = e.mcc$bbLive;
         double[] seen = e.mcc$bbSeen;
         if (live == null) {
@@ -1103,6 +1136,12 @@ public abstract class Entity implements ICommandSender {
             mcc$set$posX(this, x);
             mcc$set$posY(this, y);
             mcc$set$posZ(this, z);
+            if (mcc$bbLive != null) {
+                double hw = (mcc$local_width > 0.0F ? mcc$local_width : 0.6F) * 0.5D;
+                double h = mcc$local_height > 0.0F ? mcc$local_height : 1.8F;
+                double minY = y - yOffset;
+                mcc$bbLive.setBounds(x - hw, minY, z - hw, x + hw, minY + h, z + hw);
+            }
         }
     }
 
@@ -1441,7 +1480,15 @@ public abstract class Entity implements ICommandSender {
     public void setSize(float width, float height) {
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
-        else if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity) {
+        else if (mcc$entity == null) {
+            mcc$local_width = width;
+            mcc$local_height = height;
+            if (mcc$bbLive != null) {
+                mcc$bbLive.maxX = mcc$bbLive.minX + width;
+                mcc$bbLive.maxY = mcc$bbLive.minY + height;
+                mcc$bbLive.maxZ = mcc$bbLive.minZ + width;
+            }
+        } else if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity) {
             // players and vanilla mobs: the modern entity takes its size from its type and pose, so the size is kept on the side
             org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setSize(mcc$entity, width, height);
         }

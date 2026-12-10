@@ -116,6 +116,45 @@ public final class LegacyEntityTextures {
         }
     }
 
+    private static final ResourceLocation STEVE_WIDE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+    private static final ResourceLocation ALEX_SLIM = ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
+    public static final ResourceLocation STEVE_32 = ResourceLocation.withDefaultNamespace("textures/entity/legacy/steve_32.png");
+    public static final ResourceLocation ALEX_32 = ResourceLocation.withDefaultNamespace("textures/entity/legacy/alex_32.png");
+    private static boolean doneSteve;
+    private static boolean doneAlex;
+
+    /** Legacy 64x32 Steve skin cropped from the modern 64x64 wide skin so 1.7.10 {@code ModelBiped} UVs align. */
+    public static ResourceLocation steve() {
+        if (!doneSteve && RenderSystem.isOnRenderThread()) {
+            doneSteve = true;
+            cropTopHalf(STEVE_WIDE, STEVE_32, "steve");
+        }
+        return STEVE_32;
+    }
+
+    /** Legacy 64x32 Alex skin cropped from the modern 64x64 slim skin so 1.7.10 {@code ModelBiped} UVs align. */
+    public static ResourceLocation alex() {
+        if (!doneAlex && RenderSystem.isOnRenderThread()) {
+            doneAlex = true;
+            cropTopHalf(ALEX_SLIM, ALEX_32, "alex");
+        }
+        return ALEX_32;
+    }
+
+    private static void cropTopHalf(ResourceLocation source, ResourceLocation target, String label) {
+        var resource = Minecraft.getInstance().getResourceManager().getResource(source);
+        if (resource.isEmpty()) return;
+        try (InputStream in = resource.get().open(); NativeImage src = NativeImage.read(in)) {
+            int s = Math.max(1, src.getWidth() / 64);
+            int targetHeight = Math.min(32 * s, src.getHeight());
+            NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 64 * s, 32 * s, true);
+            copy(src, sheet, 0, 0, 0, 0, 64, targetHeight / s, s);
+            Minecraft.getInstance().getTextureManager().register(target, new DynamicTexture(sheet));
+        } catch (java.io.IOException | RuntimeException e) {
+            LoggerFactory.getLogger("LegacyConnector/Textures").warn("Could not compose the legacy {} texture: {}", label, e.toString());
+        }
+    }
+
     private static void copy(NativeImage from, NativeImage to, int fx, int fy, int tx, int ty, int w, int h, int s) {
         for (int y = 0; y < h * s; y++) {
             for (int x = 0; x < w * s; x++) {

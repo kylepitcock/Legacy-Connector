@@ -142,6 +142,7 @@ public final class RenderContext {
         int alphaFunc = 516; // Vanilla Minecraft enables GL_GREATER, 0.1 during client startup.
         float alphaRef = 0.1f;
         boolean blend;
+        boolean cull;
         boolean depthTest = true;
         boolean additive;
         /** Additive with the source weighted by alpha (GL_SRC_ALPHA, GL_ONE) rather than GL_ONE, GL_ONE. */
@@ -857,6 +858,14 @@ public final class RenderContext {
         s.blend = on;
     }
 
+    public static void setCull(boolean on) {
+        st().cull = on;
+    }
+
+    static boolean cull() {
+        return st().cull;
+    }
+
     /**
      * Flushes a screen's batched geometry and puts the emulated depth test back: modern render types switch depth testing
      * on while they draw, and a legacy screen that runs with it off (1.7.10's default) must stay that way. Blending is put
@@ -970,6 +979,14 @@ public final class RenderContext {
         s.additiveAlpha = s.additive && src == 770; // GL_SRC_ALPHA
     }
 
+    public static int blendSrc() {
+        return st().blendSrc;
+    }
+
+    public static int blendDst() {
+        return st().blendDst;
+    }
+
     public static void setLineWidth(float width) {
         st().lineWidth = width;
         if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
@@ -1071,7 +1088,8 @@ public final class RenderContext {
         }
         if (!s.texture2d) return buffers.getBuffer(stated(s, s.additive ? RenderType.lightning() : RenderType.debugQuads()));
         if (s.additive) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveCutout(texture)));
-        return buffers.getBuffer(stated(s, s.blend ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture)));
+        if (s.blend) return buffers.getBuffer(stated(s, s.cull ? RenderType.entityTranslucentCull(texture) : RenderType.entityTranslucent(texture)));
+        return buffers.getBuffer(stated(s, s.cull ? RenderType.entityCutout(texture) : RenderType.entityCutoutNoCull(texture)));
     }
 
     /**
@@ -1167,7 +1185,7 @@ public final class RenderContext {
         Frame frame=s.frames.peek();boolean exactDepthState=frame!=null&&frame.exactDepthState;
         // Untextured world glows (AM2's lectern rays) must not occlude geometry behind their transparent edges.
         boolean depthState = (gui(s) != null || exactDepthState || itemMask(s, s.depthFunc)) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
-                || !s.texture2d && s.blend && !s.depthWrite;
+                || s.blend && !s.depthWrite;
         boolean blendState = s.blend && (exactDepthState || s.blendSrc != 770 || s.blendDst != 771);
         if (!depthState && !blendState) return base;
         // -1: the part is not carried, the base type's own state stays (a translucent type's depth writes are off)
@@ -1413,6 +1431,7 @@ public final class RenderContext {
         s.alphaRef = 0.1f;
         s.texture2d = true;
         s.blend = false;
+        s.cull = false;
         s.blendSrc = 770;
         s.blendDst = 771;
         s.depthTest = true;
@@ -1432,17 +1451,17 @@ public final class RenderContext {
     // pop: ChromatiCraft's tile renderers (drawn for its items in slots too) push all attributes, switch to
     // BlendMode.ADDITIVEDARK with depth writes off and pop, and the block drawn after them took the leftover blending.
 
-    private record Attribs(int mask, boolean texture2d, boolean blend, int blendSrc, int blendDst, boolean legacyDepthTest,
+    private record Attribs(int mask, boolean texture2d, boolean blend, boolean cull, int blendSrc, int blendDst, boolean legacyDepthTest,
             boolean depthTest, int depthFunc, boolean depthWrite, int colorWrite, boolean lighting, boolean alphaTest, int alphaFunc, float alphaRef, float r, float g, float b, float a,
             int activeUnit, boolean lightmap) {}
 
-    private static final int GL_CURRENT_BIT = 0x1, GL_LIGHTING_BIT = 0x40, GL_DEPTH_BUFFER_BIT = 0x100, GL_ENABLE_BIT = 0x2000,
+    private static final int GL_CURRENT_BIT = 0x1, GL_POLYGON_BIT = 0x8, GL_LIGHTING_BIT = 0x40, GL_DEPTH_BUFFER_BIT = 0x100, GL_ENABLE_BIT = 0x2000,
             GL_COLOR_BUFFER_BIT = 0x4000, GL_TEXTURE_BIT = 0x40000;
 
     public static void pushAttrib(int mask) {
         State s = st();
         if (s.attribs.size() >= 16) return; // GL's own limit (GL_STACK_OVERFLOW): a renderer that never pops must not grow it
-        s.attribs.push(new Attribs(mask, s.texture2d, s.blend, s.blendSrc, s.blendDst, s.legacyDepthTest, s.depthTest, s.depthFunc, s.depthWrite,
+        s.attribs.push(new Attribs(mask, s.texture2d, s.blend, s.cull, s.blendSrc, s.blendDst, s.legacyDepthTest, s.depthTest, s.depthFunc, s.depthWrite,
                 s.colorWrite, s.lighting, s.alphaTest, s.alphaFunc, s.alphaRef, s.r, s.g, s.b, s.a, s.activeUnit, s.lightmap));
     }
 
@@ -1459,6 +1478,7 @@ public final class RenderContext {
             st.lightmap = s.lightmap(); // DragonAPI's disableEntityLighting between push and pop must not leave everything full bright
         }
         if ((m & (GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT)) != 0) enable(3042, s.blend()); // GL_BLEND
+        if ((m & (GL_ENABLE_BIT | GL_POLYGON_BIT)) != 0) enable(2884, s.cull()); // GL_CULL_FACE
         if ((m & (GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT)) != 0) {
             enable(2929, s.legacyDepthTest()); // GL_DEPTH_TEST
             st.depthTest = s.depthTest(); // a screen's batched geometry depth-tests while its blits do not (see legacyDepthTest)
@@ -1555,9 +1575,9 @@ public final class RenderContext {
                 if (TextureAlpha.sparse(texture)) return DISCARD;
                 return buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
             }
-            return buffers.getBuffer(stated(s, RenderType.entityTranslucent(texture)));
+            return buffers.getBuffer(stated(s, s.cull ? RenderType.entityTranslucentCull(texture) : RenderType.entityTranslucent(texture)));
         }
-        return buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        return buffers.getBuffer(s.cull ? RenderType.entityCutout(texture) : RenderType.entityCutoutNoCull(texture));
     }
 
     /**
@@ -1583,7 +1603,7 @@ public final class RenderContext {
     // ------------------------------------------------------------------ baked display lists (see BakedLists)
 
     /** Everything a display list's output depends on that it does not set itself: the emulated state at the call and the frame's light. */
-    record BakeState(ResourceLocation texture, String sheet, boolean texture2d, boolean blend, boolean depthTest, boolean additive,
+    record BakeState(ResourceLocation texture, String sheet, boolean texture2d, boolean blend, boolean cull, boolean depthTest, boolean additive,
             boolean additiveAlpha, boolean lighting, boolean lightmap, boolean legacyDepthTest, boolean depthWrite, boolean lineMode,
             boolean armorLayering, boolean exactDepthState, boolean compatPack, int forcedLight, int blendSrc, int blendDst, int depthFunc,
             int colorWrite, int light, int overlay, int kind, float r, float g, float b, float a) {}
@@ -1629,7 +1649,7 @@ public final class RenderContext {
             NOT_ELIGIBLE[no]++;
             return null;
         }
-        return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
+        return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.cull, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
                 s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a);
     }
@@ -1674,7 +1694,7 @@ public final class RenderContext {
 
     /** The same state with the colour left out of the comparison. */
     static BakeState withoutColor(BakeState k) {
-        return new BakeState(k.texture(), k.sheet(), k.texture2d(), k.blend(), k.depthTest(), k.additive(), k.additiveAlpha(), k.lighting(), k.lightmap(),
+        return new BakeState(k.texture(), k.sheet(), k.texture2d(), k.blend(), k.cull(), k.depthTest(), k.additive(), k.additiveAlpha(), k.lighting(), k.lightmap(),
                 k.legacyDepthTest(), k.depthWrite(), k.lineMode(), k.armorLayering(), k.exactDepthState(), k.compatPack(), k.forcedLight(), k.blendSrc(),
                 k.blendDst(), k.depthFunc(), k.colorWrite(), k.light(), k.overlay(), k.kind(), 0, 0, 0, 0);
     }
@@ -1689,6 +1709,7 @@ public final class RenderContext {
         s.sheet = before.sheet();
         s.texture2d = before.texture2d();
         s.blend = before.blend();
+        s.cull = before.cull();
         s.depthTest = before.depthTest();
         s.additive = before.additive();
         s.additiveAlpha = before.additiveAlpha();
@@ -1743,7 +1764,7 @@ public final class RenderContext {
     }
 
     private static BakeState bakeStateNow(State s, Frame f) {
-        return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
+        return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.cull, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
                 s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a);
     }

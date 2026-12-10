@@ -89,8 +89,9 @@ public class GL11 extends GL11Guard {
 
     /** The matrix stack is emulated, so the current model-view and projection matrices come from the render context. */
     public static void glGetFloat(int pname, FloatBuffer params) {
-        if (pname == GL_MODELVIEW_MATRIX && RenderContext.pose() != null) {
-            RenderContext.readModelView(params);
+        if (pname == GL_MODELVIEW_MATRIX) {
+            if (RenderContext.pose() != null) RenderContext.readModelView(params);
+            else if (RenderSystem.isOnRenderThread()) RenderSystem.getModelViewMatrix().get(params.position(), params);
         } else if (pname == GL_PROJECTION_MATRIX && RenderSystem.isOnRenderThread()) {
             RenderSystem.getProjectionMatrix().get(params.position(), params);
         } else if (pname == GL_CURRENT_COLOR) {
@@ -150,6 +151,8 @@ public class GL11 extends GL11Guard {
     }
 
     public static int glGetInteger(int pname) {
+        if (pname == 3041) return RenderContext.blendSrc(); // GL_BLEND_SRC
+        if (pname == 3040) return RenderContext.blendDst(); // GL_BLEND_DST
         if (pname == GL_TEXTURE_BINDING_2D && RenderSystem.isOnRenderThread() && RenderContext.onDefaultTextureUnit()) {
             // legacy code saves the bound texture and binds it back after an overlay pass (eyes, glow layers); the binding it drew with is the
             // emulated one, which the real GL binding does not follow
@@ -481,6 +484,7 @@ public class GL11 extends GL11Guard {
             case 3042 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setBlend(on); // GL_BLEND
             case 3008 -> RenderContext.setAlphaTest(on); // GL_ALPHA_TEST
             case 2929 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setDepthTest(on); // GL_DEPTH_TEST
+            case 2884 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setCull(on); // GL_CULL_FACE
             case 2896 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setLighting(on); // GL_LIGHTING
             case 0x0C60, 0x0C61, 0x0C62, 0x0C63 -> org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$texGenEnable(cap - 0x0C60, on); // GL_TEXTURE_GEN_S..Q
             default -> {

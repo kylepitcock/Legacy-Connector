@@ -95,6 +95,7 @@ public final class GuiBridge {
             return;
         }
         if (!(player.mcc$entity instanceof ServerPlayer sp)) return;
+        flushVehiclePassengers(sp);
         Object element = handler.getServerGuiElement(id, player, world, x, y, z);
         // Forge 3.x (Minecraft 1.2.5) had one getGuiElement for both sides and RedPower 2's answers the GuiContainer (its container inside) on the server as well: the
         // container is the server's, hosted by the menu, or the client's screen would run on a menu the server does not know (every slot click lost)
@@ -115,6 +116,15 @@ public final class GuiBridge {
             byte[] data = new byte[buf.readableBytes()];
             buf.readBytes(data);
             PacketDistributor.sendToPlayer(sp, new LegacyPayload(FAMILY, "open", id, data));
+        }
+    }
+
+    /** Syncs the player's current vehicle before sending an open-screen packet, since 1.21.1 batches passenger updates until tick end. */
+    static void flushVehiclePassengers(ServerPlayer sp) {
+        if (sp == null || sp.connection == null) return;
+        var vehicle = sp.getVehicle();
+        if (vehicle != null) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(vehicle));
         }
     }
 

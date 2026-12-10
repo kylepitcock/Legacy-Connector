@@ -38,12 +38,16 @@ public final class HudEvents1710 {
     private HudEvents1710() {}
 
     private static final Map<String, Integer> HUD_FAILURES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean renderTickEndPosted;
 
     public static void register() {
         registerLayers();
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, (net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> {
+            renderTickEndPosted = false;
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.renderTickStart(
+                    e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        });
         NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Pre e) -> {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.renderTick(legacyconnector.v1_7_10.cpw.mods.fml.common.gameevent.TickEvent.Phase.START,
-                    e.getPartialTick().getGameTimeDeltaPartialTick(false), e.getGuiGraphics());
             // GuiIngameForge started every frame with the rows above the hotbar at 39; handlers that draw their own rows add to them.
             legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height = 39;
             legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height = 39;
@@ -60,6 +64,13 @@ public final class HudEvents1710 {
                 e.getGuiGraphics().pose().popPose();
             }
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> {
+            if (!renderTickEndPosted) {
+                renderTickEndPosted = true;
+                org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.renderTickEndNoGui(
+                        e.getPartialTick().getGameTimeDeltaPartialTick(false));
+            }
+        });
     }
 
     /** Depth of the legacy end-of-HUD overlays: above modern HUD layers (minimaps translate to 100-300), below screens (which clear depth). */
@@ -67,6 +78,7 @@ public final class HudEvents1710 {
 
     private static void postEnd(RenderGuiEvent.Post e) {
         {
+            renderTickEndPosted = true;
             org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.renderTick(legacyconnector.v1_7_10.cpw.mods.fml.common.gameevent.TickEvent.Phase.END,
                     e.getPartialTick().getGameTimeDeltaPartialTick(false), e.getGuiGraphics());
             float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false);

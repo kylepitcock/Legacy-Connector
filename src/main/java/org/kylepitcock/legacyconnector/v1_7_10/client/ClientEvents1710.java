@@ -40,10 +40,12 @@ public final class ClientEvents1710 {
 
     public static void register(IEventBus bus) {
         bus.addListener(ClientEvents1710::onFog);
+        bus.addListener(ClientEvents1710::onFov);
+        bus.addListener(ClientEvents1710::onCameraAngles);
         bus.addListener(ClientEvents1710::onBlockOverlay);
         bus.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> frame++);
         bus.addListener(ClientEvents1710::onHand);
-        bus.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> {
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGH, (net.neoforged.neoforge.client.event.ClientTickEvent.Pre e) -> {
             if (net.minecraft.client.Minecraft.getInstance().player != null && org.kylepitcock.legacyconnector.core.LegacyMods.hasFamily("1.7.10")) syncEquipped();
         });
         bus.addListener(ClientEvents1710::onItemInFrame);
@@ -52,7 +54,53 @@ public final class ClientEvents1710 {
         bus.addListener(org.kylepitcock.legacyconnector.v1_7_10.compat.am2.Am2Camera::onMovementInput);
     }
 
-    // ---------------------------------------------------------------- fog
+    // ---------------------------------------------------------------- fog and camera
+
+    /**
+     * Applies 1.7.10 {@code EntityPlayerSP.getFOVMultiplier()} on a custom camera entity and
+     * {@code EntityRenderer.cameraZoom} (set via reflection by scopes/vehicles) to the modern FOV.
+     */
+    private static void onFov(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) {
+        double fov = e.getFOV();
+        var modernMc = Minecraft.getInstance();
+        var cam = modernMc.getCameraEntity();
+        if (cam != null && cam != modernMc.player
+                && EntityBridge.wrap(cam) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP sp) {
+            fov = applyCameraEntityFov(fov, sp.getFOVMultiplier());
+        }
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var er = mc == null ? null : mc.entityRenderer;
+        if (er != null) {
+            fov = zoomedFov(fov, er.cameraZoom);
+        }
+        if (fov != e.getFOV()) e.setFOV(fov);
+    }
+
+    /** Scales {@code fovDegrees} by a custom camera entity's 1.7.10 {@code getFOVMultiplier()}. */
+    static double applyCameraEntityFov(double fovDegrees, float multiplier) {
+        if (!Float.isFinite(multiplier) || multiplier <= 0.01F || multiplier >= 10.0F || multiplier == 1.0F
+                || !Double.isFinite(fovDegrees)) {
+            return fovDegrees;
+        }
+        double scaled = fovDegrees * multiplier;
+        return Double.isFinite(scaled) ? Math.clamp(scaled, 0.5D, 179.0D) : fovDegrees;
+    }
+
+    /** 1.7.10 scaled the projection matrix by {@code cameraZoom}: {@code tan(fov'/2) = tan(fov/2) / cameraZoom}. */
+    static double zoomedFov(double fovDegrees, double cameraZoom) {
+        if (cameraZoom == 1.0D || cameraZoom <= 0.01D || !Double.isFinite(cameraZoom) || !Double.isFinite(fovDegrees)) return fovDegrees;
+        double zoomed = Math.toDegrees(2.0D * Math.atan(Math.tan(Math.toRadians(fovDegrees * 0.5D)) / cameraZoom));
+        return Double.isFinite(zoomed) && zoomed > 0.5D && zoomed < 179.0D ? zoomed : fovDegrees;
+    }
+
+    /** Applies 1.7.10 {@code EntityRenderer.camRoll} / {@code prevCamRoll} to the modern camera roll. */
+    private static void onCameraAngles(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var er = mc == null ? null : mc.entityRenderer;
+        if (er == null) return;
+        float roll = er.prevCamRoll + (er.camRoll - er.prevCamRoll) * (float) e.getPartialTick();
+        if (roll != 0.0F && Float.isFinite(roll)) e.setRoll(e.getRoll() + roll);
+    }
 
     /**
      * 1.7.10's setupFog: FogDensity first (cancelled, the handler's density makes exponential fog, drawn here as linear fog
@@ -134,6 +182,11 @@ public final class ClientEvents1710 {
     private static long handFrame = -1;
     private static boolean handCanceled;
 
+    /** Current render frame counter (incremented at {@code RenderFrameEvent.Pre}). */
+    public static long currentFrame() {
+        return frame;
+    }
+
     /** 1.7.10's ItemRenderer.updateEquippedItem, run every client tick: the equipped stack follows the held item (#236). */
     private static void syncEquipped() {
         var renderer = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().entityRenderer;
@@ -145,17 +198,39 @@ public final class ClientEvents1710 {
         if (handFrame != frame) {
             handFrame = frame;
             handCanceled = false;
-            if (!wants(RenderHandEvent.class)) return;
-            // 1.7.10 replaced ItemRenderer.itemToRender with the held item every tick before the hand was drawn; handlers decide by it (#236)
-            syncEquipped();
-            RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-            try {
-                handCanceled = MinecraftForge.EVENT_BUS.post(new RenderHandEvent(legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().renderGlobal,
-                        e.getPartialTick(), 2));
-            } catch (RuntimeException | LinkageError ex) {
-                failed("hand", ex);
-            } finally {
-                RenderContext.end();
+            var er = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().entityRenderer;
+            var ir = er == null ? null : er.itemRenderer;
+            boolean overridden = ir != null && ir.mcc$isItemToRenderOverridden();
+            if (overridden) {
+                var stack = ir.itemToRender;
+                if (stack != null) {
+                    var custom = legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.getItemRenderer(
+                            stack, legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.EQUIPPED_FIRST_PERSON);
+                    if (custom != null) {
+                        RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+                        try {
+                            custom.renderItem(legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.EQUIPPED_FIRST_PERSON, stack);
+                        } catch (RuntimeException | LinkageError ex) {
+                            failed("hand-override", ex);
+                        } finally {
+                            RenderContext.end();
+                        }
+                        handCanceled = true;
+                    }
+                }
+            }
+            if (!handCanceled && wants(RenderHandEvent.class)) {
+                // 1.7.10 replaced ItemRenderer.itemToRender with the held item every tick before the hand was drawn; handlers decide by it (#236)
+                if (!overridden) syncEquipped();
+                RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+                try {
+                    handCanceled = MinecraftForge.EVENT_BUS.post(new RenderHandEvent(legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().renderGlobal,
+                            e.getPartialTick(), 2));
+                } catch (RuntimeException | LinkageError ex) {
+                    failed("hand", ex);
+                } finally {
+                    RenderContext.end();
+                }
             }
         }
         if (handCanceled) e.setCanceled(true);

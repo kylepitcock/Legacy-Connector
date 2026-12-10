@@ -45,6 +45,7 @@ public class ItemRenderer {
      */
     public ItemStack itemToRender;
     public int equippedItemSlot = -1;
+    private ItemStack mcc$lastSyncedItem;
 
     /** The modern hand renderer ticks the equip animation itself; the equipped stack still follows the held item. */
     public void updateEquippedItem() {
@@ -57,12 +58,19 @@ public class ItemRenderer {
         if (player == null) {
             itemToRender = null;
             equippedItemSlot = -1;
+            mcc$lastSyncedItem = null;
             return;
         }
         net.minecraft.world.item.ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) itemToRender = null;
         else if (itemToRender == null || itemToRender.mcc$modern() != held) itemToRender = ItemStack.mcc$wrap(held);
         equippedItemSlot = player.getInventory().selected;
+        mcc$lastSyncedItem = itemToRender;
+    }
+
+    /** Whether a mod explicitly replaced {@link #itemToRender} since the last {@link #mcc$syncEquipped()}. */
+    public boolean mcc$isItemToRenderOverridden() {
+        return itemToRender != mcc$lastSyncedItem;
     }
 
     /**
