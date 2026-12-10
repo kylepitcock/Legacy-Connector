@@ -139,8 +139,13 @@ public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.clien
         }
         // 1.7.10's software fall-off with distance (stereo files were attenuated too); see LegacyAttenuation
         instance = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyAttenuation.wrap(instance);
+        SoundInstance previous;
         synchronized (playing) {
-            playing.put(sound, instance);
+            previous = playing.put(sound, instance);
+        }
+        if (previous != null && previous != instance) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc != null && mc.getSoundManager() != null) mc.getSoundManager().stop(previous);
         }
         return instance;
     }
