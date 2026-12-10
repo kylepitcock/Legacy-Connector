@@ -222,19 +222,22 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     }
 
     /**
-     * A zip whose whole content sits in one top-level folder ("Advanced Survival/mymod/Main.class", "Advanced Survival/assets/...", often next to a
-     * __MACOSX folder): Forge's zip reader took classes by their package, but assets and mcmod.info under the folder were never found. Repacked here with
-     * the folder removed and unpacked to a sibling directory so {@code ModContainer.getSource()} is a real folder for mods that list their own files;
-     * returns {@code [unwrappedJar, unpackedDir]} or null when the archive is not shaped like that.
+     * A zip or jar whose whole content sits in one top-level folder ("Advanced Survival/mymod/Main.class", "Advanced Survival/assets/...",
+     * optionally next to {@code __MACOSX/} or a manifest-only {@code META-INF/}): Forge's archive reader took classes by their package, but
+     * assets and mcmod.info under the folder were never found. Repacked here with the folder removed and unpacked to a sibling directory so
+     * {@code ModContainer.getSource()} is a real folder for mods that list their own files; returns {@code [unwrappedJar, unpackedDir]} or
+     * null when the archive is not shaped like that.
      */
     static Path[] unwrapRootFolder(Path archive, Path nestedDir) {
-        if (!archive.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) return null;
+        String lower = archive.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".zip") && !lower.endsWith(".jar")) return null;
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive.toFile())) {
             String root = null;
             var entries = zip.entries();
             while (entries.hasMoreElements()) {
                 String n = entries.nextElement().getName();
-                if (n.startsWith("__MACOSX/") || n.endsWith(".DS_Store")) continue;
+                if (n.startsWith("__MACOSX/") || n.endsWith(".DS_Store")
+                        || n.equals("META-INF/") || n.equalsIgnoreCase("META-INF/MANIFEST.MF")) continue;
                 int slash = n.indexOf('/');
                 if (slash <= 0) return null;
                 String top = n.substring(0, slash + 1);
@@ -245,7 +248,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             // a mod's own package folder is not a wrapper: the folder has to hold the archive's root files (assets, mcmod.info)
             if (zip.getEntry(root + "assets/") == null && zip.getEntry(root + "mcmod.info") == null && zip.getEntry(root + "pack.mcmeta") == null) return null;
             Files.createDirectories(nestedDir);
-            String base = archive.getFileName().toString().replaceAll("(?i)[.]zip$", "");
+            String base = archive.getFileName().toString().replaceAll("(?i)[.](zip|jar)$", "");
             Path target = nestedDir.resolve(base + "-unwrapped.jar");
             Path dir = nestedDir.resolve(base + "-dir").normalize();
             Path stampFile = nestedDir.resolve(base + "-unwrapped.stamp");

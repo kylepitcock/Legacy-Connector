@@ -68,4 +68,40 @@ class UnwrapRootFolderTest {
         Files.write(archive, zip(Map.of("mcmod.info", "[]".getBytes(StandardCharsets.UTF_8))));
         assertNull(LegacyModLocator.unwrapRootFolder(archive, temp.resolve("nested")));
     }
+
+    @Test
+    void wrappedJarWithManifestProducesUnwrappedJarAndSourceDirectory(@TempDir Path temp) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("META-INF/", null);
+        entries.put("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\n".getBytes(StandardCharsets.UTF_8));
+        entries.put("mymod/", null);
+        entries.put("mymod/mcmod.info", "[{\"modid\":\"mymod\"}]".getBytes(StandardCharsets.UTF_8));
+        entries.put("mymod/assets/", null);
+        entries.put("mymod/assets/mymod/data.txt", "ok".getBytes(StandardCharsets.UTF_8));
+        entries.put("mymod/mymod/Main.class", new byte[] {1, 2, 3});
+        Path archive = temp.resolve("MyMod.jar");
+        Files.write(archive, zip(entries));
+
+        Path[] result = LegacyModLocator.unwrapRootFolder(archive, temp.resolve("nested"));
+        assertNotNull(result);
+        assertTrue(Files.isRegularFile(result[0]));
+        assertTrue(Files.isDirectory(result[1]));
+        assertEquals("ok", Files.readString(result[1].resolve("assets/mymod/data.txt")));
+        try (ZipFile zf = new ZipFile(result[0].toFile())) {
+            assertNotNull(zf.getEntry("mcmod.info"));
+            assertNotNull(zf.getEntry("assets/mymod/data.txt"));
+            assertNotNull(zf.getEntry("mymod/Main.class"));
+        }
+    }
+
+    @Test
+    void regularNeoForgeJarWithMetaInfModsTomlIsNotUnwrapped(@TempDir Path temp) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("META-INF/neoforge.mods.toml", "modLoader=\"javafml\"".getBytes(StandardCharsets.UTF_8));
+        entries.put("mymod/assets/", null);
+        Path archive = temp.resolve("ModernMod.jar");
+        Files.write(archive, zip(entries));
+
+        assertNull(LegacyModLocator.unwrapRootFolder(archive, temp.resolve("nested")));
+    }
 }
