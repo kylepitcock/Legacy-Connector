@@ -2460,6 +2460,14 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         return property.getName((Comparable) value);
     }
 
+    /**
+     * The mod's own blockstate file (a copy), or null. The resource manager serves the converted {@code meta=N} file of a registered block in its place,
+     * which has none of the legacy variant names.
+     */
+    public static JsonObject originalBlockstate(String namespace, String path) {
+        return readJson("assets/" + namespace + "/blockstates/" + path + ".json");
+    }
+
     private static JsonObject readOriginal(ResourceLocation id) {
         return readJson("assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json");
     }

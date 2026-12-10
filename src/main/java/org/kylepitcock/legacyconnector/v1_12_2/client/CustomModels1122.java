@@ -287,42 +287,39 @@ public final class CustomModels1122 {
         try {
             ModelResourceLocation mrl = new ModelResourceLocation(key);
             String name = mrl.getVariant();
-            var resource = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager()
-                    .getResource(new ResourceLocation(mrl.getNamespace(), "blockstates/" + mrl.getPath() + ".json"));
-            try (java.io.Reader reader = new java.io.InputStreamReader(resource.getInputStream(), java.nio.charset.StandardCharsets.UTF_8)) {
-                var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
-                var variants = json.has("variants") && json.get("variants").isJsonObject() ? json.getAsJsonObject("variants") : null;
-                if (variants == null || !variants.has(name)) return null;
-                String model = null;
-                var inv = variants.get(name);
-                if (inv.isJsonArray() && inv.getAsJsonArray().size() > 0) inv = inv.getAsJsonArray().get(0);
-                if (inv.isJsonObject() && inv.getAsJsonObject().has("model")) model = inv.getAsJsonObject().get("model").getAsString();
-                if (model == null && json.has("defaults") && json.get("defaults").isJsonObject() && json.getAsJsonObject("defaults").has("model")) {
-                    model = json.getAsJsonObject("defaults").get("model").getAsString();
-                }
-                if (model == null) return null;
-                ResourceLocation parsed = new ResourceLocation(model);
-                // a blockstate's models live under models/block/ (the variant loader's folder), unless the name already gives a folder
-                String path = parsed.getPath();
-                if (!path.startsWith("block/") && !path.startsWith("item/")) path = "block/" + path;
-                ResourceLocation actual = new ResourceLocation(parsed.getNamespace(), "models/" + path);
-                if (ModelLoaderRegistry.mcc$loaderFor(actual) == null) return null;
-                // the defaults' textures and custom data, then the variant's own on top (Forge's ForgeBlockStateV1 merge)
-                java.util.Map<String, String> textures = new java.util.LinkedHashMap<>();
-                java.util.Map<String, String> custom = new java.util.LinkedHashMap<>();
-                for (var part : new com.google.gson.JsonElement[] {json.get("defaults"), inv}) {
-                    if (part == null || !part.isJsonObject()) continue;
-                    var o = part.getAsJsonObject();
-                    if (o.has("textures") && o.get("textures").isJsonObject()) {
-                        for (var t : o.getAsJsonObject("textures").entrySet()) if (t.getValue().isJsonPrimitive()) textures.put(t.getKey(), t.getValue().getAsString());
-                    }
-                    if (o.has("custom") && o.get("custom").isJsonObject()) {
-                        for (var c : o.getAsJsonObject("custom").entrySet()) custom.put(c.getKey(), c.getValue().toString());
-                    }
-                }
-                return new ItemVariant(actual, com.google.common.collect.ImmutableMap.copyOf(textures), com.google.common.collect.ImmutableMap.copyOf(custom));
+            var json = org.kylepitcock.legacyconnector.v1_12_2.Assets1122.originalBlockstate(mrl.getNamespace(), mrl.getPath());
+            if (json == null) return null;
+            var variants = json.has("variants") && json.get("variants").isJsonObject() ? json.getAsJsonObject("variants") : null;
+            if (variants == null || !variants.has(name)) return null;
+            String model = null;
+            var inv = variants.get(name);
+            if (inv.isJsonArray() && inv.getAsJsonArray().size() > 0) inv = inv.getAsJsonArray().get(0);
+            if (inv.isJsonObject() && inv.getAsJsonObject().has("model")) model = inv.getAsJsonObject().get("model").getAsString();
+            if (model == null && json.has("defaults") && json.get("defaults").isJsonObject() && json.getAsJsonObject("defaults").has("model")) {
+                model = json.getAsJsonObject("defaults").get("model").getAsString();
             }
-        } catch (java.io.IOException | RuntimeException | LinkageError e) {
+            if (model == null) return null;
+            ResourceLocation parsed = new ResourceLocation(model);
+            // a blockstate's models live under models/block/ (the variant loader's folder), unless the name already gives a folder
+            String path = parsed.getPath();
+            if (!path.startsWith("block/") && !path.startsWith("item/")) path = "block/" + path;
+            ResourceLocation actual = new ResourceLocation(parsed.getNamespace(), "models/" + path);
+            if (ModelLoaderRegistry.mcc$loaderFor(actual) == null) return null;
+            // the defaults' textures and custom data, then the variant's own on top (Forge's ForgeBlockStateV1 merge)
+            java.util.Map<String, String> textures = new java.util.LinkedHashMap<>();
+            java.util.Map<String, String> custom = new java.util.LinkedHashMap<>();
+            for (var part : new com.google.gson.JsonElement[] {json.get("defaults"), inv}) {
+                if (part == null || !part.isJsonObject()) continue;
+                var o = part.getAsJsonObject();
+                if (o.has("textures") && o.get("textures").isJsonObject()) {
+                    for (var t : o.getAsJsonObject("textures").entrySet()) if (t.getValue().isJsonPrimitive()) textures.put(t.getKey(), t.getValue().getAsString());
+                }
+                if (o.has("custom") && o.get("custom").isJsonObject()) {
+                    for (var c : o.getAsJsonObject("custom").entrySet()) custom.put(c.getKey(), c.getValue().toString());
+                }
+            }
+            return new ItemVariant(actual, com.google.common.collect.ImmutableMap.copyOf(textures), com.google.common.collect.ImmutableMap.copyOf(custom));
+        } catch (RuntimeException | LinkageError e) {
             return null;
         }
     }
