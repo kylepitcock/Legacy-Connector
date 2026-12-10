@@ -81,6 +81,18 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         return net.minecraft.client.Minecraft.getInstance().font;
     }
 
+    /**
+     * Text in the unicode font, which a renderer with the unicode flag set drew with: its glyphs are narrower, and mods set the flag to fit more text
+     * on a page (Botania's lexicon ran off the page in the default font).
+     */
+    private static net.minecraft.network.chat.Component mcc$uniform(String text) {
+        return net.minecraft.network.chat.Component.literal(text).withStyle(mcc$uniformStyle());
+    }
+
+    private static net.minecraft.network.chat.Style mcc$uniformStyle() {
+        return net.minecraft.network.chat.Style.EMPTY.withFont(net.minecraft.client.Minecraft.UNIFORM_FONT);
+    }
+
     @Override
     public void onResourceManagerReload(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager manager) {
     }
@@ -99,12 +111,15 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         // legacy colours had no alpha; 0 alpha meant opaque
         int argb = (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
         var gui = RenderContext.gui();
-        if (gui != null) return gui.drawString(font(), text, x, y, argb, dropShadow);
+        if (gui != null) return unicodeFlag ? gui.drawString(font(), mcc$uniform(text).getVisualOrderText(), x, y, argb, dropShadow)
+                : gui.drawString(font(), text, x, y, argb, dropShadow);
         var pose = RenderContext.pose();
         if (pose == null) return (int) x + getStringWidth(text);
         // text in the world (labels over blocks): drawn with the legacy matrix; without depth testing it shows through blocks
+        var mode = RenderContext.depthTest() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH;
+        if (unicodeFlag) return font().drawInBatch(mcc$uniform(text), x, y, argb, dropShadow, pose.last().pose(), RenderContext.buffers(), mode, 0, RenderContext.light());
         return font().drawInBatch(text, x, y, argb, dropShadow, pose.last().pose(), RenderContext.buffers(),
-                RenderContext.depthTest() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH, 0, RenderContext.light());
+                mode, 0, RenderContext.light());
     }
 
     /** Draws one run of text and returns the pen position after it. */
@@ -196,14 +211,14 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
             }
             return width;
         }
-        return font().width(text);
+        return unicodeFlag ? font().width(mcc$uniform(text)) : font().width(text);
     }
 
     public int getCharWidth(char character) {
         if (character == 167) return -1;
         if (character == ' ') return 4;
         if (font() == null) return mcc$defaultWidth(character);
-        return font().width(String.valueOf(character));
+        return getStringWidth(String.valueOf(character));
     }
 
     /**
@@ -225,6 +240,10 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public String trimStringToWidth(String text, int width, boolean reverse) {
         if (text == null) return "";
+        if (unicodeFlag) {
+            var splitter = font().getSplitter();
+            return reverse ? splitter.plainTailByWidth(text, width, mcc$uniformStyle()) : splitter.plainHeadByWidth(text, width, mcc$uniformStyle());
+        }
         return reverse ? font().plainSubstrByWidth(text, width, true) : font().plainSubstrByWidth(text, width);
     }
 
