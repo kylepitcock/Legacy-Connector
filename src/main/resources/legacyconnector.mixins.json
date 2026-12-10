@@ -136,6 +136,7 @@
     "KeyboardCharacterPostMixin",
     "LegacyInsetFaceLightMixin",
     "MinecraftEarlyPackProgressMixin",
+    "BlockColorsAccess",
     "ItemColorsAccess",
     "InventoryScreenLegacyLayoutMixin",
     "BetaEntityShadowMixin",

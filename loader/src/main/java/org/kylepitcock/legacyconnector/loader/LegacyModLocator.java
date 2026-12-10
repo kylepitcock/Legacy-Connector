@@ -52,7 +52,7 @@ import org.slf4j.LoggerFactory;
 public final class LegacyModLocator implements IModFileCandidateLocator {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
     /** Nested runtime (shim) mod inside the distributed loader jar. Absent in development. */
-    static final String EMBEDDED_RUNTIME = "/META-INF/legacyconnector/legacyconnector-runtime.jar";
+    static final String EMBEDDED_RUNTIME = "/META-INF/legacyconnector/runtime";
 
     /**
      * 1.12 jars may carry libraries and coremods as nested jars named by the {@code ContainedDeps} manifest attribute (stored under
@@ -1601,15 +1601,13 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     }
 
     private static Path extractRuntime(Path cacheDir) throws IOException {
-        try (InputStream in = LegacyModLocator.class.getResourceAsStream(EMBEDDED_RUNTIME)) {
-            if (in == null) return null; // development: the runtime mod is on the classpath already
-            byte[] bytes = in.readAllBytes();
-            runtimeDigest = SplitPackageResolver.sha256().digest(bytes);
-            String hash = HexFormat.of().formatHex(runtimeDigest).substring(0, 16);
-            Path target = cacheDir.resolve("legacyconnector-runtime-" + hash + ".jar");
-            if (!Files.exists(target)) Files.write(target, bytes);
-            return target;
-        }
+        EmbeddedJar runtime = EmbeddedJar.find(EMBEDDED_RUNTIME);
+        if (runtime == null) return null; // development: the runtime mod is on the classpath already
+        runtimeDigest = runtime.sha256();
+        String hash = HexFormat.of().formatHex(runtimeDigest).substring(0, 16);
+        Path target = cacheDir.resolve("legacyconnector-runtime-" + hash + ".jar");
+        if (!Files.exists(target)) runtime.extract(target);
+        return target;
     }
 
     private static ShimIndex loadShimIndex(Path runtimeJar) throws IOException {

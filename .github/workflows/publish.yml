@@ -43,6 +43,14 @@ jobs:
           chmod +x gradlew
           ./gradlew bundleJar -Pmod_version=${{ steps.ver.outputs.version }}
 
+      # The upload action only finds the notes by itself on a "release published" event. release.yml starts this workflow by dispatch,
+      # so without this the store pages get an empty changelog.
+      - name: Fetch the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > changelog.md
+
       - name: Publish to Modrinth and CurseForge
         uses: Kir-Antipov/mc-publish@v3.3
         with:
@@ -56,10 +64,13 @@ jobs:
           name: Legacy Connector ${{ steps.ver.outputs.version }}
           version: ${{ steps.ver.outputs.version }}
           version-type: beta
+          changelog-file: changelog.md
           loaders: neoforge
           game-versions: 1.21.1
           java: 21
           dependencies: |
+            terrablender(required){modrinth:terrablender}{curseforge:terrablender-neoforge}
+            pehkui(required){modrinth:pehkui}{curseforge:pehkui}
             jei(optional)
             jade(optional)
             curios(optional)

@@ -173,7 +173,10 @@ public final class ReflectiveEventBus {
                     LOG.warn("[{}] Ignoring @SubscribeEvent method {} with invalid signature", name, m);
                     continue;
                 }
-                if (added.stream().anyMatch(l -> l.name.equals(m.getName()) && l.eventType == m.getParameterTypes()[0])) continue; // overridden
+                // an overriding method and the one it overrides, both annotated, are one handler, as in Forge: calling either runs the override
+                // (Integrated Dynamics' facade item ran its ModelBakeEvent handler twice and made its model fall back to itself)
+                if (!statics && !Modifier.isPrivate(m.getModifiers())
+                        && added.stream().anyMatch(l -> l.name.endsWith("." + m.getName()) && l.eventType == m.getParameterTypes()[0])) continue;
                 // a static handler inherited by a second subscriber class runs once (Techguns: ServerProxy extends CommonProxy, both
                 // @EventBusSubscriber; its registerSounds nulls its list after the first run and threw on the second)
                 if (statics && !staticHandlers.add(m)) continue;

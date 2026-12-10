@@ -36,10 +36,18 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
-# Legacy biomes are placed as a TerraBlender overworld region (embedded as jar-in-jar; a separately installed TerraBlender wins).
+# Legacy biomes are placed as a TerraBlender overworld region.
 [[dependencies."${mod_id}"]]
 modId = "terrablender"
 type = "required"
 versionRange = "[4.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+# Entity size scaling for legacy mods.
+[[dependencies."${mod_id}"]]
+modId = "pehkui"
+type = "required"
+versionRange = "[3.8,)"
 ordering = "NONE"
 side = "BOTH"

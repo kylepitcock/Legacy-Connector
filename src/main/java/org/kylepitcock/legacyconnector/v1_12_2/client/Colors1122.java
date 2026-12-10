@@ -24,6 +24,15 @@ public final class Colors1122 {
     private static final BlockColors BLOCKS = new BlockColors();
     private static final ItemColors ITEMS = new ItemColors(BLOCKS);
     private static volatile boolean blocksOpen, itemsOpen;
+    private static volatile net.minecraft.client.color.block.BlockColors gameBlockColors;
+
+    /** The game's block colours, also while it is still building them ({@code Minecraft.getBlockColors()} is null until it has). */
+    private static net.minecraft.client.color.block.BlockColors gameBlockColors() {
+        var colors = gameBlockColors;
+        if (colors != null) return colors;
+        var client = Minecraft.getInstance();
+        return client == null ? null : client.getBlockColors();
+    }
 
     private Colors1122() {}
 
@@ -81,13 +90,12 @@ public final class Colors1122 {
     public static void registerBlock(Block block, IBlockColor handler) {
         if (!blocksOpen || !(block.mcc$modern instanceof net.minecraft.world.level.block.Block modern)) return;
         original(modern);
-        Minecraft.getInstance().getBlockColors().register(modernBlock(handler), modern);
+        gameBlockColors().register(modernBlock(handler), modern);
     }
 
     /** The game's own colour handler of each block, taken before a legacy handler replaces it (null: the block has none). */
     private static final java.util.Map<net.minecraft.world.level.block.Block, java.util.Optional<net.minecraft.client.color.block.BlockColor>> ORIGINALS =
             new java.util.concurrent.ConcurrentHashMap<>();
-    private static java.lang.reflect.Field providers;
 
     /** Takes the game's handler of the block before anything replaces it. */
     public static void snapshot(net.minecraft.world.level.block.Block modern) {
@@ -95,24 +103,11 @@ public final class Colors1122 {
     }
 
     private static net.minecraft.client.color.block.BlockColor original(net.minecraft.world.level.block.Block modern) {
-        if (Minecraft.getInstance() == null || Minecraft.getInstance().getBlockColors() == null) return null; // not built yet: ask again later
-        return ORIGINALS.computeIfAbsent(modern, b -> {
-            try {
-                if (providers == null) {
-                    for (var f : net.minecraft.client.color.block.BlockColors.class.getDeclaredFields()) {
-                        if (f.getType() == net.minecraft.core.IdMapper.class) {
-                            f.setAccessible(true);
-                            providers = f;
-                        }
-                    }
-                }
-                @SuppressWarnings("unchecked")
-                var ids = (net.minecraft.core.IdMapper<net.minecraft.client.color.block.BlockColor>) providers.get(Minecraft.getInstance().getBlockColors());
-                return java.util.Optional.ofNullable(ids.byId(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(b)));
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                return java.util.Optional.empty();
-            }
-        }).orElse(null);
+        var colors = gameBlockColors();
+        if (colors == null) return null; // not built yet: ask again later
+        return ORIGINALS.computeIfAbsent(modern, b -> java.util.Optional.ofNullable(((org.kylepitcock.legacyconnector.mixin.BlockColorsAccess)
+                colors).legacyconnector$blockColors().get(b))
+        ).orElse(null);
     }
 
     /**
@@ -170,6 +165,9 @@ public final class Colors1122 {
     }
 
     static void onBlockColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
+        // before the legacy event: a mod that wraps the game's handler there (Mystcraft's grass) needs it taken now, or the "original"
+        // looked up later is its own wrapper, which then calls itself until the stack overflows
+        gameBlockColors = event.getBlockColors();
         try {
             legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                     new legacyconnector.v1_12_2.net.minecraftforge.client.event.ColorHandlerEvent.Block(BLOCKS));

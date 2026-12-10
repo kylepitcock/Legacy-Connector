@@ -279,7 +279,7 @@ public final class RemoteControl {
             case "js" -> {
                 // JavaScript in the live game: mc (client), server (integrated server), log
                 try {
-                    finishLater(org.kylepitcock.legacyconnector.core.DevScript.eval(arg, java.util.Map.of("mc", mc,
+                    finishLater(org.kylepitcock.legacyconnector.core.DevConsoles.eval(arg, java.util.Map.of("mc", mc,
                             "server", (Object) java.util.Objects.requireNonNullElse(mc.getSingleplayerServer(), "none"),
                             "log", org.slf4j.LoggerFactory.getLogger("LegacyConnector/DevScript"))));
                 } catch (Exception e) {

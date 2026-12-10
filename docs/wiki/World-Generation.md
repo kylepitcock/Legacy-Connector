@@ -30,9 +30,8 @@ of the multi-noise biome source (`core/worldgen/BiomePlacement`, data from `v1_7
   the mod's own dimension or world type), so they are not placed here. The log lists both groups once
   ("Legacy biome climate placement ...").
 - **TerraBlender is the only placement path.** The legacy biomes form TerraBlender overworld regions
-  (`compat/terrablender/LegacyRegion`). TerraBlender (LGPL-3.0, see `THIRD_PARTY_NOTICES.md`) is a required dependency, embedded as
-  jar-in-jar with an open-ended version range, so nothing extra needs installing and a separately installed (newer) TerraBlender
-  wins. Each region holds the vanilla layout with all points of an analog given to one legacy biome modelled on it
+  (`compat/terrablender/LegacyRegion`). TerraBlender (LGPL-3.0, see `THIRD_PARTY_NOTICES.md`) is a required dependency that is
+  installed next to Legacy Connector (not bundled). Each region holds the vanilla layout with all points of an analog given to one legacy biome modelled on it
   (`BiomePlacement.region`): there are as many regions as the most crowded analog has biomes (at most 16), a biome gets regions
   in proportion to its weight, and the analog keeps some where there are spare ones. Cutting the points' humidity interval into
   one slice per biome (the earlier way) showed in the world as thin bands of many biomes side by side (#357). The regions' total

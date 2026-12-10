@@ -1,0 +1,26 @@
+// The release must not contain jar files inside the jar. Anything the loader has to hand to FML (or a class loader) as a jar of its
+// own is stored as plain entries under <base>/ plus <base>.index (a content hash, then the entry names in their original order);
+// the loader's EmbeddedJar puts the jar back together in the local cache.
+//
+// embedJar(sourceJar, root, base): `root` is a java.nio Path, either a directory or the root of an open zip file system.
+ext.embedJar = { File sourceJar, java.nio.file.Path root, String base ->
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    def names = new LinkedHashSet<String>()
+    new java.util.zip.ZipFile(sourceJar).withCloseable { zip ->
+        zip.entries().each { entry ->
+            if (!names.add(entry.name)) return
+            digest.update(entry.name.getBytes('UTF-8'))
+            digest.update((byte) 0)
+            if (entry.directory) return
+            byte[] data = zip.getInputStream(entry).withCloseable { it.readAllBytes() }
+            digest.update(java.nio.ByteBuffer.allocate(4).putInt(data.length).array())
+            digest.update(data)
+            def target = root.resolve("${base}/${entry.name}".toString())
+            java.nio.file.Files.createDirectories(target.parent)
+            java.nio.file.Files.write(target, data)
+        }
+    }
+    def index = root.resolve("${base}.index".toString())
+    java.nio.file.Files.createDirectories(index.parent)
+    java.nio.file.Files.write(index, ([digest.digest().encodeHex().toString()] + names).join('\n').getBytes('UTF-8'))
+}

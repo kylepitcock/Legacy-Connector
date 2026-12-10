@@ -82,12 +82,22 @@ public class ModelLoaderRegistry {
                 && (model = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.loaderModel(variant)) != null) {
             // a blockstate variant whose model is one of a mod's loader
         } else {
-            if (!(location instanceof ModelResourceLocation mrl)) REQUESTED.add(location);
-            else REQUESTED_VARIANTS.add(mrl);
-            model = new GameModel(location);
+            model = mcc$gameModel(location);
         }
         CACHE.put(location, model);
         return model;
+    }
+
+    /** The json (or blockstate) model the game bakes under a location, whether or not a custom loader accepts it. */
+    static IModel mcc$gameModel(ResourceLocation location) {
+        if (location instanceof ModelResourceLocation variant) {
+            REQUESTED_VARIANTS.add(variant);
+        } else {
+            // custom loaders see "models/x", the game knows the model as "x"
+            if (location.getPath().startsWith("models/")) location = new ResourceLocation(location.getNamespace(), location.getPath().substring("models/".length()));
+            REQUESTED.add(location);
+        }
+        return new GameModel(location);
     }
 
     private static boolean isForgeFluid(ResourceLocation location) {

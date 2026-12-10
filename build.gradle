@@ -34,7 +34,7 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
-    maven { // TerraBlender (embedded; legacy biomes are placed as a TerraBlender region)
+    maven { // TerraBlender (required dependency; legacy biomes are placed as a TerraBlender region)
         url = 'https://maven.minecraftforge.net/'
         content { includeGroup 'com.github.glitchfiend' }
     }
@@ -188,6 +188,8 @@ neoForge {
 configurations {
     // The legacy-era libraries embedded as resources of the distributable jar (see the comment at their declaration).
     legacyLibs { transitive = false }
+    // Scala 2.10 needs a configuration of its own: next to 2.11 in one, Gradle's conflict resolution drops it.
+    legacyLibsScala210 { transitive = false }
 }
 
 dependencies {
@@ -205,18 +207,12 @@ dependencies {
     compileOnly "dev.latvian.mods:rhino-neoforge:2006.2.4-build.17" // optional KubeJS 7 Rhino Context API; not bundled at runtime
 
     // TerraBlender (LGPL-3.0): the only biome placement path for legacy mod biomes (a region of its overworld layout, which Terralith, Tectonic,
-    // Biomes O' Plenty... also use). Embedded (jar-in-jar) with an open-ended range so a separately installed TerraBlender wins.
-    jarJar(implementation("com.github.glitchfiend:TerraBlender-neoforge:${terrablender_version}")) {
-        transitive = false
-        version { strictly "[${terrablender_version},)"; prefer terrablender_version }
-    }
+    // Biomes O' Plenty... also use). A required dependency players install next to Legacy Connector; never bundled.
+    implementation("com.github.glitchfiend:TerraBlender-neoforge:${terrablender_version}") { transitive = false }
 
     // Pehkui (MIT, Modrinth): entity size scaling (hitbox, eye height, model). Legacy Entity.setSize / eyeHeight and Fisk's Heroes' size
-    // manipulation go through its ScaleTypes API instead of our own dimension mixin. Embedded (jar-in-jar); a separately installed newer Pehkui wins.
-    jarJar(implementation("maven.modrinth:pehkui:${pehkui_version}")) {
-        // an exact version: Modrinth's maven answers 404 to the HEAD request Gradle makes to list versions for a range
-        version { strictly pehkui_version }
-    }
+    // manipulation go through its ScaleTypes API instead of our own dimension mixin. A required dependency; never bundled.
+    implementation "maven.modrinth:pehkui:${pehkui_version}"
 
     // Libraries Minecraft 1.7.10 / 1.12.2 shipped and legacy mods use directly, absent from 1.21.1. NOT jar-in-jar: a jar-in-jar library
     // always enters the game module layer, and a modern mod that bundles the same packages (ScalableCatsForce ships Scala 2.13) then stops
@@ -245,8 +241,8 @@ dependencies {
         }
     }
     // Scala 2.10 for Forge 1.6.4 / 1.5.2 mods (bdew's Gendustry, BD Lib): only in the bundle, never on the class path (2.11 is the class path's Scala).
-    legacyLibs 'org.scala-lang:scala-library:2.10.3'
-    legacyLibs 'org.scala-lang:scala-reflect:2.10.3'
+    legacyLibsScala210 'org.scala-lang:scala-library:2.10.3'
+    legacyLibsScala210 'org.scala-lang:scala-reflect:2.10.3'
     // Java 8 shipped Nashorn (legacy mods script with jdk.nashorn, relocated to the standalone engine; the dev remote control
     // evaluates JavaScript with it too). NeoForge ships the same engine for its coremods, so it is not embedded: a second
     // copy in the game layer stops the game from starting ("Module scala.reflect reads more than one module named
@@ -702,10 +698,13 @@ tasks.withType(JavaCompile).configureEach {
 // The bundled legacy-era libraries plus an index.txt listing them: embedded in the distributable jar under META-INF/legacyconnector/libs
 // and read from here with -PembeddedLibs (the loader's -Dlegacyconnector.libsDir).
 def syncLegacyLibs = tasks.register('syncLegacyLibs', Sync) {
-    from(configurations.legacyLibs)
+    from(configurations.legacyLibs, configurations.legacyLibsScala210)
     into layout.buildDirectory.dir('legacy-libs')
     doLast {
         def names = destinationDir.listFiles().findAll { it.name.endsWith('.jar') }*.name.sort()
+        for (required in ['scala-library-2.10.3.jar', 'scala-library-2.11.1.jar']) {
+            if (!names.contains(required)) throw new GradleException("The bundled libraries lack ${required}")
+        }
         new File(destinationDir, 'index.txt').text = names.join('\n') + '\n'
     }
 }
@@ -715,15 +714,21 @@ tasks.matching { it.name.startsWith('run') || (it.name.startsWith('prepare') && 
 
 // ---------------------------------------------------------------------------------------------------------
 // Distribution: ONE jar for players. It is the loader (an FML service, picked up from the mods folder) with
-// the runtime mod embedded; the loader extracts and registers the runtime mod at discovery time.
+// the runtime mod's files inside; the loader assembles and registers the runtime mod at discovery time.
+// No jar inside the jar: the runtime and the legacy libraries are stored as plain entries (gradle/embed-jar.gradle).
 // ---------------------------------------------------------------------------------------------------------
 // The plain runtime jar is only an input of the bundle: dropped into a mods folder alone it has no loader, so NeoForge rejects every
 // legacy mod as built for an old Minecraft. A distinct classifier keeps it from being mistaken for the distributable.
-tasks.named('jar') { archiveClassifier = 'runtime-only' }
+tasks.named('jar') {
+    archiveClassifier = 'runtime-only'
+    // Developer consoles that run JavaScript files inside the game: for development runs only (which use the class directories), never shipped.
+    exclude 'org/kylepitcock/legacyconnector/core/DevScript*', 'org/kylepitcock/legacyconnector/core/Server*Script*'
+}
+apply from: 'gradle/embed-jar.gradle'
 
 tasks.register('bundleJar', Jar) {
     group = 'build'
-    description = 'Builds the single distributable jar (loader service + embedded runtime mod).'
+    description = 'Builds the single distributable jar (loader service + runtime mod).'
     archiveBaseName = 'legacyconnector'
     archiveVersion = project.version
     archiveClassifier = ''
@@ -731,15 +736,16 @@ tasks.register('bundleJar', Jar) {
     def loaderJar = project(':loader').tasks.named('jar')
     def runtimeJar = tasks.named('jar')
     dependsOn loaderJar, runtimeJar, syncLegacyLibs
-    from(layout.buildDirectory.dir('legacy-libs')) {
+    def libsDir = layout.buildDirectory.dir('legacy-libs')
+    inputs.dir libsDir
+    inputs.file runtimeJar.flatMap { it.archiveFile }
+    inputs.file 'gradle/embed-jar.gradle'
+    from(libsDir) {
+        include 'index.txt'
         into 'META-INF/legacyconnector/libs'
     }
     from({ zipTree(loaderJar.get().archiveFile) }) {
         exclude 'META-INF/MANIFEST.MF'
-    }
-    from(runtimeJar) {
-        into 'META-INF/legacyconnector'
-        rename { 'legacyconnector-runtime.jar' }
     }
     manifest {
         attributes(
@@ -747,6 +753,20 @@ tasks.register('bundleJar', Jar) {
                 'Implementation-Title': 'MC Compatibility',
                 'Implementation-Version': project.version
         )
+    }
+    // written through a zip file system, not through a directory: some libraries have class names that differ only in case
+    doLast {
+        java.nio.file.FileSystems.newFileSystem(archiveFile.get().asFile.toPath(), (ClassLoader) null).withCloseable { fs ->
+            def root = fs.getPath('/')
+            embedJar(runtimeJar.get().archiveFile.get().asFile, root, 'META-INF/legacyconnector/runtime')
+            libsDir.get().asFile.listFiles().findAll { it.name.endsWith('.jar') }.sort().each {
+                embedJar(it, root, "META-INF/legacyconnector/libs/${it.name[0..-5]}")
+            }
+        }
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { zip ->
+            def nested = zip.entries().findAll { it.name ==~ /(?i).*\.(jar|zip)/ }*.name
+            if (nested) throw new GradleException("The distributable jar contains nested archives: ${nested}")
+        }
     }
 }
 tasks.named('assemble') { dependsOn 'bundleJar' }
