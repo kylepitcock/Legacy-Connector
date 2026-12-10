@@ -1799,6 +1799,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/mana-and-artifice",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 478,
+   "mod": "The Craften Files: A Walten Files Mod 1.2.0 BETA",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "Nothing works.",
+   "lc": "0.5.5",
+   "neoforge": "1.21.1",
+   "link": "https://modrinth.com/project/UL3vh4JK",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
