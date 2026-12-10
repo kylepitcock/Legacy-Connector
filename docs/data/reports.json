@@ -1991,6 +1991,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/taiga-tinkers-alloying-addon/files/2626416",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 497,
+   "mod": "Vanimals 0.4.3",
+   "mc": "1.20.1 (Forge)",
+   "status": "partial",
+   "details": "Animals do not spawn",
+   "lc": "0.5.6-nightly.322.4b3ade8",
+   "neoforge": "21.1.267",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/vanimals",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
