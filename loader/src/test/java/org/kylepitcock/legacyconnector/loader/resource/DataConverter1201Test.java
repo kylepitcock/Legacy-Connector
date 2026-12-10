@@ -58,6 +58,16 @@ class DataConverter1201Test {
     }
 
     @Test
+    void advancementWithEmptyRequirementsAndNumericStatePredicateLoads() {
+        JsonElement r = one("data/m/advancements/a.json", """
+                {"criteria":{"x":{"trigger":"minecraft:item_used_on_block","conditions":{"location":[{"condition":"minecraft:location_check",
+                "predicate":{"block":{"blocks":["m:forge"],"state":{"material":0,"lit":true}}}}]}}},"requirements":[]}""",
+                "data/m/advancement/a.json");
+        org.junit.jupiter.api.Assertions.assertFalse(r.getAsJsonObject().has("requirements"));
+        org.junit.jupiter.api.Assertions.assertTrue(r.toString().contains("\"material\":\"0\",\"lit\":\"true\""), r.toString());
+    }
+
+    @Test
     void modShapelessWrapperResultIsConverted() {
         JsonElement r = one("data/m/recipes/k.json", """
                 {"type":"m:special_key","category":"misc","ingredients":[{"item":"m:key"},{"tag":"forge:ingots/iron"}],

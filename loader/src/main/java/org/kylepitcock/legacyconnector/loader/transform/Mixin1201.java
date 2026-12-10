@@ -100,12 +100,17 @@ final class Mixin1201 {
 
     /** Fixes the annotations of one class (already renamed to Mojang class names); records it in {@code st} when it must be dropped from its config. */
     static int apply(ClassNode node, Map<String, String> srg, Mc1201Hierarchy h, Mc1201Tables t, Stats st) {
+        return apply(node, srg, h, t, st, java.util.function.UnaryOperator.identity());
+    }
+
+    /** {@code forge}: the transformer's class mapping, for the Forge owners a selector spells out ({@code Lnet/minecraftforge/common/ForgeHooks;name}). */
+    static int apply(ClassNode node, Map<String, String> srg, Mc1201Hierarchy h, Mc1201Tables t, Stats st, java.util.function.UnaryOperator<String> forge) {
         AnnotationNode mixin = find(node.invisibleAnnotations, MIXIN);
         if (mixin == null) mixin = find(node.visibleAnnotations, MIXIN);
         if (mixin == null) return 0;
         st.mixinClasses++;
         List<String> targets = targets(mixin);
-        Ctx ctx = new Ctx(srg, t, targets, st);
+        Ctx ctx = new Ctx(srg, t, targets, st, forge);
         // the refmap's 1.20.1 descriptors of the selectors, read before the strings are rewritten
         java.util.Map<AnnotationNode, List<String>> hints = InjectionRepair.refmapHints(node, st.refmaps.get(node.name), d -> mapDescriptor(d, t));
         // class level: string targets
@@ -561,7 +566,7 @@ final class Mixin1201 {
         return out;
     }
 
-    private record Ctx(Map<String, String> srg, Mc1201Tables t, List<String> targets, Stats st) {}
+    private record Ctx(Map<String, String> srg, Mc1201Tables t, List<String> targets, Stats st, java.util.function.UnaryOperator<String> forge) {}
 
     private static void fixAll(List<AnnotationNode> list, Ctx ctx) {
         if (list == null) return;
@@ -697,6 +702,7 @@ final class Mixin1201 {
         if (owner != null) {
             String c = ctx.t.classes.get(owner);
             if (c != null && !c.startsWith("org/kylepitcock/")) newOwner = c;
+            else if (owner.startsWith("net/minecraftforge/")) newOwner = ctx.forge.apply(owner); // Mixin rejects a selector naming another class than the target
         }
         String newDesc = desc.isEmpty() ? desc : mapDescriptor(desc, ctx.t);
         if (newOwner != null && newOwner.equals(owner) && name.equals(origName) && newDesc.equals(desc)) return spec;

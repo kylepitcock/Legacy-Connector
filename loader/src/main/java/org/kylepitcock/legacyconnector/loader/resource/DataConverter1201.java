@@ -1187,7 +1187,33 @@ public final class DataConverter1201 {
         if (o.has("criteria")) {
             advancementLocationPredicates(o.get("criteria"), c);
             criterionConditions(o.get("criteria"), c);
+            statePredicateValues(o.get("criteria"), c);
         }
+    }
+
+    /**
+     * Block state predicates ({@code "state": {"lit": true, "age": 7}} of a block or fluid predicate, {@code "properties"} of
+     * {@code block_state_property}): 1.20.1 took any primitive as the property's text, 1.21.1 wants a string.
+     */
+    private static void statePredicateValues(JsonElement e, Ctx c) {
+        if (e.isJsonArray()) {
+            for (JsonElement x : e.getAsJsonArray()) statePredicateValues(x, c);
+            return;
+        }
+        if (!e.isJsonObject()) return;
+        JsonObject o = e.getAsJsonObject();
+        for (String key : new String[] {"state", "properties"}) {
+            if (!o.has(key) || !o.get(key).isJsonObject()) continue;
+            JsonObject state = o.getAsJsonObject(key);
+            for (String property : new ArrayList<>(state.keySet())) {
+                JsonElement value = state.get(property);
+                if (value.isJsonPrimitive() && !value.getAsJsonPrimitive().isString()) {
+                    state.addProperty(property, value.getAsString());
+                    c.hit("state_predicate_value");
+                }
+            }
+        }
+        for (JsonElement v : new ArrayList<>(o.asMap().values())) statePredicateValues(v, c);
     }
 
     /** Trigger conditions of an advancement are loot conditions ({@code match_tool}, {@code random_chance_with_looting}...): the same renames apply. */
