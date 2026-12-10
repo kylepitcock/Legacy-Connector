@@ -1835,6 +1835,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/fantasy-ending",
    "date": "2026-12-10",
    "open": false
+  },
+  {
+   "issue": 482,
+   "mod": "Hyperlink-1201.2.4.jar",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "Tested with only `Hyperlink-1201.2.4.jar` and Legacy Connector installed. Legacy Connector translates `Hyperlink-1201.2.4.jar` (312 classes), with 9 mixin injections and 2 mixin classes dropped at translation (`ChunkStatus.generate`, `Entity.changeDimension`, `EntityType.create`). However, the game fails to load during mod construction (`FMLModContainer.constructMod`) with the following error and…",
+   "lc": "0.5.5-nightly.315.ee71ebb",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/hyperlink",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
