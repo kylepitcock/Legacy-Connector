@@ -12,6 +12,16 @@ import org.junit.jupiter.api.Test;
 
 /** Mod entities overriding {@code moveEntity} write posX/posY/posZ after offsetting their bounding box, so pos writes must not reset the box. */
 class EntityPosWriteBoxTest {
+    @org.junit.jupiter.api.BeforeAll
+    static void bootstrap() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     private static class PlainEntity extends Entity {
         PlainEntity() {
             super((World) null);
@@ -56,5 +66,32 @@ class EntityPosWriteBoxTest {
 
         fx.setPosition(1.0D, 12.0D, 2.0D);
         assertEquals(12.0D, Entity.mcc$get$boundingBox(fx).minY, 1e-6D);
+    }
+
+    @Test
+    void nonLivingHostPreservesStepHeight() throws Exception {
+        PlainEntity hostless = new PlainEntity();
+        Entity.mcc$set$stepHeight(hostless, 1.5F);
+        assertEquals(1.5F, Entity.mcc$get$stepHeight(hostless), 1e-6F);
+
+        var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) f.get(null);
+        var host = (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost)
+                unsafe.allocateInstance(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class);
+        var legacyField = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredField("legacy");
+        legacyField.setAccessible(true);
+
+        PlainEntity hosted = new PlainEntity();
+        hosted.mcc$entity = host;
+        legacyField.set(host, hosted);
+
+        Entity.mcc$set$stepHeight(hosted, 1.5F);
+        assertEquals(1.5F, Entity.mcc$get$stepHeight(hosted), 1e-6F);
+        assertEquals(1.5F, host.maxUpStep(), 1e-6F);
+
+        Entity.mcc$set$stepHeight(hosted, 0.6F);
+        assertEquals(0.6F, Entity.mcc$get$stepHeight(hosted), 1e-6F);
+        assertEquals(0.6F, host.maxUpStep(), 1e-6F);
     }
 }

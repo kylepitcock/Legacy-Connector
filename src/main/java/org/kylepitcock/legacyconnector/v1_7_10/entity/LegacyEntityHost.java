@@ -47,6 +47,11 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
     }
 
     @Override
+    public float maxUpStep() {
+        return legacy != null ? legacy.mcc$localStepHeight() : super.maxUpStep();
+    }
+
+    @Override
     public Entity mcc$legacy() {
         return legacy;
     }
