@@ -5,6 +5,11 @@ import java.util.List;
 import java.util.Map;
 import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.Capability;
 import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.CapabilityDispatcher;
+import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.neoforged.neoforge.items.IItemHandler;
 import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.ICapabilityProvider;
 import legacyconnector.v1_20_1.net.minecraftforge.common.util.LazyOptional;
 import legacyconnector.v1_20_1.net.minecraftforge.event.AttachCapabilitiesEvent;
@@ -134,8 +139,8 @@ public final class Caps1201 {
         if (object instanceof Holder1201 h) h.legacyconnector$caps(attached);
         else ATTACHED.put(object, attached);
         if (object instanceof ItemStack stack && stack.getItem() instanceof InitCapabilities1201 init) {
-            ICapabilityProvider p = init.initCapabilities(stack, null);
-            if (p != null) providers.add(p);
+            Object made = init.initCapabilities(stack, null); // typed Object: no cast, see asProvider
+            if (made != null) providers.add(asProvider(made));
         }
         AttachCapabilitiesEvent<T> event = new AttachCapabilitiesEvent<>(object);
         try {
@@ -149,6 +154,26 @@ public final class Caps1201 {
         providers.addAll(event.getCapabilities().values());
         CapabilityDispatcher saved = new CapabilityDispatcher(event.getCapabilities(), List.of());
         if (saved.hasWriters()) attached.saved = saved;
+    }
+
+    /**
+     * What a mod handed over as a capability provider. Forge's handler templates ({@code FluidHandlerItemStack} and friends) were providers of themselves;
+     * the NeoForge classes they translate to are only the handler, so a mod that returns one (or a subclass) from {@code initCapabilities} hands over an
+     * object without the interface (Mana and Artifice's fluid jug crashed the game when drawn). Such a handler answers the capabilities of its type.
+     */
+    public static ICapabilityProvider asProvider(Object made) {
+        if (made == null || made instanceof ICapabilityProvider) return (ICapabilityProvider) made;
+        return new ICapabilityProvider() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
+                boolean answers = cap == (Object) ForgeCapabilities.FLUID_HANDLER && made instanceof IFluidHandler
+                        || cap == (Object) ForgeCapabilities.FLUID_HANDLER_ITEM && made instanceof IFluidHandlerItem
+                        || cap == (Object) ForgeCapabilities.ITEM_HANDLER && made instanceof IItemHandler
+                        || cap == (Object) ForgeCapabilities.ENERGY && made instanceof IEnergyStorage;
+                return answers ? LazyOptional.of(() -> (T) made) : LazyOptional.empty();
+            }
+        };
     }
 
     /** The serializable providers attached to an object, by their ids (what Forge saved as {@code ForgeCaps}), or null. */

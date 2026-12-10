@@ -37,7 +37,7 @@ public class AttachCapabilitiesEvent<T> extends Event {
 
     public void addCapability(ResourceLocation key, ICapabilityProvider cap) {
         if (caps.containsKey(key)) throw new IllegalStateException("Duplicate Capability Key: " + key + " " + cap);
-        caps.put(key, cap);
+        caps.put(key, legacyconnector.v1_20_1.Caps1201.asProvider(cap));
     }
 
     public Map<ResourceLocation, ICapabilityProvider> getCapabilities() {
