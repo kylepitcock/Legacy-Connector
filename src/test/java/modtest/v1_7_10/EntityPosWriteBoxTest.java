@@ -94,4 +94,34 @@ class EntityPosWriteBoxTest {
         assertEquals(0.6F, Entity.mcc$get$stepHeight(hosted), 1e-6F);
         assertEquals(0.6F, host.maxUpStep(), 1e-6F);
     }
+
+    @Test
+    void clientRemoveNotifiesLegacySetDeadWithoutRecursing() throws Exception {
+        var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) f.get(null);
+        var host = (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost)
+                unsafe.allocateInstance(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class);
+        var legacyField = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredField("legacy");
+        legacyField.setAccessible(true);
+        var notify = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredMethod("notifyClientRemoved");
+        notify.setAccessible(true);
+
+        int[] deadCalls = {0};
+        PlainEntity legacy = new PlainEntity() {
+            @Override
+            public void setDead() {
+                deadCalls[0]++;
+                try {
+                    notify.invoke(host);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        };
+        legacyField.set(host, legacy);
+
+        notify.invoke(host);
+        assertEquals(1, deadCalls[0]);
+    }
 }

@@ -72,10 +72,25 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
         if (accessor == WATCHER && legacy != null && level().isClientSide()) legacy.mcc$dataWatcher().mcc$fromTag(entityData.get(WATCHER));
     }
 
+    private boolean notifyingDead;
+
     @Override
     public void remove(net.minecraft.world.entity.Entity.RemovalReason reason) {
         legacyconnector.v1_7_10.net.minecraft.entity.EntityTracker.mcc$noteRemoved(legacy, level());
         super.remove(reason);
+        if (level() != null && level().isClientSide()) notifyClientRemoved();
+    }
+
+    /** 1.7.10's WorldClient.removeEntityFromWorld called entity.setDead(), where entities stop looping sounds and client helpers. */
+    void notifyClientRemoved() {
+        if (legacy == null || notifyingDead) return;
+        notifyingDead = true;
+        try {
+            legacy.setDead();
+        } catch (RuntimeException | LinkageError ignored) {
+        } finally {
+            notifyingDead = false;
+        }
     }
 
     // ------------------------------------------------------------------ ticking
