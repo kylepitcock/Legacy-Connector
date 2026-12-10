@@ -106,13 +106,8 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         for (var slot : menu.slots) {
             if (slot.isActive() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) hoveredSlot = slot;
         }
-        // the legacy GUI draws its own slots and knows nothing of the drag: mark the slots the stack will be split over
-        if (held != null && draggedOver.size() > 1) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(0.0F, 0.0F, 300.0F);
-            for (var slot : draggedOver) graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0x60FFFFFF);
-            graphics.pose().popPose();
-        }
+        // the legacy GUI draws its own slots and knows nothing of the drag: show what each slot will hold, as the modern screen does
+        if (held != null && draggedOver.size() > 1) renderDragSplit(graphics);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background(this, graphics, mouseX, mouseY));
         graphics.pose().pushPose();
         graphics.pose().translate(leftPos, topPos, 0.0F);
@@ -121,6 +116,25 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         } finally {
             graphics.pose().popPose();
         }
+    }
+
+    /** The slots of a drag split: highlighted, each with the item and the count it gets when the button is released. */
+    private void renderDragSplit(GuiGraphics graphics) {
+        var carried = menu.getCarried();
+        if (carried.isEmpty()) return;
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 300.0F);
+        for (var slot : draggedOver) {
+            int x = leftPos + slot.x, y = topPos + slot.y;
+            int max = Math.min(carried.getMaxStackSize(), slot.getMaxStackSize(carried));
+            int count = net.minecraft.world.inventory.AbstractContainerMenu.getQuickCraftPlaceCount(draggedOver, held.button(), carried)
+                    + slot.getItem().getCount();
+            graphics.fill(x, y, x + 16, y + 16, 0x80FFFFFF);
+            var shown = carried.copyWithCount(Math.min(count, max));
+            graphics.renderItem(shown, x, y);
+            graphics.renderItemDecorations(font, shown, x, y, count > max ? net.minecraft.ChatFormatting.YELLOW.toString() + max : null);
+        }
+        graphics.pose().popPose();
     }
 
     @Override
