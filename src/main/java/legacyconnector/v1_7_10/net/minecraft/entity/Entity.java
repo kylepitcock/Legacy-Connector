@@ -579,6 +579,7 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.setYRot(v);
+            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) ClientYaw.syncHead(m, v);
         } else {
             e.mcc$local_rotationYaw = v;
         }
@@ -607,8 +608,20 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.yRotO = v;
+            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) ClientYaw.syncPrevHead(m, v);
         } else {
             e.mcc$local_prevRotationYaw = v;
+        }
+    }
+
+    /** Client-only head-yaw sync for camera stand-ins, isolated so dedicated servers never load {@code RemotePlayer}. */
+    private static final class ClientYaw {
+        static void syncHead(net.minecraft.world.entity.Entity m, float v) {
+            if (m instanceof net.minecraft.client.player.RemotePlayer rp) rp.setYHeadRot(v);
+        }
+
+        static void syncPrevHead(net.minecraft.world.entity.Entity m, float v) {
+            if (m instanceof net.minecraft.client.player.RemotePlayer rp) rp.yHeadRotO = v;
         }
     }
 
