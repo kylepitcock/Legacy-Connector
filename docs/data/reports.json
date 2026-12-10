@@ -1949,7 +1949,7 @@
    "mod": "The Mists of RioV 2.1.9",
    "mc": "1.6.4 (in development)",
    "status": "partial",
-   "details": "What works Mod loads; all 36 entity types register and render correctly /summon works for any mob, they behave and talk correctly These DO spawn naturally: The Shadow, Vravinite (verified via /kill @e and encounter) What doesn’t work All other RioV mobs never spawn naturally — in overworld and all 4 mod dimensions. Repeated /kill @e[type=mobid] + waiting shows “no entities found” each time. Biome…",
+   "details": "What works Mod loads; all 36 entity types register and render correctly /summon works for any mob, they behave and talk correctly These DO spawn naturally: The Shadow, Vravinite (verified via /kill @e and encounter) What doesn’t work All other RioV mobs never spawn naturally — in overworld and all 4 mod dimensions. Repeated /kill @e[type=mobid] + waiting shows “no entities found” each time. There…",
    "lc": "0.5.6",
    "neoforge": "21.1.235",
    "link": "https://dl2.worldofmods.com/en/manual/4411/1796802627/1126a8e3c4c5c1be3259919b7cb7163a19b5c2b9/",
