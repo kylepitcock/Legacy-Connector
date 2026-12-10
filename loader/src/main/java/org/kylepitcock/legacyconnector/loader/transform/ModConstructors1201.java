@@ -84,7 +84,10 @@ final class ModConstructors1201 {
             bridge.visitInsn(Opcodes.RETURN);
             bridge.visitMaxs(params.length + 2, 3);
             bridge.visitEnd();
-            original.access &= ~(Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
+            // every public constructor, not only the delegated one: a mod may keep a no-argument one beside it for older Forge
+            for (MethodNode m : n.methods) {
+                if (m == original || m.name.equals("<init>") && (m.access & Opcodes.ACC_PUBLIC) != 0) m.access &= ~(Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
+            }
             List<MethodNode> methods = new ArrayList<>(n.methods);
             methods.add(bridge);
             n.methods = methods;

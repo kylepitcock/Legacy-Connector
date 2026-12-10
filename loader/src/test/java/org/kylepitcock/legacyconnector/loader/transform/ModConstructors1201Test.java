@@ -38,6 +38,14 @@ class ModConstructors1201Test implements Opcodes {
     }
 
     @Test
+    void aSecondPublicConstructorIsHidden() {
+        ClassNode n = mod("(" + CONTEXT + ")V");
+        n.methods.add(0, mod("()V").methods.get(0));
+        assertEquals(1, ModConstructors1201.apply(List.of(n)));
+        assertEquals(1, n.methods.stream().filter(m -> m.name.equals("<init>") && (m.access & ACC_PUBLIC) != 0).count());
+    }
+
+    @Test
     void plainConstructorsAreUntouched() {
         ClassNode n = mod("(Lnet/neoforged/bus/api/IEventBus;)V");
         assertEquals(0, ModConstructors1201.apply(List.of(n)));
