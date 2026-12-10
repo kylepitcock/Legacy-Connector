@@ -747,6 +747,32 @@ public final class EventBridge1710 {
     }
 
     /**
+     * FML's RenderTickEvent.Phase.START: posted at {@code RenderFrameEvent.Pre}, before world &amp; camera rendering, so
+     * mods that steer entities or update camera/render-view state here take effect in the same frame.
+     */
+    public static void renderTickStart(float partial) {
+        frameShiftY = 0;
+        if (!wants(fml(), TickEvent.RenderTickEvent.class)) return;
+        try {
+            fml().post(new TickEvent.RenderTickEvent(TickEvent.Phase.START, partial));
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Hud").warn("A render tick handler failed: {}", e.toString());
+        }
+    }
+
+    /**
+     * Fallback for FML's RenderTickEvent.Phase.END when no HUD pass ran (e.g., while a screen is open).
+     */
+    public static void renderTickEndNoGui(float partial) {
+        if (!wants(fml(), TickEvent.RenderTickEvent.class)) return;
+        try {
+            fml().post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, partial));
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Hud").warn("A render tick handler failed: {}", e.toString());
+        }
+    }
+
+    /**
      * FML's RenderTickEvent: posted once per frame at the start and the end of the HUD pass, inside a GUI render frame so the
      * legacy drawing that mods do from it (oxygen and radiation meters, custom HUDs) has somewhere to draw.
      */
