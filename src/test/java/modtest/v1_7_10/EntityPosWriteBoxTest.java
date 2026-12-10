@@ -35,4 +35,9 @@ class EntityPosWriteBoxTest {
         assertTrue(new PlainEntity().mcc$posWriteMovesBox());
         assertFalse(new CustomMoveEntity().mcc$posWriteMovesBox());
     }
+
+    @Test
+    void field70135KDefaultsToTrue() {
+        assertTrue(new PlainEntity().field_70135_K);
+    }
 }

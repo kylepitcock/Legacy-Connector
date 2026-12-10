@@ -140,6 +140,8 @@ public abstract class Entity implements ICommandSender {
     @Deprecated
     public boolean ignoreFrustumCheck;
     private boolean mcc$local_ignoreFrustumCheck;
+    /** Vanilla 1.7.10 {@code field_70135_K}: allows sliding along remaining axes when another axis collides. */
+    public boolean field_70135_K = true;
     /** Phantom field: accesses are redirected to {@code mcc$get$width}. */
     @Deprecated
     public float width;
