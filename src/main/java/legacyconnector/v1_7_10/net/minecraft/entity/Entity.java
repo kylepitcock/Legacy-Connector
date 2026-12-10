@@ -965,7 +965,17 @@ public abstract class Entity implements ICommandSender {
      */
     public static AxisAlignedBB mcc$get$boundingBox(Entity e) {
         var m = e.mcc$entity;
-        if (m == null) return AxisAlignedBB.getBoundingBox(e.mcc$local_posX - 0.3, e.mcc$local_posY, e.mcc$local_posZ - 0.3, e.mcc$local_posX + 0.3, e.mcc$local_posY + 1.8, e.mcc$local_posZ + 0.3);
+        if (m == null) {
+            if (e.mcc$bbLive == null) {
+                double hw = (e.mcc$local_width > 0.0F ? e.mcc$local_width : 0.6F) * 0.5D;
+                double h = e.mcc$local_height > 0.0F ? e.mcc$local_height : 1.8F;
+                double minY = e.mcc$local_posY - e.yOffset;
+                e.mcc$bbLive = AxisAlignedBB.getBoundingBox(
+                        e.mcc$local_posX - hw, minY, e.mcc$local_posZ - hw,
+                        e.mcc$local_posX + hw, minY + h, e.mcc$local_posZ + hw);
+            }
+            return e.mcc$bbLive;
+        }
         var live = e.mcc$bbLive;
         double[] seen = e.mcc$bbSeen;
         if (live == null) {
@@ -1124,6 +1134,12 @@ public abstract class Entity implements ICommandSender {
             mcc$set$posX(this, x);
             mcc$set$posY(this, y);
             mcc$set$posZ(this, z);
+            if (mcc$bbLive != null) {
+                double hw = (mcc$local_width > 0.0F ? mcc$local_width : 0.6F) * 0.5D;
+                double h = mcc$local_height > 0.0F ? mcc$local_height : 1.8F;
+                double minY = y - yOffset;
+                mcc$bbLive.setBounds(x - hw, minY, z - hw, x + hw, minY + h, z + hw);
+            }
         }
     }
 
@@ -1462,7 +1478,15 @@ public abstract class Entity implements ICommandSender {
     public void setSize(float width, float height) {
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
-        else if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity) {
+        else if (mcc$entity == null) {
+            mcc$local_width = width;
+            mcc$local_height = height;
+            if (mcc$bbLive != null) {
+                mcc$bbLive.maxX = mcc$bbLive.minX + width;
+                mcc$bbLive.maxY = mcc$bbLive.minY + height;
+                mcc$bbLive.maxZ = mcc$bbLive.minZ + width;
+            }
+        } else if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity) {
             // players and vanilla mobs: the modern entity takes its size from its type and pose, so the size is kept on the side
             org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setSize(mcc$entity, width, height);
         }
