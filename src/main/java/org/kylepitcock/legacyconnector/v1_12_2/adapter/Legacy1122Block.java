@@ -100,6 +100,7 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
     private final boolean lightOpacity;
     private final boolean slipperiness;
     private final boolean dropsList;
+    private final boolean harvestRule;
     /** The mod overrides dropBlockAsItemWithChance (a crop's rare extra seed is spawned there, not in getDrops). */
     private final boolean dropWithChance;
     private final boolean pickBlock;
@@ -162,6 +163,7 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
         this.dropWithChance = overrides(legacy, "dropBlockAsItemWithChance", W, P, S, float.class, int.class);
         this.dropsList = overrides(legacy, "getDrops", legacyconnector.v1_12_2.net.minecraft.util.NonNullList.class, A, P, S, int.class)
                 || overrides(legacy, "getDrops", A, P, S, int.class);
+        this.harvestRule = overrides(legacy, "canHarvestBlock", A, P, EntityPlayer.class);
         this.pickBlock = overrides(legacy, "getPickBlock", S, legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult.class, W, P, EntityPlayer.class);
         this.powerSource = overrides(legacy, "canProvidePower", S);
         this.expDrop = overrides(legacy, "getExpDrop", S, A, P, int.class);
@@ -961,6 +963,20 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
             }
         }
         return super.getDestroyProgress(state, player, getter, pos);
+    }
+
+    /** Forge's per-block rule of who gets the drops: IC2's cables are metal that any hand harvests. */
+    @Override
+    public boolean canHarvestBlock(BlockState state, net.minecraft.world.level.BlockGetter getter, BlockPos pos, Player player) {
+        if (harvestRule) {
+            try {
+                return legacy.canHarvestBlock(WorldBridge1122.access(getter), pos(pos), player(player));
+            } catch (RuntimeException | LinkageError e) {
+                LegacyCall.failed("canHarvestBlock", legacy, e, null);
+                failure("canHarvestBlock", e);
+            }
+        }
+        return super.canHarvestBlock(state, getter, pos, player);
     }
 
     // ------------------------------------------------------------------ redstone
