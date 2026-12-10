@@ -1955,6 +1955,18 @@
    "link": "https://dl2.worldofmods.com/en/manual/4411/1796802627/1126a8e3c4c5c1be3259919b7cb7163a19b5c2b9/",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 492,
+   "mod": "The Ultimate Pun 1.5",
+   "mc": "1.7.10",
+   "status": "partial",
+   "details": "What works Thrown portal gem / iceorb now creates a portal correctly on landing ✅ Pun dimension (legacyconnector:dim_-7) registers correctly Blocks, items, entities all render fine (census healthy) What doesn’t work The ice world is entirely made of regular ice. In 1.7.10, regular ice counts as a valid mob-spawn surface, so the ice world normally spawns mobs in legacy Minecraft. In modern version…",
+   "lc": "0.5.6",
+   "neoforge": "21.1.235",
+   "link": "https://www.mediafire.com/download/9laxfze9cpx5xdu/Pun+Mod+1.6+-1.7.10.jar",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
