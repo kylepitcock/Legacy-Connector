@@ -1169,6 +1169,11 @@ public final class DataConverter1201 {
 
     private static void advancementBody(JsonObject o, Ctx c) {
         conditionsKey(o, c);
+        // 1.20.1 read an empty "requirements" as "all criteria", as if it were absent; 1.21.1 rejects the advancement (Mana and Artifice writes them)
+        if (o.has("requirements") && o.get("requirements").isJsonArray() && o.getAsJsonArray("requirements").isEmpty()) {
+            o.remove("requirements");
+            c.hit("adv_empty_requirements");
+        }
         if (o.has("display") && o.get("display").isJsonObject()) {
             JsonObject d = o.getAsJsonObject("display");
             if (d.has("icon") && d.get("icon").isJsonObject()) {
