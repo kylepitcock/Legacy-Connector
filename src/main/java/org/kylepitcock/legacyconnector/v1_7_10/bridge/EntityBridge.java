@@ -37,6 +37,7 @@ public final class EntityBridge {
                 org.kylepitcock.legacyconnector.core.ViewLiveness::entityGone);
     }
     private static final java.util.Set<Class<?>> WARNED_HOSTLESS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.concurrent.atomic.AtomicInteger CLIENT_ENTITY_IDS = new java.util.concurrent.atomic.AtomicInteger(-1000);
 
     /** Where extended properties of vanilla entities (players) are kept in the modern persistent data. */
     public static final String EXTENDED_KEY = "LegacyConnectorExtended";
@@ -182,6 +183,7 @@ public final class EntityBridge {
         // a client world refuses addFreshEntity (the server sends entities); 1.6.4 mods spawn client-side helpers themselves (Crafting
         // Dead's hit boxes around every mob, the targets of its client-side bullet ray trace)
         if (level.isClientSide() && level instanceof net.minecraft.client.multiplayer.ClientLevel client) {
+            assignClientOnlyId(entity.mcc$entity);
             client.addEntity(entity.mcc$entity);
             return true;
         }
@@ -209,6 +211,17 @@ public final class EntityBridge {
         } else {
             m.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(target, m.position(), m.getDeltaMovement(), m.getYRot(),
                     m.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+        }
+    }
+
+    static int nextClientEntityId() {
+        return CLIENT_ENTITY_IDS.decrementAndGet();
+    }
+
+    /** Client-only entities must use negative IDs so they never collide with server-assigned positive entity IDs. */
+    static void assignClientOnlyId(net.minecraft.world.entity.Entity modern) {
+        if (modern != null && modern.getId() >= 0) {
+            modern.setId(nextClientEntityId());
         }
     }
 
