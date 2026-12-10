@@ -1955,7 +1955,29 @@ public class World implements IBlockAccess {
             if (song >= 0) live.levelEvent(except, 1010, modern(pos), song);
             return;
         }
+        // 1.12 played door, trapdoor and gate sounds as level events; modern dropped them (and reuses 1011 to stop a record)
+        net.minecraft.sounds.SoundEvent door = mcc$doorSound(type);
+        if (door != null) {
+            live.playSound(except, modern(pos), door, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, live.random.nextFloat() * 0.1F + 0.9F);
+            return;
+        }
         live.levelEvent(except, type, modern(pos), eventData(type, data));
+    }
+
+    private static net.minecraft.sounds.SoundEvent mcc$doorSound(int type) {
+        return switch (type) {
+            case 1005 -> net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN;
+            case 1011 -> net.minecraft.sounds.SoundEvents.IRON_DOOR_CLOSE;
+            case 1006 -> net.minecraft.sounds.SoundEvents.WOODEN_DOOR_OPEN;
+            case 1012 -> net.minecraft.sounds.SoundEvents.WOODEN_DOOR_CLOSE;
+            case 1007 -> net.minecraft.sounds.SoundEvents.WOODEN_TRAPDOOR_OPEN;
+            case 1013 -> net.minecraft.sounds.SoundEvents.WOODEN_TRAPDOOR_CLOSE;
+            case 1008 -> net.minecraft.sounds.SoundEvents.FENCE_GATE_OPEN;
+            case 1014 -> net.minecraft.sounds.SoundEvents.FENCE_GATE_CLOSE;
+            case 1036 -> net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE;
+            case 1037 -> net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN;
+            default -> null;
+        };
     }
 
     public void playBroadcastSound(int id, BlockPos pos, int data) {

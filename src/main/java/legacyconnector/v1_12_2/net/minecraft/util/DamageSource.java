@@ -231,7 +231,15 @@ public class DamageSource {
         var kind = mcc$modernKind(level);
         // a fresh instance (vanilla shares some sources), so the way back names this legacy source only; not cached on this object,
         // since mods set flags on a source after making it
-        var made = new net.minecraft.world.damagesource.DamageSource(kind.typeHolder(), kind.getDirectEntity(), kind.getEntity(), kind.sourcePositionRaw());
+        var position = kind.sourcePositionRaw();
+        var from = kind.getEntity();
+        var by = kind.getDirectEntity();
+        // 1.12 knocked the victim away from the attacker; modern knocks it away from the immediate entity, so a mod's shot that had already
+        // reached past its target pulled it toward the shooter (IC2's mining laser)
+        if (position == null && !explosion && from != null && by != null && by != from && !(by instanceof net.minecraft.world.entity.projectile.Projectile)) {
+            position = from.position();
+        }
+        var made = new net.minecraft.world.damagesource.DamageSource(kind.typeHolder(), by, from, position);
         MCC$MADE.put(made, this);
         return made;
     }

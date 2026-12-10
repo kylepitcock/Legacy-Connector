@@ -897,6 +897,13 @@ public final class Vanilla1122 {
             return m == null ? super.getLightValue(state) : m.getLightEmission();
         }
 
+        /** A lever, button or other signal source: doors and the like close again only when the neighbour that changed says it can give power. */
+        @Override
+        public boolean canProvidePower(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+            var m = modernState();
+            return m != null && m.isSignalSource();
+        }
+
         @Override
         public boolean isOpaqueCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
             var m = modernState();

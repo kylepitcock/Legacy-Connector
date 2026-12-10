@@ -34,6 +34,7 @@ public final class ModernScreens1122 {
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen ws) return new WorldSelectionView(ws);
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) return new CreateWorldView(screen);
             if (screen instanceof net.minecraft.client.gui.screens.options.SoundOptionsScreen) return new SoundOptionsView(screen);
+            if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) return new ChatView(screen);
             if (screen instanceof CreativeModeInventoryScreen cs) return new CreativeView(cs);
             if (screen instanceof InventoryScreen is) return new InventoryView(is);
             if (screen instanceof net.minecraft.client.gui.screens.inventory.MerchantScreen ms) return new MerchantView(ms);
@@ -78,6 +79,29 @@ public final class ModernScreens1122 {
             super(null, null);
             this.modern = new java.lang.ref.WeakReference<>(modern);
             init(this, modern);
+        }
+
+        @Override
+        public Screen mcc$modern() {
+            return modern.get();
+        }
+
+        @Override
+        public void mcc$sync() {
+            Screen s = modern.get();
+            if (s != null) setGuiSize(s.width, s.height);
+        }
+    }
+
+    /** The modern chat as GuiChat: mods ignore their keys while it is open (IC2's jetpack flew when its key was typed). */
+    public static final class ChatView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiChat implements ScreenEvents1122.Modern {
+        private final java.lang.ref.WeakReference<Screen> modern;
+
+        ChatView(Screen modern) {
+            this.modern = new java.lang.ref.WeakReference<>(modern);
+            init(this, modern);
+            // mods that decorate the chat read its input field: an empty one stands in
+            inputField = new legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField(0, fontRenderer, 4, modern.height - 12, modern.width - 4, 12);
         }
 
         @Override
