@@ -296,7 +296,7 @@ tasks.register('apiJar', Jar) {
     description = 'Builds the jar addons compile against (only org.kylepitcock.legacyconnector.api, without api.internal).'
     dependsOn tasks.named('classes')
     archiveBaseName = 'legacyconnector-api'
-    archiveVersion = mod_version
+    archiveVersion = project.version
     destinationDirectory = layout.buildDirectory.dir('dist')
     from(sourceSets.main.output.classesDirs) {
         include 'org/kylepitcock/legacyconnector/api/**'
