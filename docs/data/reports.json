@@ -1931,6 +1931,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/alexs-caves-cacophony",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 490,
+   "mod": "HMGDollsFrontLine 1.12.2_1.1",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "[Tested in creative mode] Items: Fully added, but most of them didn't worked. Guns couldn't shoot bullet. Cores couldn't summon Doll. Blocks: Fully added and some blocks worked. Many blocks like gun rack were invisible. Blocks for spawning mobs couldn't spawn mobs. Blocks for Structure, Biome: Not generated. Tried /locate, but not found. When used blocks for generating structure manually, success…",
+   "lc": "0.5.6",
+   "neoforge": "21.1.267",
+   "link": "https://forum.civa.jp/viewtopic.php?t=36",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
