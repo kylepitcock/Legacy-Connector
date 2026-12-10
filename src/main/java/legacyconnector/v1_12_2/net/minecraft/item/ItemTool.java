@@ -33,6 +33,8 @@ public class ItemTool extends Item {
         this.attackSpeed = attackSpeed;
         String toolClass = this instanceof ItemPickaxe ? "pickaxe" : this instanceof ItemAxe ? "axe" : this instanceof ItemSpade ? "shovel" : null;
         if (toolClass != null && material != null) setHarvestLevel(toolClass, material.getHarvestLevel());
+        // 1.12 put it in this tab unless the mod chose another
+        setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.TOOLS);
     }
 
     /** Forge: full efficiency on blocks one of the tool's classes is effective on, or on the tool's own effective blocks. */

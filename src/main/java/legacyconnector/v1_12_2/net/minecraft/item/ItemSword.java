@@ -9,6 +9,8 @@ public class ItemSword extends Item {
         this.maxStackSize = 1;
         setMaxDamage(material.getMaxUses());
         this.attackDamage = 3.0F + material.getAttackDamage();
+        // 1.12 put it in this tab unless the mod chose another
+        setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.COMBAT);
     }
 
     public float getAttackDamage() {

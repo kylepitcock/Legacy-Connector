@@ -7,6 +7,8 @@ public class ItemHoe extends Item {
         this.toolMaterial = material;
         this.maxStackSize = 1;
         setMaxDamage(material.getMaxUses());
+        // 1.12 put it in this tab unless the mod chose another
+        setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.TOOLS);
     }
 
     public String getMaterialName() {

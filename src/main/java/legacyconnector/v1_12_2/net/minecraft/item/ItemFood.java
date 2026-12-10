@@ -11,6 +11,8 @@ public class ItemFood extends Item {
         this.healAmount = amount;
         this.saturationModifier = saturation;
         this.isWolfsFavoriteMeat = isWolfFood;
+        // 1.12 put it in this tab unless the mod chose another
+        setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.FOOD);
     }
 
     public ItemFood(int amount, boolean isWolfFood) {
