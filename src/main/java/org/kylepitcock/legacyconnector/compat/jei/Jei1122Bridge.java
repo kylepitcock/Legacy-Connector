@@ -838,8 +838,13 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
 
         /** The legacy layout of a recipe: the category's own code run on its wrapper. */
         Layout layoutOf(Recipe recipe) {
+            return layoutOf(recipe, null);
+        }
+
+        Layout layoutOf(Recipe recipe, legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> focus) {
             Ingredients ingredients = new Ingredients();
             Layout layout = new Layout(legacy);
+            layout.focus = focus;
             try {
                 recipe.wrapper().getIngredients(ingredients);
                 if (recipe.wrapper() instanceof legacyconnector.v1_12_2.mezz.jei.api.recipe.wrapper.ICustomCraftingRecipeWrapper custom) {
@@ -855,7 +860,15 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, Recipe recipe, IFocusGroup focuses) {
-            layoutOf(recipe).emit(builder);
+            // categories whose slots cycle through several recipes narrow them to what was looked up (Thermal's Fluid Transposer)
+            legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> focus = null;
+            try {
+                var first = focuses == null ? null : focuses.getAllFocuses().stream().findFirst().orElse(null);
+                if (first != null) focus = legacyFocus(first);
+            } catch (RuntimeException | LinkageError e) {
+                if (FAILED.add(legacy.getClass())) LOG.debug("1.12.2 JEI focus of {} not passed on: {}", uid, e.toString());
+            }
+            layoutOf(recipe, focus).emit(builder);
         }
 
         /** JEI 4 drew the background at the recipe's origin, then the category's extras and the wrapper's info, as legacy GUI drawing. */
@@ -1111,7 +1124,9 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             return (legacyconnector.v1_12_2.mezz.jei.api.gui.IGuiIngredientGroup<T>) items;
         }
 
-        @Override public legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> getFocus() { return null; }
+        legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> focus;
+
+        @Override public legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> getFocus() { return focus; }
         @Override public void setRecipeTransferButton(int posX, int posY) {}
         @Override public void setShapeless() { shapeless = true; }
 
