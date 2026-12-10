@@ -182,6 +182,11 @@ public final class ClientEvents1710 {
     private static long handFrame = -1;
     private static boolean handCanceled;
 
+    /** Current render frame counter (incremented at {@code RenderFrameEvent.Pre}). */
+    public static long currentFrame() {
+        return frame;
+    }
+
     /** 1.7.10's ItemRenderer.updateEquippedItem, run every client tick: the equipped stack follows the held item (#236). */
     private static void syncEquipped() {
         var renderer = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().entityRenderer;

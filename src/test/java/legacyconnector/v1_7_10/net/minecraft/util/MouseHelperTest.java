@@ -1,6 +1,8 @@
 package legacyconnector.v1_7_10.net.minecraft.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,5 +31,19 @@ class MouseHelperTest {
         helper.mcc$updateDelta(500.0D, 300.0D);
         assertEquals(0, helper.deltaX);
         assertEquals(0, helper.deltaY);
+    }
+
+    @Test
+    void tracksConsumedFrameAndClearsOnNextFrameOrReset() {
+        MouseHelper helper = new MouseHelper();
+        helper.mcc$resetCursor();
+        assertFalse(MouseHelper.mcc$isConsumed(10L));
+
+        MouseHelper.mcc$markConsumed(10L);
+        assertTrue(MouseHelper.mcc$isConsumed(10L));
+        assertFalse(MouseHelper.mcc$isConsumed(11L));
+
+        helper.mcc$resetCursor();
+        assertFalse(MouseHelper.mcc$isConsumed(10L));
     }
 }

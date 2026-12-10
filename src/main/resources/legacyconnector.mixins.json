@@ -142,6 +142,7 @@
     "BetaEntityShadowMixin",
     "Am2CameraPositionMixin",
     "Am2MouseMixin",
+    "LegacyMouseHelperMixin",
     "Am2PlayerModelMixin",
     "ClientLevelSkyColorMixin",
     "ClientLevelHorizonB173Mixin",
