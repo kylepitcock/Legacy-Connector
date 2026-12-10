@@ -666,6 +666,11 @@ public final class RecipeBridge {
         for (String name : TAG_NAMES) tags.computeIfAbsent(name, k -> new LinkedHashSet<>());
         Set<String> wood = BlockTagMirror.woodBlocks();
         if (!wood.isEmpty()) tags.computeIfAbsent("logWood", k -> new LinkedHashSet<>()).addAll(BlockTagMirror.itemsOf(wood));
+        // leaves and saplings that no mod put in the ore dictionary: the items say what their blocks are (RedPower's rubber tree)
+        Set<String> leaves = BlockTagMirror.itemsOf(BlockTagMirror.leafBlocks());
+        if (!leaves.isEmpty()) tags.computeIfAbsent("treeLeaves", k -> new LinkedHashSet<>()).addAll(leaves);
+        Set<String> saplings = saplingItems();
+        if (!saplings.isEmpty()) tags.computeIfAbsent("treeSapling", k -> new LinkedHashSet<>()).addAll(saplings);
         CommonTags items = new CommonTags();
         CommonTags blockTags = new CommonTags();
         Set<String> oreItems = new LinkedHashSet<>();
@@ -702,6 +707,39 @@ public final class RecipeBridge {
             blockTags.alsoWherever(block, deep, "c:ores/");
             items.add("c:ores_in_ground/stone", BlockTagMirror.itemsOf(Set.of(block)));
         }
+    }
+
+    /**
+     * The mods' sapling items: every subtype of a {@code BlockSapling}, and subtypes of other plant blocks that are named saplings (1.4.7 mods
+     * keep a sapling and a flower in one plant block, told apart by the item's name only).
+     */
+    private static Set<String> saplingItems() {
+        Set<String> out = new LinkedHashSet<>();
+        for (var block : BlockBridge.modBlocks()) {
+            if (!(block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockBush)) continue;
+            try {
+                Item item = Item.getItemFromBlock(block);
+                if (item == null) continue;
+                boolean all = block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockSapling;
+                for (int meta : metasOf(item)) {
+                    ItemStack stack = new ItemStack(item, 1, meta);
+                    if (!all) {
+                        String name;
+                        try {
+                            name = item.getUnlocalizedName(stack);
+                        } catch (RuntimeException e) {
+                            continue; // a name table that does not have this metadata
+                        }
+                        if (name == null || !name.toLowerCase(java.util.Locale.ROOT).contains("sapling")) continue;
+                    }
+                    collectIds(ingredient(stack), out);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("No sapling tag for {}", block, e);
+            }
+        }
+        out.removeIf(id -> id.startsWith("minecraft:"));
+        return out;
     }
 
     private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {

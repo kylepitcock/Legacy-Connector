@@ -59,6 +59,16 @@ final class BlockTagMirror {
         return out;
     }
 
+    /** The mods' leaf blocks: a {@code BlockLeaves} or the leaves material (the rule of the block tag in {@code Data1710}). */
+    static Set<String> leafBlocks() {
+        Set<String> out = new LinkedHashSet<>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (!(block instanceof LegacyBlockAdapter adapter) || !(adapter.legacy() instanceof legacyconnector.v1_7_10.net.minecraft.block.Block legacy)) continue;
+            if (org.kylepitcock.legacyconnector.v1_7_10.Data1710.isLeaves(legacy)) out.add(BuiltInRegistries.BLOCK.getKey(block).toString());
+        }
+        return out;
+    }
+
     /** The legacy blocks that say they are wood ({@code Block.isWood}, which tree capitators and leaf decay asked). */
     static Set<String> woodBlocks() {
         Set<String> out = new LinkedHashSet<>();

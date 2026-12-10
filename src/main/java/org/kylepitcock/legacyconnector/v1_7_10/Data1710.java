@@ -95,7 +95,7 @@ public final class Data1710 implements GeneratedPack.Contributor {
     }
 
     /** A BlockLeaves subclass or a block of the leaves material. */
-    private static boolean isLeaves(Block b) {
+    public static boolean isLeaves(Block b) {
         if (b instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockLeaves) return true;
         try {
             return b.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.leaves;
