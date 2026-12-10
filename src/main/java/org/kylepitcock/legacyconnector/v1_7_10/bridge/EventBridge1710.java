@@ -1068,7 +1068,7 @@ public final class EventBridge1710 {
             }
         });
         gameBus.addListener((net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) -> {
-            if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.registered() != null && !e.isCanceled()) {
+            if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.registered(e.getEntity()) != null && !e.isCanceled()) {
                 // a mod replaced the player renderer: it draws every player (JBRA), the modern draw is skipped when it did
                 double[] mine = legacyRenderPos(e.getPoseStack(), e.getEntity(), e.getPartialTick());
                 viewerShiftY = e.getEntity() == net.minecraft.client.Minecraft.getInstance().player ? frameShiftY : 0;

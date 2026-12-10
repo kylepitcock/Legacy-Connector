@@ -27,10 +27,28 @@ public final class LegacyPlayerRendererOverride {
     /** The renderer a mod registered for players, or null (vanilla's own, none, or one that failed repeatedly). */
     public static Render registered() {
         if (failures >= MAX_FAILURES) return null;
-        Render r = RenderManager.instance.registeredRenderer(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class);
-        if (r == null) r = RenderManager.instance.registeredRenderer(legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer.class);
-        if (r == null || r instanceof RenderPlayer && r.getClass() == RenderPlayer.class) return null;
-        return r;
+        return resolveRenderer(legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer.class,
+                RenderManager.instance::registeredRenderer);
+    }
+
+    /**
+     * The renderer a mod registered for this player's legacy class or any {@code EntityPlayer} superclass of it
+     * (e.g. a no-op renderer registered for a camera/view dummy player subclass).
+     */
+    public static Render registered(Player player) {
+        if (failures >= MAX_FAILURES) return null;
+        if (player != null && EntityBridge.wrap(player) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer legacy) {
+            return resolveRenderer(legacy.getClass(), RenderManager.instance::registeredRenderer);
+        }
+        return registered();
+    }
+
+    static Render resolveRenderer(Class<?> legacyClass, java.util.function.Function<Class<?>, Render> lookup) {
+        for (Class<?> c = legacyClass; c != null && legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class.isAssignableFrom(c); c = c.getSuperclass()) {
+            Render r = lookup.apply(c);
+            if (r != null && !(r instanceof RenderPlayer && r.getClass() == RenderPlayer.class)) return r;
+        }
+        return null;
     }
 
     /**
@@ -39,7 +57,7 @@ public final class LegacyPlayerRendererOverride {
      */
     public static boolean draw(Player player, float partial, PoseStack pose, MultiBufferSource buffers, int light, double[] at) {
         if (at.length < 4 || at[3] == 0) return false;
-        Render renderer = registered();
+        Render renderer = registered(player);
         if (renderer == null) return false;
         if (!(EntityBridge.wrap(player) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer legacy)) return false;
         var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
