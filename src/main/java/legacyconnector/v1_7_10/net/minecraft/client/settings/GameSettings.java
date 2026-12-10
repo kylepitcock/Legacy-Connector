@@ -20,11 +20,7 @@ public class GameSettings {
     public static int mcc$get$thirdPersonView(GameSettings s) {
         if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return 0;
         try {
-            return switch (modern().getCameraType()) {
-                case FIRST_PERSON -> 0;
-                case THIRD_PERSON_BACK -> 1;
-                case THIRD_PERSON_FRONT -> 2;
-            };
+            return Client.thirdPersonView();
         } catch (RuntimeException | LinkageError e) {
             return 0;
         }
@@ -33,13 +29,29 @@ public class GameSettings {
     public static void mcc$set$thirdPersonView(GameSettings s, int v) {
         if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return;
         try {
+            Client.setThirdPersonView(v);
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+    }
+
+    /** Client-only camera access in its own class so a dedicated server never loads {@code CameraType} while verifying {@link GameSettings}. */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    private static final class Client {
+        static int thirdPersonView() {
+            return switch (modern().getCameraType()) {
+                case FIRST_PERSON -> 0;
+                case THIRD_PERSON_BACK -> 1;
+                case THIRD_PERSON_FRONT -> 2;
+            };
+        }
+
+        static void setThirdPersonView(int v) {
             var type = switch (Math.floorMod(v, 3)) {
                 case 1 -> net.minecraft.client.CameraType.THIRD_PERSON_BACK;
                 case 2 -> net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
                 default -> net.minecraft.client.CameraType.FIRST_PERSON;
             };
             modern().setCameraType(type);
-        } catch (RuntimeException | LinkageError ignored) {
         }
     }
 

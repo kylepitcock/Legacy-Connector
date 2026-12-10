@@ -10,8 +10,7 @@ public class MouseHelper {
 
     /** Captures the mouse again for playing (no screen open). */
     public void grabMouseCursor() {
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.screen == null && mc.isWindowActive()) mc.mouseHandler.grabMouse();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Client.grabMouseCursor();
         mcc$resetCursor();
     }
 
@@ -20,19 +19,39 @@ public class MouseHelper {
      * radial, held on the focus key).
      */
     public void ungrabMouseCursor() {
-        net.minecraft.client.Minecraft.getInstance().mouseHandler.releaseMouse();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Client.ungrabMouseCursor();
         mcc$resetCursor();
     }
 
     public void mouseXYChange() {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return;
         try {
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc == null || mc.mouseHandler == null) return;
-            mcc$updateDelta(mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
-            mcc$markConsumed(org.kylepitcock.legacyconnector.v1_7_10.client.ClientEvents1710.currentFrame());
+            if (Client.updateFromMouse(this)) {
+                mcc$markConsumed(org.kylepitcock.legacyconnector.v1_7_10.client.ClientEvents1710.currentFrame());
+            }
         } catch (RuntimeException | LinkageError e) {
             deltaX = 0;
             deltaY = 0;
+        }
+    }
+
+    /** Client-only Minecraft/MouseHandler access in its own class so a dedicated server never loads {@code Minecraft} while verifying {@link MouseHelper}. */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    private static final class Client {
+        static void grabMouseCursor() {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.screen == null && mc.isWindowActive()) mc.mouseHandler.grabMouse();
+        }
+
+        static void ungrabMouseCursor() {
+            net.minecraft.client.Minecraft.getInstance().mouseHandler.releaseMouse();
+        }
+
+        static boolean updateFromMouse(MouseHelper helper) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc == null || mc.mouseHandler == null) return false;
+            helper.mcc$updateDelta(mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
+            return true;
         }
     }
 
