@@ -979,6 +979,14 @@ public final class RenderContext {
         s.additiveAlpha = s.additive && src == 770; // GL_SRC_ALPHA
     }
 
+    public static int blendSrc() {
+        return st().blendSrc;
+    }
+
+    public static int blendDst() {
+        return st().blendDst;
+    }
+
     public static void setLineWidth(float width) {
         st().lineWidth = width;
         if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
@@ -1177,7 +1185,7 @@ public final class RenderContext {
         Frame frame=s.frames.peek();boolean exactDepthState=frame!=null&&frame.exactDepthState;
         // Untextured world glows (AM2's lectern rays) must not occlude geometry behind their transparent edges.
         boolean depthState = (gui(s) != null || exactDepthState || itemMask(s, s.depthFunc)) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
-                || !s.texture2d && s.blend && !s.depthWrite;
+                || s.blend && !s.depthWrite;
         boolean blendState = s.blend && (exactDepthState || s.blendSrc != 770 || s.blendDst != 771);
         if (!depthState && !blendState) return base;
         // -1: the part is not carried, the base type's own state stays (a translucent type's depth writes are off)

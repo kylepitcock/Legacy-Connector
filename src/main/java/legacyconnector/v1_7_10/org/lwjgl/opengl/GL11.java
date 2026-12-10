@@ -89,8 +89,9 @@ public class GL11 extends GL11Guard {
 
     /** The matrix stack is emulated, so the current model-view and projection matrices come from the render context. */
     public static void glGetFloat(int pname, FloatBuffer params) {
-        if (pname == GL_MODELVIEW_MATRIX && RenderContext.pose() != null) {
-            RenderContext.readModelView(params);
+        if (pname == GL_MODELVIEW_MATRIX) {
+            if (RenderContext.pose() != null) RenderContext.readModelView(params);
+            else if (RenderSystem.isOnRenderThread()) RenderSystem.getModelViewMatrix().get(params.position(), params);
         } else if (pname == GL_PROJECTION_MATRIX && RenderSystem.isOnRenderThread()) {
             RenderSystem.getProjectionMatrix().get(params.position(), params);
         } else if (pname == GL_CURRENT_COLOR) {
@@ -150,6 +151,8 @@ public class GL11 extends GL11Guard {
     }
 
     public static int glGetInteger(int pname) {
+        if (pname == 3041) return RenderContext.blendSrc(); // GL_BLEND_SRC
+        if (pname == 3040) return RenderContext.blendDst(); // GL_BLEND_DST
         if (pname == GL_TEXTURE_BINDING_2D && RenderSystem.isOnRenderThread() && RenderContext.onDefaultTextureUnit()) {
             // legacy code saves the bound texture and binds it back after an overlay pass (eyes, glow layers); the binding it drew with is the
             // emulated one, which the real GL binding does not follow

@@ -39,6 +39,35 @@ public class ActiveRenderInfo {
         rotationXZ = (float) Math.cos(pitch);
     }
 
+    /** Populates {@link #modelview}, {@link #projection}, and {@link #viewport} from the current frame's camera. */
+    public static void mcc$updateMatrices(org.joml.Matrix4f mv, org.joml.Matrix4f proj, int width, int height) {
+        if (mv != null) {
+            modelview.clear();
+            mv.get(0, modelview);
+            modelview.rewind();
+        }
+        if (proj != null) {
+            projection.clear();
+            proj.get(0, projection);
+            projection.rewind();
+        }
+        viewport.clear();
+        viewport.put(0).put(0).put(width).put(height);
+        viewport.rewind();
+    }
+
+    static int viewportEntry(int index) {
+        return viewport.get(index);
+    }
+
+    static float modelviewEntry(int index) {
+        return modelview.get(index);
+    }
+
+    static float projectionEntry(int index) {
+        return projection.get(index);
+    }
+
     /**
      * Recomputes the billboard rotations from the player's look, mirrored for the front-facing third-person view
      * (as 1.7.10 did). The camera offset stays 0 (see {@link #objectX}).
