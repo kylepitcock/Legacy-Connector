@@ -68,6 +68,10 @@ public final class BuildHeightRewriter {
             if (m.name.equals("getServerGuiElement") || m.name.equals("getClientGuiElement")) continue;
             int[] slots = slots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
             if (slots == null) {
+                int[] dSlots = doubleSlots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
+                if (dSlots != null && !storesTo(m, dSlots[0])) {
+                    rewritten += worldDoubleY(m, dSlots[0], dSlots[1], helperArg);
+                }
                 rewritten += tileLocals(m, world, helperArg);
                 if (worldField == null) worldField = worldField(node, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
                 if (!worldField.isEmpty()) rewritten += doubleY(node, m, worldField, helperArg);
@@ -263,6 +267,78 @@ public final class BuildHeightRewriter {
         l.add(new VarInsnNode(Opcodes.ALOAD, worldSlot));
         l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, name, desc, false));
         return l;
+    }
+
+    /** {world slot, y slot} of the first (world, double, double, double) run of parameters, or null. */
+    private static int[] doubleSlots(MethodNode m, java.util.function.Predicate<String> isWorld) {
+        Type[] args = Type.getArgumentTypes(m.desc);
+        int slot = (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1;
+        for (int i = 0; i < args.length; i++) {
+            if (i + 3 < args.length && args[i].getSort() == Type.OBJECT && args[i + 1] == Type.DOUBLE_TYPE
+                    && args[i + 2] == Type.DOUBLE_TYPE && args[i + 3] == Type.DOUBLE_TYPE
+                    && isWorld.test(args[i].getInternalName())) {
+                return new int[] {slot, slot + 3};
+            }
+            slot += args[i].getSize();
+        }
+        return null;
+    }
+
+    /**
+     * Handles {@code (World, double x, double y, double z, ...)} helpers that truncate {@code y} (or {@code y + 0.5})
+     * into an {@code int} local and then test {@code yi < 0} / {@code yi > 255} or {@code (yi +- offset) < 0} / {@code > 255}.
+     */
+    private static int worldDoubleY(MethodNode m, int worldSlot, int doubleYSlot, String helperArg) {
+        int n = 0;
+        java.util.Set<Integer> yIntSlots = new java.util.HashSet<>();
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DLOAD || ((VarInsnNode) insn).var != doubleYSlot) continue;
+            AbstractInsnNode after = insn.getNext();
+            if (after != null && (after.getOpcode() == Opcodes.LDC || after.getOpcode() == Opcodes.DCONST_1)
+                    && after.getNext() != null && (after.getNext().getOpcode() == Opcodes.DADD || after.getNext().getOpcode() == Opcodes.DSUB)) {
+                after = after.getNext().getNext();
+            }
+            if (after != null && after.getOpcode() == Opcodes.D2I) {
+                AbstractInsnNode floored = floor(m, after);
+                n++;
+                if (floored.getNext() != null && floored.getNext().getOpcode() == Opcodes.ISTORE) {
+                    yIntSlots.add(((VarInsnNode) floored.getNext()).var);
+                }
+                insn = floored;
+            }
+        }
+        if (yIntSlots.isEmpty()) return n;
+        int boundsRewritten = 0;
+        InsnList insns = m.instructions;
+        for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.ILOAD || !yIntSlots.contains(((VarInsnNode) insn).var)) continue;
+            AbstractInsnNode valueEnd = insn;
+            AbstractInsnNode next = insn.getNext();
+            if (next != null && next.getOpcode() == Opcodes.ILOAD && next.getNext() != null
+                    && (next.getNext().getOpcode() == Opcodes.IADD || next.getNext().getOpcode() == Opcodes.ISUB)) {
+                valueEnd = next.getNext();
+                next = valueEnd.getNext();
+            }
+            if (next == null) break;
+            int op = next.getOpcode();
+            if (op == Opcodes.IFLT || op == Opcodes.IFGE || op == Opcodes.IFLE || op == Opcodes.IFGT) {
+                JumpInsnNode jump = (JumpInsnNode) next;
+                insns.insert(valueEnd, helper(worldSlot, "bottom", helperArg));
+                jump.setOpcode(op - Opcodes.IFLT + Opcodes.IF_ICMPLT);
+                insn = jump;
+                boundsRewritten++;
+            } else if (op == Opcodes.SIPUSH && (((IntInsnNode) next).operand == 256 || ((IntInsnNode) next).operand == 255)
+                    && next.getNext() != null && next.getNext().getOpcode() >= Opcodes.IF_ICMPEQ && next.getNext().getOpcode() <= Opcodes.IF_ICMPLE) {
+                String name = ((IntInsnNode) next).operand == 256 ? "top" : "lastY";
+                AbstractInsnNode jump = next.getNext();
+                insns.insert(valueEnd, helper(worldSlot, name, helperArg));
+                insns.remove(next);
+                insn = jump;
+                boundsRewritten++;
+            }
+        }
+        if (boundsRewritten > 0) m.maxStack += 1;
+        return n + boundsRewritten;
     }
 
     /** {world slot, y slot} of the first (world, int, int, int) run of parameters, or null. */

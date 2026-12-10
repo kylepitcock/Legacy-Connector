@@ -336,4 +336,36 @@ class BuildHeightRewriterTest implements Opcodes {
         rayLoop(o, "(IDDD)V");
         assertEquals(0, BuildHeightRewriter.apply(o, hierarchy(), LegacyVersion.V1_7_10), "x, y, z are not the first parameters");
     }
+
+    @Test
+    void worldDoubleYRewritesOffsetBoundsAndFloorsConversion() {
+        ClassNode n = node();
+        MethodNode m = method(n, ACC_PUBLIC | ACC_STATIC, "(L" + WORLD + ";DDDIIZ)V");
+        m.maxLocals = 12;
+        Label out = new Label();
+        m.visitVarInsn(DLOAD, 3);
+        m.visitLdcInsn(0.5D);
+        m.visitInsn(DADD);
+        m.visitInsn(D2I);
+        m.visitVarInsn(ISTORE, 10);
+        m.visitVarInsn(ILOAD, 10);
+        m.visitVarInsn(ILOAD, 11);
+        m.visitInsn(IADD);
+        m.visitJumpInsn(IFLT, out);
+        m.visitVarInsn(ILOAD, 10);
+        m.visitVarInsn(ILOAD, 11);
+        m.visitInsn(IADD);
+        m.visitIntInsn(SIPUSH, 255);
+        m.visitJumpInsn(IF_ICMPLE, out);
+        m.visitInsn(RETURN);
+        m.visitLabel(out);
+        m.visitInsn(RETURN);
+
+        assertEquals(3, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        assertEquals(List.of(
+                DLOAD + " 3", String.valueOf(LDC), String.valueOf(DADD), INVOKESTATIC + " floor(D)I", ISTORE + " 10",
+                ILOAD + " 10", ILOAD + " 11", String.valueOf(IADD), ALOAD + " 0", helperCall("bottom"), String.valueOf(IF_ICMPLT),
+                ILOAD + " 10", ILOAD + " 11", String.valueOf(IADD), ALOAD + " 0", helperCall("lastY"), String.valueOf(IF_ICMPLE),
+                String.valueOf(RETURN), String.valueOf(RETURN)), ops(m));
+    }
 }
