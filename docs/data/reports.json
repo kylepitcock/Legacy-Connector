@@ -1967,6 +1967,18 @@
    "link": "https://www.mediafire.com/download/9laxfze9cpx5xdu/Pun+Mod+1.6+-1.7.10.jar",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 494,
+   "mod": "mna-forge-1.20.1-3.1.11-all.jar",
+   "mc": "1.20.1 (Forge)",
+   "status": "partial",
+   "details": "The two previous crashes relating to this mod have been solved. Entering water and gaining the \"Soaked\" status effect causes the game to kick you with a \"Network Protocol Error\", including in singleplayer.",
+   "lc": "legacyconnector-0.5.6-nightly.322.4b3ad…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/mana-and-artifice/files/6847805",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
