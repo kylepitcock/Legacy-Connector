@@ -430,7 +430,7 @@
    "neoforge": "21.1.265",
    "link": "",
    "date": "2026-11-06",
-   "open": true
+   "open": false
   },
   {
    "issue": 182,
@@ -490,7 +490,7 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/sorceryfight",
    "date": "2026-11-08",
-   "open": true
+   "open": false
   },
   {
    "issue": 222,
@@ -634,7 +634,7 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/epic-core-api/files/9205518",
    "date": "2026-11-11",
-   "open": true
+   "open": false
   },
   {
    "issue": 252,
@@ -958,7 +958,7 @@
    "neoforge": "21.1.266",
    "link": "https://www.curseforge.com/minecraft/mc-mods/thermal-expansion/download/5372749",
    "date": "2026-11-17",
-   "open": true
+   "open": false
   },
   {
    "issue": 303,
