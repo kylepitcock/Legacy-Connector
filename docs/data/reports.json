@@ -1811,6 +1811,18 @@
    "link": "https://modrinth.com/project/UL3vh4JK",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 479,
+   "mod": "Prehistoric_Fauna-2.3.3.jar",
+   "mc": "1.20.1 (Forge)",
+   "status": "crashes",
+   "details": "Crashes the game on start with a cause of Caused by 0: java.lang.RuntimeException: java.lang.IllegalArgumentException: Attempting to register a listener object of type class superlord.prehistoricfauna.client.ClientProxy, however its supertype class superlord.prehistoricfauna.common.CommonProxy has a @SubscribeEvent method: public static void superlord.prehistoricfauna.common.CommonProxy.onBlockCl…",
+   "lc": "ee71ebb",
+   "neoforge": "21.1.257",
+   "link": "https://modrinth.com/mod/prehistoric-fauna",
+   "date": "2026-12-10",
+   "open": true
   }
  ]
 }
