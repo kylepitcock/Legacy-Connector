@@ -48,6 +48,12 @@ public final class BuildHeightRewriter {
 
     /** Number of comparisons rewritten in the class. */
     public static int apply(ClassNode node, Hierarchy hierarchy, LegacyVersion version) {
+        if (version.family() == LegacyVersion.V1_12_2) {
+            // 1.12.2 code takes positions as BlockPos (no int heights to widen), but (int) posY truncates there too
+            int floored = 0;
+            for (MethodNode m : node.methods) if (m.instructions != null) floored += floorPosY(m);
+            return floored;
+        }
         if (version.family() != LegacyVersion.V1_7_10) return 0;
         String world = version.linkPrefix() + "net/minecraft/world/World";
         String access = version.linkPrefix() + "net/minecraft/world/IBlockAccess";
