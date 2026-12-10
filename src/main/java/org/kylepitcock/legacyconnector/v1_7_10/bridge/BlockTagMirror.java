@@ -17,7 +17,9 @@ import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
  * The block side of ore dictionary tags. The ore dictionary lists item stacks, so only item tags were written and an ore, storage block, log or
  * sapling had its tag in the inventory but not in the world (veins, tree fellers and modern recipes check block tags). A block gets the tag when
  * every item that places it is in the item tag, so a block that keeps unrelated subtypes in one block is not tagged whole. Blocks that answer
- * Forge's {@code isWood} with true are logs whatever the mod named them in the ore dictionary (RedPower's rubber wood is "woodRubber").
+ * Forge's {@code isWood} with true are logs whatever the mod named them in the ore dictionary (RedPower's rubber wood is "woodRubber"),
+ * unless they are something made of wood: before 1.7 {@code isWood} only meant "leaves next to me do not decay", and Forestry's planks and
+ * fences answer it too.
  */
 final class BlockTagMirror {
     private BlockTagMirror() {}
@@ -63,6 +65,7 @@ final class BlockTagMirror {
         for (Block block : BuiltInRegistries.BLOCK) {
             if (!(block instanceof LegacyBlockAdapter adapter) || !(adapter.legacy() instanceof legacyconnector.v1_7_10.net.minecraft.block.Block legacy)) continue;
             if (!LegacyBlockAdapter.overrides(legacy, "isWood", IBlockAccess.class, int.class, int.class, int.class)) continue;
+            if (madeOfWood(legacy)) continue;
             try {
                 if (legacy.isWood(null, 0, 0, 0)) out.add(BuiltInRegistries.BLOCK.getKey(block).toString());
             } catch (RuntimeException | LinkageError ignored) {
@@ -70,5 +73,15 @@ final class BlockTagMirror {
             }
         }
         return out;
+    }
+
+    private static boolean madeOfWood(legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        if (block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockFence || block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockFenceGate
+                || block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockStairs || block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockSlab
+                || block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockDoor) return true;
+        for (Class<?> c = block.getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+            if (WoodProducts.named(c.getSimpleName())) return true;
+        }
+        return WoodProducts.named(block.getUnlocalizedName());
     }
 }
