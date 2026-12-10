@@ -143,6 +143,7 @@
     "Am2CameraPositionMixin",
     "Am2MouseMixin",
     "LegacyMouseHelperMixin",
+    "LegacyCameraPickMixin",
     "Am2PlayerModelMixin",
     "ClientLevelSkyColorMixin",
     "ClientLevelHorizonB173Mixin",
