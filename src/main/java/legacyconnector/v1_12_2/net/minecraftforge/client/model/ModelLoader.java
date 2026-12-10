@@ -230,7 +230,9 @@ public class ModelLoader extends legacyconnector.v1_12_2.net.minecraft.client.re
 
         @Override
         public IModel loadModel(ResourceLocation modelLocation) throws Exception {
-            return ModelLoaderRegistry.getModel(modelLocation);
+            // Never through the custom loaders: one of them asks this for the plain model of the file it is loading itself (CTM), which
+            // through the registry came straight back to it until the stack overflowed.
+            return ModelLoaderRegistry.mcc$gameModel(modelLocation);
         }
 
         @Override
