@@ -217,7 +217,8 @@ public final class ItemCallbacks {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Tooltip of {} failed: {}", legacy, e.toString());
             }
         }
-        for (Object o : lines) if (o != name) out.add(LegacyText.literal(String.valueOf(o)));
+        // 1.7.10's getItemToolTip drew every line below the name in grey (a formatting code in the line still wins)
+        for (Object o : lines) if (o != name) out.add(LegacyText.literal(String.valueOf(o)).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     /**
