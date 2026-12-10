@@ -1114,6 +1114,8 @@ public final class EventBridge1710 {
             double[] at = legacyRenderPos(e.getPoseStack(), e.getEntity(), partial);
             double x = at[0], y = at[1], z = at[2];
             viewerShiftY = e.getEntity() == net.minecraft.client.Minecraft.getInstance().player ? frameShiftY : 0;
+            boolean prevInRenderPlayer = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent;
+            legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = true;
             try {
                 var pre = new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre(player, legacyRenderPlayer(), partial, x, y, z);
                 if (postInWorld(pre, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at)) {
@@ -1123,6 +1125,7 @@ public final class EventBridge1710 {
                 // Specials.Pre/Post are posted from the specials layer (inside the model's matrix, as 1.7.10's renderSpecials did), see postPlayerSpecials
                 syncHiddenParts(e.getRenderer().getModel(), legacyRenderPlayer().modelBipedMain);
             } finally {
+                legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = prevInRenderPlayer;
                 viewerShiftY = 0;
             }
         });
@@ -1133,10 +1136,13 @@ public final class EventBridge1710 {
             double[] at = legacyRenderPos(e.getPoseStack(), e.getEntity(), partial);
             double x = at[0], y = at[1], z = at[2];
             viewerShiftY = e.getEntity() == net.minecraft.client.Minecraft.getInstance().player ? frameShiftY : 0;
+            boolean prevInRenderPlayer = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent;
+            legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = true;
             try {
                 postInWorld(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post(player, legacyRenderPlayer(), partial, x, y, z),
                         e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at);
             } finally {
+                legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = prevInRenderPlayer;
                 viewerShiftY = 0;
             }
         });

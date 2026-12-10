@@ -50,12 +50,13 @@ public class RenderPlayer extends RendererLivingEntity {
         else super.renderOffsetLivingLabel(entity, x, y, z, text, scale, distance);
     }
 
+    public static boolean mcc$inRenderPlayerEvent;
+
     /**
      * Draws the player at (x, y, z) relative to the current matrix through this renderer's models ({@link #modelBipedMain} and the armour
      * models), with the player's own skin: what 1.7.10 mods call to draw a player or fake player somewhere (GUI previews, NPC and morph
      * renderers) and override to pose the models first. It runs the legacy model path rather than the modern PlayerRenderer so that a
-     * subclass's changes to the models and its own texture and scale callbacks are honoured; it posts no RenderPlayerEvent (a handler
-     * that draws the player itself would recurse).
+     * subclass's changes to the models and its own texture and scale callbacks are honoured.
      */
     public void doRender(legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer player, double x, double y, double z, float yaw,
             float partialTicks) {
@@ -63,7 +64,26 @@ public class RenderPlayer extends RendererLivingEntity {
         // player into a GUI translate up by yOffset first (Galacticraft's extended inventory)
         double feet = y - player.yOffset;
         if (player.isSneaking() && !(player instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP)) feet -= 0.125;
-        super.doRender((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) player, x, feet, z, yaw, partialTicks);
+        if (mcc$inRenderPlayerEvent) {
+            super.doRender((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) player, x, feet, z, yaw, partialTicks);
+            return;
+        }
+        boolean prev = mcc$inRenderPlayerEvent;
+        mcc$inRenderPlayerEvent = true;
+        try {
+            var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+            if (bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre.class)) {
+                if (bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre(player, this, partialTicks, x, y, z))) {
+                    return;
+                }
+            }
+            super.doRender((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) player, x, feet, z, yaw, partialTicks);
+            if (bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post.class)) {
+                bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post(player, this, partialTicks, x, y, z));
+            }
+        } finally {
+            mcc$inRenderPlayerEvent = prev;
+        }
     }
 
     @Override
