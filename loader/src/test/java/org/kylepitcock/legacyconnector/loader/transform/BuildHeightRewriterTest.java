@@ -368,4 +368,40 @@ class BuildHeightRewriterTest implements Opcodes {
                 ILOAD + " 10", ILOAD + " 11", String.valueOf(IADD), ALOAD + " 0", helperCall("lastY"), String.valueOf(IF_ICMPLE),
                 String.valueOf(RETURN), String.valueOf(RETURN)), ops(m));
     }
+
+    @Test
+    void voidPosYShiftsNegativeThresholdsAndIgnoresPositiveOrDeepConstants() {
+        ClassNode n = node();
+        MethodNode m = method(n, ACC_PUBLIC, "()V");
+        Label out = new Label();
+        // this.posY > -10.0D -> rewritten
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, "mod/Placer", "posY", "D");
+        m.visitLdcInsn(-10.0D);
+        m.visitInsn(DCMPL);
+        m.visitJumpInsn(IFLE, out);
+        // this.posY > 5.0D -> untouched
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, "mod/Placer", "posY", "D");
+        m.visitLdcInsn(5.0D);
+        m.visitInsn(DCMPL);
+        m.visitJumpInsn(IFLE, out);
+        // this.posY > -100.0D -> untouched
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, "mod/Placer", "posY", "D");
+        m.visitLdcInsn(-100.0D);
+        m.visitInsn(DCMPL);
+        m.visitJumpInsn(IFLE, out);
+        m.visitLabel(out);
+        m.visitInsn(RETURN);
+
+        assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        assertEquals(List.of(
+                ALOAD + " 0", String.valueOf(GETFIELD), ALOAD + " 0", String.valueOf(LDC),
+                INVOKESTATIC + " shiftBottom(Llegacyconnector/v1_7_10/net/minecraft/entity/Entity;D)D",
+                String.valueOf(DCMPL), String.valueOf(IFLE),
+                ALOAD + " 0", String.valueOf(GETFIELD), String.valueOf(LDC), String.valueOf(DCMPL), String.valueOf(IFLE),
+                ALOAD + " 0", String.valueOf(GETFIELD), String.valueOf(LDC), String.valueOf(DCMPL), String.valueOf(IFLE),
+                String.valueOf(RETURN)), ops(m));
+    }
 }

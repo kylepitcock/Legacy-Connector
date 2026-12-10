@@ -12,6 +12,7 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -57,6 +58,7 @@ public final class BuildHeightRewriter {
         if (version.family() != LegacyVersion.V1_7_10) return 0;
         String world = version.linkPrefix() + "net/minecraft/world/World";
         String access = version.linkPrefix() + "net/minecraft/world/IBlockAccess";
+        String entity = version.linkPrefix() + "net/minecraft/entity/Entity";
         String helperArg = "(L" + access + ";)I";
         Map<String, Boolean> worldLike = new HashMap<>();
         String worldField = null;
@@ -64,6 +66,7 @@ public final class BuildHeightRewriter {
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             rewritten += floorPosY(m);
+            rewritten += voidPosY(m, entity);
             // IGuiHandler's (id, player, world, x, y, z): y is a marker there, not a height (Railcraft's entity GUIs pass x = entity id, y = -1)
             if (m.name.equals("getServerGuiElement") || m.name.equals("getClientGuiElement")) continue;
             int[] slots = slots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
@@ -243,6 +246,39 @@ public final class BuildHeightRewriter {
                 n++;
             }
         }
+        return n;
+    }
+
+    /**
+     * Shifts negative {@code Entity.posY} void-threshold checks (e.g. {@code this.posY > -10.0D}) by the world's real
+     * build bottom so projectiles and entities remain valid below {@code y = 0} in modern worlds.
+     */
+    private static int voidPosY(MethodNode m, String entityInternalName) {
+        int n = 0;
+        InsnList insns = m.instructions;
+        String desc = "(L" + entityInternalName + ";D)D";
+        for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+            if (!readsEntityY(insn)) continue;
+            if (!(insn.getPrevious() instanceof VarInsnNode prev) || prev.getOpcode() != Opcodes.ALOAD) continue;
+            if (!(insn.getNext() instanceof LdcInsnNode ldc) || !(ldc.cst instanceof Double d)) continue;
+            if (d >= 0.0D || d < -64.0D) continue;
+            AbstractInsnNode cmp = ldc.getNext();
+            if (cmp == null || (cmp.getOpcode() != Opcodes.DCMPL && cmp.getOpcode() != Opcodes.DCMPG)) continue;
+            AbstractInsnNode jump = cmp.getNext();
+            if (jump == null || (jump.getOpcode() != Opcodes.IFLT && jump.getOpcode() != Opcodes.IFLE
+                    && jump.getOpcode() != Opcodes.IFGT && jump.getOpcode() != Opcodes.IFGE)) continue;
+
+            InsnList replacement = new InsnList();
+            replacement.add(new VarInsnNode(Opcodes.ALOAD, prev.var));
+            replacement.add(new LdcInsnNode(d));
+            MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "shiftBottom", desc, false);
+            replacement.add(call);
+            insns.insert(ldc, replacement);
+            insns.remove(ldc);
+            insn = jump;
+            n++;
+        }
+        if (n > 0) m.maxStack += 1;
         return n;
     }
 

@@ -49,4 +49,9 @@ public final class BuildHeight {
     public static int lastY(IBlockAccess world) {
         return top(world) - 1;
     }
+
+    /** Shifts a 1.7.10 negative void-kill threshold (e.g. {@code posY > -10.0}) by the world's real build bottom. */
+    public static double shiftBottom(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, double threshold) {
+        return threshold + (entity != null ? bottom(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$worldObj(entity)) : 0);
+    }
 }
