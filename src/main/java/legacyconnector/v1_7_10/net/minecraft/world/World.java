@@ -1094,9 +1094,15 @@ public class World implements IBlockAccess {
     @Override
     public int getLightBrightnessForSkyBlocks(int x, int y, int z, int min) {
         BlockPos p = pos(x, y, z);
-        int sky = lvl().getBrightness(net.minecraft.world.level.LightLayer.SKY, p);
-        int block = Math.max(min, lvl().getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p));
+        var level = lvl();
+        int sky = mcc$skyLightAt(y, level.getMaxBuildHeight(), level.dimensionType().hasSkyLight(),
+                level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p));
+        int block = Math.max(min, level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p));
         return sky << 20 | block << 4;
+    }
+
+    static int mcc$skyLightAt(int y, int maxBuildHeight, boolean hasSkyLight, int sampled) {
+        return y >= maxBuildHeight && hasSkyLight ? 15 : sampled;
     }
 
     /**
