@@ -55,6 +55,20 @@ final class Subscribers1201 {
         }
         return java.util.Collections.unmodifiableSet(out);
     }
+    /** NeoForge also refuses a class whose superclass or interface has any handler ({@code ClientProxy extends CommonProxy}; Forge registered the inherited static ones). */
+    private static boolean inheritsSubscriber(ClassNode node, Map<String, ClassNode> byName) {
+        List<String> parents = new ArrayList<>();
+        if (node.superName != null) parents.add(node.superName);
+        if (node.interfaces != null) parents.addAll(node.interfaces);
+        for (String parent : parents) {
+            ClassNode c = byName.get(parent);
+            if (c == null) continue;
+            for (MethodNode m : c.methods) if (find(m.visibleAnnotations, SUBSCRIBE) != null) return true;
+            if (inheritsSubscriber(c, byName)) return true;
+        }
+        return false;
+    }
+
     private static boolean hasInstanceSubscriber(ClassNode node, Map<String, ClassNode> byName) {
         for (ClassNode c = node; c != null; c = c.superName == null ? null : byName.get(c.superName)) {
             for (MethodNode m : c.methods) {
@@ -98,8 +112,8 @@ final class Subscribers1201 {
                 }
             }
             // Static-only subscribers stay annotated for NeoForge's loader, but their enum values
-            // must already use NeoForge's vocabulary. Classes with instance handlers are handled below.
-            if (hasAnySubscriber(n, byName) && !hasInstanceSubscriber(n, byName)) continue;
+            // must already use NeoForge's vocabulary. Classes NeoForge would refuse are handled below.
+            if (hasAnySubscriber(n, byName) && !hasInstanceSubscriber(n, byName) && !inheritsSubscriber(n, byName)) continue;
             n.visibleAnnotations.remove(sub);
             specs.add(new Spec(bus, dists.toString(), n.name.replace('/', '.')));
         }

@@ -145,6 +145,21 @@ class Subscribers1201Test implements Opcodes {
     }
 
     @Test
+    void subscriberInheritingAStaticHandlerIsNotLeftToNeoForge() {
+        ClassNode main = cls("mod/Main", "java/lang/Object");
+        annotate(main, "Lnet/neoforged/fml/common/Mod;");
+        ClassNode common = cls("mod/CommonProxy", "java/lang/Object");
+        MethodNode handler = new MethodNode(ACC_PUBLIC | ACC_STATIC, "onClick", "(Ljava/lang/Object;)V", null, null);
+        handler.visibleAnnotations = new java.util.ArrayList<>(List.of(new AnnotationNode("Lnet/neoforged/bus/api/SubscribeEvent;")));
+        handler.visitInsn(RETURN);
+        common.methods.add(handler);
+        ClassNode client = cls("mod/ClientProxy", "mod/CommonProxy");
+        annotate(client, "Lnet/neoforged/fml/common/EventBusSubscriber;");
+        assertEquals(1, Subscribers1201.apply(List.of(main, common, client)));
+        assertTrue(client.visibleAnnotations.isEmpty());
+    }
+
+    @Test
     void concreteEventDoesNotRouteAStaticSubscriber() {
         assertEquals(0, applyWithStaticHandler("net/neoforged/neoforge/event/entity/living/LivingDeathEvent"));
     }
