@@ -242,9 +242,8 @@ public final class EntityCompat {
 
     static void ignoreDuplicateSpawnPlacement(InvocationTargetException e) {
         Throwable cause = e.getCause();
-        // Another mod may already have installed a placement (often through a mixin
-        // into SpawnPlacements.register). Keep that native rule and let legacy setup
-        // continue; the 1.20.1 API has no replacement operation either.
+        // Keep the native rule if another registration wins the check below. NeoForge's
+        // register method uses Map.put before throwing, so this is only a race fallback.
         if (cause instanceof IllegalStateException && cause.getMessage() != null
                 && cause.getMessage().startsWith("Duplicate registration for type ")) return;
         throw new IllegalStateException("SpawnPlacements.register failed", cause);
@@ -260,7 +259,12 @@ public final class EntityCompat {
                         net.minecraft.world.entity.SpawnPlacements.SpawnPredicate.class);
                 spawnRegister.setAccessible(true);
             }
-            spawnRegister.invoke(null, type, placement, heightmap, predicate);
+            // NeoForge's register method replaces the existing map entry before it
+            // throws for a duplicate. Do not invoke it when the legacy rule is already
+            // present; preserving the first rule is the old API's effective behavior.
+            if (!net.minecraft.world.entity.SpawnPlacements.hasPlacement(type)) {
+                spawnRegister.invoke(null, type, placement, heightmap, predicate);
+            }
         } catch (InvocationTargetException e) {
             ignoreDuplicateSpawnPlacement(e);
         } catch (ReflectiveOperationException e) {
