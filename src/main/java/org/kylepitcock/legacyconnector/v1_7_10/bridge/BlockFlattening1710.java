@@ -137,6 +137,16 @@ public final class BlockFlattening1710 {
                 for (int d : subtypes) ((LegacyBlockItemAdapter) item.mcc$variants.get(d)).setFlattenedBlock(member);
             }
         }
+        // the base block's item is its metadata 0 subtype: the registration left the last subtype there, so tag viewers and
+        // Block.asItem showed the copper ore block as the last metal's
+        if (enabled && !members.isEmpty()) {
+            for (var e : new TreeMap<>(item.mcc$variants).entrySet()) {
+                if (e.getValue() instanceof LegacyBlockItemAdapter && placedMeta(ib, e.getKey()) == 0) {
+                    net.minecraft.world.item.Item.BY_BLOCK.put(base, e.getValue());
+                    break;
+                }
+            }
+        }
         base.linkMembers(members, enabled ? byMeta : null);
         return members;
     }
