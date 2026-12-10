@@ -479,6 +479,7 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.xOld = v;
+            if (m.level() != null && m.level().isClientSide()) m.xo = v;
         } else {
             e.mcc$local_lastTickPosX = v;
         }
@@ -492,7 +493,9 @@ public abstract class Entity implements ICommandSender {
     public static void mcc$set$lastTickPosY(Entity e, double v) {
         var m = e.mcc$entity;
         if (m != null) {
-            m.yOld = v - e.mcc$yShift();
+            double y = v - e.mcc$yShift();
+            m.yOld = y;
+            if (m.level() != null && m.level().isClientSide()) m.yo = y;
         } else {
             e.mcc$local_lastTickPosY = v;
         }
@@ -507,6 +510,7 @@ public abstract class Entity implements ICommandSender {
         var m = e.mcc$entity;
         if (m != null) {
             m.zOld = v;
+            if (m.level() != null && m.level().isClientSide()) m.zo = v;
         } else {
             e.mcc$local_lastTickPosZ = v;
         }
