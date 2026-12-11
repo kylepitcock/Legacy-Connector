@@ -71,7 +71,7 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
   (Colima + Docker, Xvfb + Mesa). `tools/dev/session.sh start <jar fragments>` boots one long-lived headless client you
   drive with `session.sh send cmd "<slash command>"|info|wait n|mouse x y|click x y`, `session.sh shot <name>`
   and `tools/dev/survey.sh <namespace> <name>` (grid of a mod's blocks); screenshots land in
-  `~/.cache/legacyconnector-docker/work/run-screenshots/control/out/`. Code changes need `session.sh stop` and a restart.
+  `~/.cache/legacyconnector-docker/work/run-screenshots/control/out/`. Code changes need `session.sh stop` and a restart. `LC_SESSION=<name>` in every `session.sh`/`survey.sh` call selects a second, independent session (folder `work-<name>`, own cache volume `legacyconnector-cache-<name>`), so two workers can each drive a client; at most two at once (Colima has 8 GB).
   Clear the docker volume `legacyconnector-cache` when pack-generation code changes.
 - Headless graphical tests must be silent. Use OpenAL Soft's null backend (`ALSOFT_DRIVERS=null`) and master volume zero
   in the disposable test profile. Keep the user's Prism audio settings intact.
