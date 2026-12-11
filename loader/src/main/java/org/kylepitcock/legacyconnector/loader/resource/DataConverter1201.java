@@ -79,6 +79,8 @@ public final class DataConverter1201 {
             Map.entry("forge:step_height_addition", "minecraft:generic.step_height"),
             Map.entry("forge:entity_gravity", "minecraft:generic.gravity"),
             Map.entry("forge:swim_speed", "neoforge:swim_speed"),
+            Map.entry("forge:block_reach", "minecraft:player.block_interaction_range"),
+            Map.entry("forge:entity_reach", "minecraft:player.entity_interaction_range"),
             Map.entry("generic.movement_speed", "minecraft:generic.movement_speed"),
             // 1.16 renamed the camel case names (mods kept writing them: Forge 1.20.1 read them through the data fixer, 1.21.1 does not); 1.20.5 renamed the horse one
             Map.entry("generic.maxHealth", "minecraft:generic.max_health"), Map.entry("generic.followRange", "minecraft:generic.follow_range"),
