@@ -236,10 +236,10 @@ public final class BlockSelfTest {
         for (StackTraceElement e : root.getStackTrace()) {
             String c = e.getClassName();
             if (c.startsWith("net.minecraft.") || c.startsWith("java.") || c.startsWith("jdk.") || c.startsWith("com.mojang.")
-                    || c.startsWith("net.neoforged.") || c.startsWith("legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer")) continue;
+                    || c.startsWith("net.neoforged.") || c.startsWith("cpw.") || c.startsWith("org.objectweb") || c.startsWith("sun.")) continue;
             where.append(frames == 0 ? " at " : " < ").append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(e.getMethodName())
                     .append(':').append(e.getLineNumber());
-            if (++frames == 3) break;
+            if (++frames == 5) break;
         }
         return root + where.toString();
     }
