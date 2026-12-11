@@ -238,35 +238,57 @@ public final class HolderCompat {
         return LegacyEnchantments.legacy(holder);
     }
 
-    /** {@code BuiltInRegistries.ENCHANTMENT} is a dynamic registry in 1.21.1. */
+    /**
+     * {@code BuiltInRegistries.ENCHANTMENT} is a dynamic registry in 1.21.1, and its entries are records the mod's {@code Enchantment} (the stand-in
+     * {@link LegacyEnchantment}) cannot be: the reference is a view that asks the real registry of the running world on every call (1.20.1 had it as a static from the
+     * start, libraries keep it in a static field while the mod is constructed; SuperMartijn642's Core Lib, Mantle's registry loadables) and hands out the legacy
+     * wrappers for the values.
+     */
     public static net.minecraft.core.Registry<Enchantment> enchantmentRegistry() {
-        try {
-            return MigrateContext.registries().registryOrThrow(Registries.ENCHANTMENT);
-        } catch (IllegalStateException notThereYet) {
-            // 1.20.1 had the registry as a static from the start: libraries keep it in a static field while the mod is constructed (SuperMartijn642's Core Lib).
-            // The reference is a view that asks the real registry on every call; it works once a world's registries exist.
-            net.minecraft.core.Registry<Enchantment> lazy = lazyView;
-            if (lazy == null) lazyView = lazy = lazyEnchantmentRegistry();
-            return lazy;
-        }
+        net.minecraft.core.Registry<Enchantment> view = lazyView;
+        if (view == null) lazyView = view = lazyEnchantmentRegistry();
+        return view;
     }
 
     private static volatile net.minecraft.core.Registry<Enchantment> lazyView;
+
+    private static ResourceLocation idOf(Object arg) {
+        if (arg instanceof ResourceLocation l) return l;
+        if (arg instanceof net.minecraft.resources.ResourceKey<?> k) return k.location();
+        return null;
+    }
 
     @SuppressWarnings("unchecked")
     private static net.minecraft.core.Registry<Enchantment> lazyEnchantmentRegistry() {
         return (net.minecraft.core.Registry<Enchantment>) java.lang.reflect.Proxy.newProxyInstance(net.minecraft.core.Registry.class.getClassLoader(),
                 new Class<?>[] {net.minecraft.core.Registry.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("key") && method.getParameterCount() == 0) return Registries.ENCHANTMENT;
+                    String name = method.getName();
+                    if (name.equals("key") && method.getParameterCount() == 0) return Registries.ENCHANTMENT;
                     if (method.getDeclaringClass() == Object.class) {
-                        return switch (method.getName()) {
+                        return switch (name) {
                             case "hashCode" -> System.identityHashCode(proxy);
                             case "equals" -> proxy == args[0];
                             default -> "lazy enchantment registry";
                         };
                     }
                     try {
-                        return method.invoke(MigrateContext.registries().registryOrThrow(Registries.ENCHANTMENT), args);
+                        net.minecraft.core.Registry<Enchantment> real = MigrateContext.registries().registryOrThrow(Registries.ENCHANTMENT);
+                        if (args != null && args.length == 1) {
+                            ResourceLocation id = idOf(args[0]);
+                            if (id != null && name.equals("get")) return LegacyEnchantments.lookupLegacy(id);
+                            if (id != null && name.equals("getOptional")) return java.util.Optional.ofNullable(LegacyEnchantments.lookupLegacy(id));
+                            if (name.equals("getKey") && args[0] instanceof LegacyEnchantment e) return e.wrappedId();
+                            if (name.equals("getResourceKey") && args[0] instanceof LegacyEnchantment e) return java.util.Optional.of(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, e.wrappedId()));
+                        }
+                        if (args == null && (name.equals("iterator") || name.equals("stream"))) {
+                            java.util.List<Object> all = new java.util.ArrayList<>();
+                            for (ResourceLocation id : real.keySet()) {
+                                LegacyEnchantment e = LegacyEnchantments.lookupLegacy(id);
+                                if (e != null) all.add(e);
+                            }
+                            return name.equals("iterator") ? all.iterator() : all.stream();
+                        }
+                        return method.invoke(real, args);
                     } catch (java.lang.reflect.InvocationTargetException e) {
                         throw e.getCause();
                     }
