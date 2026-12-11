@@ -1,0 +1,28 @@
+# An issue closed for lack of a retest (label "closed: awaiting retest") reopens by itself when its reporter comments on it.
+# GitHub does not let a reporter reopen an issue that a maintainer closed, so the closing comment tells them to just reply.
+name: Reopen on reporter reply
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  reopen:
+    if: >-
+      github.event.issue.state == 'closed' &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.login == github.event.issue.user.login &&
+      contains(github.event.issue.labels.*.name, 'closed: awaiting retest')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reopen the issue and clear the waiting labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          gh issue reopen "$ISSUE"
+          gh issue edit "$ISSUE" --remove-label "closed: awaiting retest" --remove-label "awaiting retest" || true
