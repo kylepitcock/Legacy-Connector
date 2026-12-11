@@ -279,6 +279,33 @@ public final class ReflectiveEventBus {
     private static final String TRACE_HANDLERS = Flags.TRACE_HANDLERS.get();
     private static int traceCount;
 
+    private static final ThreadLocal<Boolean> MOD_LOCKED = new ThreadLocal<>();
+
+    /**
+     * Runs {@code posts} so that every handler it reaches runs under its mod's lock ({@link org.kylepitcock.legacyconnector.core.LegacyModLocks}),
+     * the lock that mod's world generators hold too. 1.7.10 and 1.12.2 posted chunk load/populate events and ran world generators on the one
+     * server thread, so mods keep plain (unsynchronised) sets and fields shared between them; here generation runs on workers.
+     */
+    public static void withModLocks(Runnable posts) {
+        Boolean previous = MOD_LOCKED.get();
+        MOD_LOCKED.set(Boolean.TRUE);
+        try {
+            posts.run();
+        } finally {
+            if (previous == null) MOD_LOCKED.remove(); else MOD_LOCKED.set(previous);
+        }
+    }
+
+    /** Waits a few seconds for the lock (a handler that waits on a chunk must not deadlock the game); the caller runs unlocked when it did not get it. */
+    private static boolean lockForHandler(java.util.concurrent.locks.ReentrantLock lock) {
+        try {
+            return lock.tryLock(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     /** @return true if the event was canceled */
     public boolean post(Object event) {
         Class<?> eventClass = event.getClass();
@@ -290,6 +317,11 @@ public final class ReflectiveEventBus {
             if (!l.receiveCanceled && canceledBefore) continue;
             if (l.generic != null && event instanceof GenericEventType g && g.mcc$genericType() != l.generic) continue;
             Object previousOwner = l.ownerToken == null ? null : adapter.enter(l.ownerToken);
+            java.util.concurrent.locks.ReentrantLock modLock = null;
+            if (MOD_LOCKED.get() != null && l.owner != null) {
+                var candidate = org.kylepitcock.legacyconnector.core.LegacyModLocks.of(l.owner instanceof Class<?> c ? c : l.owner.getClass());
+                if (lockForHandler(candidate)) modLock = candidate;
+            }
             try {
                 if (TRACE_HANDLERS != null && l.name.contains(TRACE_HANDLERS) && traceCount++ < 60) {
                     LOG.info("[{}] Legacy handler {} runs for {}", name, l.name, eventClass.getName());
@@ -324,6 +356,7 @@ public final class ReflectiveEventBus {
                 if (t instanceof Error err && !(t instanceof LinkageError)
                         && !(t instanceof org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError)) throw err;
             } finally {
+                if (modLock != null) modLock.unlock();
                 if (l.ownerToken != null) adapter.exit(previousOwner);
             }
         }
