@@ -71,6 +71,12 @@ public final class SilentFailureChecks {
      * 1.2.5 to 1.7.10 mods register ore names per (item id, damage) (RedPower: ruby, copper ingot, tin ingot... are metas of one id). The flattened subtype item of each
      * registration must carry that name's tag, no other subtype may land in it, and two damages of one legacy item must not resolve to one modern item.
      */
+    /** The deepslate twin of an ore item is deliberately in the ore's tags (it is the same ore): not an unregistered extra. */
+    private static void addTwin(java.util.Set<net.minecraft.world.item.Item> expected, net.minecraft.world.item.Item base) {
+        var twin = org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.twinItem(base);
+        if (twin != null) expected.add(twin);
+    }
+
     private List<String> oreTagsPerSubtype() {
         List<String> out = new ArrayList<>();
         Map<net.minecraft.world.item.Item, Map<Integer, String>> byModern = new LinkedHashMap<>();
@@ -85,11 +91,13 @@ public final class SilentFailureChecks {
                 int damage = s.getItemDamage();
                 if (damage == legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE) {
                     expected.addAll(s.getItem().mcc$variants.values());
+                    for (var v : s.getItem().mcc$variants.values()) addTwin(expected, v);
                     continue;
                 }
                 net.minecraft.world.item.ItemStack modern = s.mcc$modern();
                 if (modern.isEmpty()) continue;
                 expected.add(modern.getItem());
+                addTwin(expected, modern.getItem());
                 if (modern.get(org.kylepitcock.legacyconnector.core.data.CompatComponents.legacyMeta()) == null && s.getItem().mcc$variants.size() > 1) {
                     byModern.computeIfAbsent(modern.getItem(), k -> new LinkedHashMap<>()).putIfAbsent(damage, name);
                     if (!inTag.contains(modern.getItem())) out.add(name + " lacks its own subtype " + BuiltInRegistries.ITEM.getKey(modern.getItem()) + " (damage " + damage + ")");
