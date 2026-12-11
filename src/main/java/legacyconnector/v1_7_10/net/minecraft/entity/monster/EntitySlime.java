@@ -15,6 +15,23 @@ public class EntitySlime extends EntityLiving implements IMob {
         setSlimeSize(1);
     }
 
+    /** 1.7.10's slime rule: at night in swamps, or deep down in slime chunks (never merely because it is dark). */
+    @Override
+    public boolean getCanSpawnHere() {
+        if (mcc$entity == null || !(mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return super.getCanSpawnHere();
+        if (getSlimeSize() != 1 && level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return false;
+        var pos = mcc$entity.blockPosition();
+        var random = level.getRandom();
+        if (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.ALLOWS_SURFACE_SLIME_SPAWNS) && pos.getY() > 50 && pos.getY() < 70
+                && random.nextFloat() < 0.5F && random.nextFloat() < level.getMoonBrightness()
+                && level.getMaxLocalRawBrightness(pos) <= random.nextInt(8)) {
+            return super.getCanSpawnHere();
+        }
+        var chunk = new net.minecraft.world.level.ChunkPos(pos);
+        boolean slimeChunk = net.minecraft.world.level.levelgen.WorldgenRandom.seedSlimeChunk(chunk.x, chunk.z, level.getSeed(), 987234911L).nextInt(10) == 0;
+        return slimeChunk && pos.getY() < 40 && random.nextInt(10) == 0 && super.getCanSpawnHere();
+    }
+
     @Override
     protected void entityInit() {
         super.entityInit();

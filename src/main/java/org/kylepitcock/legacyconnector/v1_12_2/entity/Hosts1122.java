@@ -407,11 +407,8 @@ public final class Hosts1122 {
             @SuppressWarnings({"unchecked", "rawtypes"})
             EntityType<? extends net.minecraft.world.entity.Mob> mobType = (EntityType) type;
             event.register(mobType, net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                    (t, level, reason, pos, random) -> monster
-                            ? level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL
-                                    && net.minecraft.world.entity.monster.Monster.isDarkEnoughToSpawn(level, pos, random)
-                                    && net.minecraft.world.entity.Mob.checkMobSpawnRules(t, level, reason, pos, random)
-                            : net.minecraft.world.entity.Mob.checkMobSpawnRules(t, level, reason, pos, random),
+                    (t, level, reason, pos, random) -> (!monster || level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL)
+                            && net.minecraft.world.entity.Mob.checkMobSpawnRules(t, level, reason, pos, random),
                     net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
         }
     }
