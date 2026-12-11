@@ -226,6 +226,8 @@ public final class ForgeEvents1710 {
             }
         });
 
+        // first, so legacy listeners see the dimension generator's entries too
+        game.addListener(EventPriority.HIGH, ProviderSpawns1710::onPotentialSpawns);
         game.addListener((net.neoforged.neoforge.event.level.LevelEvent.PotentialSpawns e) -> potentialSpawns(e));
 
         game.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent e) -> {
@@ -336,8 +338,7 @@ public final class ForgeEvents1710 {
             }
             var modernType = SpawnClasses.modernType(entry.entityClass);
             if (modernType == null || entry.itemWeight <= 0) continue;
-            e.addSpawnerData(new net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData(modernType, entry.itemWeight,
-                    Math.max(1, entry.minGroupCount), Math.max(Math.max(1, entry.minGroupCount), entry.maxGroupCount)));
+            e.addSpawnerData(ProviderSpawns1710.data(modernType, entry.itemWeight, entry.minGroupCount, entry.maxGroupCount));
         }
         for (var o : origin.entrySet()) if (!kept.contains(o.getKey())) e.removeSpawnerData(o.getValue());
     }
