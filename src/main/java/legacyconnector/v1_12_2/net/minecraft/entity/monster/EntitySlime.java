@@ -41,6 +41,25 @@ public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.En
         return mcc$entity instanceof net.minecraft.world.entity.monster.Slime m ? m : null;
     }
 
+    /** 1.12's slime rule: at night in swamps, or deep down in slime chunks (never merely because it is dark). */
+    @Override
+    public boolean getCanSpawnHere() {
+        if (mcc$entity == null || mcc$worldOverride != null || !(mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+            return super.getCanSpawnHere();
+        }
+        if (getSlimeSize() != 1 && level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return false;
+        var pos = mcc$entity.blockPosition();
+        var random = level.getRandom();
+        if (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.ALLOWS_SURFACE_SLIME_SPAWNS) && pos.getY() > 50 && pos.getY() < 70
+                && random.nextFloat() < 0.5F && random.nextFloat() < level.getMoonBrightness()
+                && level.getMaxLocalRawBrightness(pos) <= random.nextInt(8)) {
+            return super.getCanSpawnHere();
+        }
+        var chunk = new net.minecraft.world.level.ChunkPos(pos);
+        boolean slimeChunk = net.minecraft.world.level.levelgen.WorldgenRandom.seedSlimeChunk(chunk.x, chunk.z, level.getSeed(), 987234911L).nextInt(10) == 0;
+        return slimeChunk && pos.getY() < 40 && random.nextInt(10) == 0 && super.getCanSpawnHere();
+    }
+
     private static final DataParameter<Integer> SLIME_SIZE = EntityDataManager.createKey(EntitySlime.class, DataSerializers.VARINT);
     @Deprecated
     public float squishAmount;
