@@ -1392,13 +1392,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d start, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d end,
             legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB boundingBox) {
         if (boundingBox == null) return null;
-        var box = boundingBox.offset(pos).mcc$modern();
-        var from = start.mcc$modern();
-        var to = end.mcc$modern();
-        var hit = net.minecraft.world.phys.AABB.clip(java.util.List.of(box), from, to, net.minecraft.core.BlockPos.ZERO);
+        // 1.12's own intercept maths: a ray that starts ON a face or inside the box still hits (the exit face), which a modern
+        // AABB.clip answers with null; a vanilla-copied tracer (iChunUtil's) re-starts each step on the face of the block it enters
+        var hit = boundingBox.offset(pos).calculateIntercept(start, end);
         if (hit == null) return null;
-        return new legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult(legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(hit.getLocation()),
-                legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.byIndex(hit.getDirection().get3DDataValue()), pos);
+        return new legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult(hit.hitVec, hit.sideHit, pos);
     }
 
     /** The light of the position packed for rendering (sky << 20 | block << 4), with the block's own light as the minimum. */
