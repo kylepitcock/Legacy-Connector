@@ -11,7 +11,58 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
 
     public EntitySkeleton(World world) {
         super(world);
+        // 1.7.10's constructor: a mod's skeleton inherits these tasks; without them it stands still and never picks a target
+        tasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAISwimming(this));
+        tasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIRestrictSun(this));
+        tasks.addTask(3, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIFleeSun(this, 1.0D));
+        tasks.addTask(5, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWander(this, 1.0D));
+        tasks.addTask(6, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWatchClosest(this, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 8.0F));
+        tasks.addTask(6, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAILookIdle(this));
+        targetTasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIHurtByTarget(this, false));
+        targetTasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAINearestAttackableTarget(this, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 0, true));
         setSize(0.6F, 1.8F);
+        if (mcc$entity != null && !mcc$entity.level().isClientSide) setCombatTask();
+    }
+
+    @Override
+    protected void applyEntityAttributes() {
+        super.applyEntityAttributes();
+        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.movementSpeed).setBaseValue(0.25D);
+    }
+
+    @Override
+    protected void addRandomArmor() {
+        super.addRandomArmor();
+        setCurrentItemOrArmor(0, new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Items.bow));
+    }
+
+    /** 1.7.10: a spawned skeleton gets its bow and the attack that goes with it. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData onSpawnWithEgg(legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData data) {
+        data = super.onSpawnWithEgg(data);
+        addRandomArmor();
+        enchantEquipment();
+        setCombatTask();
+        return data;
+    }
+
+    @Override
+    public void setCurrentItemOrArmor(int slot, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        super.setCurrentItemOrArmor(slot, stack);
+        if (slot == 0 && mcc$hosted() && !mcc$entity.level().isClientSide) setCombatTask();
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (tag.hasKey("SkeletonType")) setSkeletonType(tag.getByte("SkeletonType"));
+        setCombatTask();
+    }
+
+    @Override
+    protected void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        tag.setByte("SkeletonType", (byte) getSkeletonType());
     }
 
     @Override
