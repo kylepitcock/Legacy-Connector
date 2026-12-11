@@ -1145,10 +1145,10 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             }
         }
 
-        /** An input that is a mod ore also takes its deepslate variant (legacy code sees the same item), so a lookup of that finds the recipe. */
+        /** An input that is an ore also takes its deepslate variant (legacy code sees the same item), so a lookup of that finds the recipe. */
         private static void addDeepslate(List<net.minecraft.world.item.ItemStack> stacks) {
             for (var stack : List.copyOf(stacks)) {
-                var twin = org.kylepitcock.legacyconnector.v1_12_2.bridge.TwinOres1122.twinItem(stack.getItem());
+                var twin = org.kylepitcock.legacyconnector.v1_12_2.bridge.TwinOres1122.deepslateForm(stack.getItem());
                 if (twin != null && stacks.stream().noneMatch(o -> o.is(twin))) {
                     stacks.add(new net.minecraft.world.item.ItemStack(twin.builtInRegistryHolder(), stack.getCount(), stack.getComponentsPatch()));
                 }

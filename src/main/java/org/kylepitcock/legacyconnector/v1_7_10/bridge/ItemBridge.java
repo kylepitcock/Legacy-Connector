@@ -960,6 +960,11 @@ public final class ItemBridge {
                     VANILLA_REVERSE.put(it, new Object[] {fromBlock(b), meta});
                 }
             }
+            // a deepslate ore is the stone ore to legacy code (the stack itself stays the deepslate one)
+            for (var e : new ArrayList<>(VANILLA_REVERSE.entrySet())) {
+                net.minecraft.world.item.Item deep = VanillaFlattening.deepslateOreItem(e.getKey());
+                if (deep != null) VANILLA_REVERSE.put(deep, e.getValue());
+            }
         }
         return VANILLA_REVERSE.get(modern);
     }

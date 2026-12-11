@@ -20,7 +20,7 @@ public final class Stacks1122 {
         if (modern == null && item instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.UniversalBucket) return FluidBridge1122.modernUniversalBucket(stack);
         if (modern == null) return net.minecraft.world.item.ItemStack.EMPTY;
         if (stack.mcc$deepslate) {
-            var twin = TwinOres1122.twinItem(modern);
+            var twin = TwinOres1122.deepslateForm(modern);
             if (twin != null) modern = twin;
         }
         var out = new net.minecraft.world.item.ItemStack(modern, stack.getCount());
@@ -327,7 +327,13 @@ public final class Stacks1122 {
         Item legacy;
         int meta;
         boolean standIn = false;
-        if (stack.getItem() instanceof Legacy1122Item i) {
+        // the game's own deepslate ore is the stone ore to legacy code, marked so it converts back to the deepslate one
+        var stoneOre = org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.stoneOreItem(stack.getItem());
+        Item oreView = stoneOre == null ? null : Vanilla1122.legacyOf(stoneOre);
+        if (oreView != null) {
+            legacy = oreView;
+            meta = 0;
+        } else if (stack.getItem() instanceof Legacy1122Item i) {
             legacy = i.legacy();
             meta = i.meta();
         } else if (stack.getItem() instanceof Legacy1122BlockItem b) {
@@ -373,7 +379,7 @@ public final class Stacks1122 {
         if (standIn) keepComponents(stack, out);
         else out.mcc$modernExtra = modernOnly(stack);
         out.mcc$capKey(stack);
-        out.mcc$deepslate = stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.TwinOreItem1122;
+        out.mcc$deepslate = oreView != null || stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.TwinOreItem1122;
         for (Hook hook : HOOKS) hook.fromModern(stack, out);
         return out;
     }

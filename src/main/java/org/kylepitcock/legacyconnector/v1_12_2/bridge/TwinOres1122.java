@@ -59,6 +59,12 @@ public final class TwinOres1122 {
         return ITEMS.get(base);
     }
 
+    /** The deepslate item that legacy code reads as {@code base}: a mod ore's variant, or the game's own deepslate ore. Or null. */
+    public static net.minecraft.world.item.Item deepslateForm(net.minecraft.world.item.Item base) {
+        var twin = ITEMS.get(base);
+        return twin != null ? twin : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.deepslateOreItem(base);
+    }
+
     public static Twin of(net.minecraft.world.level.block.Block base) {
         return BY_BASE.get(base);
     }

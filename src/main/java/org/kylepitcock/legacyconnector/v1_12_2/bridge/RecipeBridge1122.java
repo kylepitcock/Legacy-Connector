@@ -269,7 +269,7 @@ public final class RecipeBridge1122 {
         ids.remove("minecraft:air");
         // a mod ore's deepslate variant is that ore: recipes take it and it is in the ore's tags
         for (String id : new java.util.ArrayList<>(ids)) {
-            var twin = TwinOres1122.twinItem(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)));
+            var twin = TwinOres1122.deepslateForm(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)));
             if (twin != null) ids.add(BuiltInRegistries.ITEM.getKey(twin).toString());
         }
         if (ids.isEmpty()) return null;

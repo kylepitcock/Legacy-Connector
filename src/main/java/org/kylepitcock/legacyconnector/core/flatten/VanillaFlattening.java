@@ -424,6 +424,34 @@ public final class VanillaFlattening {
         return result;
     }
 
+    /**
+     * The stone ore items of the deepslate ores legacy code knows by their stone form. Legacy code reads the deepslate item as that
+     * ore, as it reads the block: machines name their input by the one item they had (IC2's macerator took no deepslate redstone ore).
+     * Copper is not listed: no legacy version had a vanilla copper ore.
+     */
+    private static final class DeepslateOres {
+        static final Map<Item, Item> BY_STONE = Map.of(
+                net.minecraft.world.item.Items.COAL_ORE, net.minecraft.world.item.Items.DEEPSLATE_COAL_ORE,
+                net.minecraft.world.item.Items.IRON_ORE, net.minecraft.world.item.Items.DEEPSLATE_IRON_ORE,
+                net.minecraft.world.item.Items.GOLD_ORE, net.minecraft.world.item.Items.DEEPSLATE_GOLD_ORE,
+                net.minecraft.world.item.Items.REDSTONE_ORE, net.minecraft.world.item.Items.DEEPSLATE_REDSTONE_ORE,
+                net.minecraft.world.item.Items.LAPIS_ORE, net.minecraft.world.item.Items.DEEPSLATE_LAPIS_ORE,
+                net.minecraft.world.item.Items.DIAMOND_ORE, net.minecraft.world.item.Items.DEEPSLATE_DIAMOND_ORE,
+                net.minecraft.world.item.Items.EMERALD_ORE, net.minecraft.world.item.Items.DEEPSLATE_EMERALD_ORE);
+        static final Map<Item, Item> BY_DEEPSLATE = BY_STONE.entrySet().stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
+    }
+
+    /** The deepslate form of a vanilla stone ore item, or null. */
+    public static Item deepslateOreItem(Item stone) {
+        return DeepslateOres.BY_STONE.get(stone);
+    }
+
+    /** The stone ore a vanilla deepslate ore item is to legacy code, or null. */
+    public static Item stoneOreItem(Item deepslate) {
+        return DeepslateOres.BY_DEEPSLATE.get(deepslate);
+    }
+
     /** Builds a reverse index modern item -> (legacy name, meta) for the given legacy names and metas 0..15. */
     public static Map<Item, Object[]> reverseItems(Iterable<String> legacyNames) {
         Map<Item, Object[]> out = new HashMap<>();

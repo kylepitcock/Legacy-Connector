@@ -661,6 +661,7 @@ public final class ItemStack {
     public static boolean areItemStackTagsEqual(ItemStack a, ItemStack b) {
         if (a == null && b == null) return true;
         if (a == null || b == null) return false;
+        if (!mcc$sameVariant(a, b)) return false;
         CustomData x = a.mcc$stack.get(DataComponents.CUSTOM_DATA);
         CustomData y = b.mcc$stack.get(DataComponents.CUSTOM_DATA);
         CompoundTag tx = x == null ? null : x.copyTag();
@@ -668,6 +669,23 @@ public final class ItemStack {
         if (!java.util.Objects.equals(org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.extra(a.mcc$stack),
                 org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.extra(b.mcc$stack))) return false;
         return tx == null ? ty == null || ty.isEmpty() : tx.equals(ty) || tx.isEmpty() && ty == null;
+    }
+
+    /**
+     * Whether two stacks of the same item and metadata may merge: a deepslate ore reads as the ore's own item to legacy code (recipes
+     * accept it), but it must not stack onto the stone one, which would turn it into that. Asked wherever stacks are compared for
+     * merging, with the tags.
+     */
+    public static boolean mcc$sameVariant(ItemStack a, ItemStack b) {
+        var x = a.mcc$stack.getItem();
+        var y = b.mcc$stack.getItem();
+        return x == y || a.mcc$stack.isEmpty() || b.mcc$stack.isEmpty() || mcc$deepslateOre(x) == mcc$deepslateOre(y)
+                || a.mcc$item != b.mcc$item || a.getItemDamage() != b.getItemDamage();
+    }
+
+    private static boolean mcc$deepslateOre(net.minecraft.world.item.Item item) {
+        return item instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.TwinOreItem1710
+                || org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.stoneOreItem(item) != null;
     }
 
     public boolean canItemHarvestBlock(Block block) {
