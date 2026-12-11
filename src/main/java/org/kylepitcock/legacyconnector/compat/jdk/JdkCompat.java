@@ -108,4 +108,9 @@ public final class JdkCompat {
     public static void clientClassAbsent(String className) {
         throw new NoClassDefFoundError(className.replace('.', '/'));
     }
+
+    /** The game directory, for {@code Minecraft.getMinecraftDir()} calls on a dedicated server (the client class cannot load there). */
+    public static java.io.File gameDir() {
+        return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile();
+    }
 }
