@@ -56,7 +56,6 @@ legacyconnector/v1_7_10/cpw/mods/fml/client/FMLClientHandler	net/minecraft/clien
 legacyconnector/v1_7_10/cpw/mods/fml/client/FMLClientHandler	net/minecraft/client/gui/screens/TitleScreen
 legacyconnector/v1_7_10/cpw/mods/fml/client/FMLClientHandler	net/minecraft/client/server/IntegratedServer
 legacyconnector/v1_7_10/net/minecraft/client/Minecraft	net/minecraft/client/gui/screens/Screen
-legacyconnector/v1_7_10/net/minecraft/client/Minecraft	net/minecraft/client/player/LocalPlayer
 legacyconnector/v1_7_10/net/minecraft/client/Minecraft	net/minecraft/client/server/IntegratedServer
 legacyconnector/v1_7_10/net/minecraft/client/audio/SoundHandler	net/minecraft/client/resources/sounds/AbstractSoundInstance
 legacyconnector/v1_7_10/net/minecraft/client/audio/SoundHandler	net/minecraft/client/resources/sounds/SimpleSoundInstance
@@ -67,15 +66,12 @@ legacyconnector/v1_7_10/net/minecraft/client/entity/AbstractClientPlayer$Remote	
 legacyconnector/v1_7_10/net/minecraft/client/entity/EntityPlayerSP	net/minecraft/client/player/Input
 legacyconnector/v1_7_10/net/minecraft/client/gui/GuiButton	net/minecraft/client/resources/sounds/SoundInstance
 legacyconnector/v1_7_10/net/minecraft/client/gui/GuiErrorScreen	net/minecraft/client/gui/screens/Screen
-legacyconnector/v1_7_10/net/minecraft/client/gui/GuiIngame	net/minecraft/client/player/LocalPlayer
 legacyconnector/v1_7_10/net/minecraft/client/gui/GuiScreenAddServer	net/minecraft/client/gui/screens/Screen
 legacyconnector/v1_7_10/net/minecraft/client/gui/MapItemRenderer$Instance	net/minecraft/client/renderer/texture/AbstractTexture
-legacyconnector/v1_7_10/net/minecraft/client/gui/inventory/GuiContainer	net/minecraft/client/player/LocalPlayer
 legacyconnector/v1_7_10/net/minecraft/client/multiplayer/PlayerControllerMP	net/minecraft/client/player/LocalPlayer
 legacyconnector/v1_7_10/net/minecraft/client/particle/EffectRenderer	net/minecraft/client/Camera
 legacyconnector/v1_7_10/net/minecraft/client/renderer/ItemRenderer	net/minecraft/client/player/LocalPlayer
 legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderBiped	net/minecraft/client/Minecraft
-legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderItem	net/minecraft/client/multiplayer/ClientLevel
 legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderPlayer	net/minecraft/client/player/AbstractClientPlayer
 legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderPlayer	net/minecraft/client/renderer/entity/player/PlayerRenderer
 legacyconnector/v1_7_10/net/minecraft/client/renderer/texture/DynamicTexture	net/minecraft/client/renderer/texture/DynamicTexture
