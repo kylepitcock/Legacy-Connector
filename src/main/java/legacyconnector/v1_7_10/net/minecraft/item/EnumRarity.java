@@ -22,6 +22,13 @@ public enum EnumRarity {
             case uncommon -> net.minecraft.world.item.Rarity.UNCOMMON;
             case rare -> net.minecraft.world.item.Rarity.RARE;
             case epic -> net.minecraft.world.item.Rarity.EPIC;
+            // a rarity a mod added through EnumHelper.addRarity (Thaumic Tinkerer's): the nearest of the four by its name colour
+            default -> switch (String.valueOf(rarityColor)) {
+                case "YELLOW", "GOLD" -> net.minecraft.world.item.Rarity.UNCOMMON;
+                case "AQUA", "BLUE", "DARK_AQUA", "DARK_BLUE" -> net.minecraft.world.item.Rarity.RARE;
+                case "LIGHT_PURPLE", "DARK_PURPLE", "RED", "DARK_RED" -> net.minecraft.world.item.Rarity.EPIC;
+                default -> net.minecraft.world.item.Rarity.COMMON;
+            };
         };
     }
 }
