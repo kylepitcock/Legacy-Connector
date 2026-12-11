@@ -11,6 +11,8 @@ Maintainer entries (hand written) are never overwritten; earlier corpus entries 
 Player reports (docs/data/reports.json) always outrank both on the site.
 """
 import json, pathlib, re, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import compact_mods  # noqa: E402
 
 FLAGS = {a for a in sys.argv[1:] if a.startswith("--")}
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -94,5 +96,6 @@ if DRY:
     sys.exit(0)
 if version_changes and not FORCE:
     sys.exit(f"refusing to write: {len(version_changes)} refreshed entries have another mod version than this run (different mod set?). Check --dry-run, or pass --force.")
+compact_mods.compact(data)  # one entry per (mod, version, source, mod version): the newest
 DATA.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 print(f"{added} mod(s) added, {len(data['mods'])} total")

@@ -267,6 +267,7 @@ def rate(report, log, label, mc, date, data_file):
         (tmp / "tools" / "compat").mkdir(parents=True)
         (tmp / "docs" / "data").mkdir(parents=True)
         shutil.copy(HERE / "from_client.py", tmp / "tools" / "compat" / "from_client.py")
+        shutil.copy(HERE / "compact_mods.py", tmp / "tools" / "compat" / "compact_mods.py")
         shutil.copy(data_file, tmp / "docs" / "data" / "mods.json")
         script = tmp / "tools" / "compat" / "from_client.py"
     r = subprocess.run([sys.executable, "-I", str(script), str(report), str(log), label, mc, date], capture_output=True, text=True)

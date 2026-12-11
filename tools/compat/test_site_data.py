@@ -70,6 +70,26 @@ wf = (ROOT / ".github" / "workflows" / "probe.yml").read_text(encoding="utf-8")
 for v in ("1.7.10", "1.12.2", "1.6.4", "1.5.2", "1.4.7", "b1.7.3", "1.20.1", "1.2.5"):
     check(v in wf, f"probe.yml does not mention {v}")
 
+# player reports: resolved names, normalised versions, only text fields (the site renders them as text)
+reports = json.loads((DOCS / "data" / "reports.json").read_text(encoding="utf-8"))["reports"]
+for r in reports:
+    check(r.get("mod") and not re.search(r"[<>]", r["mod"]), f"report #{r.get('issue')}: bad mod name {r.get('mod')!r}")
+    check(r.get("mc") in known or r.get("mc") == "?", f"report #{r.get('issue')}: mc {r.get('mc')!r} is not a version the site knows")
+    check(r.get("status") in ("works", "partial", "loads", "fails", "crashes"), f"report #{r.get('issue')}: status {r.get('status')!r}")
+    check(r.get("basis") in ("label", "closed", "form"), f"report #{r.get('issue')}: basis {r.get('basis')!r}")
+check(len({r["issue"] for r in reports}) == len(reports), "reports.json lists an issue twice")
+check("innerHTML" not in js, "site.js uses innerHTML: issue text must be rendered as text")
+
+# mods.json is compact: one entry per (mod, Minecraft version, source, mod version) and one spelling per mod (tools/compat/compact_mods.py)
+seen, spell = set(), {}
+for e in mods["mods"]:
+    k = (re.sub(r"[^a-z0-9]+", "", e["name"].lower()), e.get("mc", "1.7.10"), e.get("source") or "", str(e.get("version") or "").strip())
+    check(k not in seen, f"mods.json has repeated entries for {k}: run tools/compat/compact_mods.py")
+    seen.add(k)
+    spell.setdefault(k[0], set()).add(e["name"])
+for k, v in spell.items():
+    check(len(v) == 1, f"mods.json spells {k} several ways: {sorted(v)}")
+
 if errors:
     print("\n".join("FAIL " + e for e in errors))
     sys.exit(1)

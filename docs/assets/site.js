@@ -147,45 +147,72 @@
         mc = SUPPORTED.filter(function (v) { return withMc[norm(r.mod) + "|" + v]; })[0] || "1.7.10";
       }
       slot(r.mod, mc).entries.push({ source: "community", version: "", mc: mc, status: r.status, notes: r.details, issue: r.issue,
-        date: r.date, lc: r.lc, link: safeLink(r.link), open: r.open });
+        date: r.date, lc: r.lc, link: safeLink(r.link), open: r.open, awaitingRetest: !!r.awaiting_retest, reportedAs: r.reported_as || "", note: r.note || "" });
     });
     return Object.keys(byKey).map(function (k) {
       var m = byKey[k];
-      // Weight: a user's report beats the maintainer's hand-tested result, which beats the in-game test, which beats the
-      // automated startup test, which beats the link probe.
-      // Within the winning tier the most common status wins, ties go to the newest entry. In-game tests take their best
-      // result: a plain session only shows that content loads, a self test of the same mod shows that it functions.
+      // WHICH ENTRY DECIDES A ROW (one rule, newest result wins):
+      //  1. Standing of a source, best first: TIER = player report, maintainer, in-game test (client), startup test (corpus), offline check (probe).
+      //     The best tier that has an entry is the winning tier, with ONE exception:
+      //  2. a player report is not final: when a maintainer or in-game entry is NEWER than every report (a fix landed after the report, the "awaiting
+      //     retest" case) the newer maintainer/in-game result decides instead. Startup tests and offline checks never override a report
+      //     (they only show that a mod loads).
+      //  3. Inside the winning tier the NEWEST entry decides, not the most common status; entries of the same date: the better status.
+      //     (The compaction of mods.json keeps one entry per mod version and source, so old repeated results cannot outvote a new one.)
+      // The entry that decides gives the status, the date, the "by ..." text and the Legacy Connector version shown on the row.
       var pool = [], tierUsed = "";
-      TIER.some(function (tier) {
+      var reports = m.entries.filter(function (e) { return e.source === "community"; });
+      if (reports.length) {
+        var lastReport = reports.reduce(function (d, e) { return (e.date || "") > d ? e.date : d; }, "");
+        var newer = m.entries.filter(function (e) { return (e.source === "maintainer" || e.source === "client") && (e.date || "") > lastReport; });
+        if (newer.length) {
+          tierUsed = newer.some(function (e) { return e.source === "maintainer"; }) ? "maintainer" : "client";
+          pool = newer.filter(function (e) { return e.source === tierUsed; });
+        }
+      }
+      if (!pool.length) TIER.some(function (tier) {
         pool = m.entries.filter(function (e) { return e.source === tier; });
         tierUsed = tier;
         return pool.length > 0;
       });
-      if (tierUsed === "client") {
-        var best = Math.min.apply(null, pool.map(function (e) { return rank(e.status); }));
-        pool = pool.filter(function (e) { return rank(e.status) === best; });
-      }
-      var counts = {}, newest = {};
-      pool.forEach(function (e) {
-        counts[e.status] = (counts[e.status] || 0) + 1;
-        if ((e.date || "") >= (newest[e.status] || "")) newest[e.status] = e.date || "";
-      });
-      m.status = ORDER.concat(EXTRA).sort(function (a, b) {
-        return (counts[b] || 0) - (counts[a] || 0) || (newest[b] || "").localeCompare(newest[a] || "") || ORDER.indexOf(a) - ORDER.indexOf(b);
-      })[0];
-      if (!counts[m.status]) m.status = "untested";
+      function newestFirst(a, b) { return (b.date || "").localeCompare(a.date || "") || rank(a.status) - rank(b.status); }
+      var decider = pool.slice().sort(newestFirst)[0] || null;
+      m.status = decider ? decider.status : "untested";
       // an engine/performance mod is never hosted: that outranks a probe or startup-test result, but not a rating that says it really runs when hosted
       var eng = m.entries.filter(function (e) { return e.status === "engine"; })[0];
-      if (eng && !(HOSTED_OK.indexOf(m.status) >= 0 && tierUsed !== "probe" && tierUsed !== "corpus")) { m.status = "engine"; tierUsed = eng.source; }
+      if (eng && !(HOSTED_OK.indexOf(m.status) >= 0 && tierUsed !== "probe" && tierUsed !== "corpus")) { m.status = "engine"; tierUsed = eng.source; decider = eng; }
       m.nativeUrl = (m.entries.filter(function (e) { return e.nativeUrl; })[0] || {}).nativeUrl || "";
       // the maintainer's survival-ready verdict ("perfect") outranks a plain Works from any tier
-      if ((m.status === "works" || m.status === "playable") && m.entries.some(function (e) { return e.source === "maintainer" && e.status === "perfect"; })) m.status = "perfect";
-      else if (m.status === "works" && m.entries.some(function (e) { return e.source === "maintainer" && e.status === "playable"; })) m.status = "playable";
+      var better = m.entries.filter(function (e) { return e.source === "maintainer" && e.status === (m.status === "works" || m.status === "playable" ? "perfect" : "playable"); }).sort(newestFirst)[0];
+      if (better && ((m.status === "works" || m.status === "playable") && better.status === "perfect" || m.status === "works" && better.status === "playable")) { m.status = better.status; decider = better; }
       m.entries.sort(function (a, b) { return TIER.indexOf(a.source) - TIER.indexOf(b.source) || (b.date || "").localeCompare(a.date || ""); });
       m.basis = tierUsed;
+      m.decider = decider;
+      // a fix is released and the reporter has not confirmed it yet (label "awaiting retest"): badge when the report decides, a note when a newer result replaced it
+      m.awaitingRetest = !!(decider && decider.source === "community" && decider.awaitingRetest);
+      m.retestPending = !m.awaitingRetest && reports.some(function (e) { return e.awaitingRetest; });
       m.newest = m.entries.reduce(function (d, e) { return (e.date || "") > d ? e.date : d; }, "");
       return m;
     });
+  }
+
+  // ---------- how fresh a rating is ----------
+  // "by ..." wording of the entry that decides a row: three kinds of evidence a reader can tell apart
+  var BY = { community: "by player report", maintainer: "by in-game test", client: "by in-game test", corpus: "by automated check", probe: "by automated check" };
+  // the Legacy Connector version of an entry: the report's own, else the version of the automated run of that day (probe runs carry it)
+  function lcOf(e) {
+    if (!e) return "";
+    if (e.lc) return e.lc;
+    if (e.source !== "probe" && e.source !== "corpus") return "";
+    var r = state.runs.filter(function (x) { return x.mc === e.mc && x.date === e.date && x.version; })[0];
+    return r ? r.version : "";
+  }
+  function checkedText(m, short) {
+    var e = m.decider;
+    if (!e) return "";
+    var lc = lcOf(e);
+    if (short) return (e.date ? "checked " + e.date : "date unknown") + " · " + (BY[e.source] || "").replace("by ", "");
+    return "Last checked " + (e.date || "(date unknown)") + (lc ? ", Legacy Connector " + lc : "") + ", " + (BY[e.source] || "by test") + ".";
   }
 
   function versionsWithData() { var seen = {}; state.all.forEach(function (m) { seen[m.mc] = true; }); return seen; }
@@ -373,8 +400,8 @@
     var p = el("p");
     function b(t) { p.appendChild(el("b", null, t)); }
     function t(s) { p.appendChild(document.createTextNode(s)); }
-    t("Results are per legacy Minecraft version: the same mod can differ on 1.7.10 and 1.12.2. A mod's badge comes from the highest-ranked source: ");
-    b("player reports"); t(" (issues labelled "); p.appendChild(el("code", null, "compatibility")); t(") outrank ");
+    t("Results are per legacy Minecraft version: the same mod can differ on 1.7.10 and 1.12.2. The status of a player report is the status label of its issue (kept current when a fix is retested); a closed fixed issue counts as working. A mod's badge comes from the highest-ranked source, and the newest result of that source decides: ");
+    b("player reports"); t(" (issues labelled "); p.appendChild(el("code", null, "compatibility")); t("; a newer maintainer or in-game result replaces an older report) outrank ");
     b("maintainer"); t(" results, which outrank the "); b("in-game test");
     t(" (a real modpack session or the self test that places every block, uses every item and spawns every mob), which outranks the automated ");
     b("startup test"); t(", which outranks the offline "); b("automated check");
@@ -477,7 +504,8 @@
     a.appendChild(el("span", "badge " + m.status, LABEL[m.status]));
     a.appendChild(el("span", "name", m.name));
     a.appendChild(el("span", "mcpill", "MC " + m.mc));
-    a.appendChild(el("span", "meta", WHO[m.basis] ? WHO[m.basis] : ""));
+    if (m.awaitingRetest) a.appendChild(el("span", "badge retest", "Fix released, awaiting retest"));
+    a.appendChild(el("span", "meta", checkedText(m, true)));
     return a;
   }
 
@@ -644,6 +672,10 @@
       var basis = el("p", "small");
       basis.textContent = STATUS_HINT[m.status] ? "This rating (" + STATUS_HINT[m.status] + ") comes from " + (BASIS_TEXT[m.basis] || "the available results") + "." : "This rating comes from " + (BASIS_TEXT[m.basis] || "the available results") + ".";
       sec.appendChild(basis);
+      var fresh = el("p", "small fresh", checkedText(m));
+      if (m.awaitingRetest) fresh.appendChild(el("span", "badge retest", "Fix released, awaiting retest"));
+      sec.appendChild(fresh);
+      if (m.retestPending) sec.appendChild(el("p", "small", "A player report of this mod is marked as awaiting a retest; a newer result above replaced it."));
       if (m.nativeUrl) {
         var nat = el("p", "small native-hint");
         nat.appendChild(document.createTextNode(m.status === "native" ? "Use the native 1.21.1 version: " : "A native NeoForge 1.21.1 version of this mod also exists: "));
@@ -663,9 +695,11 @@
         if (en.issue) t.appendChild(ext(el("a", null, "Issue #" + en.issue), "https://github.com/" + REPO + "/issues/" + en.issue));
         if (en.date) t.appendChild(el("span", "meta", en.date));
         if (en.lc) t.appendChild(el("span", "meta", "Connector " + en.lc));
+        if (en.awaitingRetest) t.appendChild(el("span", "badge retest", "Awaiting retest"));
         if (en.link) { var l = ext(el("a", null, "mod page"), en.link); l.rel = "noopener nofollow"; t.appendChild(l); }
         row.appendChild(t);
-        if (en.notes) row.appendChild(el("p", null, en.notes));
+        if (en.notes || en.note) row.appendChild(el("p", null, (en.note ? en.note + (en.notes ? ": " : "") : "") + (en.notes || "")));
+        if (en.reportedAs && norm(en.reportedAs) !== norm(m.name)) row.appendChild(el("p", "small", "Reported as: " + en.reportedAs));
         sec.appendChild(row);
       });
       var r = ext(el("a", "btn", "Report your result on MC " + m.mc), reportUrl(m.name, m.mc));
@@ -1156,5 +1190,6 @@
     renderRoute();
   }
 
+  if (window.LC_TEST) { window.LC_TEST.merge = merge; window.LC_TEST.state = state; } // tools/compat/test_site_merge.js
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
