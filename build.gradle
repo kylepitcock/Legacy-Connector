@@ -99,6 +99,8 @@ neoForge {
             // Separate game/config/world/cache directories allow one-mod regression runs.
             gameDirectory = project.file(project.findProperty('subTestDir') ?: 'run-subtest')
             programArgument '--nogui'
+            // Heap cap, so three workers' servers fit a 16 GB machine side by side (unset, the JVM takes a quarter of the RAM); -PserverHeap=6G for a big pack.
+            jvmArgument '-Xmx' + (project.findProperty('serverHeap') ?: '3G')
             // -Pmappings125 (with the loader built the same way): puts the 1.2.5 join table on the classpath (1.2.5 support itself is on by default); jars in mods/1.2.5 are hosted through the 1.4.7 chain (docs/wiki/Legacy-1.2.5.md)
             systemProperty 'legacytest.autostop', 'true'
             systemProperty 'legacyconnector.autostopTicks', project.findProperty('autostopTicks') ?: '700'
