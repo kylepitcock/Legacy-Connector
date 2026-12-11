@@ -8,7 +8,8 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * Base of the 2x2 trees (mega jungle and mega pine): the trunk height roll, the room and soil check, and the leaf discs mods build
  * their own big trees from.
  */
-public abstract class WorldGenHugeTrees extends WorldGenAbstractTree {
+public class WorldGenHugeTrees extends WorldGenAbstractTree {
+    private final boolean notifyBlocks;
     protected final int baseHeight;
     protected final int woodMetadata;
     protected final int leavesMetadata;
@@ -22,10 +23,20 @@ public abstract class WorldGenHugeTrees extends WorldGenAbstractTree {
 
     public WorldGenHugeTrees(boolean notify, int baseHeight, int extraHeight, int woodMeta, int leavesMeta) {
         super(notify);
+        this.notifyBlocks = notify;
         this.baseHeight = baseHeight;
         this.field_150538_d = extraHeight;
         this.woodMetadata = woodMeta;
         this.leavesMetadata = leavesMeta;
+    }
+
+    /**
+     * 1.4.7 and 1.6.4 had one concrete class (the giant jungle tree; 1.7.10 split it into this base and {@link WorldGenMegaJungle}), and mods
+     * instantiate it directly ({@code new WorldGenHugeTrees(false, 10, 3, 3)}): the default tree is the mega jungle one.
+     */
+    @Override
+    public boolean generate(World world, Random random, int x, int y, int z) {
+        return new WorldGenMegaJungle(notifyBlocks, baseHeight, field_150538_d, woodMetadata, leavesMetadata).generate(world, random, x, y, z);
     }
 
     /** The height of one tree: base + 0..2 + the random extra. */
