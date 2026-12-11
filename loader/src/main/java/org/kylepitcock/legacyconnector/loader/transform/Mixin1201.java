@@ -197,7 +197,8 @@ final class Mixin1201 {
             "net/minecraft/server/level/WorldGenRegion.structureManager", "worldGenRegionStructureManager",
             "net/minecraft/server/level/WorldGenRegion.cache", "worldGenRegionCache",
             "net/minecraft/client/renderer/ShaderInstance.blend", "shaderInstanceBlend",
-            "com/mojang/blaze3d/vertex/VertexFormat.offsets", "vertexFormatOffsets");
+            "com/mojang/blaze3d/vertex/VertexFormat.offsets", "vertexFormatOffsets",
+            "net/minecraft/world/entity/AreaEffectCloud.effects", "areaEffectCloudEffects");
 
     /**
      * An abstract {@code @Accessor getX()} of a field in {@link #REMOVED_INSTANCE_FIELDS} cannot apply (Mixin fails with "No candidates", or the class is dropped and

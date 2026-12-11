@@ -221,6 +221,16 @@ public final class GapCompat {
         }
     }
 
+    /** The potion contents of a cloud (private field in 1.21.1); the empty contents when unreadable. */
+    public static net.minecraft.world.item.alchemy.PotionContents cloudContents(net.minecraft.world.entity.AreaEffectCloud cloud) {
+        try {
+            if (CLOUD_POTION != null && CLOUD_POTION.get(cloud) instanceof net.minecraft.world.item.alchemy.PotionContents contents) return contents;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // falls through
+        }
+        return net.minecraft.world.item.alchemy.PotionContents.EMPTY;
+    }
+
     /** {@code AreaEffectCloud.getPotion()}: read from the (private) potion contents of the cloud; the empty potion when there is none. */
     public static net.minecraft.world.item.alchemy.Potion cloudGetPotion(net.minecraft.world.entity.AreaEffectCloud cloud) {
         try {
