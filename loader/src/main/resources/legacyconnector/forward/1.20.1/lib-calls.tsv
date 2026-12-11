@@ -546,3 +546,5 @@ net/createmod/catnip/placement/PlacementOffset	placeInWorld	(Lnet/minecraft/worl
 com/simibubi/create/content/kinetics/BlockStressDefaults	setNoImpact	()Lcom/tterrag/registrate/util/nullness/NonNullUnaryOperator;	StressCompat	setNoImpact	()Ljava/lang/Object;
 com/simibubi/create/content/kinetics/BlockStressDefaults	setImpact	(D)Lcom/tterrag/registrate/util/nullness/NonNullUnaryOperator;	StressCompat	setImpact	(D)Ljava/lang/Object;
 com/simibubi/create/content/kinetics/BlockStressDefaults	setCapacity	(D)Lcom/tterrag/registrate/util/nullness/NonNullUnaryOperator;	StressCompat	setCapacity	(D)Ljava/lang/Object;
+# Citadel 2.7 (1.21.1) takes a Supplier where the 1.20.1 build took a RegistryObject (a RegistryObject becomes a DeferredHolder, which is a Supplier)
+com/github/alexthe666/citadel/item/BlockItemWithSupplier	<init>	(Lnet/neoforged/neoforge/registries/DeferredHolder;Lnet/minecraft/world/item/Item$Properties;)V	=args	0,1	(Ljava/util/function/Supplier;Lnet/minecraft/world/item/Item$Properties;)V
