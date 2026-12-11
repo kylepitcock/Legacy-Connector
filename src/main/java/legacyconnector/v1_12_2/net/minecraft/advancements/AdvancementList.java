@@ -42,6 +42,10 @@ public class AdvancementList {
         return node == null ? null : Advancement.mcc$of(node.holder());
     }
 
+    /** 1.12's bulk loader of builders: the game's advancements are data-driven, so a list built by hand takes nothing. */
+    public void loadAdvancements(java.util.Map<ResourceLocation, ?> builders) {
+    }
+
     public void clear() {
         tree.clear();
     }

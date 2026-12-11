@@ -6,7 +6,24 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 public class AdvancementManager {
     public static final AdvancementManager INSTANCE = new AdvancementManager();
 
+    /**
+     * What mods reach by reflection to reload the advancement list (Animania adds its own in WorldEvent.Load: it empties the list, reads
+     * the built-in ones and its jars', and loads them all again). The reload does not touch the game's data-driven advancements: this list
+     * is a detached stand-in, and the mod's reflective calls below change nothing.
+     */
+    private static final AdvancementList ADVANCEMENT_LIST = new AdvancementList();
+    private boolean hasErrored;
+
     public AdvancementManager() {
+    }
+
+    /** {@code loadCustomAdvancements}: the advancement files of the advancements folder (the data packs' ones are the game's own). */
+    private java.util.Map<ResourceLocation, Object> loadCustomAdvancements() {
+        return new java.util.HashMap<>();
+    }
+
+    /** {@code loadBuiltInAdvancements}: the jar's own advancements (the game loads them from the data packs). */
+    private void loadBuiltInAdvancements(java.util.Map<ResourceLocation, Object> into) {
     }
 
     /** 1.12's constructor (the advancements folder): the data pack ones of the server are used, not this folder. */
