@@ -320,6 +320,16 @@ python3 tools/compat/probe.py --from-json out.json --mc 1.7.10             # con
   `python tools/compat/test_rating.py` tests the rules, `python tools/compat/card_numbers.py` prints the numbers of the site's version cards from `mods.json`.
 - A probe proves only that a jar translates and links, never that it works in game. The site ranks it below player reports, maintainer, client
   and startup-test results, and the script never overwrites those. Re-running refreshes earlier probe entries.
+- **Player reports and which entry decides a row** (site data, 2026-12-11). `tools/compat/build_reports.py` (workflow `compat-data.yml`) turns the issues labelled `compatibility`
+  into `docs/data/reports.json`. The status is the issue's LABEL: `status: works|partial|loads|fails|crashes`; without one, an issue closed as completed counts as works ("closed as fixed"),
+  else the status chosen in the form; closed as duplicate or not planned is left out. The label `awaiting retest` (a fix is released, the reporter has not confirmed) becomes
+  `awaiting_retest` and a badge on the row. Name, version and Minecraft version come from the form, else from the `[Compat] <Name> <Version> (<MC>)` title;
+  `tools/compat/report_names.py` resolves the name to the one listed for that version (rules in its docstring; special cases in `tools/compat/report-aliases.tsv`), the reporter's text is kept as
+  `reported_as`, so several issues about one mod are entries of one row. `tools/compat/propose_issue_labels.py` proposes labels for existing issues (read-only, writes `build/devtools/issue-status-labels.tsv`).
+  Rule of `merge()` in `docs/assets/site.js`: best tier first (player report, maintainer, in-game, startup test, offline check), except that a maintainer or in-game entry NEWER than the newest report
+  decides instead; inside the winning tier the newest entry decides (same date: the better status). The row shows that entry's date, Legacy Connector version and kind of check.
+  `tools/compat/compact_mods.py` (called by `probe.py`, `from_corpus.py`, `from_client.py`) keeps one `mods.json` entry per (mod, Minecraft version, source, mod version), the newest, and one spelling per mod.
+  Tests: `python3 -I tools/compat/test_report_names.py`, `node tools/compat/test_site_merge.js`, `python3 -I tools/compat/test_site_data.py`.
 - Every run is also appended to `docs/data/probe.json` (counts per result plus the per-mod list of the last 10 runs per version), which the
   pie chart page `docs/probe.html` ("Automated results" on the compatibility site) shows with a run selector and a history table.
   Site routes (hash, `docs/assets/site.js`): `#/` search across all versions (filters in the query: `#/?q=thaum&mc=1.7.10&s=works`), `#/mod/<mc>/<name>` one mod with every result and a prefilled report link, `#/automated[/<mc>]`, `#/resources[/<mc>]`, `#/about`; the old `#/mods[/<mc>]` and `#<mc>` links redirect to the search.
