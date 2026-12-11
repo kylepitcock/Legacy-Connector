@@ -25,6 +25,7 @@ net/minecraft/world/item/ItemStack	getEnchantmentLevel	(Lorg/kylepitcock/legacyc
 net/minecraft/world/item/Item	getMaxDamage	()I	MiscCompat	getMaxDamage	-
 net/minecraft/world/item/Item	isEdible	()Z	MiscCompat	isEdible	-
 net/minecraft/world/item/Item	getFoodProperties	()Lnet/minecraft/world/food/FoodProperties;	MiscCompat	getFoodProperties	-
+net/minecraft/world/item/Item	$get$foodProperties	()Lnet/minecraft/world/food/FoodProperties;	MiscCompat	getFoodProperties	-
 net/minecraft/world/effect/MobEffectInstance	<init>	(Lnet/minecraft/world/effect/MobEffect;I)V	HolderCompat	newEffect	-
 net/minecraft/world/effect/MobEffectInstance	<init>	(Lnet/minecraft/world/effect/MobEffect;II)V	HolderCompat	newEffect	-
 net/minecraft/world/effect/MobEffectInstance	<init>	(Lnet/minecraft/world/effect/MobEffect;IIZZ)V	=args	HolderCompat.holder@0,1,2,3,4	(Lnet/minecraft/core/Holder;IIZZ)V
