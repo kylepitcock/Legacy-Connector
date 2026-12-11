@@ -289,10 +289,16 @@ public final class Notch125To147 {
                     }
                     if (mname.length() > 3) return null;
                     boolean noBridge = (access & (org.objectweb.asm.Opcodes.ACC_STATIC | org.objectweb.asm.Opcodes.ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_ABSTRACT)) != 0;
-                    String[] hit = resolver.lookup("M", self.superName(), mname, mdesc);
-                    if (hit == null) hit = resolver.lookup("B", self.superName(), mname, mdesc);
+                    // the superclass first, then the interfaces: an override of an interface method (RedPower's CoverRecipe implements IRecipe, whose matches(InventoryCrafting)
+                    // became matches(InventoryCrafting, World) in 1.4.7) is bridged as well
+                    List<String> supers = new ArrayList<>();
+                    supers.add(self.superName());
+                    supers.addAll(List.of(self.interfaces()));
+                    String[] hit = null, u = null;
+                    for (String sup : supers) if (hit == null) hit = resolver.lookup("M", sup, mname, mdesc);
+                    for (String sup : supers) if (hit == null) hit = resolver.lookup("B", sup, mname, mdesc);
                     if (hit == null) {
-                        String[] u = resolver.lookup("U", self.superName(), mname, mdesc);
+                        for (String sup : supers) if (u == null) u = resolver.lookup("U", sup, mname, mdesc);
                         if (u != null && (access & (org.objectweb.asm.Opcodes.ACC_STATIC | org.objectweb.asm.Opcodes.ACC_PRIVATE)) == 0) {
                             unbridged.add(name + "." + mname + mdesc + ": no 1.4.7 method '" + u[1] + "'");
                             // the declaration must carry the side independent name too, or the 1.4.7 stage renames the short letter a second time (to whatever 1.4.7 member has it)
