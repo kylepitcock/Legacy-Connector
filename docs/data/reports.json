@@ -2039,6 +2039,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/industrial-craft",
    "date": "2026-12-11",
    "open": true
+  },
+  {
+   "issue": 505,
+   "mod": "Logistics Pipes 0.10.4.49 (`logisticspipes-0.10.4.49.jar`)",
+   "mc": "1.12.2",
+   "status": "fails",
+   "details": "There is no 1.12.2 entry for Logistics Pipes on the compatibility list yet. On a real dedicated server it fails during construction and is disabled. BuildCraft 7.99.24.8, Additional Pipes, Energy Converters and CodeChickenLib in the same `mods/1.12.2/` folder load fine. ``` [modloading-sync-worker/ERROR,Legacy Connector/]: Legacy mod logisticspipes (1.12.2) failed during construction: java.lang.N…",
+   "lc": "Reproduced on 0.5.5, 0.5.6 and 0.5.6-ni…",
+   "neoforge": "21.1.264 (Arclight …",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/logistics-pipes",
+   "date": "2026-12-11",
+   "open": true
   }
  ]
 }
