@@ -779,7 +779,10 @@ public final class ForgeApi1201 {
     public static net.minecraft.nbt.CompoundTag fluidWriteToNBT(net.neoforged.neoforge.fluids.FluidStack stack, net.minecraft.nbt.CompoundTag tag) {
         if (stack.isEmpty()) return tag; // 1.21.1 refuses to encode an empty stack; 1.20.1 wrote an empty tag
         net.minecraft.nbt.Tag saved = stack.save(registries(), tag);
-        return saved instanceof net.minecraft.nbt.CompoundTag c ? c : tag;
+        // CoFH (and other Forge callers) pass a tag to fill and ignore the return value.
+        // NeoForge's codec returns a new tag, so preserve the old in-place contract.
+        if (saved instanceof net.minecraft.nbt.CompoundTag compound && compound != tag) tag.merge(compound);
+        return tag;
     }
 
     public static net.neoforged.neoforge.fluids.FluidStack fluidLoad(net.minecraft.nbt.CompoundTag tag) {
