@@ -29,6 +29,12 @@ public abstract class BlockContainer extends Block implements ITileEntityProvide
         return false;
     }
 
+    /** 1.12.2's BlockContainer is INVISIBLE: only the tile entity renderer draws it, the block model (often a placeholder) is not drawn. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType getRenderType(IBlockState state) {
+        return legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.INVISIBLE;
+    }
+
     @Override
     public boolean hasTileEntity(IBlockState state) {
         return true;
