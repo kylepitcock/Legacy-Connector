@@ -148,6 +148,29 @@ public final class BlockFlattening1710 {
             }
         }
         base.linkMembers(members, enabled ? byMeta : null);
+        List<LegacyBlockAdapter> made = new ArrayList<>(members);
+        if (base.deepVariant() != null) made.addAll(flattenDeep(base.deepVariant(), members));
+        return made;
+    }
+
+    /**
+     * The deepslate twin's subtype blocks, one per subtype block of the ore ({@code mod:name_deepslate_N}): a block tag names whole
+     * blocks, so deepslate tin and deepslate copper can only be told apart when they are two.
+     */
+    private static List<LegacyBlockAdapter> flattenDeep(LegacyBlockAdapter deep, List<LegacyBlockAdapter> like) {
+        ResourceLocation deepId = BuiltInRegistries.BLOCK.getKey(deep);
+        LegacyBlockAdapter[] byMeta = new LegacyBlockAdapter[16];
+        List<LegacyBlockAdapter> members = new ArrayList<>();
+        for (LegacyBlockAdapter other : like) {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(deepId.getNamespace(), deepId.getPath() + "_" + other.keyMeta());
+            if (BuiltInRegistries.BLOCK.containsKey(id)) continue;
+            LegacyBlockAdapter member = deep.createMember(other.ownMetas(), other.keyMeta());
+            LegacyRegistrar.register(BuiltInRegistries.BLOCK, id, (net.minecraft.world.level.block.Block) member);
+            member.setMemberDescription(other.memberDescription());
+            for (int m : member.ownMetas()) byMeta[m] = member;
+            members.add(member);
+        }
+        deep.linkMembers(members, enabled ? byMeta : null);
         return members;
     }
 

@@ -331,7 +331,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             ResourceLocation deep = BuiltInRegistries.BLOCK.getKey(a.deepVariant());
             writeBlockModels(b, deep, true, out);
             for (var t : org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) {
-                if (t.item().getBlock() != a.deepVariant()) continue;
+                if (!org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(t.item().getBlock(), a.deepVariant())) continue;
                 ResourceLocation item = BuiltInRegistries.ITEM.getKey(t.item());
                 JsonObject model = new JsonObject();
                 model.addProperty("parent", blockModel(deep.getNamespace() + ":block/" + deep.getPath() + "_m" + t.blockMeta()));
@@ -390,9 +390,9 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         JsonObject state = new JsonObject();
         state.add("variants", variants);
         put(out, "assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json", state);
-        if (!deepslate && b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter base) {
+        if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter base && (!deepslate || base.deepVariant() != null)) {
             // flattened subtype blocks (BlockFlattening1710) show the base block's models of the metadata values they hold
-            for (var member : base.members()) {
+            for (var member : (deepslate ? base.deepVariant() : base).members()) {
                 ResourceLocation mid = BuiltInRegistries.BLOCK.getKey(member);
                 int[] metas = member.ownMetas();
                 JsonObject memberVariants = new JsonObject();

@@ -683,8 +683,15 @@ public final class RecipeBridge {
         Set<String> oreItems = new LinkedHashSet<>();
         for (var e : tags.entrySet()) {
             var tag = OreDictBridge.tagFor(e.getKey());
+            boolean ore = tag.toString().equals("c:ores") || tag.toString().startsWith("c:ores/");
+            // a deepslate ore item is in the tags of its ore
+            if (ore) {
+                for (var t : TwinOreItems1710.all()) {
+                    if (e.getValue().contains(BuiltInRegistries.ITEM.getKey(t.base()).toString())) e.getValue().add(BuiltInRegistries.ITEM.getKey(t.item()).toString());
+                }
+            }
             items.add(tag.toString(), e.getValue());
-            if (tag.toString().startsWith("c:ores/")) oreItems.addAll(e.getValue());
+            if (ore) oreItems.addAll(e.getValue());
             if (BlockTagMirror.mirrored(tag)) {
                 Set<String> blocks = BlockTagMirror.blocksOf(e.getValue());
                 if (tag.toString().equals("minecraft:logs")) blocks.addAll(wood);
@@ -698,28 +705,23 @@ public final class RecipeBridge {
 
     /**
      * {@code c:ores} for blocks that hold several ores in one (Forestry's apatite, copper and tin are one block, so no single ore tag takes
-     * it), and the ground of the ores that have a deepslate form: those are stone ores, their twins deepslate ores.
+     * it), and the ground of the ores that have a deepslate form: those are stone ores, their twins deepslate ores. Each subtype is a block
+     * of its own ({@link BlockFlattening1710}), so every one is asked.
      */
     private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems) {
-        Set<String> oreBlocks = BlockTagMirror.blocksOf(oreItems);
-        blockTags.add("c:ores", oreBlocks);
-        for (var legacy : BlockBridge.blocksWithDeepVariant()) {
-            if (!(legacy.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter adapter) || adapter.deepVariant() == null) continue;
-            String block = BuiltInRegistries.BLOCK.getKey(adapter).toString();
-            if (!oreBlocks.contains(block)) continue;
-            String deep = BuiltInRegistries.BLOCK.getKey(adapter.deepVariant()).toString();
-            blockTags.add("c:ores_in_ground/stone", Set.of(block));
-            blockTags.add("c:ores_in_ground/deepslate", Set.of(deep));
-            blockTags.add("c:ores", Set.of(deep));
-            blockTags.alsoWherever(block, deep, "c:ores/");
-            items.add("c:ores_in_ground/stone", BlockTagMirror.itemsOf(Set.of(block)));
-        }
+        blockTags.add("c:ores", BlockTagMirror.blocksOf(oreItems));
+        Set<String> stone = new LinkedHashSet<>();
+        Set<String> deepslate = new LinkedHashSet<>();
         for (var t : TwinOreItems1710.all()) {
             String base = BuiltInRegistries.ITEM.getKey(t.base()).toString();
-            String deep = BuiltInRegistries.ITEM.getKey(t.item()).toString();
-            items.alsoWherever(base, deep, "c:ores");
-            items.add("c:ores_in_ground/deepslate", Set.of(deep));
+            if (!oreItems.contains(base)) continue;
+            stone.add(base);
+            deepslate.add(BuiltInRegistries.ITEM.getKey(t.item()).toString());
         }
+        items.add("c:ores_in_ground/stone", stone);
+        items.add("c:ores_in_ground/deepslate", deepslate);
+        blockTags.add("c:ores_in_ground/stone", BlockTagMirror.blocksOf(stone));
+        blockTags.add("c:ores_in_ground/deepslate", BlockTagMirror.blocksOf(deepslate));
     }
 
     /**

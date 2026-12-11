@@ -779,7 +779,7 @@ public class World implements IBlockAccess {
         // an ore sharing its block with machines (Applied Energistics' world block): only the values without a tile entity are rock
         if (a instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter && ((Block) a.legacy()).hasTileEntity(meta)) return state;
         BlockState current = lvl().getBlockState(p);
-        boolean deep = current.is(Blocks.DEEPSLATE) || current.getBlock() == twin;
+        boolean deep = current.is(Blocks.DEEPSLATE) || org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(current.getBlock(), twin);
         return deep ? twin.stateForMeta(meta) : state;
 
     }

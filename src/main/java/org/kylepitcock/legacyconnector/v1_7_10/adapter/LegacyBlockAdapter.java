@@ -360,6 +360,11 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         return keyMeta;
     }
 
+    /** A member's subtype name key, or null. */
+    public String memberDescription() {
+        return memberDescription;
+    }
+
     public void setMemberDescription(String descriptionId) {
         this.memberDescription = descriptionId;
     }
@@ -408,14 +413,14 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         variant.deepBase = this;
     }
 
-    /** Whether this is the deepslate twin of another block. */
+    /** Whether this is the deepslate twin of another block, or one of the twin's subtype blocks. */
     public boolean isDeepVariant() {
-        return deepBase != null;
+        return familyBase.deepBase != null;
     }
 
     /** The block a deepslate twin stands for (itself otherwise). */
     public LegacyBlockAdapter baseBlock() {
-        return deepBase != null ? deepBase : this;
+        return familyBase.deepBase != null ? familyBase.deepBase : this;
     }
 
     /**

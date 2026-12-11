@@ -93,9 +93,15 @@ public final class TwinOreItems1710 {
             List<String> texts = new ArrayList<>(names.keySet());
             texts.add(id.getPath());
             if (OreHost.of(texts, null) != null) continue;
+            int blockMeta = item.getMetadata(meta) & 15;
             var twin = new TwinOreItem1710(base, base.deepVariant(), item, meta, org.kylepitcock.legacyconnector.core.host.HostProperties.item());
+            // the twin's subtype block of this metadata, set before registering: that is when the block learns its item
+            if (base.deepVariant().stateForMeta(blockMeta).getBlock() instanceof LegacyBlockAdapter member && member != base.deepVariant()) {
+                twin.setFlattenedBlock(member);
+            }
             LegacyRegistrar.register(BuiltInRegistries.ITEM, twinId, (net.minecraft.world.item.Item) twin);
-            Twin t = new Twin(modern, twin, item.getMetadata(meta) & 15);
+            net.minecraft.world.item.Item.BY_BLOCK.put(twin.getBlock(), twin);
+            Twin t = new Twin(modern, twin, blockMeta);
             TWINS.add(t);
             BY_BASE.put(modern, t);
         }

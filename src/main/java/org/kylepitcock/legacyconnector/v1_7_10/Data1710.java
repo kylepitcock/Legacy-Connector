@@ -50,6 +50,15 @@ public final class Data1710 implements GeneratedPack.Contributor {
                         // a harvest rule that needs a world: the subtype block has no tool tags
                     }
                 }
+                if (a.deepVariant() != null) {
+                    for (var member : a.deepVariant().members()) {
+                        try {
+                            tagBlock(b, BuiltInRegistries.BLOCK.getKey(member).toString(), null, member.keyMeta(), tags);
+                        } catch (RuntimeException | LinkageError e) {
+                            // as above
+                        }
+                    }
+                }
             }
         }
         for (var e : tags.entrySet()) {
