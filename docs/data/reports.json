@@ -2003,6 +2003,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/sync/files/2682824",
    "date": "2026-12-11",
    "open": true
+  },
+  {
+   "issue": 502,
+   "mod": "Mutant Creatures Mod 1.7.10-1.4.9",
+   "mc": "1.7.10",
+   "status": "works",
+   "details": "Items all appear correctly, all mobs function, Chemical X appears to work.",
+   "lc": "0.3.10 or 0.5.6",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/mutant-creatures-mod",
+   "date": "2026-12-11",
+   "open": true
   }
  ]
 }
