@@ -677,14 +677,15 @@
    "mod": "LOTRMod The Lord of the Rings Legacy",
    "reported_as": "LOTRMod (The Lord of the Rings Mod: Legacy) 36.15 (1.7.10)",
    "mc": "1.7.10",
-   "status": "loads",
+   "status": "partial",
    "basis": "label",
    "details": "Does not load",
    "lc": "",
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/the-lord-of-the-rings-mod-legacy",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 246,
@@ -1529,15 +1530,14 @@
    "mod": "ExtrabiomesXL",
    "reported_as": "ExtrabiomesXL 3.11.0 (1.4.7)",
    "mc": "1.4.7",
-   "status": "works",
+   "status": "partial",
    "basis": "label",
    "details": "The Biomes, trees, plants and blocks spawn The modded biomes seem small and in long thin bands but that's a hard thing to check <img width=\"1920\" height=\"1009\" alt=\"ExtrabiomesXL Alpine\" src=\"https://github.com/user-attachments/assets/97af043d-2fb2-4f22-8164-d0c46257c784\" /> <img width=\"1920\" height=\"1009\" alt=\"ExtrabiomesXL Autumn Woods\" src=\"https://github.com/user-attachments/assets/21e7ceae-d…",
    "lc": "",
    "neoforge": "21.1.265",
    "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
    "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "open": true
   },
   {
    "issue": 359,
