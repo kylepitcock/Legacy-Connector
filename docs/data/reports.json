@@ -2283,8 +2283,7 @@
    "neoforge": "21.1.268",
    "link": "https://www.curseforge.com/minecraft/mc-mods/sync/files/2682824",
    "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "open": false
   },
   {
    "issue": 502,
