@@ -2352,14 +2352,15 @@
    "mod": "Hbm's Nuclear Tech",
    "reported_as": "HBM's Nuclear Tech Mod (1.7.10)",
    "mc": "1.7.10",
-   "status": "partial",
-   "basis": "form",
+   "status": "works",
+   "basis": "closed",
    "details": "-UI interfaces from blocks seem to work properly -RBMK multi block structures work -Guns / turrets are semi-functional (Guns seemed to work fine at first but they stay rendered in your screen forever and bullets dont deal damage) -Oil deposits do not generate naturally in the world despite legacy connector saying height checks work with the world's build limit -Bedrock ore deposits generate at th…",
-   "lc": "0.3.10",
+   "lc": "",
    "neoforge": "21.1.268",
    "link": "https://github.com/HbmMods/Hbm-s-Nuclear-Tech-GIT/releases",
    "date": "2026-12-11",
-   "open": true
+   "open": false,
+   "note": "closed as fixed"
   },
   {
    "issue": 509,
