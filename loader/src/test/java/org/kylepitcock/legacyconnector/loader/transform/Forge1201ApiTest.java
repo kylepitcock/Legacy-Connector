@@ -165,6 +165,19 @@ class Forge1201ApiTest {
     }
 
     @Test
+    void getCapabilityOfAModClassThatDeclaresItWithOneArgumentIsLeftAlone() {
+        // Thermal Dynamics' Grid answers getCapability(cap) itself and is no provider: NeoForge's lookup knows nothing of it (the duct had no energy capability)
+        String desc = "(" + CAP + ")" + LAZY;
+        ClassNode grid = new ClassNode();
+        grid.name = "my/Grid";
+        grid.superName = "java/lang/Object";
+        grid.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "getCapability", desc, null, null));
+        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "my/Grid", "getCapability", desc, false));
+        assertEquals(0, ForgeApiRewrites1201.apply(node, java.util.Set.<String>of()::contains, (o, d) -> false, new Mc1201Hierarchy().add(grid).add(node)));
+        assertEquals("my/Grid", firstCall(node).owner);
+    }
+
+    @Test
     void superCallOfAMinecraftParentUsesTheSuperHelper() {
         String desc = "(" + CAP + "Lnet/minecraft/core/Direction;)" + LAZY;
         ClassNode node = with(new MethodInsnNode(Opcodes.INVOKESPECIAL, "net/minecraft/world/level/block/entity/BlockEntity", "getCapability", desc, false));

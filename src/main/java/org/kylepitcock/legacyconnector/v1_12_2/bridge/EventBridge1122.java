@@ -549,8 +549,30 @@ public final class EventBridge1122 {
         }
     }
 
+    /**
+     * {@link ItemBridge1122#properties} gives a damageable 1.12 item max damage + 1 (1.12 broke at damage > max, the modern game at damage >= max), so the
+     * advanced tooltip's "Durability: x / y" read one higher than in the original (IC2 Classic jetpack, inactive fuel cell: #233). Show the 1.12 numbers.
+     */
+    private static void legacyDurabilityLine(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
+        var stack = e.getItemStack();
+        if (stack.isEmpty() || !stack.isDamageableItem()) return;
+        var item = stack.getItem();
+        if (!(item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Item
+                || item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem
+                || item instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.TwinOreItem1122)) return;
+        var lines = e.getToolTip();
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t && "item.durability".equals(t.getKey())) {
+                int max = stack.getMaxDamage() - 1;
+                lines.set(i, net.minecraft.network.chat.Component.translatable("item.durability", max - stack.getDamageValue(), max)
+                        .withStyle(lines.get(i).getStyle()));
+            }
+        }
+    }
+
     /** 1.12.2 tooltip handlers edit a list of formatted strings: unchanged lines keep their modern component. */
     private static void itemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
+        legacyDurabilityLine(e);
         var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.ItemTooltipEvent.class;
         if (!wants(type) || e.getItemStack().isEmpty()) return;
         // the creative search index builds tooltips with no player; handlers read the player's world unguarded
