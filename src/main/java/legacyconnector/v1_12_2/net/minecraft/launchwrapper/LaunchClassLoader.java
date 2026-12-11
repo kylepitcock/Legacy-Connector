@@ -155,6 +155,12 @@ public class LaunchClassLoader extends URLClassLoader {
         classLoaderExceptions.add(prefix);
     }
 
+    /** LaunchWrapper's loader made {@code URLClassLoader.addURL} public (IC2's Libraries adds its downloaded library jars through it); a call through this type must link. */
+    @Override
+    public void addURL(URL url) {
+        super.addURL(url);
+    }
+
     public void clearNegativeEntries(Set<String> entries) {
     }
 
