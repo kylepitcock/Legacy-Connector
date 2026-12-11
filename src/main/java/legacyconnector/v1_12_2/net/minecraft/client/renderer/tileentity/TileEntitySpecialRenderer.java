@@ -8,7 +8,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /**
  * 1.12.2 tile entity renderer. Bound with ClientRegistry.bindTileEntitySpecialRenderer, it draws its tile entities from the modern
- * block entity renderer of the hosting block entity, with the matrix stack already at the block (x, y, z are 0).
+ * block entity renderer of the hosting block entity, with the matrix at the camera and the block's offset from it as x, y, z, as 1.12 called it.
  */
 public abstract class TileEntitySpecialRenderer<T extends TileEntity> {
     protected static final ResourceLocation[] DESTROY_STAGES = new ResourceLocation[] {new ResourceLocation("textures/blocks/destroy_stage_0.png"),

@@ -15,9 +15,19 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Draws a hosted 1.12.2 tile entity with the TileEntitySpecialRenderer bound to its class: the legacy renderer runs inside a world
- * render context at the block's position (its x, y, z are 0), with the block's light as the lightmap coordinates vanilla set.
+ * render context with the block's light as the lightmap coordinates vanilla set, and gets the block's offset from the camera as its
+ * x, y, z, as 1.12 passed them (see {@link #render}).
  */
 public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<Legacy1122BlockEntity> {
+    /** Farther than any block the camera draws: the block is not where the camera sees it (contraptions, sub-levels). */
+    private static final double FAR = 4096;
+
+    /**
+     * 1.12 called the renderer with the block's position relative to the camera and the matrix at the camera; renderers translate by
+     * x, y, z themselves and some use them for more: OpenComputers' screens draw their text only when the camera is in front
+     * (a dot product of the facing and x, y, z), so with 0, 0, 0 a screen facing north or west never showed its text. The pose is moved
+     * back by the offset, which the renderer's own translate undoes, as the 1.7.10 renderer does.
+     */
     @Override
     public void render(Legacy1122BlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         TileEntity te = be.legacy();
@@ -30,8 +40,21 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
         // (devices that highlight the part the player aims at threw on it and drew nothing)
         var mc = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft();
         dispatcher.prepare(te.getWorld(), dispatcher.renderEngine, null, mc == null ? null : mc.getRenderViewEntity(), null, partialTick);
+        var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double x = be.getBlockPos().getX() - cam.x, y = be.getBlockPos().getY() - cam.y, z = be.getBlockPos().getZ() - cam.z;
+        if (Math.abs(x) > FAR || Math.abs(y) > FAR || Math.abs(z) > FAR || org.kylepitcock.legacyconnector.core.VirtualLevels.isVirtual(be.getLevel())) {
+            // the pose already places the block (a moving contraption, a sub-level far out): its translation is the offset from the camera
+            var m = pose.last().pose();
+            x = m.m30();
+            y = m.m31();
+            z = m.m32();
+        }
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        boolean pushed = false;
         try {
+            pose.pushPose();
+            pushed = true;
+            pose.translate(-x, -y, -z);
             Tessellator.mcc$reset();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
             // 1.12 drew tile entities in two passes, the solid one (0) and, for those that asked with shouldRenderInPass(1), the translucent
@@ -50,12 +73,14 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
                     Tessellator.mcc$reset();
                     OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
                 }
-                dispatcher.render(te, 0.0D, 0.0D, 0.0D, partialTick, -1, 1.0F);
+                dispatcher.render(te, x, y, z, partialTick, -1, 1.0F);
             }
         } finally {
             legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.setRenderPass(-1);
             Tessellator.mcc$reset();
             RenderContext.end();
+            // our push: the end of the frame only pops what legacy code pushed through GL11
+            if (pushed && !pose.clear()) pose.popPose();
         }
     }
 
