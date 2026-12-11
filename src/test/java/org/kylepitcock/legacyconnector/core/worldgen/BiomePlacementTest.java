@@ -74,24 +74,6 @@ class BiomePlacementTest {
     }
 
     @Test
-    void overlayHandsOutWholeVanillaClimatePoints() {
-        var legacy = java.util.stream.Stream.of("a", "b", "c")
-                .map(n -> ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("test", n))).toList();
-        var entries = legacy.stream().map(k -> new BiomePlacement.Entry(k, PLAINS, 10)).toList();
-        var vanilla = BiomePlacement.vanillaOverworld();
-        var blended = BiomePlacement.blend(vanilla, entries, k -> k, k -> k, 1.0);
-
-        assertEquals(vanilla.size(), blended.size());
-        for (int i = 0; i < vanilla.size(); i++) {
-            assertEquals(vanilla.get(i).getFirst(), blended.get(i).getFirst(), "climate intervals are not cut");
-            if (!vanilla.get(i).getSecond().equals(PLAINS)) assertEquals(vanilla.get(i).getSecond(), blended.get(i).getSecond());
-        }
-        var placed = blended.stream().map(Pair::getSecond).collect(java.util.stream.Collectors.toSet());
-        assertTrue(placed.containsAll(legacy), "every legacy biome gets some of its analog");
-        assertTrue(placed.contains(PLAINS), "the analog keeps some");
-    }
-
-    @Test
     void regionsGiveEveryBiomeOfAnAnalogWholeParameterPoints() {
         var a = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("test", "a"));
         var b = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("test", "b"));

@@ -36,10 +36,10 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
-# If present, legacy biomes join its overworld layout.
+# Legacy biomes are placed as a TerraBlender overworld region.
 [[dependencies."${mod_id}"]]
 modId = "terrablender"
-type = "optional"
+type = "required"
 versionRange = "[4.0,)"
 ordering = "NONE"
 side = "BOTH"

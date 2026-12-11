@@ -24,13 +24,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Places legacy mod biomes in the overworld by sharing the climate points of their vanilla analogs: each legacy biome is
- * modelled on a vanilla land biome (its "analog", chosen by the legacy family from the legacy climate and type tags) and
- * takes a share of that biome's climate space in proportion to its legacy weight.
- *
- * <p>NeoForge has no API that adds a biome to the overworld, so the connector adds the biomes to the climate list of the
- * overworld's multi-noise biome source ({@link #blend}). TerraBlender is not a dependency. When a pack already has it, it
- * owns the overworld layout, and the legacy biomes join it as TerraBlender regions instead ({@link #region}).
+ * Places legacy mod biomes in the overworld by sharing the climate points of their vanilla analogs. TerraBlender is a required dependency
+ * and the placement path: the biomes join its overworld layout as regions (the connector-owned multi-noise overlay below is only a
+ * safety net for when the region registration itself fails).
+ * Each legacy biome is modelled on a vanilla land biome (its "analog", chosen by the legacy family from the
+ * legacy climate and type tags) and takes a share of that biome's parameter points, split along the humidity axis in
+ * proportion to its legacy weight.
+ * The regions use the same weighting algorithm as the safety-net overlay, which transforms the current overworld multi-noise
+ * parameter list in place.
  */
 public final class BiomePlacement {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Biomes");
@@ -81,7 +82,7 @@ public final class BiomePlacement {
         });
     }
 
-    /** Registers the optional TerraBlender region when that mod is already present. */
+    /** Registers the TerraBlender regions (a required dependency). */
     public static synchronized void registerTerraBlender() {
         if (terraBlenderRegistered || !commonSetupDone || !ModList.get().isLoaded("terrablender")) return;
         List<Entry> list = entries();
@@ -94,7 +95,7 @@ public final class BiomePlacement {
         int regions = regionCount(list);
         weight = Math.max(weight, regions);
         try {
-            // Keep the optional API isolated: this class is not resolved unless TerraBlender is actually installed.
+            // The bridge class is looked up by name so a failure to link TerraBlender's API is caught here instead of failing the mod.
             Class<?> region = Class.forName("org.kylepitcock.legacyconnector.compat.terrablender.LegacyRegion", true,
                     BiomePlacement.class.getClassLoader());
             for (int i = 0; i < regions; i++) {
@@ -102,9 +103,9 @@ public final class BiomePlacement {
                         .invoke(null, i, regions, weight / regions + (i < weight % regions ? 1 : 0));
                 terraBlenderRegistered = true;
             }
-            LOG.info("Legacy biomes: optional TerraBlender region registered (total weight {}, {} biome(s) over {} region(s))", weight, list.size(), regions);
+            LOG.info("Legacy biomes: TerraBlender region registered (total weight {}, {} biome(s) over {} region(s))", weight, list.size(), regions);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOG.warn("Optional TerraBlender integration is unavailable; the native biome-placement path will be used: {}", e.toString());
+            LOG.warn("TerraBlender regions could not be registered; the safety-net biome overlay will be used: {}", e.toString());
         }
     }
 
@@ -178,96 +179,56 @@ public final class BiomePlacement {
     public static final int ANALOG_WEIGHT = 20;
 
     /**
-     * {@code base} with the points of every analog shared among the legacy biomes modelled on it. Whole climate cells change
-     * owner: all points of an analog with the same temperature and humidity go to one biome, so it fills areas as large as a
-     * vanilla biome's. Cutting every point into one slice per biome showed in the world as thin bands (#357). An analog with
-     * too few cells is divided by erosion as well, then point by point; only one with fewer points than that needs has its
-     * humidity intervals cut ({@link #cut}). Each legacy biome gets at least one cell, the rest go by weight, the analog's
-     * own being {@code ANALOG_WEIGHT}. Points of other biomes are kept as they are.
+     * {@code base} with the points of every analog shared among the legacy biomes modelled on it. The humidity interval of each
+     * such point is cut into consecutive pieces: the analog keeps {@code ANALOG_WEIGHT} parts, each legacy biome gets its weight
+     * (times {@code frequency}) in parts, and the pieces alternate analog / legacy / analog / legacy... so two legacy biomes of
+     * the same analog are never neighbours. Points of other biomes are kept as they are.
      */
     public static <T> List<Pair<Climate.ParameterPoint, T>> blend(List<Pair<Climate.ParameterPoint, T>> base, List<Entry> entries,
             Function<T, ResourceKey<Biome>> keyOf, Function<ResourceKey<Biome>, T> valueOf, double frequency) {
-        if (frequency <= 0 || entries.isEmpty()) return base;
         Map<ResourceKey<Biome>, List<Entry>> byAnalog = new LinkedHashMap<>();
         entries.stream().sorted(Comparator.comparing(e -> e.biome().location()))
                 .forEach(e -> byAnalog.computeIfAbsent(e.analog(), k -> new ArrayList<>()).add(e));
-        Map<ResourceKey<Biome>, List<Climate.ParameterPoint>> points = new HashMap<>();
-        for (Pair<Climate.ParameterPoint, T> pair : base) {
-            ResourceKey<Biome> key = keyOf.apply(pair.getSecond());
-            if (key != null && byAnalog.containsKey(key)) points.computeIfAbsent(key, k -> new ArrayList<>()).add(pair.getFirst());
-        }
-        // coarsest first; depth is never part of a cell, so the ground and what is under it stay the same biome
-        List<Function<Climate.ParameterPoint, Object>> cellKinds = List.of(
-                p -> List.of(p.temperature(), p.humidity()),
-                p -> List.of(p.temperature(), p.humidity(), p.erosion()),
-                p -> List.of(p.temperature(), p.humidity(), p.erosion(), p.continentalness(), p.weirdness()));
-        Map<ResourceKey<Biome>, Function<Climate.ParameterPoint, Object>> cellOf = new HashMap<>();
-        Map<ResourceKey<Biome>, Map<Object, ResourceKey<Biome>>> owners = new HashMap<>(); // a null owner is the analog
-        points.forEach((analog, list) -> {
-            List<Entry> group = byAnalog.get(analog);
-            for (Function<Climate.ParameterPoint, Object> kind : cellKinds) {
-                List<Object> cells = list.stream().map(kind).distinct().toList();
-                if (cells.size() <= group.size()) continue;
-                List<ResourceKey<Biome>> slots = slots(group, cells.size(), frequency);
-                Map<Object, ResourceKey<Biome>> owner = new HashMap<>();
-                for (int i = 0; i < cells.size(); i++) owner.put(cells.get(i), slots.get(i));
-                cellOf.put(analog, kind);
-                owners.put(analog, owner);
-                break;
-            }
-        });
         Map<ResourceKey<Biome>, T> values = new HashMap<>();
-        List<Pair<Climate.ParameterPoint, T>> out = new ArrayList<>(base.size());
+        List<Pair<Climate.ParameterPoint, T>> out = new ArrayList<>(base.size() + entries.size() * 64);
         for (Pair<Climate.ParameterPoint, T> pair : base) {
             ResourceKey<Biome> key = keyOf.apply(pair.getSecond());
             List<Entry> group = key == null ? null : byAnalog.get(key);
-            if (group == null) {
+            if (group == null || frequency <= 0) {
                 out.add(pair);
-            } else if (!owners.containsKey(key)) {
-                cut(pair, group, valueOf, values, frequency, out);
-            } else {
-                ResourceKey<Biome> owner = owners.get(key).get(cellOf.get(key).apply(pair.getFirst()));
-                out.add(owner == null ? pair : Pair.of(pair.getFirst(), values.computeIfAbsent(owner, valueOf)));
+                continue;
+            }
+            Climate.ParameterPoint p = pair.getFirst();
+            long min = p.humidity().min();
+            long max = p.humidity().max();
+            int n = group.size();
+            if (max - min < 2L * n + 1) { // too narrow to cut: the analog keeps it
+                out.add(pair);
+                continue;
+            }
+            // the analog's weight is split into n+1 gaps around the legacy pieces
+            double legacyTotal = 0;
+            for (Entry e : group) legacyTotal += Math.max(1, e.weight()) * frequency;
+            double gap = ANALOG_WEIGHT / (double) (n + 1);
+            double total = legacyTotal + ANALOG_WEIGHT;
+            long span = max - min;
+            double cumulative = 0;
+            long lo = min;
+            for (int i = 0; i <= n; i++) {
+                cumulative += gap;
+                long hi = i == n ? max : Math.max(lo + 1, min + (long) (span * cumulative / total));
+                out.add(Pair.of(withHumidity(p, lo, hi), pair.getSecond()));
+                lo = hi;
+                if (i == n) break;
+                Entry e = group.get(i);
+                cumulative += Math.max(1, e.weight()) * frequency;
+                hi = Math.max(lo + 1, min + (long) (span * cumulative / total));
+                if (hi > max) hi = max;
+                out.add(Pair.of(withHumidity(p, lo, hi), values.computeIfAbsent(e.biome(), valueOf)));
+                lo = hi;
             }
         }
         return out;
-    }
-
-    /**
-     * For an analog with too few points to hand out whole: the humidity interval is cut into consecutive pieces, the analog
-     * keeping {@code ANALOG_WEIGHT} parts and each legacy biome getting its weight, in the order analog / legacy / analog...
-     */
-    private static <T> void cut(Pair<Climate.ParameterPoint, T> pair, List<Entry> group, Function<ResourceKey<Biome>, T> valueOf,
-            Map<ResourceKey<Biome>, T> values, double frequency, List<Pair<Climate.ParameterPoint, T>> out) {
-        Climate.ParameterPoint p = pair.getFirst();
-        long min = p.humidity().min();
-        long max = p.humidity().max();
-        int n = group.size();
-        if (max - min < 2L * n + 1) { // too narrow to cut: the analog keeps it
-            out.add(pair);
-            return;
-        }
-        // the analog's weight is split into n+1 gaps around the legacy pieces
-        double legacyTotal = 0;
-        for (Entry e : group) legacyTotal += Math.max(1, e.weight()) * frequency;
-        double gap = ANALOG_WEIGHT / (double) (n + 1);
-        double total = legacyTotal + ANALOG_WEIGHT;
-        long span = max - min;
-        double cumulative = 0;
-        long lo = min;
-        for (int i = 0; i <= n; i++) {
-            cumulative += gap;
-            long hi = i == n ? max : Math.max(lo + 1, min + (long) (span * cumulative / total));
-            out.add(Pair.of(withHumidity(p, lo, hi), pair.getSecond()));
-            lo = hi;
-            if (i == n) break;
-            Entry e = group.get(i);
-            cumulative += Math.max(1, e.weight()) * frequency;
-            hi = Math.max(lo + 1, min + (long) (span * cumulative / total));
-            if (hi > max) hi = max;
-            out.add(Pair.of(withHumidity(p, lo, hi), values.computeIfAbsent(e.biome(), valueOf)));
-            lo = hi;
-        }
     }
 
     /** The most TerraBlender regions the legacy biomes are spread over (each holds a copy of the climate layout). */
