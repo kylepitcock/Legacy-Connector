@@ -334,7 +334,16 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 if (!org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(t.item().getBlock(), a.deepVariant())) continue;
                 ResourceLocation item = BuiltInRegistries.ITEM.getKey(t.item());
                 JsonObject model = new JsonObject();
-                model.addProperty("parent", blockModel(deep.getNamespace() + ":block/" + deep.getPath() + "_m" + t.blockMeta()));
+                if (isbrhIn3d(b)) {
+                    // drawn by the ore's own block renderer, like the ore's item, with deepslate icons (DeepSprites)
+                    model.addProperty("parent", "minecraft:builtin/entity");
+                    model.add("display", BLOCK_DISPLAY.deepCopy());
+                    JsonObject tex = new JsonObject();
+                    tex.addProperty("particle", org.kylepitcock.legacyconnector.v1_7_10.client.OreBackgrounds.deepslateSprite(iconName(b, 1, t.blockMeta())));
+                    model.add("textures", tex);
+                } else {
+                    model.addProperty("parent", blockModel(deep.getNamespace() + ":block/" + deep.getPath() + "_m" + t.blockMeta()));
+                }
                 put(out, "assets/" + item.getNamespace() + "/models/item/" + item.getPath() + ".json", model);
             }
         }

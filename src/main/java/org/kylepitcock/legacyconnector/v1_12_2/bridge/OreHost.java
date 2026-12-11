@@ -36,7 +36,8 @@ public final class OreHost {
         if (s.contains(" end stone ") || s.contains(" endstone ") || s.contains(" ore end ")) return "end_stone";
         boolean shovel = "shovel".equals(tool);
         if (s.contains(" gravel ") || shovel && s.contains(" shale ")) return "gravel";
-        if (s.contains(" sand ")) return "sand";
+        // saltpeter (niter) is the mineral that forms in sand and desert ground, not in rock: a mod's saltpeter ore sits in sand
+        if (s.contains(" sand ") || s.contains(" saltpeter ") || s.contains(" saltpetre ") || s.contains(" niter ") || s.contains(" nitre ")) return "sand";
         return shovel ? "" : null;
     }
 }

@@ -379,6 +379,9 @@ public final class CreativeTabBridge {
                     m.setCount(1);
                     try {
                         event.accept(m);
+                        // an ore's deepslate variant stands next to it here too (Railcraft's ores are in a vanilla tab; JEI lists the tabs)
+                        var twin = TwinOreItems1710.twinStack(m);
+                        if (twin != null) event.accept(twin);
                     } catch (IllegalArgumentException | IllegalStateException duplicate) {
                         // Already present (e.g. two legacy items flattened to the same modern stack).
                     }
