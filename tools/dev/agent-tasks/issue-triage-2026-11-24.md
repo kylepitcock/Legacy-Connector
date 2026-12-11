@@ -1,7 +1,7 @@
 # Triage part 1 (31 issues, state as of 2026-11-24)
 
 Class codes: CC = CLOSE-CONFIRMED, CAND = CLOSE-CANDIDATE, AWAIT = AWAITING-REPORTER, FNA = FIXED-NOT-ANNOUNCED, PB = PENDING-BATCH / IN-PROGRESS, UNANS = UNANSWERED, FIX = FIXABLE-NOW, BLK = BLOCKED, LOW = LOWPRIORITY.
-"Last speaker" is the last comment (us = maintainer's AI account kylepitcock).
+"Last speaker" is the last comment (us = maintainer's AI account KyleBeep).
 
 | # | ver | mod | class | last speaker | state | action |
 |---|---|---|---|---|---|---|

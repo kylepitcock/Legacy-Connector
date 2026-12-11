@@ -14,7 +14,7 @@ Files already in the folder are skipped, so a re-run only fetches new ones. API:
 import argparse, hashlib, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 API = "https://mcarchive.net/api/v1"
-UA = {"User-Agent": "kylepitcock/legacy-connector-linkprobe"}
+UA = {"User-Agent": "KyleBeep/legacy-connector-linkprobe"}
 
 
 PAUSE = 1.5  # seconds between API requests: the archive answers 429 to bursts

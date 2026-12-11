@@ -14,7 +14,7 @@ with --write the run is recorded in docs/data/mods.json and probe.json and mods 
 import argparse, collections, datetime, json, pathlib, re, subprocess, sys, time, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-UA = "legacyconnector-atm9-run (https://github.com/kylepitcock)"
+UA = "legacyconnector-atm9-run (https://github.com/KyleBeep)"
 
 
 def norm(s):

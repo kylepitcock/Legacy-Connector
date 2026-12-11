@@ -16,7 +16,7 @@ Projects listed in tools/compat/probe-exclude.txt are left out of the ranking do
 import argparse, hashlib, json, pathlib, sys, time, urllib.parse, urllib.request
 
 API = "https://api.modrinth.com/v2"
-UA = {"User-Agent": "kylepitcock/legacy-connector-linkprobe"}
+UA = {"User-Agent": "KyleBeep/legacy-connector-linkprobe"}
 MAX_DEPTH = 3
 EXCLUDE_FILE = pathlib.Path(__file__).with_name("probe-exclude.txt")
 

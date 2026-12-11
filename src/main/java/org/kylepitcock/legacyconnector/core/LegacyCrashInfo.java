@@ -11,7 +11,7 @@ import net.neoforged.fml.CrashReportCallables;
  */
 public final class LegacyCrashInfo {
     private static final int MAX_LISTED = 300;
-    private static final String ISSUES = "https://github.com/kylepitcock/Legacy-Connector/issues";
+    private static final String ISSUES = "https://github.com/KyleBeep/Legacy-Connector/issues";
 
     private LegacyCrashInfo() {}
 

@@ -2,7 +2,7 @@
    Data: data/mods.json, data/reports.json, data/probe.json (fixed formats). window.LC_PRELOAD = {mods, reports, probe} skips fetching (tests). */
 (function () {
   "use strict";
-  var REPO = "kylepitcock/Legacy-Connector";
+  var REPO = "KyleBeep/Legacy-Connector";
   var LABEL = { perfect: "Fully playable", playable: "Mostly playable", works: "Basics work", partial: "Partly working", loads: "Starts and loads", fails: "Does not start", crashes: "Crashes the game", untested: "Not tested",
                  native: "Use the native 1.21.1 version", engine: "Engine mod: not needed" };
   var TIER = ["community", "maintainer", "client", "corpus", "probe"];
@@ -1100,7 +1100,7 @@
   // ---------- boot ----------
   // Scheduled jobs cannot push to the protected master branch: they write the data files to the branch "site-data", which is read
   // first; the copy next to this page (master) is the fallback.
-  var DATA_BRANCH = "https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/site-data/docs/";
+  var DATA_BRANCH = "https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/site-data/docs/";
   function load(path) {
     function local() {
       return fetch(path, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });

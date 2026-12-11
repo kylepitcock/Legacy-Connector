@@ -4,7 +4,7 @@
   and uploads it. {{buttons}} and {{links}} become links to the other platform and GitHub.
   Keep it in step with README.md. Don't paste this file anywhere: CurseForge gets curseforge.md (rendered).
 -->
-![Legacy Connector](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/legacyconnector.png)
+![Legacy Connector](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/legacyconnector.png)
 
 # Legacy Connector
 
@@ -16,9 +16,9 @@ Legacy Connector loads mods built for **Minecraft 1.7.10, 1.12.2, 1.6.4, 1.5.2, 
 
 It's **built for mods that only exist on these old versions** and never got a 1.21.1 port. Maturity differs per version (table below), so back up your worlds before you try a new mod set.
 
-**[Compatibility list & reports](https://kylepitcock.github.io/Legacy-Connector/)**: check whether a mod works, or report how it went for you (a tab per legacy version).
+**[Compatibility list & reports](https://kylebeep.github.io/Legacy-Connector/)**: check whether a mod works, or report how it went for you (a tab per legacy version).
 
-![Scanning with the Thaumometer](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/thaumometer.png)
+![Scanning with the Thaumometer](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/thaumometer.png)
 
 ## Features
 
@@ -48,10 +48,10 @@ Not planned: 1.8 to 1.11.2, and the Alpha/early-Beta jar-mod era. Details per ve
 
 ## Download
 
-> **Notice:** new CurseForge versions are stuck in CurseForge's manual review for now, so the CurseForge file is out of date. The newest builds are only available on GitHub (the [nightly](https://github.com/kylepitcock/Legacy-Connector/releases/tag/nightly) and the [latest release](https://github.com/kylepitcock/Legacy-Connector/releases/latest)) for the time being. Please download from there until the review clears.
+> **Notice:** new CurseForge versions are stuck in CurseForge's manual review for now, so the CurseForge file is out of date. The newest builds are only available on GitHub (the [nightly](https://github.com/KyleBeep/Legacy-Connector/releases/tag/nightly) and the [latest release](https://github.com/KyleBeep/Legacy-Connector/releases/latest)) for the time being. Please download from there until the review clears.
 
 - **Releases** (here, and on the other platform and GitHub) are tested and come less often, with more changes in each.
-- **Nightly builds:** every change to the source is also built automatically and published as the [Nightly release on GitHub](https://github.com/kylepitcock/Legacy-Connector/releases/tag/nightly). It is one pre-release, replaced each time; the version is in the jar name. It has the newest fixes but is untested, so back up your world and name the nightly version when you report a problem.
+- **Nightly builds:** every change to the source is also built automatically and published as the [Nightly release on GitHub](https://github.com/KyleBeep/Legacy-Connector/releases/tag/nightly). It is one pre-release, replaced each time; the version is in the jar name. It has the newest fixes but is untested, so back up your world and name the nightly version when you report a problem.
 
 ## Installation
 
@@ -75,7 +75,7 @@ Not planned: 1.8 to 1.11.2, and the Alpha/early-Beta jar-mod era. Details per ve
 
 ## What to expect per version
 
-The link figures are an offline check of release 0.4.14 (2026-11-13): how many of the jars probed have all their references resolved. Linking is not the same as working in play; per-mod results are on the [compatibility site](https://kylepitcock.github.io/Legacy-Connector/).
+The link figures are an offline check of release 0.4.14 (2026-11-13): how many of the jars probed have all their references resolved. Linking is not the same as working in play; per-mod results are on the [compatibility site](https://kylebeep.github.io/Legacy-Connector/).
 
 - **1.7.10 (beta, the most complete; 528 of 611 jars link):** Thaumcraft 4, Witchery, HBM's Nuclear Tech, OreSpawn, Fisk's Superheroes, Morph, the Reika mods (RotaryCraft, ReactorCraft, ElectriCraft, ChromatiCraft) and Galacticraft with its addons (each planet's own gravity) run with their blocks, items, mobs, recipes, GUIs, world generation and dimensions. Big packs like GT New Horizons load most of their mods. In-game tests of that pack and a 130-jar list rate 166 mods as working and 57 as partly working.
 - **1.12.2 (beta; 578 of 645 jars link):** Atum 2, The Midnight, The Betweenlands, Scape and Run: Parasites and Abyssalcraft load and play with their own models, mobs, GUIs, dimensions and world generation. Mod fluids are real fluids with buckets, and items with subtypes become one item each. Modern containers and items are visible to old mods (pipes of an old mod can use a modern barrel), and blocks drawn by a mod's own renderer through CodeChickenLib work (Thermal Dynamics ducts). Some mods (Applied Energistics 2, EnderIO, Industrial Foregoing, Extra Utilities 2) still have rendering defects.
@@ -93,43 +93,43 @@ All taken in a real game client on NeoForge 1.21.1, with unmodified legacy mods 
 
 **A Thaumcraft 4 workshop: infusion altar, crucible, alembics, essentia jars, research table, an aura node, and magical trees**
 
-![A Thaumcraft workshop](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/thaumcraft-workshop.png)
+![A Thaumcraft workshop](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/thaumcraft-workshop.png)
 
 **A Create Aeronautics airship (Sable physics) carrying 1.7.10 blocks: Thaumcraft essentia jars, crucible and arcane workbench, an Iron Chest, a RotaryCraft engine, and ChromatiCraft crystals**
 
-![A Create Aeronautics airship](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/create-aeronautics-ship.png)
+![A Create Aeronautics airship](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/create-aeronautics-ship.png)
 
 **A Witchery ritual site: chalk circle, altar, witch's oven, kettle, distillery, and spinning wheel, crops, and Witchery creatures**
 
-![A Witchery ritual site](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/witchery-ritual.png)
+![A Witchery ritual site](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/witchery-ritual.png)
 
 **Fisk's Superheroes: Doctor Octopus with his tentacles deployed and the suit's abilities**
 
-![Fisk's Superheroes Doctor Octopus](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/fisk-doc-ock.png)
+![Fisk's Superheroes Doctor Octopus](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/fisk-doc-ock.png)
 
 **OreSpawn's The King, with a modern boss bar**
 
-![OreSpawn's The King](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/orespawn-king-bossbar.png)
+![OreSpawn's The King](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/orespawn-king-bossbar.png)
 
 **A vanilla village in All the Mods 10 with Witchery's town walls, keep, and watchtowers, and Thaumcraft's wizard tower, built by their legacy village code**
 
-![Legacy village components](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/legacy-village-components.png)
+![Legacy village components](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/legacy-village-components.png)
 
 **A nuclear explosion from HBM's Nuclear Tech Mod, drawn by its own effect code**
 
-![An HBM nuclear explosion](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/hbm-nuke.png)
+![An HBM nuclear explosion](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/hbm-nuke.png)
 
 **1.12.2: Atum 2, the desert dimension, with its pyramids, sandstorm haze, and creatures**
 
-![Atum's creatures](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/atum-creatures.png)
+![Atum's creatures](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/atum-creatures.png)
 
 **1.12.2: Scape and Run: Parasites**, with its own models and renderers:
 
-![Scape and Run: Parasites lineup](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/srparasites-lineup.png)
+![Scape and Run: Parasites lineup](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/srparasites-lineup.png)
 
 **1.12.2: The Midnight**, the Deceitful Bog with its own biomes, Bogshrooms, and night sky:
 
-![The Midnight's Deceitful Bog](https://raw.githubusercontent.com/kylepitcock/Legacy-Connector/master/docs/images/midnight-bog.png)
+![The Midnight's Deceitful Bog](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/midnight-bog.png)
 
 ---
 
@@ -195,7 +195,7 @@ Create contraptions and Create Aeronautics/Sable ships can carry legacy blocks (
 
 Thaumcraft 4 measured against no legacy mods in a real client: about +38 MB of heap after a full GC. Frame rate and tick
 time vary more between identical runs than between the two setups. Loading Thaumcraft takes about 5.5 s per launch;
-translating its jar adds about 0.5 s on the first launch only (the result is cached). Details are in the [documentation on GitHub](https://github.com/kylepitcock/Legacy-Connector/blob/master/docs/wiki/Home.md).
+translating its jar adds about 0.5 s on the first launch only (the result is cached). Details are in the [documentation on GitHub](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Home.md).
 
 ## Changing legacy recipes
 
@@ -218,7 +218,7 @@ Settings are in `config/legacyconnector.properties`. The file is created with co
 | `villages.legacyBuildings` | `true` | Legacy village buildings join the vanilla village pools |
 | `modernizeTextures` | `true` | Swaps old vanilla art inside legacy textures for the modern vanilla textures |
 
-Every key (textures, ore backgrounds, world height, coremods, energy rates, performance switches, ...) is on the [Configuration page](https://github.com/kylepitcock/Legacy-Connector/blob/master/docs/wiki/Configuration.md).
+Every key (textures, ore backgrounds, world height, coremods, energy rates, performance switches, ...) is on the [Configuration page](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Configuration.md).
 
 ## FAQ
 
@@ -237,11 +237,11 @@ Every key (textures, ore backgrounds, world height, coremods, energy rates, perf
 
 **Does it work on Fabric or Forge?** No. It is a NeoForge 1.21.1 mod. (Fabric mods on NeoForge are what Sinytra Connector does; Legacy Connector is the equivalent for old Forge versions.)
 
-**Something broke. How do I report it?** Run `/legacyconnector report` in the game (0.5.3 and later): it writes one zip with the logs and the mod list, with your user name and paths removed. Attach it to a [GitHub issue](https://github.com/kylepitcock/Legacy-Connector/issues). Without the command, attach `logs/latest.log` and `logs/legacyconnector-report.txt` as files (and the crash report if there is one). Please say the Legacy Connector version (for a nightly, the full version), the mod and its Minecraft version, and what you did. Crash reports of a translated mod belong here, not with the mod's author.
+**Something broke. How do I report it?** Run `/legacyconnector report` in the game (0.5.3 and later): it writes one zip with the logs and the mod list, with your user name and paths removed. Attach it to a [GitHub issue](https://github.com/KyleBeep/Legacy-Connector/issues). Without the command, attach `logs/latest.log` and `logs/legacyconnector-report.txt` as files (and the crash report if there is one). Please say the Legacy Connector version (for a nightly, the full version), the mod and its Minecraft version, and what you did. Crash reports of a translated mod belong here, not with the mod's author.
 
 ## Troubleshooting
 
-After launching, check **`logs/legacyconnector-report.txt`**. For each legacy jar, it lists the detected version, the mod IDs, any unresolved references, and which APIs are stubbed. Known issues and workarounds are on the [GitHub page](https://github.com/kylepitcock/Legacy-Connector/blob/master/docs/wiki/Compatibility-and-Status.md#known-compatibility-issues). Please report results on the [compatibility site](https://kylepitcock.github.io/Legacy-Connector/).
+After launching, check **`logs/legacyconnector-report.txt`**. For each legacy jar, it lists the detected version, the mod IDs, any unresolved references, and which APIs are stubbed. Known issues and workarounds are on the [GitHub page](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Compatibility-and-Status.md#known-compatibility-issues). Please report results on the [compatibility site](https://kylebeep.github.io/Legacy-Connector/).
 
 **The game stops on launch with "Module ... contains package org.spongepowered..." or "Modules org.spongepowered.mixin and ... export package org.spongepowered...":** a jar in `mods/` bundles its own Mixin (Scape and Run: Parasites 1.10, Spartan Weaponry, MixinBooter mods, SuperMartijn642's Core Lib). NeoForge loads such jars as launcher plugins before any mod code (including Legacy Connector) can run, so this cannot be fixed from inside the mod. Move the jar into its version folder (for example `mods/1.12.2/`); Legacy Connector reads those folders and removes the bundled Mixin when it translates the jar.
 
@@ -269,28 +269,28 @@ IDs tab-complete.
 
 Other NeoForge mods can add modern support to legacy mods (every supported version) through a small public API (version 0.3): lifecycle events, access to legacy classes,
 modern/legacy stack and tile conversion, and NeoForge capabilities for legacy tile entities. Guide, support matrix and example addon (modern aspects for Thaumcraft 4):
-[Addon API](https://github.com/kylepitcock/Legacy-Connector/blob/master/docs/wiki/Addon-API.md).
+[Addon API](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Addon-API.md).
 
 ## Roadmap
 
 ✅ 1.7.10 → ✅ **1.12.2** (beta) → **1.6.4** (beta) → **1.5.2** (alpha) → **1.4.7** (alpha) → **1.20.1** (alpha) → **1.2.5** (alpha, pulled forward 2026-11-16) → **1.19.2** → **1.18.2** → **1.16.5**
 
-Beta 1.7.3 (alpha) was added on a contributor's request, outside this order. 1.19.2, 1.18.2 and 1.16.5 are planned as a chain of stages on top of the 1.20.1 pipeline ([plan](https://github.com/kylepitcock/Legacy-Connector/blob/master/docs/wiki/Legacy-1.16-1.19-Plan.md), [roadmap](https://github.com/kylepitcock/Legacy-Connector/blob/master/docs/wiki/Version-Roadmap.md)). 1.8 to 1.11.2 are not planned.
+Beta 1.7.3 (alpha) was added on a contributor's request, outside this order. 1.19.2, 1.18.2 and 1.16.5 are planned as a chain of stages on top of the 1.20.1 pipeline ([plan](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Legacy-1.16-1.19-Plan.md), [roadmap](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Version-Roadmap.md)). 1.8 to 1.11.2 are not planned.
 
 ## Credits
 
 - Beta 1.7.3 support: contributed and maintained by Zekken01.
 - Palladium and its addon packs on Forge 1.20.1: contributed by kentvillamor08.
-- Thanks to everyone who tests mods and reports what works on the [compatibility site](https://kylepitcock.github.io/Legacy-Connector/) and in the issues.
+- Thanks to everyone who tests mods and reports what works on the [compatibility site](https://kylebeep.github.io/Legacy-Connector/) and in the issues.
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=kylepitcock/Legacy-Connector&type=Date)](https://star-history.com/#kylepitcock/Legacy-Connector&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=KyleBeep/Legacy-Connector&type=Date)](https://star-history.com/#KyleBeep/Legacy-Connector&Date)
 
 ---
 
 **Modpacks:** anyone may include Legacy Connector in a modpack, on any platform, without asking for permission. This covers Legacy Connector only; the legacy mods you put next to it keep their own licenses.
 
-**Legal:** Legacy Connector is released under the MIT License. It contains no Minecraft, Forge or third-party mod code. You supply your own mod jars; please don't redistribute them. Third-party notices (including MIT-licensed portions adapted from Retromod): [THIRD_PARTY_NOTICES.md](https://github.com/kylepitcock/Legacy-Connector/blob/master/THIRD_PARTY_NOTICES.md).
+**Legal:** Legacy Connector is released under the MIT License. It contains no Minecraft, Forge or third-party mod code. You supply your own mod jars; please don't redistribute them. Third-party notices (including MIT-licensed portions adapted from Retromod): [THIRD_PARTY_NOTICES.md](https://github.com/KyleBeep/Legacy-Connector/blob/master/THIRD_PARTY_NOTICES.md).
 
-{{links}} · [Compatibility list](https://kylepitcock.github.io/Legacy-Connector/)
+{{links}} · [Compatibility list](https://kylebeep.github.io/Legacy-Connector/)

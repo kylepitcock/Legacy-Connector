@@ -7,7 +7,7 @@ The jars are only for local link checks and server tests: test-mods/ is gitignor
 """
 import hashlib, json, os, urllib.request
 
-UA = {"User-Agent": "kylepitcock/legacy-connector-linkcheck"}
+UA = {"User-Agent": "KyleBeep/legacy-connector-linkcheck"}
 manifest = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-mods-1.12.2.json")))
 for e in manifest:
     dest = os.path.join(e["folder"], e["file"])

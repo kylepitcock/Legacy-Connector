@@ -12,7 +12,7 @@ dependencies). The jars are for the offline gap report; never commit or redistri
 import argparse, hashlib, io, json, pathlib, re, sys, time, tomllib, urllib.parse, urllib.request, zipfile
 
 API = "https://api.modrinth.com/v2"
-UA = {"User-Agent": "kylepitcock/legacy-connector-corpus1201"}
+UA = {"User-Agent": "KyleBeep/legacy-connector-corpus1201"}
 BUILTIN_DEPS = {"forge", "minecraft", "neoforge", "java"}
 
 

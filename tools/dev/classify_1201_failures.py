@@ -14,7 +14,7 @@ Only reads jars; writes nothing outside --out and --tsv.
 """
 import argparse, collections, hashlib, json, pathlib, re, struct, sys, time, urllib.parse, urllib.request, zipfile
 
-UA = "legacyconnector-failure-classes (https://github.com/kylepitcock)"
+UA = "legacyconnector-failure-classes (https://github.com/KyleBeep)"
 
 # --- (b) rendering engine / performance / client library mods the layer should skip or bridge -------------------------------------------------------
 ENGINE = {

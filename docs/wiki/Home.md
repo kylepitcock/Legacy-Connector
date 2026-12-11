@@ -2,7 +2,7 @@
 
 Legacy Connector runs unmodified legacy Forge mods (1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.12.2, 1.20.1 and Beta 1.7.3; 1.2.5 is alpha) on NeoForge 1.21.1 by translating them at load time. This is the
 technical documentation; the [README](../../README.md) has installation and the status overview, and the
-[compatibility site](https://kylepitcock.github.io/Legacy-Connector/) lists how each mod works.
+[compatibility site](https://kylebeep.github.io/Legacy-Connector/) lists how each mod works.
 
 ## Pages
 

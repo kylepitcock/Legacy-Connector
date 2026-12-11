@@ -6,7 +6,7 @@ Issue text is untrusted: only whitelisted fields are copied, lengths are capped,
 """
 import json, re, subprocess, sys, pathlib
 
-REPO = sys.argv[1] if len(sys.argv) > 1 else "kylepitcock/Legacy-Connector"
+REPO = sys.argv[1] if len(sys.argv) > 1 else "KyleBeep/Legacy-Connector"
 OUT = pathlib.Path(__file__).resolve().parents[2] / "docs" / "data" / "reports.json"
 STATUS = [("works", "works"), ("partially", "partial"), ("fails", "fails"), ("crashes", "crashes")]
 

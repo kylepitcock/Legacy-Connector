@@ -16,10 +16,10 @@ SOURCE = ROOT / ".github" / "description" / "description.md"
 # Same project ids as .github/workflows/publish.yml (modrinth-id, curseforge-id).
 MODRINTH = ("Modrinth", "https://modrinth.com/mod/legacyconnector", "00AF5C", "modrinth")
 CURSEFORGE = ("CurseForge", "https://www.curseforge.com/minecraft/mc-mods/legacy-connector", "F16436", "curseforge")
-GITHUB = ("GitHub", "https://github.com/kylepitcock/Legacy-Connector", "181717", "github")
+GITHUB = ("GitHub", "https://github.com/KyleBeep/Legacy-Connector", "181717", "github")
 # Same account as .github/FUNDING.yml (ko_fi). Button only, not in {{links}}.
 DISCORD = ("Discord", "https://discord.gg/vC6x4Kwwdq", "5865F2", "discord")
-KOFI = ("Ko-fi", "https://ko-fi.com/kylepitcock", "FF5E5B", "kofi")
+KOFI = ("Ko-fi", "https://ko-fi.com/kylebeep", "FF5E5B", "kofi")
 
 
 def button(name, url, color, logo):

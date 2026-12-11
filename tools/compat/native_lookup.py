@@ -17,7 +17,7 @@ import urllib.request
 
 CACHE = pathlib.Path(__file__).resolve().parent / "native-modrinth.tsv"
 NATIVE_MC = {"1.20.1"}
-UA = "legacyconnector-compat-probe (https://github.com/kylepitcock/Legacy-Connector)"
+UA = "legacyconnector-compat-probe (https://github.com/KyleBeep/Legacy-Connector)"
 DELAY = 0.4
 
 

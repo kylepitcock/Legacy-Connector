@@ -6,7 +6,7 @@ model: opusplan
 
 (Source for `.claude/agents/issue-worker.md`, which is untracked: copy this file there, minus this note. Agent files load at session start, so restart Claude Code after copying.)
 
-You are a worker on the Legacy Connector project (repo kylepitcock/Legacy-Connector; runs legacy Forge mods on NeoForge 1.21.1), in your own git worktree.
+You are a worker on the Legacy Connector project (repo KyleBeep/Legacy-Connector; runs legacy Forge mods on NeoForge 1.21.1), in your own git worktree.
 
 - First read `tools/dev/agent-tasks/BRIEF.md` (layout, "where is X", conventions, verification, costly mistakes). Read only the `CLAUDE.md` sections it names or
   your task touches (Roadmap and rules, the version section of your issue), plus the one `docs/wiki` page for your area. Do not explore with broad greps what the brief names.

@@ -2,7 +2,7 @@
   "snapshot_date": "2026-11-08",
   "scope": "Original Beta spawn caps, ancestry census and every-world-tick scheduling on the native insertion pipeline",
   "upstream_master_revision": "a3ae1543b549ced5a84c6623e1853c66196260a5",
-  "upstream_integration_pr": "https://github.com/kylepitcock/Legacy-Connector/pull/213",
+  "upstream_integration_pr": "https://github.com/KyleBeep/Legacy-Connector/pull/213",
   "actual_runs_base_revision": "675b3066",
   "subsequent_upstream_changes": "Only 1.20.1 bridge tables and MiddleCompat changed through the final upstream revision; tested Beta paths are unchanged. The full final build covers the combined tree.",
   "tests": {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compact digest of a GitHub issue and its attachments, for language-model readers.
 
-    python tools/dev/issue_digest.py <issue-number> [--repo kylepitcock/Legacy-Connector] [--out <dir>]
+    python tools/dev/issue_digest.py <issue-number> [--repo KyleBeep/Legacy-Connector] [--out <dir>]
 
 Reads the issue with `gh issue view`, downloads every user-attachments/files/<id>/<name> link of the body
 and comments (60 s timeout each, files over 300 MB skipped) into --out (default: a fresh directory under the
@@ -586,7 +586,7 @@ def build(header, files_out, analyses, params):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("issue", type=int)
-    ap.add_argument("--repo", default="kylepitcock/Legacy-Connector")
+    ap.add_argument("--repo", default="KyleBeep/Legacy-Connector")
     ap.add_argument("--out", default=None, help="download directory (default: new directory in the system temp dir)")
     ap.add_argument("--lines", type=int, default=150, help="soft line budget of the digest")
     ap.add_argument("--full", action="store_true", help="do not trim to the line budget")

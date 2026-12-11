@@ -18,7 +18,7 @@ import java.util.jar.Attributes;
  */
 public final class Provenance {
     public static final String RESOURCE = "META-INF/legacyconnector/provenance.json";
-    public static final String PROJECT_URL = "https://kylepitcock.github.io/Legacy-Connector/";
+    public static final String PROJECT_URL = "https://kylebeep.github.io/Legacy-Connector/";
     public static final String NOTICE = "This file is a machine-translated derivative of the original mod named below. Legacy Connector made it "
             + "locally from the user's own copy of that mod, for that user's own use. It needs Legacy Connector to run and is not the original "
             + "authors' work in this form. It is not meant to be redistributed: share the original mod instead.";
