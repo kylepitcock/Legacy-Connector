@@ -249,7 +249,7 @@ public class Blocks {
     public static final legacyconnector.v1_12_2.net.minecraft.block.BlockStaticLiquid WATER = VanillaBlocks1122.block("WATER", new legacyconnector.v1_12_2.net.minecraft.block.BlockStaticLiquid(legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WATERLILY = VanillaBlocks1122.block("WATERLILY", new legacyconnector.v1_12_2.net.minecraft.block.BlockLilyPad() {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WEB = Vanilla1122.block("WEB");
-    public static final legacyconnector.v1_12_2.net.minecraft.block.Block WHEAT = Vanilla1122.block("WHEAT");
+    public static final legacyconnector.v1_12_2.net.minecraft.block.Block WHEAT = VanillaBlocks1122.block("WHEAT", new legacyconnector.v1_12_2.net.minecraft.block.BlockCrops() {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WHITE_GLAZED_TERRACOTTA = Vanilla1122.block("WHITE_GLAZED_TERRACOTTA");
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WHITE_SHULKER_BOX = VanillaBlocks1122.block("WHITE_SHULKER_BOX", new legacyconnector.v1_12_2.net.minecraft.block.BlockShulkerBox(legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.WHITE));
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WOODEN_BUTTON = Vanilla1122.block("WOODEN_BUTTON");

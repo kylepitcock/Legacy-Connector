@@ -68,6 +68,26 @@ public class LaunchClassLoader extends URLClassLoader {
         return name.startsWith("legacyconnector.v1_12_2.") ? name.substring("legacyconnector.v1_12_2.".length()) : name;
     }
 
+    /**
+     * LaunchWrapper listed the resources of the mod and game jars only, each readable. The game's module loader also lists entries that
+     * fail to open (jar-in-jar and union file system roots); a mod that scans every {@code META-INF/MANIFEST.MF} for its own (Logistics Pipes
+     * reads its version that way and treats an IOException as fatal) must not meet them, so unreadable URLs are dropped.
+     */
+    @Override
+    public java.util.Enumeration<URL> getResources(String name) throws IOException {
+        List<URL> readable = new ArrayList<>();
+        java.util.Enumeration<URL> all = game.getResources(name);
+        while (all.hasMoreElements()) {
+            URL url = all.nextElement();
+            try (InputStream in = url.openStream()) {
+                readable.add(url);
+            } catch (IOException | RuntimeException e) {
+                // skipped
+            }
+        }
+        return java.util.Collections.enumeration(readable);
+    }
+
     public byte[] getClassBytes(String name) throws IOException {
         // In a production game Minecraft's classes only existed under obfuscated names: mods probe for
         // "net.minecraft.world.World" to detect a development environment (and then ask for MCP mappings). Other
