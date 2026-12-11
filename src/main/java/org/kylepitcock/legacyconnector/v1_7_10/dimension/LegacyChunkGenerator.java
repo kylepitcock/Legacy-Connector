@@ -77,6 +77,11 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return generator instanceof LegacyChunkGenerator || generator instanceof LegacyEndChunkGenerator;
     }
 
+    /** The mod's chunk provider if it has been created, else null. */
+    public IChunkProvider mcc$provider() {
+        return legacy;
+    }
+
     /** The legacy world type of a world preset whose overworld this generates ("" for a mod dimension). */
     public String mcc$worldType() {
         return worldType;
