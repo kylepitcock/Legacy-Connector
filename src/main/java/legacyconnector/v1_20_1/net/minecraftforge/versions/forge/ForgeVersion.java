@@ -2,19 +2,22 @@ package legacyconnector.v1_20_1.net.minecraftforge.versions.forge;
 
 import net.neoforged.fml.ModList;
 
-/** Forge 1.20.1's version holder, answered with the running NeoForge's version (what mods compare against is the "forge" they were built for: the major follows NeoForge's). */
+/** Forge 1.20.1's version holder, answered with the Forge 1.20.1 build the layer stands in for. */
 public final class ForgeVersion {
     public static final String MOD_ID = "forge";
 
     private ForgeVersion() {
     }
 
+    /** The Forge 1.20.1 release the shim stands in for (mods gate on "47.x or higher"; the running NeoForge's own 21.x would fail every such check). */
+    public static final String FORGE_VERSION = "47.4.10";
+
     public static String getVersion() {
-        return ModList.get().getModContainerById("neoforge").map(c -> c.getModInfo().getVersion().toString()).orElse("21.1.0");
+        return FORGE_VERSION;
     }
 
     public static int getMajor() {
-        return Integer.parseInt(getVersion().split("\\.")[0]);
+        return Integer.parseInt(FORGE_VERSION.split("\\.")[0]);
     }
 
     /** The update-check status of the running NeoForge (Forge's {@code ForgeVersion.getStatus()}). */
