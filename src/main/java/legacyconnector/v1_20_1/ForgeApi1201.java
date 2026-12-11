@@ -391,25 +391,43 @@ public final class ForgeApi1201 {
         }
     }
 
+    /** True for the host registries whose entries became map codecs (a 1.20.1 mod registers a plain codec there). */
+    private static boolean mapCodecRegistry(net.minecraft.resources.ResourceKey<?> key) {
+        return key.equals(net.minecraft.core.registries.Registries.BIOME_SOURCE)
+                || key.equals(net.minecraft.core.registries.Registries.CHUNK_GENERATOR)
+                || key.equals(net.minecraft.core.registries.Registries.MATERIAL_CONDITION)
+                || key.equals(net.minecraft.core.registries.Registries.MATERIAL_RULE)
+                || key.equals(net.minecraft.core.registries.Registries.DENSITY_FUNCTION_TYPE)
+                || key.equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS)
+                || key.equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.STRUCTURE_MODIFIER_SERIALIZERS)
+                || key.equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object legacyCodecValue(net.minecraft.resources.ResourceKey key, Object value) {
+        if (!(value instanceof com.mojang.serialization.Codec<?> codec) || !mapCodecRegistry(key)) return value;
+        return codec instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> wrapped
+                ? wrapped.codec() : com.mojang.serialization.MapCodec.assumeMapUnsafe(codec);
+    }
+
     /** RegisterEvent also accepts legacy codecs for host registries whose entries became map codecs. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerEventValue(RegisterEvent event, net.minecraft.resources.ResourceKey key, ResourceLocation id, Supplier supplier) {
-        event.register(key, id, () -> {
-            Object value = supplier.get();
-            if (!(value instanceof com.mojang.serialization.Codec<?> codec)) return value;
-            if (key.equals(net.minecraft.core.registries.Registries.BIOME_SOURCE)
-                    || key.equals(net.minecraft.core.registries.Registries.CHUNK_GENERATOR)
-                    || key.equals(net.minecraft.core.registries.Registries.MATERIAL_CONDITION)
-                    || key.equals(net.minecraft.core.registries.Registries.MATERIAL_RULE)
-                    || key.equals(net.minecraft.core.registries.Registries.DENSITY_FUNCTION_TYPE)
-                    || key.equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS)
-                    || key.equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.STRUCTURE_MODIFIER_SERIALIZERS)
-                    || key.equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS)) {
-                return codec instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> wrapped
-                        ? wrapped.codec() : com.mojang.serialization.MapCodec.assumeMapUnsafe(codec);
-            }
-            return value;
-        });
+        event.register(key, id, () -> legacyCodecValue(key, supplier.get()));
+    }
+
+    /** {@code RegisterEvent.register(key, helper -> helper.register(id, CODEC))}: the same conversion for values registered through the helper. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void registerEventHelper(RegisterEvent event, net.minecraft.resources.ResourceKey key, java.util.function.Consumer consumer) {
+        if (!mapCodecRegistry(key)) {
+            event.register(key, consumer);
+            return;
+        }
+        java.util.function.Consumer<RegisterEvent.RegisterHelper> wrapped = helper -> {
+            RegisterEvent.RegisterHelper converting = (id, value) -> helper.register((ResourceLocation) id, legacyCodecValue(key, value));
+            consumer.accept(converting);
+        };
+        event.register(key, (java.util.function.Consumer) wrapped);
     }
 
     /** {@code IConfigSpec.self()}: the spec itself (Forge's generic self-type accessor). */
