@@ -150,6 +150,26 @@ public final class MiscCompat {
         return lootModifierGson;
     }
 
+    /** {@code LootItemFunctions.compose(BiFunction[])} (1.20.1): the functions applied in turn; 1.21.1 takes a list of loot functions. */
+    public static java.util.function.BiFunction<ItemStack, net.minecraft.world.level.storage.loot.LootContext, ItemStack> composeLootFunctions(java.util.function.BiFunction[] functions) {
+        java.util.List<net.minecraft.world.level.storage.loot.functions.LootItemFunction> list = new java.util.ArrayList<>();
+        for (java.util.function.BiFunction f : functions) {
+            if (f instanceof net.minecraft.world.level.storage.loot.functions.LootItemFunction lf) list.add(lf);
+            else list.add(new net.minecraft.world.level.storage.loot.functions.LootItemFunction() {
+                @Override
+                public net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<? extends net.minecraft.world.level.storage.loot.functions.LootItemFunction> getType() {
+                    throw new UnsupportedOperationException("a bare BiFunction has no loot function type");
+                }
+
+                @Override
+                public ItemStack apply(ItemStack stack, net.minecraft.world.level.storage.loot.LootContext context) {
+                    return (ItemStack) f.apply(stack, context);
+                }
+            });
+        }
+        return net.minecraft.world.level.storage.loot.functions.LootItemFunctions.compose(list);
+    }
+
     /** {@code LootDataType.directory()} (1.20.1): the data pack folder; 1.21.1 derives it from the registry key. */
     public static String lootDataTypeDirectory(net.minecraft.world.level.storage.loot.LootDataType<?> type) {
         return net.minecraft.core.registries.Registries.elementsDirPath(type.registryKey());
