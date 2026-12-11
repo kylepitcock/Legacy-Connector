@@ -32,7 +32,7 @@ public final class Ids {
     }
 
     private static final java.util.Map<String, Space> SPACES = new java.util.LinkedHashMap<>();
-    private static final java.util.Map<ClassLoader, String> LOADER_VERSION = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Object, String> LOADER_VERSION = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile String phaseVersion;
     private static Space current;
     private static String currentVersion;
@@ -44,7 +44,13 @@ public final class Ids {
 
     /** A mod's lifecycle phase starts: its version's id space is the one in use. Returns the token for {@link #leave}. */
     public static String enter(String version, ClassLoader modLoader) {
-        if (modLoader != null) LOADER_VERSION.putIfAbsent(modLoader, version);
+        return enter(version, modLoader, null);
+    }
+
+    /** Like {@link #enter(String, ClassLoader)}; the mod's main class tells its module apart when several mods share one class loader. */
+    public static String enter(String version, ClassLoader modLoader, Class<?> mainClass) {
+        if (mainClass != null && mainClass.getModule().isNamed()) LOADER_VERSION.putIfAbsent(mainClass.getModule(), version);
+        else if (modLoader != null) LOADER_VERSION.putIfAbsent(modLoader, version);
         String previous = phaseVersion;
         phaseVersion = version;
         return previous;
@@ -58,13 +64,19 @@ public final class Ids {
     public static String modVersionOnStack() {
         if (LOADER_VERSION.isEmpty()) return null;
         return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
-                .map(f -> LOADER_VERSION.get(f.getDeclaringClass().getClassLoader())).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+                .map(f -> LOADER_VERSION.get(spaceKey(f.getDeclaringClass()))).filter(java.util.Objects::nonNull).findFirst().orElse(null));
     }
 
     /** Whether a class belongs to a mod with a numeric id space (1.6.4 and older; 1.7.10 mods have none). */
     public static boolean idEraClass(Class<?> cls) {
-        ClassLoader loader = cls.getClassLoader();
-        return loader != null && LOADER_VERSION.containsKey(loader);
+        return cls.getClassLoader() != null && LOADER_VERSION.containsKey(spaceKey(cls));
+    }
+
+    /** The key a mod's classes are found by: their named module (one per translated jar), else the class loader. */
+    private static Object spaceKey(Class<?> cls) {
+        Module m = cls.getModule();
+        if (m.isNamed() && LOADER_VERSION.containsKey(m)) return m;
+        return cls.getClassLoader();
     }
 
     private static String versionOfCaller() {
@@ -72,7 +84,7 @@ public final class Ids {
         if (v != null) return v;
         if (SPACES.size() <= 1) return SPACES.isEmpty() ? "1.6.4" : SPACES.keySet().iterator().next();
         String found = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
-                .map(f -> LOADER_VERSION.get(f.getDeclaringClass().getClassLoader())).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+                .map(f -> LOADER_VERSION.get(spaceKey(f.getDeclaringClass()))).filter(java.util.Objects::nonNull).findFirst().orElse(null));
         return found != null ? found : SPACES.keySet().iterator().next();
     }
 
