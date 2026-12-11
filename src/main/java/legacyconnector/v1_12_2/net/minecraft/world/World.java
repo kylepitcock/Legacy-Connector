@@ -1759,12 +1759,19 @@ public class World implements IBlockAccess {
 
     public int countEntities(legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType type, boolean forSpawnCount) {
         if (!(mcc$liveLevel() instanceof ServerLevel sl)) return 0;
-        var category = switch (type) {
-            case MONSTER -> net.minecraft.world.entity.MobCategory.MONSTER;
-            case CREATURE -> net.minecraft.world.entity.MobCategory.CREATURE;
-            case AMBIENT -> net.minecraft.world.entity.MobCategory.AMBIENT;
-            case WATER_CREATURE -> net.minecraft.world.entity.MobCategory.WATER_CREATURE;
+        var category = switch (type.name()) {
+            case "MONSTER" -> net.minecraft.world.entity.MobCategory.MONSTER;
+            case "CREATURE" -> net.minecraft.world.entity.MobCategory.CREATURE;
+            case "AMBIENT" -> net.minecraft.world.entity.MobCategory.AMBIENT;
+            case "WATER_CREATURE" -> net.minecraft.world.entity.MobCategory.WATER_CREATURE;
+            default -> null; // a type a mod added with EnumHelper.addCreatureType: Forge counts by its creature class
         };
+        if (category == null) {
+            Class<?> creatureClass = type.getCreatureClass();
+            int n = 0;
+            if (creatureClass != null) for (Entity e : mcc$get$loadedEntityList(this)) if (creatureClass.isInstance(e)) n++;
+            return n;
+        }
         int n = 0;
         for (var e : sl.getAllEntities()) if (e.getType().getCategory() == category) n++;
         return n;
