@@ -111,8 +111,9 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         // legacy colours had no alpha; 0 alpha meant opaque
         int argb = (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
         var gui = RenderContext.gui();
-        if (gui != null) return unicodeFlag ? gui.drawString(font(), mcc$uniform(text).getVisualOrderText(), x, y, argb, dropShadow)
-                : gui.drawString(font(), text, x, y, argb, dropShadow);
+        // a screen that disabled the depth test draws over what it drew before (Botania's tooltip box is at z=300, its text at z=0)
+        if (gui != null) return unicodeFlag ? RenderContext.mcc$drawString(gui, font(), mcc$uniform(text).getVisualOrderText(), x, y, argb, dropShadow)
+                : RenderContext.mcc$drawString(gui, font(), text, x, y, argb, dropShadow);
         var pose = RenderContext.pose();
         if (pose == null) return (int) x + getStringWidth(text);
         // text in the world (labels over blocks): drawn with the legacy matrix; without depth testing it shows through blocks
