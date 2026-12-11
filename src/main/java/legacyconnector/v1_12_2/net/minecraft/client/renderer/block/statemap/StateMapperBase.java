@@ -8,7 +8,20 @@ import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation;
 
 public abstract class StateMapperBase implements IStateMapper {
-    protected Map<IBlockState, ModelResourceLocation> mapStateModelLocations = new LinkedHashMap<>();
+    /**
+     * Looked up by any state of the block, the extended wrapper of a plain state included: Forge's valid states of an ExtendedBlockState were the
+     * extended ones, so a mod asking for its block's default state (Botania's ModelHandler, naming a special flower's item model) found it.
+     */
+    protected Map<IBlockState, ModelResourceLocation> mapStateModelLocations = new LinkedHashMap<>() {
+        @Override
+        public ModelResourceLocation get(Object key) {
+            ModelResourceLocation found = super.get(key);
+            if (found == null && key instanceof IBlockState state) {
+                found = super.get(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(state));
+            }
+            return found;
+        }
+    };
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public String getPropertyString(Map<IProperty<?>, Comparable<?>> values) {
