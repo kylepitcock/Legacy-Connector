@@ -131,13 +131,14 @@ public final class ResourceCompat {
     }
 
     /**
-     * The asset path with the part below {@code assets/<domain>/} lower-cased: legacy resource names are case
-     * sensitive, but the translated jars (modern resource pack rules) keep them lower case.
+     * The asset path as the translated jar names it, or null when that is the name asked for: legacy resource names are free
+     * (case, spaces), but the translated jars follow the modern resource pack rules, lower case with {@code _} for every other
+     * character (IC2 Classic reads {@code assets/ic2/sounds/Machines/Electro Furnace/ElectroFurnaceLoop.ogg}).
      */
-    private static String lowerAssets(String name) {
+    static String lowerAssets(String name) {
         int at = name.indexOf("assets/");
         if (at < 0) return null;
-        String lower = name.substring(0, at) + name.substring(at).toLowerCase(java.util.Locale.ROOT);
+        String lower = name.substring(0, at) + org.kylepitcock.legacyconnector.core.Ids.normalizePath(name.substring(at));
         return lower.equals(name) ? null : lower;
     }
 
