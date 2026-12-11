@@ -38,6 +38,9 @@ public final class JavaCompatRedirects {
         virtualToStatic("java/lang/Class", "getField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/Class", "getFields", "()[Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/Class", "getMethod", "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;", COMPAT + "ReflectionCompat");
+        // Reflection over a class whose client-only members FML stripped on a dedicated server (not stripped here): listed without them when the full list cannot load.
+        virtualToStatic("java/lang/Class", "getMethods", "()[Ljava/lang/reflect/Method;", COMPAT + "ReflectionCompat");
+        virtualToStatic("java/lang/Class", "getDeclaredMethods", "()[Ljava/lang/reflect/Method;", COMPAT + "ReflectionCompat");
         // Class names put together at run time are still the legacy ones (literals were relocated): looked up in the legacy API when absent.
         staticToStatic("java/lang/Class", "forName", "(Ljava/lang/String;)Ljava/lang/Class;", COMPAT + "ReflectionCompat", "forName");
         staticToStatic("java/lang/Class", "forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;", COMPAT + "ReflectionCompat", "forName");

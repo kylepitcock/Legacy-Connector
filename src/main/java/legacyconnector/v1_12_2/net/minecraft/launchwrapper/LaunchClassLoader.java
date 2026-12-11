@@ -70,22 +70,65 @@ public class LaunchClassLoader extends URLClassLoader {
 
     /**
      * LaunchWrapper listed the resources of the mod and game jars only, each readable. The game's module loader also lists entries that
-     * fail to open (jar-in-jar and union file system roots); a mod that scans every {@code META-INF/MANIFEST.MF} for its own (Logistics Pipes
+     * fail to open or parse (jar-in-jar and union file system roots); a mod that scans every {@code META-INF/MANIFEST.MF} for its own (Logistics Pipes
      * reads its version that way and treats an IOException as fatal) must not meet them, so unreadable URLs are dropped.
      */
     @Override
     public java.util.Enumeration<URL> getResources(String name) throws IOException {
         List<URL> readable = new ArrayList<>();
-        java.util.Enumeration<URL> all = game.getResources(name);
+        java.util.Enumeration<URL> all;
+        try {
+            all = game.getResources(name);
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Could not list the resources named {}", name, e);
+            return java.util.Collections.emptyEnumeration();
+        }
         while (all.hasMoreElements()) {
             URL url = all.nextElement();
-            try (InputStream in = url.openStream()) {
-                readable.add(url);
+            try {
+                if (name.endsWith("MANIFEST.MF")) {
+                    // read now and served from memory: the module loader's own URLs are not always reopenable by the caller
+                    byte[] data;
+                    try (InputStream in = url.openStream()) {
+                        data = in.readAllBytes();
+                    }
+                    new java.util.jar.Manifest(new java.io.ByteArrayInputStream(data)); // a malformed one throws IOException too
+                    URL served;
+                    try {
+                        served = memoryUrl(url, data);
+                    } catch (IOException | RuntimeException e) {
+                        served = url;
+                    }
+                    readable.add(served);
+                } else {
+                    try (InputStream in = url.openStream()) {
+                        in.read();
+                    }
+                    readable.add(url);
+                }
             } catch (IOException | RuntimeException e) {
-                // skipped
+                LOG.info("Skipping unreadable resource {}: {}", url, e.toString());
             }
         }
+        if (name.endsWith("MANIFEST.MF")) LOG.info("getResources({}): {} readable URLs", name, readable.size());
         return java.util.Collections.enumeration(readable);
+    }
+
+    private static URL memoryUrl(URL origin, byte[] data) throws IOException {
+        return java.net.URL.of(java.net.URI.create(origin.toString().replace(' ', '+')), new java.net.URLStreamHandler() {
+            @Override
+            protected java.net.URLConnection openConnection(URL u) {
+                return new java.net.URLConnection(u) {
+                    @Override
+                    public void connect() { }
+
+                    @Override
+                    public InputStream getInputStream() {
+                        return new java.io.ByteArrayInputStream(data);
+                    }
+                };
+            }
+        });
     }
 
     public byte[] getClassBytes(String name) throws IOException {
