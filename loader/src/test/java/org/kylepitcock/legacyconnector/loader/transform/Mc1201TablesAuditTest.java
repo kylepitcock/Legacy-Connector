@@ -101,6 +101,7 @@ class Mc1201TablesAuditTest {
         for (String[] r : rows("mc-classes.tsv")) {
             String n = r[1];
             if (McMembers1201.hasClass(n)) continue;
+            if (n.startsWith("com/mojang/serialization/")) continue; // DataFixerUpper: a library, not in the Minecraft index
             if (Files.isDirectory(SRC) && (n.startsWith("org/kylepitcock/") || n.startsWith("legacyconnector/")) && repoHas(n)) continue;
             if (!Files.isDirectory(SRC) && (n.startsWith("org/kylepitcock/") || n.startsWith("legacyconnector/"))) continue; // repository sources not visible
             bad.add(r[0] + " -> " + n);
