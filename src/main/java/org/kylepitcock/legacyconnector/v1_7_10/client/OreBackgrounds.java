@@ -101,6 +101,13 @@ public final class OreBackgrounds {
     private static final java.util.Map<String, String> DEEP_DONE = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile BufferedImage deepslate;
 
+    /** What replaces a sprite on a deepslate ore: its generated deepslate form, deepslate for vanilla stone, else itself. */
+    public static String deepslateSprite(String sprite) {
+        if (sprite == null) return null;
+        if (sprite.equals("minecraft:block/stone")) return "minecraft:block/deepslate";
+        return DEEP_DONE.getOrDefault(sprite, sprite);
+    }
+
     /**
      * The sprite name of an ore texture on a deepslate background (its stone pixels replaced by deepslate, written to the
      * generated pack as {@code <name>_deepslate}), or the name itself when the texture has no stone background, cannot be
@@ -192,8 +199,8 @@ public final class OreBackgrounds {
         int height = image.getHeight();
         int[] pixels = image.getRGB(0, 0, size, height, null, 0, size);
         int clear = 0;
-        for (int p : pixels) if ((p >>> 24) < 40) clear++;
-        if ((double) clear / pixels.length < 0.3D) return null;
+        for (int p : pixels) if ((p >>> 24) < 200) clear++;
+        if ((double) clear / pixels.length < 0.15D) return null;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < size; x++) {
                 int p = pixels[y * size + x];
