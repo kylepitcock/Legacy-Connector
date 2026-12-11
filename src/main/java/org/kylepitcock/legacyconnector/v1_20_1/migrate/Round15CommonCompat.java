@@ -37,6 +37,15 @@ public final class Round15CommonCompat {
         return ResourceLocation.parse(id);
     }
 
+    /** The two halves of {@code super("ns:path")} in a subclass of ResourceLocation. */
+    public static String namespaceOf(String id) {
+        return ResourceLocation.parse(id).getNamespace();
+    }
+
+    public static String pathOf(String id) {
+        return ResourceLocation.parse(id).getPath();
+    }
+
     public static MobEffectsPredicate mobEffectsAny() {
         return new MobEffectsPredicate(Map.of());
     }

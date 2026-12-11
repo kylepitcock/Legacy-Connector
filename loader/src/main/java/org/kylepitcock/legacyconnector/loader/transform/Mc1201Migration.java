@@ -656,7 +656,9 @@ public final class Mc1201Migration {
                 }
                 if (call.name.equals("<init>")) {
                     TypeInsnNode made = call.getOpcode() == Opcodes.INVOKESPECIAL && !news.isEmpty() && news.peek().desc.equals(call.owner) ? news.pop() : null;
-                    Call rule = t.calls.get(call.owner + ".<init>" + call.desc);
+                    // without a NEW this is a super (or this) call: an @special row rewrites it where the plain row names a factory
+                    Call rule = made == null && call.getOpcode() == Opcodes.INVOKESPECIAL ? t.calls.get(call.owner + ".<init>" + call.desc + "@special") : null;
+                    if (rule == null) rule = t.calls.get(call.owner + ".<init>" + call.desc);
                     if (rule != null && rule.helper().startsWith("=")) {
                         inPlace(m, call, rule);
                         c.constructors++;
@@ -865,7 +867,8 @@ public final class Mc1201Migration {
             boolean ctor = tag == Opcodes.H_NEWINVOKESPECIAL;
             boolean special = tag == Opcodes.H_INVOKESPECIAL;
             Call rule = null;
-            for (String owner : h.minecraftAncestors(hd.getOwner())) {
+            // constructors are not inherited: MaterialStatsId::new (a ResourceLocation subclass) is not ResourceLocation::new
+            for (String owner : ctor ? List.of(hd.getOwner()) : h.minecraftAncestors(hd.getOwner())) {
                 if (special) {
                     rule = t.calls.get(owner + "." + hd.getName() + hd.getDesc() + "@special");
                 } else if (!ctor && tag != Opcodes.H_INVOKESTATIC) {

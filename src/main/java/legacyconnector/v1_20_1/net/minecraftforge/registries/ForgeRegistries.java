@@ -78,6 +78,9 @@ public final class ForgeRegistries {
         }
 
         public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<Block>> BLOCKS = Registries.BLOCK;
+        /** Forge's registry of item display contexts, an extensible enum on NeoForge: no registry has this key, so nothing is registered under it. */
+        public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<Object>> DISPLAY_CONTEXTS =
+                net.minecraft.resources.ResourceKey.createRegistryKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("forge", "display_contexts"));
         public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<Fluid>> FLUIDS = Registries.FLUID;
         public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<Item>> ITEMS = Registries.ITEM;
         public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<MobEffect>> MOB_EFFECTS = Registries.MOB_EFFECT;

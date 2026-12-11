@@ -78,6 +78,45 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
+    void constructorReferenceOfAModSubclassKeepsItsOwnConstructor() {
+        String location = "net/minecraft/resources/ResourceLocation";
+        String string = "(Ljava/lang/String;)V";
+        ClassNode id = cls("test/StatsId", location);
+        ClassNode user = cls("test/User", "java/lang/Object");
+        MethodNode make = method(user, ACC_STATIC, "make", "()Ljava/util/function/Function;");
+        Handle bootstrap = new Handle(H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false);
+        Type sam = Type.getMethodType("(Ljava/lang/Object;)Ljava/lang/Object;");
+        Handle own = new Handle(H_NEWINVOKESPECIAL, id.name, "<init>", string, false);
+        InvokeDynamicInsnNode reference = new InvokeDynamicInsnNode("apply", make.desc, bootstrap, sam, own,
+                Type.getMethodType("(Ljava/lang/String;)L" + id.name + ";"));
+        make.instructions.add(reference);
+        make.instructions.add(new InsnNode(ARETURN));
+
+        apply(id, user);
+        assertEquals(own, reference.bsmArgs[1]);
+    }
+
+    @Test
+    void superCallOfAResourceLocationSubclassUsesTheNamespaceAndPathConstructor() {
+        String location = "net/minecraft/resources/ResourceLocation";
+        String string = "(Ljava/lang/String;)V";
+        ClassNode id = cls("test/Id", location);
+        MethodNode init = method(id, ACC_PUBLIC, "<init>", string);
+        init.instructions.add(new VarInsnNode(ALOAD, 0));
+        init.instructions.add(new VarInsnNode(ALOAD, 1));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, location, "<init>", string, false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxLocals = 2;
+
+        apply(id);
+
+        assertEquals("(Ljava/lang/String;Ljava/lang/String;)V", find(init, location, "<init>").desc);
+        assertEquals(INVOKESTATIC, find(init, MIGRATE + "Round15CommonCompat", "namespaceOf").getOpcode());
+        assertEquals(INVOKESTATIC, find(init, MIGRATE + "Round15CommonCompat", "pathOf").getOpcode());
+    }
+
+    @Test
     void superCallOfABridgedMethodIsMarkedSoItDoesNotLoopThroughTheBridge() {
         String block = "net/minecraft/world/level/block/Block";
         String state = "Lnet/minecraft/world/level/block/state/BlockState;";

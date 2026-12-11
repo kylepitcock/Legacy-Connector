@@ -1252,3 +1252,6 @@ net/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket	getSlot
 # block classes that became abstract (they must name a codec): the mod gets a plain concrete one
 net/minecraft/world/level/block/BushBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	PlainBlocks1201	bush
 net/minecraft/world/level/block/BaseCoralPlantTypeBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	PlainBlocks1201	coralPlant
+# subclasses of ResourceLocation (Tinkers' ResourceId): their super calls take the namespace and path constructor
+net/minecraft/resources/ResourceLocation	<init>	(Ljava/lang/String;)V@special	=args	Round15CommonCompat.namespaceOf@0,Round15CommonCompat.pathOf@0	(Ljava/lang/String;Ljava/lang/String;)V
+net/minecraft/resources/ResourceLocation	<init>	(Ljava/lang/String;Ljava/lang/String;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/ResourceLocationDummy;)V	=pop	-	(Ljava/lang/String;Ljava/lang/String;)V

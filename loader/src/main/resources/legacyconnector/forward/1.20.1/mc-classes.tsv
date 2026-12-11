@@ -158,3 +158,7 @@ com/mojang/blaze3d/vertex/BufferBuilder$SortState	org/kylepitcock/legacyconnecto
 # 2026-11-24 table audit (tools/dev/audit_1201_tables.py, loader Mc1201TablesAuditTest): classes the version index moved or renamed that ATM 9 jars name
 net/minecraft/client/resources/model/ModelBakery$BlockStateDefinitionException	net/minecraft/client/resources/model/BlockStateModelLoader$BlockStateDefinitionException
 net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$CompiledChunk	net/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection
+# the unused marker parameter of ResourceLocation's old unchecked constructor
+net/minecraft/resources/ResourceLocation$Dummy	org/kylepitcock/legacyconnector/v1_20_1/migrate/ResourceLocationDummy
+# DataFixerUpper 8: what DataResult.error() holds is DataResult.Error now; message() is unchanged
+com/mojang/serialization/DataResult$PartialResult	com/mojang/serialization/DataResult$Error

@@ -19,8 +19,10 @@ import net.neoforged.fml.ModLoadingContext;
  * <p>Approximation: 1.21.1 runs {@code Bootstrap.validate} (vanilla registry bootstrap, which runs mixins of mods) before any mod container exists, so a mod
  * whose class initializer is reached from such a mixin (it asks for its bus there) finds no {@link ModList}. It gets a recording bus instead, keyed by the
  * module that asked; the recorded registrations are replayed into that mod's real bus at the first request after the containers exist (a mod constructor).
+ *
+ * <p>As in Forge it is a {@code ModLoadingContext}: mods pass it where one is expected (Evolved Mekanism's {@code registerConfigs}).
  */
-public class FMLJavaModLoadingContext {
+public class FMLJavaModLoadingContext extends ModLoadingContext {
     private static final FMLJavaModLoadingContext INSTANCE = new FMLJavaModLoadingContext();
     /** Recording buses by owner (the module name of the caller, which is the mod id for translated mods); replayed and dropped once the containers exist. */
     private static final Map<String, Recorder> EARLY = new ConcurrentHashMap<>();
@@ -30,6 +32,12 @@ public class FMLJavaModLoadingContext {
 
     public static FMLJavaModLoadingContext get() {
         return INSTANCE;
+    }
+
+    /** NeoForge keeps the container on the thread's context, not on this shared one. */
+    @Override
+    public ModContainer getActiveContainer() {
+        return ModLoadingContext.get().getActiveContainer();
     }
 
     private static final class Recorder {
@@ -76,6 +84,7 @@ public class FMLJavaModLoadingContext {
         getContainer().registerConfig(type, spec, fileName);
     }
 
+    @Override
     public <T extends net.neoforged.fml.IExtensionPoint> void registerExtensionPoint(Class<T> extension, java.util.function.Supplier<T> factory) {
         getContainer().registerExtensionPoint(extension, factory);
     }
