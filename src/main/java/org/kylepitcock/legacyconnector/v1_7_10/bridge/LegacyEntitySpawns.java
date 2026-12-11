@@ -3,16 +3,23 @@ package org.kylepitcock.legacyconnector.v1_7_10.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.registry.EntityRegistry;
+import legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType;
 import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.resources.ResourceLocation;
 import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts;
 
-/** Legacy {@code EntityRegistry.addSpawn} entries as NeoForge add_spawns biome modifiers. */
+/**
+ * Legacy natural spawns as NeoForge add_spawns biome modifiers: {@code EntityRegistry.addSpawn} entries, and the mod entities a mod
+ * put straight into a vanilla biome's lists ({@code BiomeGenBase.plains.getSpawnableList(type).add(...)}).
+ */
 public final class LegacyEntitySpawns {
     /** Modern ids of the 1.7.10 vanilla biomes, by legacy biome id (mutated variants at id + 128). */
     private static final Map<Integer, String> VANILLA = Map.ofEntries(
@@ -49,6 +56,8 @@ public final class LegacyEntitySpawns {
             Map.entry("savanna", "c:is_savanna"), Map.entry("savanna_plateau", "c:is_savanna"), Map.entry("badlands", "c:is_badlands"),
             Map.entry("eroded_badlands", "c:is_badlands"), Map.entry("wooded_badlands", "c:is_badlands"), Map.entry("stony_shore", "c:is_stony_shores"),
             Map.entry("nether_wastes", "c:is_nether"), Map.entry("the_end", "c:is_end"));
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Spawns");
 
     private static volatile Map<ResourceLocation, Integer> reverse;
 
@@ -135,7 +144,9 @@ public final class LegacyEntitySpawns {
         Set<ResourceLocation> generated = new java.util.HashSet<>();
         for (BiomeGenBase b : LegacyBiomes.allModBiomes()) generated.add(b.mcc$modernId());
         int n = 0;
-        for (EntityRegistry.Spawn s : EntityRegistry.mcc$spawns()) {
+        List<EntityRegistry.Spawn> spawns = new ArrayList<>(EntityRegistry.mcc$spawns());
+        spawns.addAll(vanillaListAdditions(spawns));
+        for (EntityRegistry.Spawn s : spawns) {
             LegacyHosts.Info info = LegacyHosts.info(s.entityClass());
             if (info == null || s.weight() <= 0) continue;
             adoptCategory(info.type(), s.type().mcc$modern());
@@ -162,6 +173,45 @@ public final class LegacyEntitySpawns {
     }
 
     /**
+     * Mod entities a mod added to the spawn lists of the vanilla biomes themselves. The modern biomes never read those lists, so each
+     * becomes a spawn like an {@code addSpawn} one. A type has one modern category: a mob listed both as creature and monster spawns as
+     * a monster, and one that also has an {@code addSpawn} entry keeps that entry's category.
+     */
+    private static List<EntityRegistry.Spawn> vanillaListAdditions(List<EntityRegistry.Spawn> registered) {
+        record Key(Class<?> cls, ResourceLocation biome) {}
+        record Found(EnumCreatureType type, BiomeGenBase biome, int weight, int min, int max) {}
+        Map<Key, Found> found = new LinkedHashMap<>();
+        // monster first: it wins when both lists name the mob
+        EnumCreatureType[] types = {EnumCreatureType.monster, EnumCreatureType.creature, EnumCreatureType.waterCreature, EnumCreatureType.ambient};
+        for (BiomeGenBase biome : BiomeGenBase.getBiomeGenArray()) {
+            if (biome == null || biome.mcc$isModBiome()) continue;
+            ResourceLocation modern = modernBiome(biome);
+            if (modern == null) continue;
+            for (EnumCreatureType type : types) {
+                try {
+                    for (var e : List.copyOf(biome.getSpawnableList(type))) {
+                        if (e == null || e.itemWeight <= 0 || LegacyHosts.info(e.entityClass) == null) continue;
+                        found.putIfAbsent(new Key(e.entityClass, modern), new Found(type, biome, e.itemWeight, e.minGroupCount, e.maxGroupCount));
+                    }
+                } catch (RuntimeException | LinkageError e) {
+                    LOG.warn("Could not read the spawn list of {}: {}", modern, e.toString());
+                }
+            }
+        }
+        Map<Class<?>, EnumCreatureType> category = new java.util.HashMap<>();
+        for (EntityRegistry.Spawn s : registered) category.put(s.entityClass(), s.type());
+        found.forEach((key, f) -> category.merge(key.cls(), f.type(), (a, b) -> registered.stream().anyMatch(s -> s.entityClass() == key.cls()) ? a
+                : a == EnumCreatureType.monster || b == EnumCreatureType.monster ? EnumCreatureType.monster : a));
+        record Group(Class<?> cls, int weight, int min, int max) {}
+        Map<Group, List<BiomeGenBase>> groups = new LinkedHashMap<>();
+        found.forEach((key, f) -> groups.computeIfAbsent(new Group(key.cls(), f.weight(), f.min(), f.max()), g -> new ArrayList<>()).add(f.biome()));
+        List<EntityRegistry.Spawn> out = new ArrayList<>();
+        groups.forEach((g, biomes) -> out.add(new EntityRegistry.Spawn(g.cls(), g.weight(), g.min(), g.max(), category.get(g.cls()), biomes)));
+        if (!out.isEmpty()) LOG.info("{} spawn entries added to vanilla biome lists become biome modifiers", out.size());
+        return out;
+    }
+
+    /**
      * Entity types are built before a mod says what kind of creature it spawns (the category comes from the class
      * hierarchy), and the natural spawner only runs the categories it knows: a mob registered as MISC would never
      * spawn. The kind the mod passed to addSpawn is authoritative.
@@ -172,7 +222,7 @@ public final class LegacyEntitySpawns {
             java.lang.reflect.Field f = org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(net.minecraft.world.entity.EntityType.class, "category");
             org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.set(f, type, wanted);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Spawns").warn("Could not set the spawn category of {}: {}", type, e.toString());
+            LOG.warn("Could not set the spawn category of {}: {}", type, e.toString());
         }
     }
 }
