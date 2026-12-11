@@ -21,6 +21,16 @@ public class EntityBoat extends Entity {
     public Status previousStatus;
     public float outOfControlTicks;
     public float[] paddlePositions = new float[2];
+    // the 1.12 boat's private state: subclasses that tune the boat (IC2's) reach it by reflection and need the fields to exist
+    private float momentum;
+    private double lastYd;
+    private double waterLevel;
+    private float boatGlide;
+    private float deltaRotation;
+    private boolean leftInputDown;
+    private boolean rightInputDown;
+    private boolean forwardInputDown;
+    private boolean backInputDown;
 
     public EntityBoat(World world) {
         super(world);
