@@ -31,7 +31,7 @@ Every run is also appended to docs/data/probe.json (counts + per-mod list), whic
 import argparse, datetime, glob, json, os, pathlib, re, subprocess, sys, tempfile, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import engine_mods, native_lookup, soft_links  # noqa: E402
+import compact_mods, engine_mods, native_lookup, soft_links  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NATIVE = {"lookup": None}   # set by main(): the native_lookup.Lookup used for the mc versions in native_lookup.NATIVE_MC
@@ -650,6 +650,7 @@ def main():
     data, added, refreshed, skipped = merge(records, a.mc, a.date, a.version)
     print(f"{added} added, {refreshed} refreshed, {skipped} kept (better source), {len(data['mods'])} total")
     if not a.dry_run and (added or refreshed):
+        compact_mods.compact(data)  # one entry per (mod, version, source, mod version): the newest
         DATA.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if not a.no_history:
         h, c, vs = history(records, a.mc, a.date, a.version, a.source)

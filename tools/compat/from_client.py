@@ -11,10 +11,12 @@
 
 usage: from_client.py <legacyconnector-report.txt> <latest.log> <pack label> [mc-version] [date]
 Earlier "client" entries of the same mod and version are replaced; a mod rated in several runs keeps its best result
-(works > partial > loads > fails). Player reports and maintainer entries outrank these on the site, startup-test
-(corpus) entries rank below them.
+(works > partial > loads > fails). Player reports and maintainer entries outrank these on the site unless a newer in-game entry
+exists (see merge() in docs/assets/site.js), startup-test (corpus) entries rank below them. The file is compacted afterwards (compact_mods.py).
 """
 import json, pathlib, re, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import compact_mods  # noqa: E402
 
 report, log, label = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
 mc = sys.argv[4] if len(sys.argv) > 4 else "1.7.10"
@@ -137,6 +139,7 @@ mods_list.sort(key=lambda e: e["name"].lower())
 hidden = {norm(h) for h in data.get("hidden", [])}
 data["mods"] = [e for e in data["mods"] if norm(e["name"]) not in hidden
                 and norm(e["name"]) not in {norm(h) for h in data.get("hidden_by_mc", {}).get(e.get("mc", "1.7.10"), [])}]
+compact_mods.compact(data)  # one entry per (mod, version, source, mod version): the newest
 DATA.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 counts = {s: sum(1 for r in results.values() if r["status"] == s) for s in RANK}
 print(f"{len(results)} mods rated ({counts}), {changed} entries written{'' if selftest else ' (no self test in this log)'}")
