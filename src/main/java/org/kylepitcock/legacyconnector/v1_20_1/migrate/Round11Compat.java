@@ -101,6 +101,16 @@ public final class Round11Compat {
         if (e instanceof com.google.gson.JsonObject o) o.entrySet().forEach(en -> out.add(en.getKey(), en.getValue()));
     }
 
+    /** 1.20.1's {@code LootContextParamSets.get(id)} (null when unknown); 1.21.1 keeps the registry as a public BiMap. */
+    public static net.minecraft.world.level.storage.loot.parameters.LootContextParamSet lootParamSet(net.minecraft.resources.ResourceLocation id) {
+        return net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.REGISTRY.get(id);
+    }
+
+    /** 1.20.1's {@code LootContextParamSets.getKey(set)} (null when unregistered). */
+    public static net.minecraft.resources.ResourceLocation lootParamSetKey(net.minecraft.world.level.storage.loot.parameters.LootContextParamSet set) {
+        return net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.REGISTRY.inverse().get(set);
+    }
+
     public static LootItemConditionalFunction.Builder<?> addOreBonusCount(LegacyEnchantment e) {
         return ApplyBonusCount.addOreBonusCount(e.holder());
     }
