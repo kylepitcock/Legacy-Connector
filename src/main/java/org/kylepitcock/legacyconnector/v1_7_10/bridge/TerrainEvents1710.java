@@ -17,27 +17,16 @@ import net.minecraft.world.level.WorldGenLevel;
  * events from their own legacy decorator instead, and mod dimensions from their own chunk provider.
  */
 final class TerrainEvents1710 {
-    /** Handlers keep a chunk's state in plain fields between the events (Fisk's random): one chunk at a time. */
-    private static final java.util.concurrent.locks.ReentrantLock LOCK = new java.util.concurrent.locks.ReentrantLock();
 
     private TerrainEvents1710() {}
 
     /**
-     * Runs a legacy chunk event post exclusively: 1.7.10 posted chunk load/unload/populate events on the one server thread, so mods keep plain
-     * (unsynchronised) fields shared between them; here populate runs on the worldgen thread. Gives up after a few seconds (no deadlock) and runs unlocked.
+     * Runs a legacy chunk event post with each handler under its mod's lock, the one that mod's world generators hold: 1.12.2/1.7.10 posted
+     * chunk load/unload/populate events and ran generators on the one server thread, so mods keep plain (unsynchronised) sets and fields
+     * shared between them, while here generation runs on the worldgen thread.
      */
     static void exclusive(Runnable post) {
-        boolean held = false;
-        try {
-            held = LOCK.tryLock(5, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        try {
-            post.run();
-        } finally {
-            if (held) LOCK.unlock();
-        }
+        org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus.withModLocks(post);
     }
 
     static void populate(WorldGenLevel level, World world, int chunkX, int chunkZ, IChunkProvider provider) {
