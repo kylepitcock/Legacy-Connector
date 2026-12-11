@@ -33,6 +33,11 @@ public class ForgeHooks {
     }
 
     /** What is left in the crafting grid of an item used up in a recipe (a bucket of a milk bucket, nothing for most). */
+    /** Forge's advancement loader of the mod-jar advancements; true means an error. The game's advancements are data-driven: nothing to load. */
+    public static boolean loadAdvancements(java.util.Map<?, ?> map) {
+        return false;
+    }
+
     public static ItemStack getContainerItem(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !stack.getItem().hasContainerItem(stack)) return ItemStack.EMPTY;
         ItemStack container = stack.getItem().getContainerItem(stack);
