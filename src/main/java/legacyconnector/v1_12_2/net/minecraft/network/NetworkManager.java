@@ -78,8 +78,20 @@ public class NetworkManager {
         this.mcc$handler = handler;
     }
 
+    /**
+     * The legacy handler of this connection. {@link #mcc$of} makes a new view for each call, so a handler set on another view is not
+     * seen here: without one, the server end answers its player's handler and the client end the client's, as in 1.12.
+     */
     public INetHandler getNetHandler() {
-        return mcc$handler;
+        if (mcc$handler != null) return mcc$handler;
+        if (connection.getPacketListener() instanceof net.minecraft.server.network.ServerGamePacketListenerImpl l && l.player != null) {
+            return legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP.mcc$get$connection(
+                    (legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l.player));
+        }
+        if (connection.getReceiving() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) {
+            return legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.clientHandler();
+        }
+        return null;
     }
 
     /** The modern connection handles its own packets; nothing is queued here. */
