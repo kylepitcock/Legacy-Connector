@@ -115,20 +115,24 @@ public abstract class PathNavigate {
     public Path getPathToPos(BlockPos pos) {
         if (pos != null && mcc$customPathing()) return mcc$findCustom(pos, null);
         var nav = mcc$nav();
-        return nav == null || pos == null ? null : Path.mcc$of(nav.createPath(pos.mcc$modern(), 1));
+        // accuracy 0: 1.12 pathed to the target's own block. With the modern default of 1 a mob stops a block short, outside a small
+        // mob's melee reach, and stands there staring
+        return nav == null || pos == null ? null : Path.mcc$of(nav.createPath(pos.mcc$modern(), 0));
     }
 
     public Path getPathToEntityLiving(Entity target) {
         if (target != null && mcc$customPathing()) return mcc$findCustom(null, target);
         var nav = mcc$nav();
-        return nav == null || target == null || target.mcc$entity == null ? null : Path.mcc$of(nav.createPath(target.mcc$entity, 1));
+        return nav == null || target == null || target.mcc$entity == null ? null : Path.mcc$of(nav.createPath(target.mcc$entity, 0));
     }
 
     public boolean tryMoveToXYZ(double x, double y, double z, double speed) {
         if (mcc$customPathing()) return setPath(getPathToXYZ(x, y, z), speed);
         var nav = mcc$nav();
         this.speed = speed;
-        return nav != null && nav.moveTo(x, y, z, speed);
+        if (nav == null) return false;
+        var path = nav.createPath(x, y, z, 0);
+        return path != null && nav.moveTo(path, speed);
     }
 
     public boolean tryMoveToEntityLiving(Entity target, double speed) {
@@ -138,7 +142,9 @@ public abstract class PathNavigate {
         }
         var nav = mcc$nav();
         this.speed = speed;
-        return nav != null && target != null && target.mcc$entity != null && nav.moveTo(target.mcc$entity, speed);
+        if (nav == null || target == null || target.mcc$entity == null) return false;
+        var path = nav.createPath(target.mcc$entity, 0);
+        return path != null && nav.moveTo(path, speed);
     }
 
     public boolean setPath(Path path, double speed) {
