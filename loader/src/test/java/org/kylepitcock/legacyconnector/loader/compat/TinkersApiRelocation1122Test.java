@@ -66,4 +66,18 @@ class TinkersApiRelocation1122Test {
         assertTrue(legacy.isEmpty());
         assertEquals("api", Files.readString(mods.resolve("1.12.2/api/TConstruct-1.12.2.jar")));
     }
+
+    @Test
+    void movesTheOldMantleToo_whenAModernMantleAndTinkersAreInstalled(@TempDir Path mods) throws IOException {
+        LegacyJar tinkers = jar(mods.resolve("TConstruct-1.12.2.jar"), "tconstruct", LegacyVersion.V1_12_2);
+        LegacyJar mantle = jar(mods.resolve("Mantle-1.12.jar"), "mantle", LegacyVersion.V1_12_2);
+        LegacyJar mantleOld = jar(mods.resolve("Mantle-1.7.10.jar"), "mantle", LegacyVersion.V1_7_10);
+        List<LegacyJar> legacy = new ArrayList<>(List.of(tinkers, mantle, mantleOld));
+
+        TinkersApiRelocation1122.apply(mods, legacy, Set.of("tconstruct", "mantle"));
+
+        assertEquals(List.of(mantleOld), legacy);
+        assertTrue(Files.exists(mods.resolve("1.12.2/api/Mantle-1.12.jar")));
+        assertTrue(Files.exists(mods.resolve("Mantle-1.7.10.jar")));
+    }
 }
