@@ -132,7 +132,9 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         var carried = menu.getCarried();
         if (carried.isEmpty()) return;
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 300.0F);
+        // above the slot items the legacy GUI drew (items at 150, their counts at 200) but below the stack on the mouse, which the legacy
+        // GUI draws raised (itemRender.zLevel 200: item at 250), so the stack in hand stays in front of the slots it is split over
+        graphics.pose().translate(0.0F, 0.0F, 30.0F);
         for (var slot : draggedOver) {
             int x = leftPos + slot.x, y = topPos + slot.y;
             int max = Math.min(carried.getMaxStackSize(), slot.getMaxStackSize(carried));

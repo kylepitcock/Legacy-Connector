@@ -114,7 +114,10 @@ public final class SpriteSheets147 {
             }
             return m;
         });
-        Integer i = map.get(Assets1710.texture(name.indexOf(':') < 0 ? "minecraft:" + name : name, block));
+        // an icon of a vanilla item is named by its sprite already ("minecraft:item/water_bucket"): that is the key, not a name to resolve again
+        String key = name.startsWith("minecraft:item/") || name.startsWith("minecraft:block/") ? name
+                : Assets1710.texture(name.indexOf(':') < 0 ? "minecraft:" + name : name, block);
+        Integer i = map.get(key);
         return i == null ? -1 : i;
     }
 
