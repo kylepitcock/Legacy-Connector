@@ -34,6 +34,23 @@ public final class Compat1201 {
         return Enum.valueOf(cls, renamed != null ? renamed : name);
     }
 
+    /**
+     * {@code Enum.name()} for 1.20.1 code: constants 1.21.1 renamed report their 1.20.1 name, so name-keyed lookups (Mantle's
+     * {@code EnumLoadable} matches {@code name().toLowerCase()} against the JSON, e.g. "addition") and serialized names keep working.
+     */
+    public static String enumName(Enum<?> value) {
+        if (value instanceof net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation op) {
+            return switch (op) {
+                case ADD_VALUE -> "ADDITION";
+                case ADD_MULTIPLIED_BASE -> "MULTIPLY_BASE";
+                case ADD_MULTIPLIED_TOTAL -> "MULTIPLY_TOTAL";
+            };
+        }
+        if (value == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) return "ARMOR";
+        if (value == net.minecraft.world.level.storage.loot.LootContext.EntityTarget.ATTACKER) return "KILLER";
+        return value.name();
+    }
+
     public static boolean post(IEventBus bus, Event event) {
         bus.post(event);
         return event instanceof ICancellableEvent cancellable && cancellable.isCanceled();

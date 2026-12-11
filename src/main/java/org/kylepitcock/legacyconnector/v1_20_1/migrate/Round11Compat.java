@@ -62,6 +62,55 @@ public final class Round11Compat {
         return LootItemRandomChanceWithEnchantedBonusCondition.randomChanceAndLootingBoost(MigrateContext.provider(), base, perLevel);
     }
 
+    /** 1.20.1's {@code ApplyBonusCount.FormulaDeserializer}: reads a formula from the {@code parameters} object of a loot function JSON. */
+    public interface LegacyFormulaDeserializer {
+        ApplyBonusCount.Formula deserialize(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context);
+    }
+
+    private static volatile java.util.Map<net.minecraft.resources.ResourceLocation, LegacyFormulaDeserializer> formulaDeserializers;
+
+    /** 1.20.1's static {@code ApplyBonusCount.FORMULAS} (id to deserializer), built from 1.21.1's formula types and their codecs. */
+    public static java.util.Map<net.minecraft.resources.ResourceLocation, LegacyFormulaDeserializer> legacyFormulas() {
+        java.util.Map<net.minecraft.resources.ResourceLocation, LegacyFormulaDeserializer> map = formulaDeserializers;
+        if (map == null) {
+            map = new java.util.HashMap<>();
+            for (ApplyBonusCount.FormulaType type : ApplyBonusCount.FORMULAS.values()) {
+                @SuppressWarnings("unchecked")
+                com.mojang.serialization.Codec<ApplyBonusCount.Formula> codec =
+                        (com.mojang.serialization.Codec<ApplyBonusCount.Formula>) type.codec();
+                map.put(type.id(), (json, ctx) -> codec.parse(com.mojang.serialization.JsonOps.INSTANCE, json)
+                        .getOrThrow(msg -> new com.google.gson.JsonParseException(String.valueOf(msg))));
+            }
+            formulaDeserializers = map;
+        }
+        return map;
+    }
+
+    /** 1.20.1's {@code Formula.getType()} was the formula's id. */
+    public static net.minecraft.resources.ResourceLocation formulaTypeId(ApplyBonusCount.Formula formula) {
+        return formula.getType().id();
+    }
+
+    /** 1.20.1's {@code Formula.serializeParams(JsonObject, JsonSerializationContext)}. */
+    @SuppressWarnings("unchecked")
+    public static void serializeFormula(ApplyBonusCount.Formula formula, com.google.gson.JsonObject out, com.google.gson.JsonSerializationContext ctx) {
+        com.mojang.serialization.Codec<ApplyBonusCount.Formula> codec =
+                (com.mojang.serialization.Codec<ApplyBonusCount.Formula>) formula.getType().codec();
+        com.google.gson.JsonElement e = codec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, formula)
+                .getOrThrow(msg -> new com.google.gson.JsonParseException(String.valueOf(msg)));
+        if (e instanceof com.google.gson.JsonObject o) o.entrySet().forEach(en -> out.add(en.getKey(), en.getValue()));
+    }
+
+    /** 1.20.1's {@code LootContextParamSets.get(id)} (null when unknown); 1.21.1 keeps the registry as a public BiMap. */
+    public static net.minecraft.world.level.storage.loot.parameters.LootContextParamSet lootParamSet(net.minecraft.resources.ResourceLocation id) {
+        return net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.REGISTRY.get(id);
+    }
+
+    /** 1.20.1's {@code LootContextParamSets.getKey(set)} (null when unregistered). */
+    public static net.minecraft.resources.ResourceLocation lootParamSetKey(net.minecraft.world.level.storage.loot.parameters.LootContextParamSet set) {
+        return net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.REGISTRY.inverse().get(set);
+    }
+
     public static LootItemConditionalFunction.Builder<?> addOreBonusCount(LegacyEnchantment e) {
         return ApplyBonusCount.addOreBonusCount(e.holder());
     }

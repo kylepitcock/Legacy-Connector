@@ -1264,3 +1264,7 @@ net/minecraft/world/item/trading/MerchantOffers	createFromStream	(Lnet/minecraft
 net/minecraft/commands/arguments/ParticleArgument	readParticle	(Lcom/mojang/brigadier/StringReader;Lnet/minecraft/core/HolderLookup;)Lnet/minecraft/core/particles/ParticleOptions;	PacketCompat1201	readParticle	-
 net/minecraft/world/level/storage/loot/LootDataType	directory	()Ljava/lang/String;	MiscCompat	lootDataTypeDirectory	-
 net/minecraft/world/level/storage/loot/functions/LootItemFunctions	compose	([Ljava/util/function/BiFunction;)Ljava/util/function/BiFunction;	MiscCompat	composeLootFunctions	-
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$Formula	getType	()Lnet/minecraft/resources/ResourceLocation;	Round11Compat	formulaTypeId	-
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$Formula	serializeParams	(Lcom/google/gson/JsonObject;Lcom/google/gson/JsonSerializationContext;)V	Round11Compat	serializeFormula	-
+net/minecraft/world/level/storage/loot/parameters/LootContextParamSets	get	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/world/level/storage/loot/parameters/LootContextParamSet;	Round11Compat	lootParamSet	-
+net/minecraft/world/level/storage/loot/parameters/LootContextParamSets	getKey	(Lnet/minecraft/world/level/storage/loot/parameters/LootContextParamSet;)Lnet/minecraft/resources/ResourceLocation;	Round11Compat	lootParamSetKey	-

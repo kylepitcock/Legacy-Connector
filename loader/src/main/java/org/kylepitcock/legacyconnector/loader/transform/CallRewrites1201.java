@@ -336,6 +336,29 @@ public final class CallRewrites1201 {
         return n;
     }
 
+    /** {@code Enum.name()} (also on the renamed enums themselves): constants 1.21.1 renamed keep their 1.20.1 name. */
+    private static int rewriteEnumName(ClassNode node) {
+        int n = 0;
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) continue;
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKEVIRTUAL && "name".equals(c.name)
+                        && "()Ljava/lang/String;".equals(c.desc)
+                        && ("java/lang/Enum".equals(c.owner) || ATTRIBUTE_MODIFIER_OPERATION.equals(c.owner)
+                                || (EQUIPMENT_SLOT_TYPE).equals(c.owner)
+                                || "net/minecraft/world/level/storage/loot/LootContext$EntityTarget".equals(c.owner))) {
+                    c.setOpcode(Opcodes.INVOKESTATIC);
+                    c.owner = HELPERS;
+                    c.name = "enumName";
+                    c.desc = "(Ljava/lang/Enum;)Ljava/lang/String;";
+                    c.itf = false;
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
     static int apply(ClassNode node) {
         return apply(node, java.util.Set.of());
     }
@@ -398,7 +421,8 @@ public final class CallRewrites1201 {
                 + rewritePalladiumCoreRendererLookup(node)
                 + rewriteInventoryEntityPreview(node)
                 + rewriteProjectileImpactResult(node)
-                + rewriteEnumValueOf(node);
+                + rewriteEnumValueOf(node)
+                + rewriteEnumName(node);
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             Deque<TypeInsnNode> news = new ArrayDeque<>();
