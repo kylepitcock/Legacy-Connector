@@ -544,10 +544,34 @@ public final class MiddleCompat {
         return value ? net.neoforged.neoforge.common.util.TriState.TRUE : net.neoforged.neoforge.common.util.TriState.FALSE;
     }
 
+    /**
+     * What a mod passes as its {@code IPlantable}. Forge's BushBlock implemented it, so mods pass {@code this} from their plant blocks; the 1.21.1 one does not,
+     * and calling the interface on it throws IncompatibleClassChangeError. Such a block is a plantable of the type Forge's own classes answered.
+     */
+    public static legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantableOf(Object value) {
+        if (value instanceof legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable p) return p;
+        var type = value instanceof net.minecraft.world.level.block.CropBlock ? legacyconnector.v1_20_1.net.minecraftforge.common.PlantType.CROP
+                : value instanceof net.minecraft.world.level.block.NetherWartBlock ? legacyconnector.v1_20_1.net.minecraftforge.common.PlantType.NETHER
+                : legacyconnector.v1_20_1.net.minecraftforge.common.PlantType.PLAINS;
+        net.minecraft.world.level.block.Block block = value instanceof net.minecraft.world.level.block.Block b ? b : null;
+        return new legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable() {
+            @Override
+            public legacyconnector.v1_20_1.net.minecraftforge.common.PlantType getPlantType(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+                return type;
+            }
+
+            @Override
+            public BlockState getPlant(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+                BlockState state = level.getBlockState(pos);
+                return block == null || state.is(block) ? state : block.defaultBlockState();
+            }
+        };
+    }
+
     /** Forge's default {@code canSustainPlant}: what the plant type needs under it. */
     public static boolean defaultCanSustainPlant(BlockState soil, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction facing,
             legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable) {
-        var type = plantable.getPlantType(level, pos.relative(facing));
+        var type = plantableOf(plantable).getPlantType(level, pos.relative(facing));
         if (type == legacyconnector.v1_20_1.net.minecraftforge.common.PlantType.DESERT) return soil.is(net.minecraft.tags.BlockTags.SAND);
         if (type == legacyconnector.v1_20_1.net.minecraftforge.common.PlantType.NETHER) return soil.is(net.minecraft.world.level.block.Blocks.SOUL_SAND);
         if (type == legacyconnector.v1_20_1.net.minecraftforge.common.PlantType.CROP) return soil.is(net.minecraft.world.level.block.Blocks.FARMLAND);
@@ -582,7 +606,7 @@ public final class MiddleCompat {
     /** {@code state.canSustainPlant(level, pos, facing, plantable)}. */
     public static boolean stateCanSustainPlant(BlockState soil, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction facing,
             legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable) {
-        BlockState plant = plantable.getPlant(level, pos.relative(facing));
+        BlockState plant = plantableOf(plantable).getPlant(level, pos.relative(facing));
         net.neoforged.neoforge.common.util.TriState answer = soil.canSustainPlant(level, pos, facing, plant);
         if (answer == net.neoforged.neoforge.common.util.TriState.TRUE) return true;
         if (answer == net.neoforged.neoforge.common.util.TriState.FALSE) return false;
