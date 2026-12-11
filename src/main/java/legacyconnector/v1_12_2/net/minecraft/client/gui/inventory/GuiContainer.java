@@ -240,6 +240,14 @@ public abstract class GuiContainer extends GuiScreen {
     }
 
     public void mcc$drawForeground(int mouseX, int mouseY) {
+        // 1.12's drawScreen drew every slot (between the background and the foreground layer) with its private drawSlot, which set zLevel
+        // and itemRender.zLevel to 100 and back to 0: whatever a screen left in them before, the foreground started at 0. The modern
+        // screen draws the slots here, so the reset is done for it. OpenComputers raises zLevel by one per slot and lowers it again only
+        // for empty ones; without the reset it grew every frame and its background was drawn over the slot items, labels and buttons.
+        if (inventorySlots != null && !inventorySlots.inventorySlots.isEmpty()) {
+            zLevel = 0.0F;
+            if (itemRender != null) itemRender.zLevel = 0.0F;
+        }
         drawGuiContainerForegroundLayer(mouseX, mouseY);
         mcc$post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.GuiContainerEvent.DrawForeground(this, mouseX, mouseY));
         for (var b : buttonList) {

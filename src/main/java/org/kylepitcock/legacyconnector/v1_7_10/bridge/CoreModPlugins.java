@@ -171,7 +171,7 @@ public final class CoreModPlugins {
         try {
             var src = cls.getProtectionDomain().getCodeSource();
             if (src == null || src.getLocation() == null) return null;
-            var uri = org.kylepitcock.legacyconnector.compat.jdk.ResourceCompat.getLocation(src).toURI();
+            var uri = org.kylepitcock.legacyconnector.compat.jdk.ResourceCompat.fileLocation(src).toURI();
             return "file".equals(uri.getScheme()) ? new File(uri) : null;
         } catch (Exception e) {
             return null;

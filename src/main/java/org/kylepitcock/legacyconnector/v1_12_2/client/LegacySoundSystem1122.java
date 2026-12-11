@@ -53,7 +53,14 @@ public final class LegacySoundSystem1122 {
         }
     }
 
-    /** The modern sound playing a source: streams the URL, follows the source's position and volume every tick. */
+    /**
+     * The modern sound playing a source: streams the URL, follows the source's position and volume every tick.
+     *
+     * <p>paulscode applied ATTENUATION_LINEAR itself: the source's gain is {@code 1 - distance / distOrRoll} from the listener
+     * (0 beyond it), with OpenAL's own rolloff off. OpenAL attenuates only mono sources, so the modern LINEAR type left stereo sources
+     * at full volume everywhere (OpenComputers' computer running loop, fans and drive seeks, is stereo and was heard across the world).
+     * The gain is computed here the same way, and the engine's attenuation is off.</p>
+     */
     private static final class Instance extends AbstractTickableSoundInstance {
         private final Source src;
 
@@ -61,7 +68,7 @@ public final class LegacySoundSystem1122 {
             super(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ID), SoundSource.RECORDS, RandomSource.create());
             this.src = src;
             this.looping = src.loop;
-            this.attenuation = src.linear ? SoundInstance.Attenuation.LINEAR : SoundInstance.Attenuation.NONE;
+            this.attenuation = SoundInstance.Attenuation.NONE;
             this.relative = false;
             sync();
         }
@@ -70,8 +77,14 @@ public final class LegacySoundSystem1122 {
             this.x = src.x;
             this.y = src.y;
             this.z = src.z;
-            this.volume = src.volume;
+            this.volume = src.linear ? src.volume * linearGain(src.x, src.y, src.z, src.distance) : src.volume;
             this.pitch = src.pitch;
+        }
+
+        /** Out of range is silence, not the end: the source keeps playing and is heard again when the listener comes back (as in paulscode). */
+        @Override
+        public boolean canStartSilent() {
+            return true;
         }
 
         @Override
@@ -101,6 +114,20 @@ public final class LegacySoundSystem1122 {
                 }
             }, net.minecraft.Util.backgroundExecutor());
         }
+    }
+
+    /** paulscode's linear gain of a source at x, y, z with range {@code distance}, heard from the camera. */
+    static float linearGain(double x, double y, double z, float distance) {
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        if (camera == null || !camera.isInitialized()) return 1.0F;
+        return linearGain(camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z)), distance);
+    }
+
+    /** {@code 1 - distanceFromListener / distOrRoll}, clamped to 0..1, as paulscode's Source.calculateGain did. */
+    static float linearGain(double distanceFromListener, float distOrRoll) {
+        if (distanceFromListener <= 0.0D) return 1.0F;
+        if (distanceFromListener >= distOrRoll) return 0.0F;
+        return Math.max(0.0F, Math.min(1.0F, 1.0F - (float) (distanceFromListener / distOrRoll)));
     }
 
     public static void newSource(boolean priority, String name, URL url, String identifier, boolean loop, float x, float y, float z, int attModel, float distOrRoll) {

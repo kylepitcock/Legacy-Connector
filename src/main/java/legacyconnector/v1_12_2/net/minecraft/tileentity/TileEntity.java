@@ -50,6 +50,7 @@ public abstract class TileEntity implements ICapabilityProvider {
             this.pos = new BlockPos(compound.getInteger("x"), compound.getInteger("y"), compound.getInteger("z"));
         }
         if (compound.hasKey("ForgeData", 10)) this.customTileData = compound.getCompoundTag("ForgeData");
+        if (compound.hasKey("ForgeCaps", 10)) mcc$readCaps(compound.getCompoundTag("ForgeCaps"));
     }
 
     /** Writes the registered id, the position and Forge's custom data, as 1.12 did. */
@@ -60,6 +61,7 @@ public abstract class TileEntity implements ICapabilityProvider {
         compound.setInteger("y", pos.getY());
         compound.setInteger("z", pos.getZ());
         if (customTileData != null) compound.setTag("ForgeData", customTileData);
+        mcc$writeCaps(compound);
         return compound;
     }
 
@@ -262,14 +264,89 @@ public abstract class TileEntity implements ICapabilityProvider {
         this.mcc$host = host;
     }
 
+    // ------------------------------------------------------------------ capabilities
+
+    /** What AttachCapabilitiesEvent attached (Forge gathered it in the constructor; here on first use). Null until then. */
+    private volatile java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, ICapabilityProvider> mcc$caps;
+
+    /**
+     * Posts {@code AttachCapabilitiesEvent<TileEntity>} once and returns what handlers attached. Mods attach capabilities to tile entities
+     * this way (OpenComputers' network node: without it, cases, screens and cables never found each other's nodes and did not connect).
+     */
+    private java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, ICapabilityProvider> mcc$caps() {
+        var caps = mcc$caps;
+        if (caps != null) return caps;
+        synchronized (this) {
+            if (mcc$caps != null) return mcc$caps;
+            caps = new java.util.LinkedHashMap<>();
+            var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+            if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.class)) {
+                legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side side = world == null ? null
+                        : world.isRemote ? legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
+                        : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER;
+                var previousSide = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$enterEffectiveSide(side);
+                try {
+                    var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent<>(TileEntity.class, this);
+                    bus.post(event);
+                    caps.putAll(event.getCapabilities());
+                } catch (RuntimeException | LinkageError e) {
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/TileEntities").warn("Attaching capabilities to {} failed: {}", getClass().getName(), e.toString());
+                } finally {
+                    legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$restoreEffectiveSide(previousSide);
+                }
+            }
+            mcc$caps = caps;
+            return caps;
+        }
+    }
+
     @Override
     public boolean hasCapability(Capability<?> capability, EnumFacing facing) {
+        if (capability == null) return false;
+        for (ICapabilityProvider p : mcc$caps().values()) {
+            if (p.hasCapability(capability, facing)) return true;
+        }
         return false;
     }
 
     @Override
     public <T> T getCapability(Capability<T> capability, EnumFacing facing) {
+        if (capability == null) return null;
+        for (ICapabilityProvider p : mcc$caps().values()) {
+            T t = p.getCapability(capability, facing);
+            if (t != null) return t;
+        }
         return null;
+    }
+
+    /** Writes the serializable attached capabilities under "ForgeCaps" (1.12 layout). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void mcc$writeCaps(NBTTagCompound compound) {
+        var attached = mcc$caps();
+        if (attached.isEmpty()) return;
+        NBTTagCompound caps = new NBTTagCompound();
+        attached.forEach((key, p) -> {
+            if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s)) return;
+            try {
+                var nbt = s.serializeNBT();
+                if (nbt != null) caps.setTag(key.toString(), (legacyconnector.v1_12_2.net.minecraft.nbt.NBTBase) nbt);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/TileEntities").warn("Saving capability {} of {} failed: {}", key, getClass().getName(), e.toString());
+            }
+        });
+        if (!caps.getKeySet().isEmpty()) compound.setTag("ForgeCaps", caps);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void mcc$readCaps(NBTTagCompound caps) {
+        mcc$caps().forEach((key, p) -> {
+            if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s) || !caps.hasKey(key.toString())) return;
+            try {
+                s.deserializeNBT(caps.getTag(key.toString()));
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/TileEntities").warn("Loading capability {} of {} failed: {}", key, getClass().getName(), e.toString());
+            }
+        });
     }
 
     /** Adds the tile entity's name and its block to a crash report section. */

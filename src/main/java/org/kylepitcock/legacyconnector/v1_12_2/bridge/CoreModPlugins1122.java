@@ -155,7 +155,7 @@ public final class CoreModPlugins1122 {
         var mod = LegacyMods.find(plugin.getModule().getName());
         if (mod != null) return mod.originalFile().toFile();
         var source = plugin.getProtectionDomain().getCodeSource();
-        URL url = source == null ? null : ResourceCompat.getLocation(source);
+        URL url = source == null ? null : ResourceCompat.fileLocation(source);
         try {
             return url != null && "file".equals(url.getProtocol()) ? new File(url.toURI()) : null;
         } catch (java.net.URISyntaxException | IllegalArgumentException e) {
