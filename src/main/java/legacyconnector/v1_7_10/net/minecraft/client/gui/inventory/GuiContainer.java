@@ -92,7 +92,7 @@ public abstract class GuiContainer extends GuiScreen {
      * screen would do itself is done here, where the GUI's own {@code super.keyTyped} call reaches it.
      */
     protected boolean checkHotbarKeys(int key) {
-        var player = net.minecraft.client.Minecraft.getInstance().player;
+        var player = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
         var slot = mcc$theSlot();
         if (player == null || slot == null || !player.containerMenu.getCarried().isEmpty()) return false;
         var settings = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(mc);
@@ -140,7 +140,7 @@ public abstract class GuiContainer extends GuiScreen {
         if (mcm.gameMode == null || mcm.player == null || inventorySlots == null) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.client.HostSlotClicks.ownedByHost(inventorySlots.windowId, slotId, mode)) return;
         var types = net.minecraft.world.inventory.ClickType.values();
-        mcm.gameMode.handleInventoryMouseClick(inventorySlots.windowId, slotId, button, types[Math.max(0, Math.min(mode, types.length - 1))], mcm.player);
+        mcm.gameMode.handleInventoryMouseClick(inventorySlots.windowId, slotId, button, types[Math.max(0, Math.min(mode, types.length - 1))], org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local());
     }
 
     /** The hosting screen's entry to a GUI's own {@link #handleMouseClick} override (Applied Energistics' terminals send their own packet for a click on a network slot). */
@@ -247,7 +247,7 @@ public abstract class GuiContainer extends GuiScreen {
             // no settings yet
         }
         if (keyCode == 1 || inventoryKey) {
-            var player = net.minecraft.client.Minecraft.getInstance().player;
+            var player = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
             if (player != null) player.closeContainer();
             else super.keyTyped(c, keyCode);
             return;

@@ -227,13 +227,13 @@ public class Minecraft {
     }
 
     public static WorldClient mcc$get$theWorld(Minecraft m) {
-        var level = mc().level;
+        var level = (net.minecraft.world.level.Level) (Object) mc().level; // not typed ClientLevel: the verifier would load it on a dedicated server
         return level == null ? null : (WorldClient) World.mcc$wrap(level);
     }
 
     public static EntityClientPlayerMP mcc$get$thePlayer(Minecraft m) {
         if (org.kylepitcock.legacyconnector.v1_7_10.client.CoremodClientSites.hideLocalPlayer) return null;
-        var p = mc().player;
+        var p = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
         return p == null ? null : (EntityClientPlayerMP) EntityBridge.wrap(p);
     }
 
@@ -250,7 +250,7 @@ public class Minecraft {
     /** Mods move the camera by setting it (Thermal Dynamics' duct transport). */
     public static void mcc$set$renderViewEntity(Minecraft m, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity) {
         var modern = entity == null ? null : entity.mcc$entity;
-        mc().setCameraEntity(modern != null ? modern : mc().player);
+        mc().setCameraEntity(modern != null ? modern : org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local());
     }
 
     private static final legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings SETTINGS =

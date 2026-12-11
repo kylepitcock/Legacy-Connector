@@ -37,7 +37,7 @@ public class RenderItem extends Render {
         if (modern.isEmpty()) return;
         var mc = Minecraft.getInstance();
         var renderer = mc.getItemRenderer();
-        var model = renderer.getModel(modern, mc.level, null, 0);
+        var model = renderer.getModel(modern, (net.minecraft.world.level.Level) (Object) mc.level, null, 0);
         pose.pushPose();
         try {
             pose.translate(x, y, z);
@@ -111,7 +111,7 @@ public class RenderItem extends Render {
         try {
             var minecraft = Minecraft.getInstance();
             var renderer = minecraft.getItemRenderer();
-            var model = renderer.getModel(modern, minecraft.level, null, 0);
+            var model = renderer.getModel(modern, (net.minecraft.world.level.Level) (Object) minecraft.level, null, 0);
             pose.translate(x + 8.0F, y + 8.0F, 8.5F + Math.max(0.0F, depth));
             pose.scale(16.0F, -16.0F, 16.0F);
             renderer.render(modern, ItemDisplayContext.GUI, false, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay(), model);
