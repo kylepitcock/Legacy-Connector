@@ -2307,15 +2307,14 @@
    "mod": "Meulti's Backrooms INFINITE",
    "reported_as": "Meulti's Backrooms INFINITE 1.4.0",
    "mc": "1.20.1",
-   "status": "loads",
+   "status": "works",
    "basis": "label",
    "details": "Nothings works",
    "lc": "",
    "neoforge": "1.21.1",
    "link": "https://modrinth.com/project/tIbKXIj1",
    "date": "2026-12-11",
-   "open": false,
-   "awaiting_retest": true
+   "open": false
   },
   {
    "issue": 504,
