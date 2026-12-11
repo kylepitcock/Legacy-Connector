@@ -12,8 +12,13 @@ public class RenderCow extends RenderLiving {
         super(model, shadowSize);
     }
 
+    /** 1.7.10's typed overload, the one a mod's subclass overrides to give its mob its own skin. */
+    protected ResourceLocation getEntityTexture(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityCow cow) {
+        return COW;
+    }
+
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return COW;
+        return entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityCow cow ? getEntityTexture(cow) : COW;
     }
 }

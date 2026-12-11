@@ -12,8 +12,13 @@ public class RenderBlaze extends RenderLiving {
         super(new ModelBlaze(), 0.5F);
     }
 
+    /** 1.7.10's typed overload, the one a mod's subclass overrides to give its mob its own skin. */
+    protected ResourceLocation getEntityTexture(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityBlaze blaze) {
+        return blazeTextures;
+    }
+
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return blazeTextures;
+        return entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityBlaze blaze ? getEntityTexture(blaze) : blazeTextures;
     }
 }

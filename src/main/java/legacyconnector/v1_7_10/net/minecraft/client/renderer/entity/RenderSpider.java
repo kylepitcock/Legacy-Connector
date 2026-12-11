@@ -13,8 +13,22 @@ public class RenderSpider extends RenderLiving {
         setRenderPassModel(new ModelSpider());
     }
 
+    protected int shouldRenderPass(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySpider spider, int pass, float partialTicks) {
+        return -1;
+    }
+
+    @Override
+    protected int shouldRenderPass(legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity, int pass, float partialTicks) {
+        return entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySpider spider ? shouldRenderPass(spider, pass, partialTicks) : -1;
+    }
+
+    /** 1.7.10's typed overload, the one a mod's subclass overrides to give its mob its own skin. */
+    protected ResourceLocation getEntityTexture(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySpider spider) {
+        return SPIDER;
+    }
+
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return SPIDER;
+        return entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySpider spider ? getEntityTexture(spider) : SPIDER;
     }
 }

@@ -23,13 +23,22 @@ public class RenderSkeleton extends RenderBiped {
         modelArmourChestplate = field_82423_g;
     }
 
+    /** 1.7.10's typed overloads, the ones a mod's skeleton renderer overrides. */
+    protected void preRenderCallback(EntitySkeleton skeleton, float partialTicks) {
+        if (skeleton.getSkeletonType() == 1) RenderContext.scale(1.2F, 1.2F, 1.2F);
+    }
+
+    protected ResourceLocation getEntityTexture(EntitySkeleton skeleton) {
+        return skeleton.getSkeletonType() == 1 ? WITHER : SKELETON;
+    }
+
     @Override
     protected void preRenderCallback(EntityLivingBase entity, float partialTicks) {
-        if (entity instanceof EntitySkeleton skeleton && skeleton.getSkeletonType() == 1) RenderContext.scale(1.2F, 1.2F, 1.2F);
+        if (entity instanceof EntitySkeleton skeleton) preRenderCallback(skeleton, partialTicks);
     }
 
     @Override
     protected ResourceLocation getEntityTexture(EntityLiving entity) {
-        return entity instanceof EntitySkeleton skeleton && skeleton.getSkeletonType() == 1 ? WITHER : SKELETON;
+        return entity instanceof EntitySkeleton skeleton ? getEntityTexture(skeleton) : SKELETON;
     }
 }

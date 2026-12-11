@@ -12,8 +12,13 @@ public class RenderMooshroom extends RenderLiving {
         super(model, shadowSize);
     }
 
+    /** 1.7.10's typed overload, the one a mod's subclass overrides to give its mob its own skin. */
+    protected ResourceLocation getEntityTexture(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityMooshroom mooshroom) {
+        return mooshroomTextures;
+    }
+
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return mooshroomTextures;
+        return entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityMooshroom mooshroom ? getEntityTexture(mooshroom) : mooshroomTextures;
     }
 }
