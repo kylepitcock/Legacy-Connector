@@ -568,7 +568,8 @@ public final class RenderContext {
      */
     private static void drawPendingWorldBatch(State s) {
         if (!RenderSystem.isOnRenderThread() || gui(s) != null) return;
-        if (s.frames.peek().buffers instanceof MultiBufferSource.BufferSource source) {
+        MultiBufferSource.BufferSource source = batched(s.frames.peek().buffers);
+        if (source != null) {
             s.drawBuffer = null;
             s.lineBuffer = null;
             source.endLastBatch();
@@ -1952,9 +1953,37 @@ public final class RenderContext {
         GuiGraphics gui = gui(s);
         if (gui != null) {
             mcc$flushGui(gui);
-        } else if (buffers(s) instanceof MultiBufferSource.BufferSource source) {
-            source.endBatch();
+        } else {
+            MultiBufferSource.BufferSource source = batched(buffers(s));
+            if (source != null) source.endBatch();
         }
+    }
+
+    private static final java.lang.reflect.Field OUTLINE_SOURCE = outlineSourceField();
+
+    private static java.lang.reflect.Field outlineSourceField() {
+        try {
+            return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.client.renderer.OutlineBufferSource.class, "bufferSource");
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The shared buffer behind a frame's buffers, or null when there is none to draw early. A glowing entity is drawn through an
+     * {@code OutlineBufferSource}, which wraps that buffer: left unflushed, its layers were drawn later with whatever GL state came
+     * after, so a glowing legacy mob drew its layers in the wrong order and behind translucent blocks.
+     */
+    private static MultiBufferSource.BufferSource batched(MultiBufferSource buffers) {
+        if (buffers instanceof MultiBufferSource.BufferSource source) return source;
+        if (buffers instanceof net.minecraft.client.renderer.OutlineBufferSource && OUTLINE_SOURCE != null) {
+            try {
+                return (MultiBufferSource.BufferSource) OUTLINE_SOURCE.get(buffers);
+            } catch (IllegalAccessException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ glTexGen
