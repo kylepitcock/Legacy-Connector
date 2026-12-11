@@ -144,8 +144,23 @@ public final class ResourceCompat {
 
     public static Enumeration<URL> getResources(ClassLoader loader, String name) throws IOException {
         List<URL> out = new ArrayList<>();
-        for (Enumeration<URL> e = loader.getResources(name); e.hasMoreElements(); ) out.add(legacy(e.nextElement()));
+        for (Enumeration<URL> e = loader.getResources(name); e.hasMoreElements(); ) {
+            URL original = e.nextElement();
+            URL converted = legacy(original);
+            // the jar: form may name an entry the translated jar does not have (a manifest it dropped); a caller that reads every
+            // META-INF/MANIFEST.MF (Logistics Pipes) treats the IOException as fatal, so such a URL stays in its readable union form
+            if (converted != original && !readable(converted)) converted = original;
+            out.add(converted);
+        }
         return Collections.enumeration(out);
+    }
+
+    private static boolean readable(URL url) {
+        try (java.io.InputStream in = url.openStream()) {
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     /**
