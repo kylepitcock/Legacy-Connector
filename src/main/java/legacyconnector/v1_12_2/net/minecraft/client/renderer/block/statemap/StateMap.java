@@ -26,7 +26,8 @@ public class StateMap extends StateMapperBase {
         if (name == null) {
             path = state.getBlock().getRegistryName().toString();
         } else {
-            path = ((IProperty) name).getName(map.remove(name));
+            // vanilla: String.format("%s:%s", the block's own namespace, property value); without it ebwizardry:crystal_block asked for minecraft:magic_crystal_block
+            path = state.getBlock().getRegistryName().getNamespace() + ":" + ((IProperty) name).getName(map.remove(name));
         }
         if (suffix != null) path += suffix;
         for (IProperty<?> p : ignored) map.remove(p);
