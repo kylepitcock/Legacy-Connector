@@ -110,6 +110,9 @@ public final class CreativeTabBridge {
         for (Item item : ItemBridge.modItems()) {
             try {
                 if (item.getCreativeTab() != null) continue;
+                // a block whose mod never named it (IC2's placed cable block: the real item is ItemCable) is a technical block, not listed
+                String unlocalized = item.getUnlocalizedName();
+                if (unlocalized == null || unlocalized.equals("tile.null") || unlocalized.equals("item.null")) continue;
                 net.minecraft.world.item.Item variant = item.mcc$variants.get(0);
                 if (variant == null) continue;
                 String ns = BuiltInRegistries.ITEM.getKey(variant).getNamespace();
