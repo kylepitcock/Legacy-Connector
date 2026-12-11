@@ -9,8 +9,9 @@ import org.junit.jupiter.api.Test;
 
 class LanguageMapEarlyTest {
     private static void withEarlyTable(Map<String, String> translations, Runnable check) throws Exception {
-        var table = LanguageMap.class.getDeclaredField("earlyTable");
-        var count = LanguageMap.class.getDeclaredField("earlyMods");
+        var early = Class.forName(LanguageMap.class.getName() + "$Early");
+        var table = early.getDeclaredField("table");
+        var count = early.getDeclaredField("mods");
         table.setAccessible(true);
         count.setAccessible(true);
         Object previous = table.get(null);
@@ -23,6 +24,13 @@ class LanguageMapEarlyTest {
             table.set(null, previous);
             count.setInt(null, previousCount);
         }
+    }
+
+    /** IC2's Localization takes "the one Map field" of LanguageMap and the method returning a LanguageMap. */
+    @Test void languageTableIsTheOnlyMapFieldReflection() throws Exception {
+        var maps = new java.util.ArrayList<String>();
+        for (var f : LanguageMap.class.getDeclaredFields()) if (Map.class.isAssignableFrom(f.getType())) maps.add(f.getName());
+        assertEquals(java.util.List.of("languageList"), maps);
     }
 
     @Test void earlyLookupAndExistenceCheckAgree() throws Exception {
