@@ -597,6 +597,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
                     }
                 }
                 LoaderFlags.MISSING_DEPENDENCIES.set(lines.toString());
+                warnOptionalMods(checked, LibraryBridges.seenModernIds(), modsDir, pipeline);
             }
             String side = side();
             LegacyJarTransformer transformer = new LegacyJarTransformer(index, LegacyModLocator.class.getClassLoader()).presentMods(present).side(side);
@@ -940,6 +941,37 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         } catch (IOException | RuntimeException e) {
             LOG.debug("Legacy Connector: risky mods summary failed", e);
         }
+    }
+
+    /**
+     * {@code warnings.optionalMods} (default on): names the legacy mods with features that need Pehkui or Curios when that mod is
+     * not installed. A client shows it on FML's loading-warnings screen; a server only logs it.
+     */
+    private static void warnOptionalMods(List<LegacyJar> jars, java.util.Set<String> modern, Path modsDir, IDiscoveryPipeline pipeline) {
+        if ("false".equalsIgnoreCase(LibraryBridges.readConfig(modsDir).getProperty("warnings.optionalMods", "true").trim())) return;
+        java.util.Set<OptionalModNeeds.Need> missing = java.util.EnumSet.noneOf(OptionalModNeeds.Need.class);
+        if (!modern.contains("pehkui")) missing.add(OptionalModNeeds.Need.PEHKUI);
+        // the legacy Baubles mod, where it is loaded, brings its own slots
+        boolean baubles = jars.stream().anyMatch(j -> j.mods.stream().anyMatch(m -> m.legacyId.equalsIgnoreCase("Baubles")));
+        if (!modern.contains("curios") && !baubles) missing.add(OptionalModNeeds.Need.CURIOS);
+        Map<OptionalModNeeds.Need, List<String>> affected = new java.util.EnumMap<>(OptionalModNeeds.Need.class);
+        for (LegacyJar jar : jars) {
+            if (jar.version == LegacyVersion.V1_20_1 || jar.mods.isEmpty()) continue;
+            java.util.Set<OptionalModNeeds.Need> wanted = java.util.EnumSet.noneOf(OptionalModNeeds.Need.class);
+            wanted.addAll(missing);
+            // only the 1.7.10 shim applies sizes through Pehkui
+            if (jar.version != LegacyVersion.V1_7_10) wanted.remove(OptionalModNeeds.Need.PEHKUI);
+            LegacyModDecl mod = jar.mods.get(0);
+            String name = mod.name != null && !mod.name.isBlank() ? mod.name : mod.legacyId;
+            for (OptionalModNeeds.Need need : OptionalModNeeds.scan(jar.path, wanted)) {
+                affected.computeIfAbsent(need, k -> new ArrayList<>()).add(name);
+            }
+        }
+        affected.forEach((need, names) -> {
+            String list = String.join(", ", names);
+            LOG.warn("Legacy Connector: {}", need.message().replace("{0}", list));
+            if ("CLIENT".equals(side())) pipeline.addIssue(ModLoadingIssue.warning(need.message(), list));
+        });
     }
 
     /**
