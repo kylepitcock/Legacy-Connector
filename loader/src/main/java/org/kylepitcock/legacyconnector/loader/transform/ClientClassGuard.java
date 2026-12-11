@@ -35,6 +35,7 @@ public final class ClientClassGuard {
     public static int apply(ClassNode node, String shimPrefix, String side) {
         if (!"SERVER".equals(side)) return 0;
         String[] clientRoots = {shimPrefix + "net/minecraft/client/", shimPrefix + "cpw/mods/fml/client/", shimPrefix + "net/minecraftforge/client/"};
+        redirectGameDir(node, shimPrefix);
         int inserted = 0;
         for (MethodNode m : node.methods) {
             if (m.tryCatchBlocks == null || m.tryCatchBlocks.isEmpty() || m.instructions.size() == 0) continue;
@@ -56,6 +57,25 @@ public final class ClientClassGuard {
             }
         }
         return inserted;
+    }
+
+    /**
+     * {@code Minecraft.getMinecraftDir()} is a static that only returns the game directory, and unprotected mods call it where the
+     * game has a server too (RedPower's {@code CoreProxy.getMinecraftDir}, which loads its config from it). The shim's class is a client class that
+     * NeoForge refuses to load on a dedicated server, so on the server the call goes to {@code JdkCompat.gameDir()}.
+     */
+    private static void redirectGameDir(ClassNode node, String shimPrefix) {
+        String owner = shimPrefix + "net/minecraft/client/Minecraft";
+        for (MethodNode m : node.methods) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESTATIC && owner.equals(mi.owner)
+                        && "getMinecraftDir".equals(mi.name) && "()Ljava/io/File;".equals(mi.desc)) {
+                    mi.owner = HELPER;
+                    mi.name = "gameDir";
+                    mi.itf = false;
+                }
+            }
+        }
     }
 
     private static String clientOwner(AbstractInsnNode insn, String[] roots) {
