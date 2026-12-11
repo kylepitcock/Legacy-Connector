@@ -93,8 +93,14 @@ public class LanguageMap {
         return gameTranslation(key);
     }
 
-    private static volatile Map<String, String> earlyTable;
-    private static volatile int earlyMods = -1;
+    /**
+     * Kept out of this class's own fields: mods find the language table by reflection as "the one Map field of LanguageMap"
+     * (IC2's Localization), which must stay {@code languageList}.
+     */
+    private static final class Early {
+        static volatile Map<String, String> table;
+        static volatile int mods = -1;
+    }
 
     /**
      * Mods translate while loading (an enum constant's constructor calling {@code I18n.translateToLocal}), before the game has loaded their
@@ -103,8 +109,8 @@ public class LanguageMap {
      */
     private static String earlyEntry(String key) {
         var mods = org.kylepitcock.legacyconnector.core.LegacyMods.all();
-        Map<String, String> table = earlyTable;
-        if (table == null || earlyMods != mods.size()) {
+        Map<String, String> table = Early.table;
+        if (table == null || Early.mods != mods.size()) {
             final Map<String, String> built = new java.util.HashMap<>();
             for (var rec : mods) {
                 if (!"1.12.2".equals(rec.version)) continue;
@@ -131,8 +137,8 @@ public class LanguageMap {
                 }
             }
             table = built;
-            earlyTable = built;
-            earlyMods = mods.size();
+            Early.table = built;
+            Early.mods = mods.size();
         }
         return table.get(key);
     }
