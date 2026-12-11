@@ -1255,3 +1255,8 @@ net/minecraft/world/level/block/BaseCoralPlantTypeBlock	<init>	(Lnet/minecraft/w
 # subclasses of ResourceLocation (Tinkers' ResourceId): their super calls take the namespace and path constructor
 net/minecraft/resources/ResourceLocation	<init>	(Ljava/lang/String;)V@special	=args	Round15CommonCompat.namespaceOf@0,Round15CommonCompat.pathOf@0	(Ljava/lang/String;Ljava/lang/String;)V
 net/minecraft/resources/ResourceLocation	<init>	(Ljava/lang/String;Ljava/lang/String;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/ResourceLocationDummy;)V	=pop	-	(Ljava/lang/String;Ljava/lang/String;)V
+net/minecraft/network/protocol/game/ClientboundUpdateMobEffectPacket	getEffect	()Lnet/minecraft/world/effect/MobEffect;	PacketCompat1201	effectOf	-
+net/minecraft/network/protocol/game/ClientboundRemoveMobEffectPacket	getEffect	()Lnet/minecraft/world/effect/MobEffect;	PacketCompat1201	effectOf	-
+net/minecraft/world/item/trading/MerchantOffers	writeToStream	(Lnet/minecraft/network/FriendlyByteBuf;)V	PacketCompat1201	writeOffers	-
+net/minecraft/world/item/trading/MerchantOffers	createFromStream	(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/world/item/trading/MerchantOffers;	PacketCompat1201	readOffers	-
+net/minecraft/commands/arguments/ParticleArgument	readParticle	(Lcom/mojang/brigadier/StringReader;Lnet/minecraft/core/HolderLookup;)Lnet/minecraft/core/particles/ParticleOptions;	PacketCompat1201	readParticle	-
