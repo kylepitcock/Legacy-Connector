@@ -320,6 +320,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         Path gameDir = FMLPaths.GAMEDIR.get();
         org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.configure(gameDir);
         Path modsDir = FMLPaths.MODSDIR.get();
+        QUARANTINED = Quarantine.enabled(modsDir) ? Quarantine.read(gameDir) : Map.of();
         Path cacheDir = gameDir.resolve(".legacyconnector").resolve("cache");
         Path coremodEvidence = gameDir.resolve(".legacyconnector").resolve("coremod-transform-evidence.tsv");
         Path coremodRequests = gameDir.resolve(".legacyconnector").resolve("coremod-mixin-requests.tsv");
@@ -620,6 +621,14 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             }
             forge1201Mods.addAll(nestedForge1201Mods);
             LoaderFlags.FORGE1201_MODS.set(String.join(",", forge1201Mods));
+            Quarantine.writeLoaded(gameDir, loading);
+            for (LegacyJar jar : legacy) {
+                Quarantine.Entry q = Quarantine.matching(QUARANTINED, jar);
+                if (q == null) continue;
+                String text = "{0} was left out because it failed to load on the previous launch (" + q.reason() + "). Delete .legacyconnector/quarantine.tsv to try it again.";
+                LOG.warn("Legacy Connector: {}", text.replace("{0}", jar.fileName()));
+                if ("CLIENT".equals(side())) pipeline.addIssue(ModLoadingIssue.warning(text, jar.fileName()));
+            }
             if (!nestedForge1201Mods.isEmpty()) {
                 LOG.info("Legacy Connector: Forge 1.20.1 facade event routing includes nested mod IDs: {}", nestedForge1201Mods);
             }
@@ -1378,6 +1387,8 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     }
 
     /** Legacy jars that need a bundled library the pack makes impossible (see {@link BundledLibraries}). */
+    /** Mods that broke the previous launch (see {@link Quarantine}); empty when {@code quarantine.enabled=false}. */
+    private static volatile Map<String, Quarantine.Entry> QUARANTINED = Map.of();
     private static final Map<LegacyJar, String> LIBRARY_SKIPS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
     private static volatile List<String> libraryNotes = List.of();
     private static volatile List<String> liteNotes = List.of();
@@ -1571,6 +1582,8 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
 
     private static String skipReason(LegacyJar jar) {
         if (jar.otherVersionReason != null) return jar.otherVersionReason;
+        Quarantine.Entry quarantined = Quarantine.matching(QUARANTINED, jar);
+        if (quarantined != null) return "disabled because it failed to load on the previous launch (" + quarantined.reason() + "); delete .legacyconnector/quarantine.tsv to try it again";
         String lib = LIBRARY_SKIPS.get(jar);
         if (lib != null) return lib;
         String dup = DUPLICATE_SKIPS.get(jar);

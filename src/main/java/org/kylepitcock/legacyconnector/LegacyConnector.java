@@ -149,6 +149,11 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.core.EntityCensus.register();
         org.kylepitcock.legacyconnector.core.problems.LegacyProblems.register(modBus);
         org.kylepitcock.legacyconnector.core.LegacyCrashInfo.register();
+        {
+            java.util.Set<String> forge1201 = new java.util.HashSet<>(java.util.Arrays.asList(Flags.FORGE1201_MODS.get("").split(",")));
+            forge1201.remove("");
+            org.kylepitcock.legacyconnector.core.Quarantine.install(forge1201);
+        }
         org.kylepitcock.legacyconnector.core.SilentFailureChecks.register();
         LegacyMods.registerPlatform(new Platform1710());
         LegacyMods.registerPlatform(new org.kylepitcock.legacyconnector.v1_12_2.Platform1122());
