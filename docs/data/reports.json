@@ -2027,6 +2027,18 @@
    "link": "https://modrinth.com/project/tIbKXIj1",
    "date": "2026-12-11",
    "open": true
+  },
+  {
+   "issue": 504,
+   "mod": "IndustrialCraft 2 2.8.221-ex112 (`industrialcraft-2-2.8.221-ex112.jar`)",
+   "mc": "1.12.2",
+   "status": "fails",
+   "details": "The compatibility list shows IC2 1.12.2 as \"loads\" from an automated offline check (game not started). On a real dedicated server it fails during preInit and is disabled, so none of its content registers. BuildCraft 7.99.24.8, Additional Pipes, Energy Converters and CodeChickenLib in the same `mods/1.12.2/` folder load fine. ``` [modloading-sync-worker/ERROR,Legacy Connector/]: Legacy mod ic2 (1.…",
+   "lc": "Reproduced on 0.5.5, 0.5.6 and 0.5.6-ni…",
+   "neoforge": "21.1.264 (Arclight …",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/industrial-craft",
+   "date": "2026-12-11",
+   "open": true
   }
  ]
 }
