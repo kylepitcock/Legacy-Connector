@@ -40,7 +40,7 @@ public class GuiIngame extends Gui {
     /** Draws hotbar slot {@code slot}'s item at (x, y) with its count and damage bar, bobbing while it was just picked up. */
     protected void renderInventorySlot(int slot, int x, int y, float partialTicks) {
         var gui = RenderContext.gui();
-        var player = net.minecraft.client.Minecraft.getInstance().player;
+        var player = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
         if (gui == null || player == null) return;
         var stack = player.getInventory().getItem(slot);
         if (stack.isEmpty()) return;
