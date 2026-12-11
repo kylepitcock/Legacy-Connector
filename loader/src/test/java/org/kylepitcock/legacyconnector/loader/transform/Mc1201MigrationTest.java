@@ -77,6 +77,34 @@ class Mc1201MigrationTest implements Opcodes {
         return total;
     }
 
+    /**
+     * A mod entity base class and a subclass both overriding {@code defineSynchedData()}: the parent's generated bridge is not a declaration of the mod, so
+     * the child's bridge does not call it too (the child's own super call already reaches the parent; both gave "Duplicate id value for 9!").
+     */
+    @Test
+    void aGeneratedBridgeOfAModParentIsNotCalledAgainByTheChildsBridge() {
+        String parentName = "test/BaseAnimal";
+        ClassNode parent = cls(parentName, "net/minecraft/world/entity/Entity");
+        method(parent, ACC_PROTECTED, "defineSynchedData", "()V").instructions.add(new InsnNode(RETURN));
+        ClassNode child = cls("test/Bison", parentName);
+        method(child, ACC_PROTECTED, "defineSynchedData", "()V").instructions.add(new InsnNode(RETURN));
+
+        apply(parent, child);
+
+        String shaped = "(Lnet/minecraft/network/syncher/SynchedEntityData$Builder;)V";
+        assertNotNull(findDeclared(parent, "defineSynchedData", shaped));
+        MethodNode bridge = findDeclared(child, "defineSynchedData", shaped);
+        assertNotNull(bridge);
+        assertNull(specialCall(bridge, parentName), "the child's bridge must not call the parent's bridge");
+    }
+
+    private static MethodInsnNode specialCall(MethodNode m, String owner) {
+        for (AbstractInsnNode in : m.instructions) {
+            if (in instanceof MethodInsnNode c && c.getOpcode() == INVOKESPECIAL && c.owner.equals(owner)) return c;
+        }
+        return null;
+    }
+
     @Test
     void constructorReferenceOfAModSubclassKeepsItsOwnConstructor() {
         String location = "net/minecraft/resources/ResourceLocation";

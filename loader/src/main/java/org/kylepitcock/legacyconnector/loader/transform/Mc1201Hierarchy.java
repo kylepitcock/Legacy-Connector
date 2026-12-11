@@ -256,7 +256,12 @@ public final class Mc1201Hierarchy {
             }
             return result;
         }
-        for (MethodNode m : n.methods) if (m.name.equals(name) && m.desc.equals(desc) && (m.access & Opcodes.ACC_ABSTRACT) == 0) return Origin.MOD;
+        // not a bridge the migration itself added to a parent migrated earlier (synthetic without ACC_BRIDGE, unlike javac's): counting it made the answer depend
+        // on the class order, and a child's bridge then ran the parent's twice (entity data defined twice: "Duplicate id value for 9!", nothing spawns)
+        for (MethodNode m : n.methods) {
+            if (m.name.equals(name) && m.desc.equals(desc) && (m.access & Opcodes.ACC_ABSTRACT) == 0
+                    && (m.access & (Opcodes.ACC_SYNTHETIC | Opcodes.ACC_BRIDGE)) != Opcodes.ACC_SYNTHETIC) return Origin.MOD;
+        }
         Origin result = Origin.MINECRAFT;
         for (String s : supers(owner)) {
             Origin o = declaredIn(s, name, desc, seen);
