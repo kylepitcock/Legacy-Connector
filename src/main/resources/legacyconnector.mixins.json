@@ -23,6 +23,7 @@
     "MappedRegistryLazyViewMixin",
     "ItemStackOversizedResultMixin",
     "RecipeManagerContextMixin",
+    "ReloadableResourcesContextMixin",
     "FireCatchHook1122Mixin",
     "TreeGrowerLegacyMixin",
     "BetaAnimalAiStepMixin",
