@@ -154,7 +154,7 @@
    "mod": "Kindred Legacy",
    "reported_as": "Kindred Legacy pre-1.3_1 (1.12.2)",
    "mc": "1.12.2",
-   "status": "works",
+   "status": "partial",
    "basis": "label",
    "details": "Most of the mod works as of about two weeks since making this initial post, so I'm going to remove the comments for \"working\" things and leave only issues. Issues that have been stricken through have been fixed; I think it's neat to see a log of resolved problems. - ~Vastaya Ninetales is unable to summon fireballs below y=0~ - ~Foxfire Zorua is unable to summon foxfires when not exposed to skylig…",
    "lc": "",
@@ -1538,8 +1538,7 @@
    "neoforge": "21.1.265",
    "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
    "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "open": true
   },
   {
    "issue": 359,
@@ -2368,10 +2367,10 @@
    "mod": "Brutality",
    "reported_as": "Brutality 0.8.4 connector 0.5.6",
    "mc": "1.20.1",
-   "status": "works",
-   "basis": "form",
+   "status": "crashes",
+   "basis": "label",
    "details": "game crashes",
-   "lc": "0.5.6",
+   "lc": "",
    "neoforge": "21.1.268",
    "link": "https://modrinth.com/mod/brutality-a-terramity-addon",
    "date": "2026-12-11",
