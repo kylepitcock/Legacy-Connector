@@ -390,6 +390,35 @@ blocks), so with one block every subtype came out as metadata 0 (EvilCraft even 
   into it, in place (same legacy block and metadata, tile entity kept). With `blocks.flattenSubtypes = false` the members are
   still registered, nothing points at them, and the same conversion moves their states back into the base block: switching
   either way loses no block.
+
+### 1.12.2: ore blocks split by their block tags
+
+A 1.12.2 block is one modern block with a `meta` property (`Legacy1122Block.META`). A block tag names a whole block, so a block that holds
+ores of several metals, grounds or mining levels cannot have exact block tags: Thermal Foundation's `ore` (copper, tin, silver, lead, aluminum,
+nickel, platinum, iridium, mithril) could only be in `c:ores`, not in `c:ores/copper`. After postInit (`SubtypeBlocks1122.register`, before the
+deepslate variants) every plain legacy block (no tile entity, no fluid) that has an ItemBlock and ore dictionary `ore*` entries is checked, from its
+own data only: for each stack metadata the key is its `c:ores/<metal>` tags, its ground (`OreHost`: stone, sand, gravel, netherrack, end stone),
+and the harvest tool and level of its state. When the keys differ the block is split into one modern block per group of equal keys:
+
+- The group of the first subtype stays the original block `mod:name`; every other group is `mod:name_<lowest stack metadata of the group>`
+  (a `SubtypeBlock1122`: the same legacy block behind it, the same `meta` property with the same values, the same `getStateFromMeta`/`getMetaFromState`,
+  drops, pick block, hardness, sounds). Items are unchanged (`mod:name`, `mod:name_1`, ...); an item places the block that holds its metadata
+  (`Legacy1122BlockItem.getPlacementState`), `Item.byBlock` of each block is its first subtype item. Blockstate files of the other blocks are copies of the
+  original's (`TwinOreAssets1122`).
+- `StatesBridge1122.toModern` sends a legacy state to the block that holds its metadata (`SubtypeBlocks1122.canonical`), so world generation by
+  metadata, `World.setBlockState` and `getBlockState` of a legacy mod see no difference; `toLegacy` already reads `META` from any `Legacy1122Block`.
+- Block tags (`ToolTags1122`) are computed per block from its own subtypes: `c:ores`, `c:ores/<metal>`, `c:ores_in_ground/<ground>`, `mineable/<tool>` and the
+  `needs_*_tool` tier. Thermal Foundation's nine metals and five fluid ores (oil sand, oil shale, destabilized redstone, energized netherrack, resonant
+  end stone) each get their own tags. Item tags were already exact per subtype.
+- Deepslate variants (`TwinOres1122`): the variant of the original block keeps its id and items; each other block with stone ores gets
+  `mod:name_N_deepslate` (blocks only; the items stay the variant's). A variant of the original block none of whose stone ores is in the original
+  (`compat`: Thermal's `ore_fluid_deepslate`, since oil sand is not a stone ore) only exists for old saves and carries no tags.
+- Saved worlds: the original block (and the original's deepslate variant) keeps all sixteen values, so a chunk saved before the split loads as before.
+  `SubtypeBlocks1122.normalize` (on `ChunkEvent.Load`) moves its states whose metadata another block holds now into that block, in place (palette check first,
+  no block updates; these blocks have no tile entity). Nothing is lost whichever order mods and saves were made in; a split that is not done (an id is taken,
+  two groups place the same block metadata) leaves the block as it was.
+- Not split: blocks with tile entities or fluids, and blocks without ore dictionary `ore*` entries (their per-subtype tags are not told apart). Blocks that
+  differ only in a tool tag but are no ores keep one block.
 - Not flattened: blocks whose items all place metadata 0 (the subtype lives in the tile entity), deepslate ore twins (one
   twin per legacy block, all metadata), and a member id another block already has (that subtype stays in the base block).
 

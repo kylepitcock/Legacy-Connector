@@ -122,8 +122,10 @@ ore-dictionary rock blocks) have one item per ore metadata, listed after the ore
 code sees the ore's own item, but the two do not stack. The game's own deepslate ores are read the same way, as the stone ore. Only newly generated
 chunks have mod variants. Subtypes that sit in sand, gravel, netherrack or end stone (told by their names and harvest tool, `OreHost`) get none.
 Item tags (`c:ores`, `c:ores/<metal>`, `c:ores_in_ground/*`) are exact per subtype. Block tags name whole blocks: on 1.7.10 and older every subtype
-(stone and deepslate) is a block of its own, so its block tags are exact too; a 1.12.2 legacy block is one modern block for all metadata, so it gets
-a metal or ground tag only when every ore in it has it (Thermal Foundation's nine-metal ore block is in `c:ores`, not in `c:ores/copper`).
+(stone and deepslate) is a block of its own, so its block tags are exact too; a 1.12.2 legacy block is one modern block for all metadata, so an
+ore block whose subtypes need different tags is split into one block per group of equal tags (Thermal Foundation's `ore` becomes `ore`, `ore_1`, ...
+`ore_8`, each in its own `c:ores/<metal>`; see [Bridges](Bridges.md), "1.12.2: ore blocks split by their block tags"). Any other 1.12.2 block gets
+the tags all its ores share.
 
 **The split scheme.** 1.7.10 worlds ended at y=0 (bedrock); modern ones reach down to -64. Each legacy `IWorldGenerator` therefore runs a
 second time per chunk with the world shifted so that legacy y=0 is the dimension's bottom: ores, bedrock ores and
