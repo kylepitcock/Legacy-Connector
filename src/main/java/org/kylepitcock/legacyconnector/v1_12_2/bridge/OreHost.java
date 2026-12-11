@@ -1,11 +1,22 @@
 package org.kylepitcock.legacyconnector.v1_12_2.bridge;
 
 import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Which ground an old ore sits in, told by its names and harvest tool (1.12 had no such notion beyond them). */
 public final class OreHost {
     private OreHost() {}
+
+    /** The tags every subtype of a block has: what a tag of the whole block may claim. Empty for no subtypes. */
+    static Set<String> common(List<Set<String>> subtypes) {
+        if (subtypes.isEmpty()) return Set.of();
+        Set<String> out = new LinkedHashSet<>(subtypes.get(0));
+        for (Set<String> tags : subtypes) out.retainAll(tags);
+        return out;
+    }
 
     /**
      * @param texts ore dictionary names and display name

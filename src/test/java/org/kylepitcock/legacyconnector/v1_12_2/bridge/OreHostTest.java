@@ -4,9 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class OreHostTest {
+    @Test
+    void blockTagsAreWhatEverySubtypeHas() {
+        assertEquals(Set.of(), OreHost.common(List.of(Set.of("c:ores/copper"), Set.of("c:ores/tin"))));
+        assertEquals(Set.of("c:ores/aluminum"), OreHost.common(List.of(Set.of("c:ores/aluminum", "c:ores/bauxite"), Set.of("c:ores/aluminum"))));
+        assertEquals(Set.of("c:ores/copper"), OreHost.common(List.of(Set.of("c:ores/copper"))));
+        assertEquals(Set.of(), OreHost.common(List.of()));
+    }
+
     @Test
     void stoneOres() {
         assertNull(OreHost.of(List.of("oreCopper", "Copper Ore"), "pickaxe"));

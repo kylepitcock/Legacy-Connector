@@ -3,6 +3,7 @@ package org.kylepitcock.legacyconnector.v1_12_2.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -57,8 +58,9 @@ public final class ToolTags1122 {
 
     /**
      * The common ore tags of every ore the ore dictionary lists: {@code c:ores}, {@code c:ores/<metal>} and the ground
-     * ({@code c:ores_in_ground/...}). Items are exact (one per subtype). A block tag covers all subtypes of its block, so a block
-     * gets a ground tag only when every ore in it sits in that ground.
+     * ({@code c:ores_in_ground/...}). Items are exact (one per subtype). A 1.12 block is one modern block with all its subtypes, and a block
+     * tag names the whole block, so it gets a metal or ground tag only when every ore in it has it: a block of nine metals is in
+     * {@code c:ores} and in no metal's tag (tagged with all nine, a copper ore also read as tin, silver and lead).
      */
     private static void oreTags(Map<String, Set<String>> blocks, Map<String, Set<String>> items) {
         for (var e : TwinOres1122.oreEntries().entrySet()) {
@@ -69,16 +71,24 @@ public final class ToolTags1122 {
             String block = BuiltInRegistries.BLOCK.getKey(modern).toString();
             if (block.startsWith("minecraft:")) continue;
             var ores = e.getValue();
-            ores.values().forEach(names -> names.forEach(name -> addOre(blocks, block, name)));
-            if (item == null) continue;
+            tag(blocks, "c:ores", block);
+            if (item == null) {
+                OreHost.common(ores.values().stream().map(ToolTags1122::oreTagsOf).toList()).forEach(t -> tag(blocks, t, block));
+                continue;
+            }
             var twin = TwinOres1122.of(modern);
+            List<Set<String>> metals = new ArrayList<>();
+            List<Set<String>> deepMetals = new ArrayList<>();
             Set<String> grounds = new LinkedHashSet<>();
             for (var variant : ItemBridge1122.variants(item).entrySet()) {
                 int meta = variant.getKey();
                 Set<String> names = TwinOres1122.namesOf(ores, meta);
                 if (names.isEmpty()) continue;
+                Set<String> own = oreTagsOf(names);
+                metals.add(own);
                 String id = BuiltInRegistries.ITEM.getKey(variant.getValue()).toString();
-                names.forEach(name -> addOre(items, id, name));
+                tag(items, "c:ores", id);
+                own.forEach(t -> tag(items, t, id));
                 String ground = TwinOres1122.ground(legacy, item, meta, names);
                 // a stone ore is only known to be one when it is the kind that has a deepslate form
                 if (ground == null && twin != null) ground = "stone";
@@ -86,23 +96,31 @@ public final class ToolTags1122 {
                 if (ground != null && !ground.isEmpty()) tag(items, "c:ores_in_ground/" + ground, id);
                 var deep = twin == null ? null : twin.items().get(meta);
                 if (deep == null) continue;
+                deepMetals.add(own);
                 String deepId = BuiltInRegistries.ITEM.getKey(deep).toString();
-                names.forEach(name -> addOre(items, deepId, name));
+                tag(items, "c:ores", deepId);
+                own.forEach(t -> tag(items, t, deepId));
                 tag(items, "c:ores_in_ground/deepslate", deepId);
+            }
+            OreHost.common(metals).forEach(t -> tag(blocks, t, block));
+            if (twin != null) {
+                String deepBlock = BuiltInRegistries.BLOCK.getKey(twin.block()).toString();
+                OreHost.common(deepMetals).forEach(t -> tag(blocks, t, deepBlock));
             }
             if (grounds.size() == 1 && !grounds.contains("")) tag(blocks, "c:ores_in_ground/" + grounds.iterator().next(), block);
         }
         for (var twin : TwinOres1122.all()) {
             String deep = BuiltInRegistries.BLOCK.getKey(twin.block()).toString();
             tag(blocks, "c:ores", deep);
-            twin.oreNames().forEach(name -> addOre(blocks, deep, name));
             tag(blocks, "c:ores_in_ground/deepslate", deep);
         }
     }
 
-    private static void addOre(Map<String, Set<String>> tags, String id, String oreName) {
-        tag(tags, "c:ores", id);
-        tag(tags, org.kylepitcock.legacyconnector.v1_7_10.bridge.OreDictBridge.tagFor(oreName).toString(), id);
+    /** The {@code c:ores/<metal>} tags of one subtype's ore dictionary names. */
+    private static Set<String> oreTagsOf(Set<String> oreNames) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String name : oreNames) out.add(org.kylepitcock.legacyconnector.v1_7_10.bridge.OreDictBridge.tagFor(name).toString());
+        return out;
     }
 
     private static void tag(Map<String, Set<String>> tags, String tag, String id) {
