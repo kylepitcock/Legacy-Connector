@@ -169,6 +169,10 @@ public class LaunchClassLoader extends URLClassLoader {
 
     /** Raw bytes of a class; null for Minecraft's (not present: legacy production behaviour for "is this vanilla?"). */
     public byte[] getClassBytes(String name) throws IOException {
+        // The production check for "obfuscated environment": the deobfuscated World class is absent from the obfuscated game jar. A library that finds it
+        // takes the environment for a development one and asks the user for an MCP conf directory in a dialog (CodeChickenLib's ObfMapping), which hangs
+        // a plugin thread when AWT cannot start (macOS with the game window on the first thread) and fails on a headless one.
+        if (name.equals("net.minecraft.world.World")) return null;
         if (name.startsWith("net.minecraft.") && !name.startsWith("net.minecraft.launchwrapper.")) {
             // the real loader served Minecraft's own bytes: plugins walk a mod class's superclasses through them (OpenComputers asks whether a class
             // is a TileEntity). A declaration-only stand-in with the real superclass and interfaces answers that; findClass never defines it
