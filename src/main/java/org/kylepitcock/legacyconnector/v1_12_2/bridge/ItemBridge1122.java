@@ -233,7 +233,18 @@ public final class ItemBridge1122 {
      * then. After postInit (when mods have filled their registries) the subtypes are listed again and the missing variants registered.
      * Also retry failed or empty listings, even for an item that did not set the subtype flag; some mods still list metadata variants.
      */
+    private static boolean completingSubtypes;
+
     public static synchronized void completeSubtypes() {
+        completingSubtypes = true;
+        try {
+            completeSubtypes0();
+        } finally {
+            completingSubtypes = false;
+        }
+    }
+
+    private static void completeSubtypes0() {
         int added = 0;
         for (Item item : new ArrayList<>(MOD_ITEMS)) {
             if (!hasSubtypes(item) && !SUBTYPE_FAILURES.contains(item) && !DEFERRED_ENUMERATION.contains(item)) continue;
@@ -329,7 +340,10 @@ public final class ItemBridge1122 {
                 }
             } catch (RuntimeException | LinkageError e) {
                 DEFERRED_ENUMERATION.add(item);
-                LOG.warn("Could not list the subtypes of {}: {}", item.getRegistryName(), e.toString());
+                // an item registered from inside its own constructor (IC2 registers in ItemIC2's, before ItemMulti sets the property getSubItems reads) is
+                // listed again once the mods are initialised: only that second listing is worth a warning
+                if (completingSubtypes) LOG.warn("Could not list the subtypes of {}: {}", item.getRegistryName(), e.toString());
+                else LOG.debug("Could not list the subtypes of {} yet (listed again after initialization): {}", item.getRegistryName(), e.toString());
             }
         }
         if (out.isEmpty() || (!subtypes && !out.contains(0))) out.add(0, 0);
