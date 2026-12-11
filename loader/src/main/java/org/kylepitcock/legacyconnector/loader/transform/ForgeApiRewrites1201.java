@@ -114,6 +114,10 @@ public final class ForgeApiRewrites1201 {
                     helper = rules.get("*." + call.name + call.desc);
                     anyReceiver = helper != null;
                 }
+                // a mod class with a getCapability(cap) of its own that is not a provider (Thermal Dynamics' Grid answers its energy and fluid capability
+                // there): the wildcard rule would send the call to NeoForge's capability lookup, which knows nothing of it, so the duct had no capability
+                if (anyReceiver && call.name.equals("getCapability") && call.desc.equals(ONE_ARG_GET_CAPABILITY_DESC) && hierarchy != null
+                        && !call.owner.startsWith("[") && hierarchy.declaredIn(call.owner, call.name, call.desc) == Mc1201Hierarchy.Origin.MOD) continue;
                 if (helper == null && call.getOpcode() == Opcodes.INVOKEVIRTUAL && !call.owner.equals("net/neoforged/bus/api/ICancellableEvent")
                         && (call.owner.startsWith("net/neoforged/") || call.owner.startsWith(FACADE_EVENTS) && call.owner.contains("Event")
                                 || modEvents != null && modEvents.test(call.owner))) {
@@ -195,7 +199,9 @@ public final class ForgeApiRewrites1201 {
     static final String TAIL_CLIENT = "legacyconnector/v1_20_1/ForgeApiTailClient1201";
     static final String CAPS = "legacyconnector/v1_20_1/Caps1201";
     static final String PROVIDER = "legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/ICapabilityProvider";
-    static final String GET_CAPABILITY_DESC = "(Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability;Lnet/minecraft/core/Direction;)"
+    static final String ONE_ARG_GET_CAPABILITY_DESC = "(Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability;)"
+            + "Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;";
+    static final String GET_CAPABILITY_DESC ="(Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability;Lnet/minecraft/core/Direction;)"
             + "Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;";
 
     /**
