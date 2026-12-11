@@ -69,7 +69,10 @@ public class EntityItemFrame extends EntityHanging {
     public void setDisplayedItem(ItemStack stack) {
         var f = mcc$frame();
         if (f != null) {
-            f.setItem(Stacks1122.toModern(stack));
+            // setItem(stack) updates the comparators around the frame through the real level; on a world generation thread (a village
+            // building placing its frames) that waits for neighbouring chunks the same thread is still generating and hangs the server
+            var server = f.level().getServer();
+            f.setItem(Stacks1122.toModern(stack), server == null || server.isSameThread());
             return;
         }
         mcc$item = stack == null ? ItemStack.EMPTY : stack.copy();
