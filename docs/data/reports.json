@@ -2360,6 +2360,20 @@
    "link": "https://github.com/HbmMods/Hbm-s-Nuclear-Tech-GIT/releases",
    "date": "2026-12-11",
    "open": true
+  },
+  {
+   "issue": 509,
+   "mod": "Brutality",
+   "reported_as": "Brutality 0.8.4 connector 0.5.6",
+   "mc": "1.20.1",
+   "status": "works",
+   "basis": "form",
+   "details": "game crashes",
+   "lc": "0.5.6",
+   "neoforge": "21.1.268",
+   "link": "https://modrinth.com/mod/brutality-a-terramity-addon",
+   "date": "2026-12-11",
+   "open": true
   }
  ]
 }
