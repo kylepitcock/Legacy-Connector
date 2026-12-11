@@ -13,8 +13,13 @@ public class RenderPig extends RenderLiving {
         setRenderPassModel(saddle);
     }
 
+    /** 1.7.10's typed overload, the one a mod's subclass overrides to give its mob its own skin. */
+    protected ResourceLocation getEntityTexture(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityPig pig) {
+        return PIG;
+    }
+
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return PIG;
+        return entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityPig pig ? getEntityTexture(pig) : PIG;
     }
 }
