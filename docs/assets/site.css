@@ -278,3 +278,9 @@ main, .card, .entry, .hit, .vcard, .mhead, .vhead, .vsec { min-width: 0; overflo
   .toolbar .btn { padding: 6px 9px; font-size: .8rem; white-space: nowrap; }
   .vsec .btn { white-space: normal; text-align: center; }
 }
+
+/* "fix released, awaiting retest" (label on the player's report) */
+.badge.retest { --c: var(--loads); min-width: 0; margin-left: 8px; font-weight: 600; }
+.hit .badge.retest { margin-left: 0; }
+.hit .meta { white-space: normal; }
+.fresh .badge { vertical-align: middle; }
