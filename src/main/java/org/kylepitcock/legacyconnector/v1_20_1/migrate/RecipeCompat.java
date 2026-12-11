@@ -134,7 +134,9 @@ public final class RecipeCompat {
     private static java.lang.reflect.Method legacy(Object serializer, String name, Class<?>... params) {
         try {
             var m = serializer.getClass().getMethod(name, params);
-            return m.getDeclaringClass().isInterface() ? null : m;
+            // a default method of a mod's own interface (Mantle's LoggingRecipeSerializer.fromNetwork) is the mod's legacy method too; one of the game's interfaces is not
+            Class<?> owner = m.getDeclaringClass();
+            return owner.isInterface() && (owner.getName().startsWith("net.minecraft.") || owner.getName().startsWith("net.neoforged.")) ? null : m;
         } catch (NoSuchMethodException e) {
             return null;
         }
