@@ -135,7 +135,7 @@ public final class StatesBridge1122 {
             } catch (RuntimeException | LinkageError e) {
                 meta = 0;
             }
-            return b.defaultBlockState().setValue(Legacy1122Block.META, meta);
+            return SubtypeBlocks1122.canonical(b.defaultBlockState().setValue(Legacy1122Block.META, meta));
         }
         if (legacy.mcc$modern instanceof net.minecraft.world.level.block.Block vanilla) {
             if (state.getPropertyKeys().isEmpty()) return vanilla.defaultBlockState();

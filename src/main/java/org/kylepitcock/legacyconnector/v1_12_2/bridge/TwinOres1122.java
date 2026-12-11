@@ -40,9 +40,11 @@ public final class TwinOres1122 {
      * @param items stack metadata to the variant's item (empty for a block without an ItemBlock)
      * @param metas the stack metadata that are ores
      * @param oreNames the ore dictionary names of those
+     * @param compat the variant of a split block ({@link SubtypeBlocks1122}) none of whose stone ores is in the original block: it only exists
+     *     so that saved worlds and the items of its subtypes keep their ids, and carries no tags of its own
      */
     public record Twin(Block legacy, Legacy1122Block base, Legacy1122Block block, Map<Integer, net.minecraft.world.item.Item> items,
-            Set<Integer> metas, Set<String> oreNames) {}
+            Set<Integer> metas, Set<String> oreNames, boolean compat) {}
 
     private static final Map<net.minecraft.world.level.block.Block, Twin> BY_BASE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item> ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -207,9 +209,34 @@ public final class TwinOres1122 {
             }
             if (!items.isEmpty()) net.minecraft.world.item.Item.BY_BLOCK.put(twin, items.values().iterator().next());
         }
-        Twin t = new Twin(legacy, base, twin, items, metas, Set.copyOf(oreNames));
+        var parts = SubtypeBlocks1122.parts(legacy);
+        final Set<Integer> stoneMetas = metas;
+        boolean compat = parts.size() > 1 && parts.get(0).itemMetas().stream().noneMatch(m -> stoneMetas.isEmpty() || stoneMetas.contains(m));
+        Twin t = new Twin(legacy, base, twin, items, metas, Set.copyOf(oreNames), compat);
         TWINS.add(t);
         BY_BASE.put(base, t);
+        // a split block: each of its other blocks has the deepslate variant of its own stone ores (the items stay the variant above's)
+        for (int i = 1; i < parts.size(); i++) {
+            var part = parts.get(i);
+            Set<Integer> stone = new LinkedHashSet<>();
+            Set<String> names = new LinkedHashSet<>();
+            for (int meta : part.itemMetas()) {
+                if (!metas.isEmpty() && !metas.contains(meta)) continue;
+                stone.add(meta);
+                names.addAll(namesOf(ores, meta));
+            }
+            ResourceLocation partTwinId = BuiltInRegistries.BLOCK.getKey(part.block()).withSuffix("_deepslate");
+            if (stone.isEmpty() || BuiltInRegistries.BLOCK.containsKey(partTwinId)) continue;
+            BlockBehaviour.Properties pp = BlockBehaviour.Properties.ofFullCopy(part.block()).sound(SoundType.DEEPSLATE);
+            if (hardness > 0) pp.destroyTime(hardness * 1.5F);
+            Legacy1122Block partTwin = new TwinOreBlock1122(legacy, pp);
+            if (LegacyRegistrar.register(BuiltInRegistries.BLOCK, partTwinId, (net.minecraft.world.level.block.Block) partTwin) != partTwin) continue;
+            var own = items.get(stone.iterator().next());
+            if (own != null) net.minecraft.world.item.Item.BY_BLOCK.put(partTwin, own);
+            Twin pt = new Twin(legacy, (Legacy1122Block) part.block(), partTwin, Map.of(), Set.copyOf(stone), Set.copyOf(names), false);
+            TWINS.add(pt);
+            BY_BASE.put(part.block(), pt);
+        }
     }
 
     static Set<String> namesOf(Map<Integer, Set<String>> ores, int meta) {

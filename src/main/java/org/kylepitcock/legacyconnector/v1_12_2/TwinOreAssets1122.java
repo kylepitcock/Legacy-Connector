@@ -31,11 +31,25 @@ final class TwinOreAssets1122 {
 
     static void contribute(Map<String, Supplier<byte[]>> out) {
         var assets = new TwinOreAssets1122(out);
+        assets.addSubtypes();
         for (var t : TwinOres1122.all()) {
             try {
                 assets.add(t);
             } catch (RuntimeException e) {
                 LoggerFactory.getLogger("LegacyConnector/Assets").warn("No deepslate models for {}: {}", BuiltInRegistries.BLOCK.getKey(t.block()), e.toString());
+            }
+        }
+    }
+
+    /** The blockstate of a split block's other blocks (SubtypeBlocks1122): the original's, which names a model per metadata. */
+    private void addSubtypes() {
+        for (var parts : org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.splits()) {
+            ResourceLocation base = BuiltInRegistries.BLOCK.getKey(parts.get(0).block());
+            JsonObject state = json("assets/" + base.getNamespace() + "/blockstates/" + base.getPath() + ".json");
+            if (state == null) continue;
+            for (int i = 1; i < parts.size(); i++) {
+                ResourceLocation id = BuiltInRegistries.BLOCK.getKey(parts.get(i).block());
+                put("assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json", state);
             }
         }
     }

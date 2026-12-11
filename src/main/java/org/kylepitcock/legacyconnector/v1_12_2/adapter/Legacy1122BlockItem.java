@@ -66,7 +66,9 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
     @Override
     protected net.minecraft.world.level.block.state.BlockState getPlacementState(net.minecraft.world.item.context.BlockPlaceContext context) {
         LEGACY_STATE.remove();
+        // a split block (SubtypeBlocks1122) places the block that holds the subtype's metadata
         var modern = super.getPlacementState(context);
+        if (modern != null) modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern);
         if (modern == null || !(legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBlock ib) || ib.getBlock() == null) return modern;
         var block = ib.getBlock();
         if (placementState == null) {
@@ -87,7 +89,8 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
                     legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.mcc$of(context.getClickedFace()), (float) (hit.x - pos.getX()), (float) (hit.y - pos.getY()),
                     (float) (hit.z - pos.getZ()), meta, placer, ItemCallbacks1122.hand(context.getHand()));
             var out = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
-            if (out.getBlock() == modern.getBlock() && canPlace(context, out)) {
+            if ((out.getBlock() == modern.getBlock() || out.getBlock() instanceof Legacy1122Block a && modern.getBlock() instanceof Legacy1122Block m
+                    && a.legacy() == m.legacy()) && canPlace(context, out)) {
                 LEGACY_STATE.set(state);
                 return out;
             }

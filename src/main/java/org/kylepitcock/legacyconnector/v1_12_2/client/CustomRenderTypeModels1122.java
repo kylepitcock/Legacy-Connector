@@ -74,7 +74,7 @@ final class CustomRenderTypeModels1122 {
                 if (!any) continue;
                 for (int meta = 0; meta < 16; meta++) {
                     if (!custom[meta]) continue;
-                    ModelResourceLocation location = BlockModelShaper.stateToModelLocation(modern.defaultBlockState().setValue(Legacy1122Block.META, meta));
+                    ModelResourceLocation location = BlockModelShaper.stateToModelLocation(org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.defaultBlockState().setValue(Legacy1122Block.META, meta)));
                     BakedModel base = models.get(location);
                     if (base == null) base = missing;
                     if (base == null) continue;
