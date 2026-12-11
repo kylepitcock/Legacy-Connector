@@ -8,6 +8,9 @@ public class FMLRelaunchLog {
     public static FMLRelaunchLog log = new FMLRelaunchLog();
     public static Side side = FMLLaunchHandler.side();
     private static final Logger LOG = LogManager.getLogger("FML");
+    /** The real FMLRelaunchLog keeps its log4j logger in this instance field; plugins read it reflectively (INpureCore adds a filter to it). */
+    @SuppressWarnings("unused")
+    private final Logger myLog = LogManager.getLogger("FML");
 
     public static void log(String targetLog, Level level, String format, Object... data) {
         LogManager.getLogger(targetLog).log(level, String.format(format, data));
