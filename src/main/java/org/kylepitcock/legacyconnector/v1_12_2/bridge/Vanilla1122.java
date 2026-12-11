@@ -904,6 +904,28 @@ public final class Vanilla1122 {
             return m != null && m.isSignalSource();
         }
 
+        /**
+         * 1.12: air, plants and fluids have no collision box (null), air is not collidable and a fluid only when the trace asks for liquids.
+         * The wrapper answered the full cube for all of them, so a mod's own ray tracer (iChunUtil's EntityHelper.rayTraceBlocks, copied from
+         * vanilla) took the air in front of a Portal Gun's projectile for a hit and the projectile never landed.
+         */
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+                legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+            var m = modernState();
+            if (m != null && m.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty()) return NULL_AABB;
+            return super.getCollisionBoundingBox(state, world, pos);
+        }
+
+        @Override
+        public boolean canCollideCheck(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, boolean hitIfLiquid) {
+            var m = modernState();
+            if (m == null) return super.canCollideCheck(state, hitIfLiquid);
+            if (m.isAir()) return false;
+            if (!m.getFluidState().isEmpty() && m.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return hitIfLiquid;
+            return super.canCollideCheck(state, hitIfLiquid);
+        }
+
         @Override
         public boolean isOpaqueCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
             var m = modernState();
