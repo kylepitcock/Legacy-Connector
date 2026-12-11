@@ -22,24 +22,25 @@ of the multi-noise biome source (`core/worldgen/BiomePlacement`, data from `v1_7
   biome's Forge `BiomeDictionary` tags first (MESA: badlands, SNOWY/FROZEN: snowy taiga or snowy plains, JUNGLE, SWAMP,
   SAVANNA, SANDY with HOT or DRY: desert, MOUNTAIN: windswept hills or forest, CONIFEROUS: taiga, SPOOKY or DENSE forest:
   dark forest, FOREST, PLAINS). If no tag decides it, its temperature, rainfall, height (`rootHeight`), tree count and the
-  `BiomeManager` climate lists it is in (DESERT, WARM, COOL, ICY) decide. The legacy biome takes a share of its analog's
-  climate space, sized by weight.
+  `BiomeManager` climate lists it is in (DESERT, WARM, COOL, ICY) decide. The legacy biome takes a share of every vanilla
+  parameter point of its analog: the point's humidity interval is cut into consecutive pieces, one per biome, sized by weight.
   Ocean, river, beach, Nether and End biomes are not placed, because the legacy layers also left water and shores to the terrain.
 - **Weights.** A biome's weight is the sum of its entry weights in Forge's `BiomeManager` lists, which is what
   `GenLayerBiome` drew from on 1.7.10. Mod biomes in no list never generated in a 1.7.10 default overworld (they belong to
   the mod's own dimension or world type), so they are not placed here. The log lists both groups once
   ("Legacy biome climate placement ...").
-- **Placement.** NeoForge has no API that adds a biome to the overworld, so the connector adds the legacy biomes to the climate
-  list of the overworld's multi-noise biome source (`BiomePlacement.blend`, applied by `MultiNoiseBiomeSourceLegacyBiomeMixin`
-  to that one source). The list already there is the base, so datapack worldgen mods keep their changes. Whole climate cells
-  change owner: all points of an analog with the same temperature and humidity go to one biome. An analog with too few cells is
-  divided more finely. Cutting each point into one humidity slice per biome showed as thin bands (#357), so that is only done
-  for an analog with fewer points than biomes sharing it. `legacyBiomeFrequency` (config, default 1.0) scales the shares.
-  Biomes in no `BiomeManager` list (Thaumcraft's Eerie and Eldritch) never generated in the 1.7.10 overworld and are not placed.
-- **With TerraBlender.** It is not a dependency. When the pack already has it, it owns the overworld layout, so the legacy
-  biomes join as TerraBlender regions instead (`compat/terrablender/LegacyRegion`, `BiomePlacement.region`): as many regions as
-  the most crowded analog has biomes (at most 16), with a total weight of the legacy weight / 3, clamped to 1-12 and at least
-  the region count (TerraBlender's vanilla region has weight 10).
+- **TerraBlender is the only placement path.** The legacy biomes form TerraBlender overworld regions
+  (`compat/terrablender/LegacyRegion`). TerraBlender (LGPL-3.0, see `THIRD_PARTY_NOTICES.md`) is a required dependency that is
+  installed next to Legacy Connector (not bundled). Each region holds the vanilla layout with all points of an analog given to one legacy biome modelled on it
+  (`BiomePlacement.region`): there are as many regions as the most crowded analog has biomes (at most 16), a biome gets regions
+  in proportion to its weight, and the analog keeps some where there are spare ones. Cutting the points' humidity interval into
+  one slice per biome (the earlier way) showed in the world as thin bands of many biomes side by side (#357). The regions' total
+  weight is the total legacy weight / 3, clamped to 1-12 and at least the region count (TerraBlender's vanilla region has weight
+  10), and TerraBlender mixes them with the vanilla region and other mods' regions (Terralith, Tectonic, Biomes O' Plenty...).
+  `legacyBiomeFrequency` (config, default 1.0) scales both the region weight and the shares. Biomes in no `BiomeManager` list
+  (Thaumcraft's Eerie and Eldritch) never generated in the 1.7.10 overworld and are not placed. There is no fallback that edits the
+  `minecraft:overworld` parameter list: worldgen mods such as Tectonic and Terralith reshape that climate space, and points added
+  there landed in thin river-shaped bands (issue #175).
 
 Biome registry ids are unchanged (`thaumcraft:magical_forest`, ...), so existing worlds keep their already generated biomes.
 New chunks of worlds made with older versions use the new placement, so biome borders can show where old and new chunks meet.

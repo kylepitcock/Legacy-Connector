@@ -34,7 +34,7 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
-    maven { // TerraBlender (optional integration, compile-only)
+    maven { // TerraBlender (required dependency; legacy biomes are placed as a TerraBlender region)
         url = 'https://maven.minecraftforge.net/'
         content { includeGroup 'com.github.glitchfiend' }
     }
@@ -207,9 +207,12 @@ dependencies {
     compileOnly "vazkii.patchouli:Patchouli:${patchouli_version}:api" // Patchouli bridge (1.12.2 books and API); blamejared maven
     compileOnly("com.simibubi.create:create-1.21.1:${create_version}") { transitive = false }
     compileOnly "dev.latvian.mods:rhino-neoforge:2006.2.4-build.17" // optional KubeJS 7 Rhino Context API; not bundled at runtime
-    // for packs that have TerraBlender: legacy biomes join its layout as regions
-    compileOnly("com.github.glitchfiend:TerraBlender-neoforge:${terrablender_version}") { transitive = false }
-    // entity size scaling (legacy Entity.setSize / eyeHeight); ignored without it
+
+    // TerraBlender (LGPL-3.0): the only biome placement path for legacy mod biomes (a region of its overworld layout, which Terralith, Tectonic,
+    // Biomes O' Plenty... also use). A required dependency players install next to Legacy Connector; never bundled.
+    implementation("com.github.glitchfiend:TerraBlender-neoforge:${terrablender_version}") { transitive = false }
+
+    // Pehkui (MIT, Modrinth): entity size scaling (legacy Entity.setSize / eyeHeight); optional, ignored without it. Never bundled.
     compileOnly "maven.modrinth:pehkui:${pehkui_version}"
 
     // Libraries Minecraft 1.7.10 / 1.12.2 shipped and legacy mods use directly, absent from 1.21.1. NOT jar-in-jar: a jar-in-jar library
