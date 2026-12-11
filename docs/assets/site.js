@@ -3,14 +3,16 @@
 (function () {
   "use strict";
   var REPO = "KyleBeep/Legacy-Connector";
-  var LABEL = { perfect: "Fully playable", playable: "Mostly playable", works: "Basics work", partial: "Partly working", loads: "Starts and loads", fails: "Does not start", crashes: "Crashes the game", untested: "Not tested",
+  var LABEL = { works: "Works", partial: "Partly working", loads: "Starts and loads", fails: "Does not start", crashes: "Crashes the game", untested: "Not tested",
                  native: "Use the native 1.21.1 version", engine: "Engine mod: not needed" };
   var TIER = ["community", "maintainer", "client", "corpus", "probe"];
-  var ORDER = ["perfect", "playable", "works", "partial", "loads", "fails", "crashes"];
+  // "perfect" and "playable" (older data: the maintainer's survival verdicts) are shown as "works": see foldStatus
+  var ORDER = ["works", "partial", "loads", "fails", "crashes"];
+  function foldStatus(s) { return s === "perfect" || s === "playable" ? "works" : s; }
   // Two statuses are not ratings: they are in no percentage and in no version card's "N mods". "native": a native NeoForge 1.21.1 version of the mod exists (1.20.1 jars).
   // "engine": a renderer/performance/patch mod the layer never hosts by design (loader/.../engine-mods.tsv, every version). Both stay searchable.
   var EXTRA = ["native", "engine"];
-  var HOSTED_OK = ["perfect", "playable", "works", "partial"]; // a better-sourced result that says the mod really runs when hosted outranks "engine"/"native"
+  var HOSTED_OK = ["works", "partial"]; // a better-sourced result that says the mod really runs when hosted outranks "engine"/"native"
   function counted(s) { return EXTRA.indexOf(s) < 0; }
   // legacy Minecraft versions with a tab: supported ones first, planned ones greyed out until they have data
   var SUPPORTED = ["1.7.10", "1.12.2"];
@@ -138,7 +140,7 @@
     maintainer.forEach(function (m) {
       var mc = mcOf(m.mc) || "1.7.10";
       withMc[norm(m.name) + "|" + mc] = true;
-      slot(m.name, mc).entries.push({ source: m.source || "maintainer", version: m.version, mc: mc, status: m.status, notes: m.notes || "", date: m.date, nativeUrl: safeLink(m.nativeUrl) });
+      slot(m.name, mc).entries.push({ source: m.source || "maintainer", version: m.version, mc: mc, status: foldStatus(m.status), notes: m.notes || "", date: m.date, nativeUrl: safeLink(m.nativeUrl) });
     });
     community.forEach(function (r) {
       var mc = mcOf(r.mc);
@@ -182,9 +184,6 @@
       var eng = m.entries.filter(function (e) { return e.status === "engine"; })[0];
       if (eng && !(HOSTED_OK.indexOf(m.status) >= 0 && tierUsed !== "probe" && tierUsed !== "corpus")) { m.status = "engine"; tierUsed = eng.source; decider = eng; }
       m.nativeUrl = (m.entries.filter(function (e) { return e.nativeUrl; })[0] || {}).nativeUrl || "";
-      // the maintainer's survival-ready verdict ("perfect") outranks a plain Works from any tier
-      var better = m.entries.filter(function (e) { return e.source === "maintainer" && e.status === (m.status === "works" || m.status === "playable" ? "perfect" : "playable"); }).sort(newestFirst)[0];
-      if (better && ((m.status === "works" || m.status === "playable") && better.status === "perfect" || m.status === "works" && better.status === "playable")) { m.status = better.status; decider = better; }
       m.entries.sort(function (a, b) { return TIER.indexOf(a.source) - TIER.indexOf(b.source) || (b.date || "").localeCompare(a.date || ""); });
       m.basis = tierUsed;
       m.decider = decider;
@@ -370,9 +369,7 @@
     if (open) d.open = true;
     d.appendChild(el("summary", null, "What the ratings mean"));
     var tiers = el("div", "tiers");
-    [["perfect", "You can play it in survival. The maintainer played it and only small problems are known."],
-     ["playable", "Played in survival and most of it works. Some mechanics or abilities are known to be broken or were not tried."],
-     ["works", "The basics work: its blocks, items and mobs showed up and behaved in a test (by hand, or by the in-game test that found problems in under 10% of them). Deeper mechanics were not checked."],
+    [["works", "It works: its blocks, items and mobs showed up and behaved in a test (by hand, in survival play, or by the in-game test that found problems in under 10% of them). Deeper mechanics may not have been checked."],
      ["partial", "It loads and you can use part of it, but some features are known to be broken."],
      ["loads", "It starts without errors and its content passes the startup check. It has not been play-tested yet, so no problems are known."],
      ["fails", "The game starts but the mod is disabled because it failed while loading."],
@@ -414,9 +411,9 @@
   // ---------- search view (the landing page) ----------
   var VERSION_STAGE = { "1.7.10": "Beta", "1.12.2": "Beta", "1.6.4": "Beta", "1.5.2": "Alpha", "1.4.7": "Alpha", "1.2.5": "Alpha", "b1.7.3": "Alpha", "1.20.1": "Alpha" };
   var WHO = { community: "Player report", maintainer: "Maintainer", client: "In-game test", corpus: "Startup test", probe: "Automated check" };
-  var STATUS_HINT = { perfect: "survival-ready", playable: "most gameplay works", works: "basics work, not tested deeply", partial: "some features broken", loads: "starts cleanly, play test pending", fails: "disabled at startup", crashes: "takes the game down",
+  var STATUS_HINT = { works: "works in testing", partial: "some features broken", loads: "starts cleanly, play test pending", fails: "disabled at startup", crashes: "takes the game down",
                       native: "a native NeoForge 1.21.1 version exists; not rated", engine: "never hosted by design; not rated" };
-  function isGood(s) { return s === "perfect" || s === "playable" || s === "works"; }
+  function isGood(s) { return s === "works"; }
   function runs(s) { return isGood(s) || s === "partial" || s === "loads"; }
 
   var SORTS = {

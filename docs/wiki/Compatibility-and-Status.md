@@ -57,9 +57,7 @@ The [compatibility site](https://kylebeep.github.io/Legacy-Connector/) rates eve
 
 | Rating (was) | Meaning |
 |---|---|
-| **Fully playable** (Near-perfect) | You can play it in survival; the maintainer played it and only small problems are known. |
-| **Mostly playable** (Playable) | Played in survival and most of it works; some mechanics or abilities are broken or were not tried. |
-| **Basics work** (Works) | Its blocks, items and mobs showed up and behaved in a test; deeper mechanics were not checked. |
+| **Works** | Its blocks, items and mobs showed up and behaved in a test (by hand, in survival play, or the in-game test); deeper mechanics may not have been checked. Older "fully playable" and "mostly playable" ratings are shown as Works. |
 | **Partly working** (Partial) | It loads and part of it is usable, but some features are known to be broken. |
 | **Starts, untested** (Loads) | It starts without errors and passes the startup check; nobody has played it yet. |
 | **Does not start** (Fails to load) | The game starts but the mod is disabled because it failed while loading. |
