@@ -544,6 +544,8 @@ public final class Forge1201Transformer {
             if (modEvents.test(node.name) && ForgeApiRewrites1201.markCancelable(node)) viaCalls++;
             viaCalls += AttachGuards1201.apply(node, jarClasses);
             if (ForgeApiRewrites1201.markProviders(node)) viaCalls++;
+            viaCalls += CapabilityProviderValues1201.apply(node, jarClasses);
+            viaCalls += PackPaths1201.apply(node);
             if (ForgeApiRewrites1201.fixBurnTime(node)) viaCalls++;
             rewrites += viaCalls;
             // Replace the removed SkinTextureCallback API before the generic soft-link pass.
