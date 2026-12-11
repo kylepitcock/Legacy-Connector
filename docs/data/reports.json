@@ -1991,6 +1991,18 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/vanimals",
    "date": "2026-12-10",
    "open": true
+  },
+  {
+   "issue": 501,
+   "mod": "Sync-1.12.2-7.1.0",
+   "mc": "1.12.2",
+   "status": "partial",
+   "details": "Sync 7.1.0 loads successfully on Legacy Connector 0.5.6. **Working features:** - Game startup - Items are registered successfully - Blocks can be placed in the world **Issues:** - Sync machines render incorrectly when placed in the world. - An earlier compatibility report listed 19 synthesized API classes and 118 stubbed API members for iChunUtil. - iChunUtil also reported a missing texture: `min…",
+   "lc": "0.5.6",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/sync/files/2682824",
+   "date": "2026-12-11",
+   "open": true
   }
  ]
 }
