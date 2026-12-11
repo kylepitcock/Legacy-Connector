@@ -18,9 +18,27 @@ import net.minecraft.world.level.WorldGenLevel;
  */
 final class TerrainEvents1710 {
     /** Handlers keep a chunk's state in plain fields between the events (Fisk's random): one chunk at a time. */
-    private static final Object LOCK = new Object();
+    private static final java.util.concurrent.locks.ReentrantLock LOCK = new java.util.concurrent.locks.ReentrantLock();
 
     private TerrainEvents1710() {}
+
+    /**
+     * Runs a legacy chunk event post exclusively: 1.7.10 posted chunk load/unload/populate events on the one server thread, so mods keep plain
+     * (unsynchronised) fields shared between them; here populate runs on the worldgen thread. Gives up after a few seconds (no deadlock) and runs unlocked.
+     */
+    static void exclusive(Runnable post) {
+        boolean held = false;
+        try {
+            held = LOCK.tryLock(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            post.run();
+        } finally {
+            if (held) LOCK.unlock();
+        }
+    }
 
     static void populate(WorldGenLevel level, World world, int chunkX, int chunkZ, IChunkProvider provider) {
         if (!wanted()) return;
@@ -31,7 +49,7 @@ final class TerrainEvents1710 {
         rand.setSeed(chunkX * a + chunkZ * b ^ seed);
         boolean decorate = !LegacyBiomes.isLegacyChunk(level, chunkX, chunkZ);
         int x = chunkX << 4, z = chunkZ << 4;
-        synchronized (LOCK) {
+        exclusive(() -> {
             MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(provider, world, rand, chunkX, chunkZ, false));
             if (decorate) {
                 MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Pre(world, rand, x, z));
@@ -40,7 +58,7 @@ final class TerrainEvents1710 {
                 MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Post(world, rand, x, z));
             }
             MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(provider, world, rand, chunkX, chunkZ, false));
-        }
+        });
     }
 
     private static boolean wanted() {
