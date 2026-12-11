@@ -76,7 +76,7 @@ and isolated (today: the DragonAPI crafting/smelting hooks in `CoremodHooks`).
 - FML's Scala language adapter (`object` mods) and the libraries 1.7.10 shipped: Scala 2.11, Trove, vecmath.
 - The release contains no jar inside the jar. The runtime mod, the legacy libraries and the coremod API jars are stored as plain entries with an
   index (`gradle/embed-jar.gradle`), and the loader (`EmbeddedJar`) assembles each jar in `.legacyconnector/cache` when it needs it. `bundleJar` fails
-  if a nested archive slips in. TerraBlender and Pehkui are required dependencies, not bundled.
+  if a nested archive slips in. TerraBlender and Pehkui are optional integrations, not bundled.
 - Bundled libraries (Scala 2.11 + akka, typesafe config, Trove, vecmath, javax.activation) are not jar-in-jar entries
   (those always enter the game module layer and clash with modern mods bundling the same packages, e.g. ScalableCatsForce's Scala 2.13:
   `ResolutionException: Modules X and Y export package scala.annotation`). `BundledLibraries` hands a library group to FML only when a legacy

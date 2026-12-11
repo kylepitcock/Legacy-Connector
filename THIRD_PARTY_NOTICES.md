@@ -65,4 +65,4 @@ SOFTWARE.
 
 [TerraBlender](https://github.com/Glitchfiend/TerraBlender) 1.21.1-4.1.0.8, GNU Lesser General Public License v3.0, Copyright (c) Glitchfiend.
 
-Not bundled: a required dependency, used through its public API (`terrablender.api.Regions`) to place legacy mod biomes in the overworld. Source and license text: the project page above.
+Not bundled and not required: when it is installed, its public API (`terrablender.api.Regions`) places legacy mod biomes in the overworld. Source and license text: the project page above.

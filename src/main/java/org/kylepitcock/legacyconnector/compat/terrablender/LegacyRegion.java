@@ -20,7 +20,7 @@ import terrablender.api.Regions;
  * on. Legacy biomes with the same analog are in different regions ({@link BiomePlacement#region}), so each fills whole areas.
  * TerraBlender picks between these regions, the vanilla one and other mods' regions by the region weights.
  *
- * <p>This bridge is loaded reflectively only when TerraBlender is already installed. The connector-owned multi-noise overlay is the default fallback.
+ * <p>This bridge is loaded reflectively only when TerraBlender is already installed. Without it, the connector's multi-noise overlay places the biomes.
  */
 public final class LegacyRegion extends Region {
     public static final ResourceLocation NAME = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_overworld");
