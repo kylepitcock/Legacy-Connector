@@ -241,6 +241,13 @@ public final class Round6Compat {
         return new it.unimi.dsi.fastutil.ints.IntArrayList(((com.mojang.blaze3d.vertex.VertexFormat) format).getOffsetsByElement());
     }
 
+    /** The mixin accessor {@code AreaEffectCloud.effects} (a List of MobEffectInstance in 1.20.1; 1.21.1 keeps them in the cloud's potion contents): a copy of the contents' effects. */
+    public static java.util.List<net.minecraft.world.effect.MobEffectInstance> areaEffectCloudEffects(Object cloud) {
+        java.util.List<net.minecraft.world.effect.MobEffectInstance> out = new java.util.ArrayList<>();
+        for (net.minecraft.world.effect.MobEffectInstance e : GapCompat.cloudContents((net.minecraft.world.entity.AreaEffectCloud) cloud).getAllEffects()) out.add(e);
+        return out;
+    }
+
     /** The mixin accessor {@code WorldGenRegion.structureManager}: the field is gone, the structure manager of the region's level is the same object. */
     public static net.minecraft.world.level.StructureManager worldGenRegionStructureManager(Object region) {
         return ((net.minecraft.server.level.WorldGenRegion) region).getLevel().structureManager();

@@ -45,7 +45,8 @@ public class LegacyEnchantment {
 
     private final Rarity rarity;
     public LegacyEnchantmentCategory category;
-    private final EquipmentSlot[] slots;
+    /** Public and not final: mods write it (TC widens the fire/blast protection slots through an access transformer). */
+    public EquipmentSlot[] slots;
     private String descriptionId;
     private Holder<Enchantment> vanilla;
 
