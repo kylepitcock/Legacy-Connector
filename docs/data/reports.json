@@ -340,7 +340,8 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/huajiage-infinite-galaxy",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 148,
