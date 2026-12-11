@@ -529,7 +529,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public static boolean mcc$get$isDead(Entity e) {
         var m = e.mcc$entity;
         if (m == null) return e.mcc$local_isDead;
-        return m.isRemoved() || m instanceof net.minecraft.world.entity.player.Player p && p.isDeadOrDying();
+        // setDead() defers the modern discard to the end of the tick, but a mod reads isDead right after it (NTM's MIRV checks it before
+        // killMissile(); the explosion hurts the MIRV again and it recursed until the stack overflowed)
+        return e.mcc$local_isDead && !(m instanceof net.minecraft.world.entity.player.Player) || m.isRemoved() || m instanceof net.minecraft.world.entity.player.Player p && p.isDeadOrDying();
     }
 
     public static void mcc$set$isDead(Entity e, boolean v) {
@@ -1319,7 +1321,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean isEntityAlive() {
         var m = mcc$entity;
-        return m != null ? m.isAlive() : !mcc$local_isDead;
+        return m != null ? m.isAlive() && !(mcc$local_isDead && !(m instanceof net.minecraft.world.entity.player.Player)) : !mcc$local_isDead;
     }
 
     public boolean isServerWorld() {
