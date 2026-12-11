@@ -45,6 +45,10 @@ public final class ModLoader {
         }
     }
 
+    public static boolean isDataGenRunning() {
+        return net.neoforged.neoforge.data.loading.DatagenModLoader.isRunningDataGen();
+    }
+
     /** Whether no loading error has happened so far. */
     public static boolean isLoadingStateValid() {
         return !net.neoforged.fml.ModLoader.hasErrors();

@@ -83,6 +83,7 @@ net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock.g
 net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock.setUseBlock(Llegacyconnector/v1_20_1/net/minecraftforge/eventbus/api/Event$Result;)V	rightClickSetUseBlock
 net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock.setUseItem(Llegacyconnector/v1_20_1/net/minecraftforge/eventbus/api/Event$Result;)V	rightClickSetUseItem
 # tail adapters (ForgeApiTail1201): events whose getters changed shape
+net/neoforged/neoforge/event/OnDatapackSyncEvent.getPlayers()Ljava/util/List;	Tail.datapackSyncPlayers
 net/neoforged/neoforge/event/entity/living/LivingDropsEvent.getLootingLevel()I	Tail.lootingLevel
 net/neoforged/neoforge/event/entity/player/CriticalHitEvent.setDamageModifier(F)V	Tail.criticalSetDamageModifier
 net/neoforged/neoforge/event/entity/player/CriticalHitEvent.getDamageModifier()F	Tail.criticalGetDamageModifier

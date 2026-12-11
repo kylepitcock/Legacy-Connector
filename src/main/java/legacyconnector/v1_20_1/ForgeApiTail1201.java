@@ -29,6 +29,11 @@ public final class ForgeApiTail1201 {
         return 0;
     }
 
+    /** Forge's {@code OnDatapackSyncEvent.getPlayers()}: the player that joined, or everyone after a {@code /reload}. */
+    public static java.util.List<net.minecraft.server.level.ServerPlayer> datapackSyncPlayers(net.neoforged.neoforge.event.OnDatapackSyncEvent event) {
+        return event.getRelevantPlayers().toList();
+    }
+
     public static void criticalSetDamageModifier(CriticalHitEvent event, float modifier) {
         event.setDamageMultiplier(modifier);
     }

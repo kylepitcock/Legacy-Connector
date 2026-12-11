@@ -147,6 +147,10 @@ public class LazyOptional<T> {
         }
     }
 
+    public void removeListener(NonNullConsumer<LazyOptional<T>> listener) {
+        if (listeners != null) listeners.remove(listener);
+    }
+
     public void invalidate() {
         if (isValid && supplier != null) {
             isValid = false;
