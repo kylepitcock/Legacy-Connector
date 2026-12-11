@@ -325,7 +325,7 @@ public final class RecipeBridge {
                     json = custom(new Custom(s.owner, s.source, s.live));
                 }
                 if (json == null) {
-                    dropRecorded(spec, "an ingredient cannot be expressed (missing item or empty ore name)");
+                    dropRecorded(spec, "an ingredient cannot be expressed (missing item or empty ore name)" + culprit(spec));
                     continue;
                 }
                 String ns = switch (spec) {
@@ -515,6 +515,20 @@ public final class RecipeBridge {
         }
         o.getAsJsonObject("components").addProperty("minecraft:custom_data", data.copyTag().toString());
         return o;
+    }
+
+    /** Names the first ingredient of a dropped recipe that has no JSON form, for the report. */
+    private static String culprit(Spec spec) {
+        try {
+            java.util.Collection<?> ins = spec instanceof Shapeless s ? s.inputs : spec instanceof Shaped s ? s.key.values() : List.of();
+            for (Object in : ins) {
+                if (ingredient(in) != null) continue;
+                if (in instanceof ItemStack st) return ": " + st.getItem() + "@" + st.getItemDamage() + " (" + (st.getItem() == null ? "no item" : st.getItem().getClass().getName()) + ")";
+                return ": " + in;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return "";
     }
 
     private static JsonObject shapeless(Shapeless s) {

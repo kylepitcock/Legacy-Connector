@@ -834,6 +834,9 @@ public final class ItemBridge {
             if (vanillaItem != null) return new net.minecraft.world.item.ItemStack(vanillaItem, count);
         }
         if (item.mcc$variants.isEmpty()) {
+            // an item a mod swapped in for a registered one through the registry's maps (a vanilla item replacement: a mod's own glass bottle) is
+            // the replaced item's modern form, like a replaced block has its item
+            if (RegistryNamespaced.replacedBy(item) instanceof Item original && original != item) return toModern(original, count, meta);
             LOG.debug("ItemStack created for unregistered legacy item {}", item);
             var probe = new net.minecraft.world.item.ItemStack(Items.BARRIER, Math.max(count, 1));
             probe.set(CompatComponents.legacyMeta(), meta);
