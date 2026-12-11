@@ -176,7 +176,10 @@ public final class ForgeRegistryWrapper<V> extends ForgeRegistry<V> {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public void register(ResourceLocation k, V value) {
+        // a plain Codec for a registry whose entries are MapCodecs now (global loot modifier serializers: Mantle registers through the forge registry handle)
+        value = (V) legacyconnector.v1_20_1.ForgeApi1201.legacyCodecValue(key, value);
         if (mcc$registry() instanceof WritableRegistry<V> w) {
             // Forge's registry ignores the same object registered twice under one name (AE2 registers the menu types its addons build, the addon registers them too)
             if (w.containsKey(k) && w.get(k) == value) return;

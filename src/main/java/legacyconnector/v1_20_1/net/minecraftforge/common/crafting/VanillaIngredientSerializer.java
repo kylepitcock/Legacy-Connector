@@ -20,6 +20,11 @@ public class VanillaIngredientSerializer implements IIngredientSerializer<Ingred
 
     @Override
     public Ingredient parse(JsonObject json) {
+        // the plain form only: a mod's serializer hands the whole object over (Forge ignored "type" here), and 1.21.1's codec would dispatch on it again, back to that serializer
+        if (json.has("type")) {
+            json = json.deepCopy();
+            json.remove("type");
+        }
         return CraftingHelper.getIngredient(json, false);
     }
 

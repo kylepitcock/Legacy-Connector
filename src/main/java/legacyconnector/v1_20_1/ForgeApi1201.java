@@ -404,7 +404,7 @@ public final class ForgeApi1201 {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object legacyCodecValue(net.minecraft.resources.ResourceKey key, Object value) {
+    public static Object legacyCodecValue(net.minecraft.resources.ResourceKey key, Object value) {
         if (!(value instanceof com.mojang.serialization.Codec<?> codec) || !mapCodecRegistry(key)) return value;
         return codec instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> wrapped
                 ? wrapped.codec() : com.mojang.serialization.MapCodec.assumeMapUnsafe(codec);

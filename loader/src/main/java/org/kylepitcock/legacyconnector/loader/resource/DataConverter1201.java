@@ -670,6 +670,28 @@ public final class DataConverter1201 {
         }
     }
 
+    /**
+     * Forge 1.20.1 read the children of an intersection (and the two sides of a difference) ingredient with the general ingredient reader, so a child could be
+     * an array (a union of items and tags); NeoForge 1.21.1 reads them as single ingredients. The array becomes a {@code neoforge:compound}.
+     */
+    private static void wrapIngredientArrays(JsonObject o, Ctx c) {
+        JsonElement type = o.get("type");
+        if (type == null || !type.isJsonPrimitive()) return;
+        String t = type.getAsString();
+        if (t.equals("neoforge:intersection") && o.get("children") instanceof JsonArray kids) {
+            for (int i = 0; i < kids.size(); i++) if (kids.get(i).isJsonArray()) { kids.set(i, compound(kids.get(i).getAsJsonArray())); c.hit("forge_ids"); }
+        } else if (t.equals("neoforge:difference")) {
+            for (String side : new String[] {"base", "subtracted"}) if (o.get(side) instanceof JsonArray a) { o.add(side, compound(a)); c.hit("forge_ids"); }
+        }
+    }
+
+    private static JsonObject compound(JsonArray children) {
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "neoforge:compound");
+        o.add("children", children);
+        return o;
+    }
+
     /** Walks any JSON: {@code forge:} type/loader/condition ids, {@code forge:} tags, renamed ids, {@code forge_data}, model parents. */
     private static void generic(JsonElement e, Ctx c, boolean model) {
         if (e.isJsonObject()) {
@@ -705,6 +727,7 @@ public final class DataConverter1201 {
                     generic(v, c, model);
                 }
             }
+            wrapIngredientArrays(o, c);
             if (o.has("forge_data")) {
                 JsonElement v = o.remove("forge_data");
                 o.add("neoforge_data", v);

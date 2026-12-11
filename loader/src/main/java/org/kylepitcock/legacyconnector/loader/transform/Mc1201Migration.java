@@ -279,7 +279,9 @@ public final class Mc1201Migration {
      */
     private static void addRecipeSerializerCodecs(ClassNode node, Counts c) {
         if (declared(node, "fromNetwork", "(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/world/item/crafting/Recipe;") == null
-                && node.methods.stream().noneMatch(m -> m.name.equals("fromNetwork") && m.desc.startsWith("(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)"))) return;
+                && node.methods.stream().noneMatch(m -> m.name.equals("fromNetwork") && m.desc.startsWith("(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)"))
+                // a serializer that only has fromJson of its own and inherits fromNetwork/toNetwork as defaults of a mod interface (Mantle's LoggingRecipeSerializer)
+                && node.methods.stream().noneMatch(m -> m.name.equals("fromJson") && m.desc.startsWith("(Lnet/minecraft/resources/ResourceLocation;Lcom/google/gson/JsonObject;)L"))) return;
         String helper = Mc1201Tables.HELPER_PACKAGE + "RecipeCompat";
         String[][] adds = {{"codec", "()Lcom/mojang/serialization/MapCodec;", "(Ljava/lang/Object;)Lcom/mojang/serialization/MapCodec;"},
                 {"streamCodec", "()Lnet/minecraft/network/codec/StreamCodec;", "(Ljava/lang/Object;)Lnet/minecraft/network/codec/StreamCodec;"}};
