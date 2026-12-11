@@ -26,7 +26,13 @@ public class CoreModManager {
     }
 
     /** FML's list of plugins to load (private there); the layer loads coremod plugins in the loader, so it only holds what a plugin adds reflectively. */
-    private static final List<FMLPluginWrapper> loadPlugins = new ArrayList<>();
+    private static final List<FMLPluginWrapper> loadPlugins = new ArrayList<>() {
+        /** FML's list starts with its own two plugins and CodeChickenCore inserts its deobfuscation plugin at index 2: an index past the end appends. */
+        @Override
+        public void add(int index, FMLPluginWrapper element) {
+            super.add(Math.min(index, size()), element);
+        }
+    };
 
     /** FML's wrapper around a loading plugin: its shape (fields, constructor, tweaker methods) for plugins that inject further plugins reflectively. */
     public static class FMLPluginWrapper implements ITweaker {
