@@ -781,7 +781,7 @@ public final class Vanilla1122 {
     /** A vanilla block by its 1.12 registry path (stone, grass, log...). */
     public static Block blockByName(String legacyPath) {
         String field = fieldOf(legacyPath);
-        ResourceLocation modern = find(BuiltInRegistries.BLOCK, BLOCK_NAMES.getOrDefault(field, legacyPath));
+        ResourceLocation modern = findByName(BuiltInRegistries.BLOCK, field, BLOCK_NAMES.getOrDefault(field, legacyPath));
         if (modern == null || org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, modern) == net.minecraft.world.level.block.Blocks.AIR && !legacyPath.equals("air")) return null;
         return block(field);
     }
@@ -789,9 +789,39 @@ public final class Vanilla1122 {
     public static Item itemByName(String legacyPath) {
         String field = fieldOf(legacyPath);
         // a block's item has the block's legacy name (minecraft:double_plant)
-        ResourceLocation modern = find(BuiltInRegistries.ITEM, ITEM_NAMES.getOrDefault(field, BLOCK_NAMES.getOrDefault(field, legacyPath)));
+        ResourceLocation modern = findByName(BuiltInRegistries.ITEM, field, ITEM_NAMES.getOrDefault(field, BLOCK_NAMES.getOrDefault(field, legacyPath)));
         if (modern == null || org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, modern) == net.minecraft.world.item.Items.AIR && !legacyPath.equals("air")) return null;
         return item(field);
+    }
+
+    /**
+     * {@link #find} for a name looked up in a registry. Only a 1.12 vanilla name (a field of Blocks or Items) may take the modern
+     * "oak_"/"white_" prefix: any other name must exist as it is. Otherwise {@code minecraft:button}, which 1.12 never had, answered as
+     * oak_button, and OpenComputers' recipes took that stray item instead of the stone button that 1.12 found by its "tile.button" name.
+     */
+    private static ResourceLocation findByName(net.minecraft.core.Registry<?> registry, String field, String path) {
+        if (legacyFields().contains(field)) return find(registry, path);
+        ResourceLocation id = ResourceLocation.tryBuild("minecraft", path);
+        return id != null && registry.containsKey(id) ? id : null;
+    }
+
+    private static volatile java.util.Set<String> legacyFields;
+
+    /** The names of the static fields of the 1.12 Blocks and Items classes (read without initializing them). */
+    private static java.util.Set<String> legacyFields() {
+        var s = legacyFields;
+        if (s != null) return s;
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String c : new String[] {"legacyconnector.v1_12_2.net.minecraft.init.Blocks", "legacyconnector.v1_12_2.net.minecraft.init.Items"}) {
+            try {
+                for (Field f : Class.forName(c, false, Vanilla1122.class.getClassLoader()).getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) out.add(f.getName());
+                }
+            } catch (ClassNotFoundException | LinkageError e) {
+                // no fields known: names are only found as they are
+            }
+        }
+        return legacyFields = java.util.Set.copyOf(out);
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState airState() {
