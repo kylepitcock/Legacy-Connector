@@ -483,3 +483,4 @@ net/minecraft/advancements/critereon/MobEffectsPredicate	ANY	Lnet/minecraft/adva
 net/minecraft/advancements/critereon/DamageSourcePredicate	ANY	Lnet/minecraft/advancements/critereon/DamageSourcePredicate;	-	none	Round15CommonCompat.damageSourceAny
 net/minecraft/advancements/critereon/EntityFlagsPredicate	ANY	Lnet/minecraft/advancements/critereon/EntityFlagsPredicate;	-	none	Round15CommonCompat.entityFlagsAny
 net/neoforged/neoforge/common/loot/LootModifierManager	GSON_INSTANCE	Lcom/google/gson/Gson;	-	none	MiscCompat.lootModifierGson
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	FORMULAS	Ljava/util/Map;	-	none	Round11Compat.legacyFormulas

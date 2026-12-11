@@ -162,3 +162,4 @@ net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$CompiledChunk	net/mine
 net/minecraft/resources/ResourceLocation$Dummy	org/kylepitcock/legacyconnector/v1_20_1/migrate/ResourceLocationDummy
 # DataFixerUpper 8: what DataResult.error() holds is DataResult.Error now; message() is unchanged
 com/mojang/serialization/DataResult$PartialResult	com/mojang/serialization/DataResult$Error
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$FormulaDeserializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/Round11Compat$LegacyFormulaDeserializer
