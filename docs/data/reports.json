@@ -101,7 +101,8 @@
    "neoforge": "21.1.264",
    "link": "https://www.curseforge.com/minecraft/mc-mods/witchery/files/2234410",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 110,
