@@ -142,6 +142,14 @@ public final class MiscCompat {
         return new net.minecraft.world.item.HoeItem(tier, props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed)));
     }
 
+    private static com.google.gson.Gson lootModifierGson;
+
+    /** {@code LootModifierManager.GSON_INSTANCE} (Forge 1.20.1): the Gson that reads loot pool entries, functions and conditions; codec adapters now. */
+    public static synchronized com.google.gson.Gson lootModifierGson() {
+        if (lootModifierGson == null) lootModifierGson = LegacyLootDeserializers.createLootTableSerializer().create();
+        return lootModifierGson;
+    }
+
     /** {@code LootDataType.directory()} (1.20.1): the data pack folder; 1.21.1 derives it from the registry key. */
     public static String lootDataTypeDirectory(net.minecraft.world.level.storage.loot.LootDataType<?> type) {
         return net.minecraft.core.registries.Registries.elementsDirPath(type.registryKey());
