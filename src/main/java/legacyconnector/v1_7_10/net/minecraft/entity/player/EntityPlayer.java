@@ -827,23 +827,44 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$set$dimension(p, v);
     }
 
+    /** By name: an {@code instanceof} on the client class would load it, which a dedicated server refuses. */
+    private static boolean isLocalPlayer(Object o) {
+        for (Class<?> c = o == null ? null : o.getClass(); c != null; c = c.getSuperclass()) {
+            if (c.getName().equals("net.minecraft.client.player.LocalPlayer")) return true;
+        }
+        return false;
+    }
+
+    /** Client-only access, loaded only once a local player was recognised. */
+    private static final class LocalPortal {
+        static float get(Object p, boolean last) {
+            var l = (net.minecraft.client.player.LocalPlayer) p;
+            return last ? l.oSpinningEffectIntensity : l.spinningEffectIntensity;
+        }
+
+        static void set(Object p, boolean last, float v) {
+            var l = (net.minecraft.client.player.LocalPlayer) p;
+            if (last) l.oSpinningEffectIntensity = v; else l.spinningEffectIntensity = v;
+        }
+    }
+
     /** Phantom field {@code portalTime} (1.3: {@code timeInPortal}): how far the nether portal overlay has faded in, 0 to 1. */
     public static float mcc$get$mcc125$portalTime(EntityPlayer p) {
-        return p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l ? l.spinningEffectIntensity : p.mcc$local_portalTime;
+        return isLocalPlayer(p.mcc$player()) ? LocalPortal.get(p.mcc$player(), false) : p.mcc$local_portalTime;
     }
 
     public static void mcc$set$mcc125$portalTime(EntityPlayer p, float v) {
-        if (p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l) l.spinningEffectIntensity = v;
+        if (isLocalPlayer(p.mcc$player())) LocalPortal.set(p.mcc$player(), false, v);
         else p.mcc$local_portalTime = v;
     }
 
     /** Phantom field {@code lastPortalTime} (1.3: {@code prevTimeInPortal}): the value of {@code portalTime} one tick ago. */
     public static float mcc$get$mcc125$lastPortalTime(EntityPlayer p) {
-        return p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l ? l.oSpinningEffectIntensity : p.mcc$local_lastPortalTime;
+        return isLocalPlayer(p.mcc$player()) ? LocalPortal.get(p.mcc$player(), true) : p.mcc$local_lastPortalTime;
     }
 
     public static void mcc$set$mcc125$lastPortalTime(EntityPlayer p, float v) {
-        if (p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l) l.oSpinningEffectIntensity = v;
+        if (isLocalPlayer(p.mcc$player())) LocalPortal.set(p.mcc$player(), true, v);
         else p.mcc$local_lastPortalTime = v;
     }
 
