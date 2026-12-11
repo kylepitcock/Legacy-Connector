@@ -259,6 +259,13 @@ public final class ReflectionCompat {
         }
         try {
             return Class.forName(name, initialize, loader);
+        } catch (NoClassDefFoundError e) {
+            // A class that is there but whose superclass is not (a shaded Kotlin library whose jar lacks jdk7/JDK7PlatformImplementations, which
+            // JDK8PlatformImplementations extends): code that probes optional classes reflectively catches ClassNotFoundException and falls back, and
+            // meets this error only where the jar's own platform differs from the layer's. The class is not usable either way, so report it as absent.
+            ClassNotFoundException absent = new ClassNotFoundException(name, e);
+            if (name != null && caller != null && name.startsWith(caller.getPackageName().split("\\.")[0] + ".")) throw absent;
+            throw e;
         } catch (ClassNotFoundException e) {
             if (name != null && isLegacyRoot(name)) {
                 for (String prefix : legacyApiOf(caller)) {

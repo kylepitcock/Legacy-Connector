@@ -13,7 +13,19 @@ public interface IForgeRegistryEntry<V> {
     class Impl<V extends IForgeRegistryEntry<V>> implements IForgeRegistryEntry<V> {
         // Keep Forge 1.12's declared field layout: some legacy code uses
         // reflection to clear the third field before renaming an entry.
-        private com.google.common.reflect.TypeToken<V> token = new com.google.common.reflect.TypeToken<V>(getClass()) {};
+        private com.google.common.reflect.TypeToken<V> token = makeToken();
+
+        /**
+         * The type token is only kept for the field layout. Resolving it reads the generic interfaces of the class, which throws when one names a
+         * class of an absent mod (an interface of an optional integration that was not stripped); the entry must still be constructible.
+         */
+        private com.google.common.reflect.TypeToken<V> makeToken() {
+            try {
+                return new com.google.common.reflect.TypeToken<V>(getClass()) {};
+            } catch (TypeNotPresentException | LinkageError | java.lang.reflect.MalformedParameterizedTypeException e) {
+                return null;
+            }
+        }
         /** Forge's handle to the entry that stays valid when the registry is rebuilt. */
         public IRegistryDelegate<V> delegate = newDelegate();
         private ResourceLocation registryName;
