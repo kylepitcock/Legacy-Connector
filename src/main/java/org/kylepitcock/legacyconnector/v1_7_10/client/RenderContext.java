@@ -929,6 +929,25 @@ public final class RenderContext {
         return end;
     }
 
+    /** gui.drawString of a visual-order text (same return value), see-through when the legacy code runs without depth testing. */
+    public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, net.minecraft.util.FormattedCharSequence text, float x, float y,
+            int argb, boolean shadow) {
+        if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
+        int end = font.drawInBatch(text, x, y, argb, shadow, gui.pose().last().pose(), gui.bufferSource(),
+                net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+        gui.flush();
+        return end;
+    }
+
+    /** gui.drawString of a plain text at float coordinates, see-through when the legacy code runs without depth testing. */
+    public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, String text, float x, float y, int argb, boolean shadow) {
+        if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
+        int end = font.drawInBatch(text, x, y, argb, shadow, gui.pose().last().pose(), gui.bufferSource(),
+                net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+        gui.flush();
+        return end;
+    }
+
     /**
      * The depth state a legacy screen starts with, as 1.7.10's EntityRenderer handed it to drawScreen: a cleared depth buffer (the held
      * item's depth must not keep the backdrop off it) and the depth test on with GL_LEQUAL and depth writes. Screens rely on it: the
