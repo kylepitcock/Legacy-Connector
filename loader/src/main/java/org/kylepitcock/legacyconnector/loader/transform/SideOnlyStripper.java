@@ -95,7 +95,7 @@ public final class SideOnlyStripper {
         int before = node.fields.size() + node.methods.size();
         List<MethodNode> removed = new ArrayList<>();
         if (modernForge) {
-            // Client-only static signatures can make common interfaces unlinkable on a server.
+            // Client-only static signatures (and abstract interface methods) can make common interfaces unlinkable on a server.
             // Retain instance subtype callbacks for matching client/server registry IDs; the broader
             // Forge stripping policy needs a subtype-discovery mechanism independent of client methods.
             String annotation = "L" + shimPrefix + "net/minecraftforge/fml/relauncher/SideOnly;";
@@ -103,7 +103,10 @@ public final class SideOnlyStripper {
             node.methods.removeIf(m -> {
                 boolean clientTypeInSignature = m.desc.contains("L" + shimPrefix + "net/minecraft/client/")
                         || m.desc.contains("L" + shimPrefix + "net/minecraftforge/client/");
-                boolean remove = "SERVER".equals(side) && (m.access & Opcodes.ACC_STATIC) != 0 && clientTypeInSignature
+                // Abstract methods of interfaces too: FML removed them, and reflection over the interface (Logistics Pipes builds its
+                // proxy wrappers from getMethods) would load the client classes of their signatures.
+                boolean stripped = (m.access & Opcodes.ACC_STATIC) != 0 || (node.access & Opcodes.ACC_INTERFACE) != 0 && (m.access & Opcodes.ACC_ABSTRACT) != 0;
+                boolean remove = "SERVER".equals(side) && stripped && clientTypeInSignature
                         && (otherSide(m.visibleAnnotations, descriptors, side) || otherSide(m.invisibleAnnotations, descriptors, side));
                 if (remove) removed.add(m);
                 return remove;
