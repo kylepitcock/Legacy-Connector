@@ -56,6 +56,15 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(net.minecraft.world.item.ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
             int light, int overlay) {
+        // a deepslate ore variant is its stone ore to legacy code, drawn with deepslate icons
+        DeepSprites.draw(stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.TwinOreItem1710, () -> {
+            renderLegacy(stack, context, pose, buffers, light, overlay);
+            return null;
+        });
+    }
+
+    private void renderLegacy(net.minecraft.world.item.ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+            int light, int overlay) {
         ItemStack view = ItemStack.mcc$wrap(stack);
         if (view == null || view.getItem() == null) return;
         if (context == ItemDisplayContext.GUI) light = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT; // 1.7.10's slot pipeline was full-bright whatever the caller passed

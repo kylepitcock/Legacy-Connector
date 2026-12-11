@@ -138,11 +138,17 @@ public final class Client1710 {
             var builtIn = legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderId) == null
                     ? VanillaBlockRenderers.forBlock(block, renderId) : null;
             if (builtIn == null && legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderId) == null) continue;
-            for (var state : familyStates(block.mcc$modern)) {
+            var states = familyStates(block.mcc$modern);
+            if (block.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a && a.deepVariant() != null) {
+                states.addAll(familyStates(a.deepVariant())); // the deepslate ore variant is drawn by the same handler
+            }
+            for (var state : states) {
                 var location = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
                 var original = models.get(location);
                 if (original == null || original instanceof IsbrhBlockModel) continue;
-                models.put(location, IsbrhBlockModel.create(original, block, renderId, builtIn));
+                var model = IsbrhBlockModel.create(original, block, renderId, builtIn);
+                boolean deep = state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a && a.isDeepVariant();
+                models.put(location, deep ? model.onDeepslate() : model);
                 replaced++;
             }
         }
@@ -235,6 +241,7 @@ public final class Client1710 {
                 return renderer;
             }
         };
+        for (var twin : org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) event.registerItem(custom, twin.item());
         for (Item item : ItemBridge.modItems()) {
             var variants = item.mcc$variants.values().toArray(new net.minecraft.world.item.Item[0]);
             try {

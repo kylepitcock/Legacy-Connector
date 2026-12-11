@@ -79,6 +79,10 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
 
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData base) {
+        return DeepSprites.draw(deepslate, () -> capturedData(level, pos, state, base));
+    }
+
+    private ModelData capturedData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData base) {
         ISimpleBlockRenderingHandler handler = currentHandler();
         if (handler == null || FAILED.contains(block.getClass().getName())) return base;
         List<BakedQuad> solid = pass0 ? capture(handler, level, pos, 0) : List.of();
@@ -162,6 +166,14 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
         if (again) {
             legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderGlobal.mcc$dirty(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());
         }
+    }
+
+    /** Whether this is the model of the block's deepslate ore variant (see {@link DeepSprites}). */
+    private boolean deepslate;
+
+    IsbrhBlockModel onDeepslate() {
+        this.deepslate = true;
+        return this;
     }
 
     /** The model of a block: one that is not a full cube must not claim to cover the faces of its neighbours (see {@link Open}). */
