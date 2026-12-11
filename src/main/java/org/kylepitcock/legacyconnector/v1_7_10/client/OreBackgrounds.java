@@ -124,11 +124,13 @@ public final class OreBackgrounds {
                     if (host != null) deepslate = ImageIO.read(new ByteArrayInputStream(host));
                 }
                 byte[] original = deepslate == null ? null : LegacySprites.modTexture(domain, "textures/" + path + ".png");
-                byte[] recolored = original == null ? null : recolor(original, new BufferedImage[] {deepslate, null, null}, path.toLowerCase(Locale.ROOT));
+                byte[] first = original == null ? null : recolor(original, new BufferedImage[] {deepslate, null, null}, path.toLowerCase(Locale.ROOT));
+                byte[] recolored = first == null && original != null ? overlayOnDeepslate(original) : first;
                 if (recolored != null) {
+                    byte[] bytes = recolored;
                     result = sprite + "_deepslate";
                     String file = "assets/" + Ids.namespace(domain) + "/textures/" + path + "_deepslate.png";
-                    out.put(file, () -> recolored);
+                    out.put(file, () -> bytes);
                     copyAnimation(domain, path, file, out);
                 }
             }
@@ -170,10 +172,47 @@ public final class OreBackgrounds {
                 byte[] host = LegacySprites.vanillaTexture("textures/block/deepslate.png");
                 if (host != null) deepslate = ImageIO.read(new ByteArrayInputStream(host));
             }
-            return deepslate == null ? null : recolor(png, new BufferedImage[] {deepslate, null, null}, name.toLowerCase(Locale.ROOT));
+            if (deepslate == null) return null;
+            byte[] r = recolor(png, new BufferedImage[] {deepslate, null, null}, name.toLowerCase(Locale.ROOT));
+            return r != null ? r : overlayOnDeepslate(png);
         } catch (IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * An ore texture that is only the ore's own pixels on a transparent background (the host rock is drawn by another pass, as
+     * Railcraft's ores are) laid over the deepslate texture, or null when the texture is not mostly transparent.
+     */
+    static byte[] overlayOnDeepslate(byte[] png) throws IOException {
+        if (deepslate == null) return null;
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+        if (image == null || image.getHeight() % image.getWidth() != 0) return null;
+        int size = image.getWidth();
+        int height = image.getHeight();
+        int[] pixels = image.getRGB(0, 0, size, height, null, 0, size);
+        int clear = 0;
+        for (int p : pixels) if ((p >>> 24) < 40) clear++;
+        if ((double) clear / pixels.length < 0.3D) return null;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < size; x++) {
+                int p = pixels[y * size + x];
+                int a = p >>> 24;
+                if (a >= 255) continue;
+                int bg = pixel(deepslate, x * deepslate.getWidth() / size, (y % size) * deepslate.getHeight() / size);
+                int out = 0xFF000000;
+                for (int shift = 16; shift >= 0; shift -= 8) {
+                    int f = (p >> shift) & 255, b = (bg >> shift) & 255;
+                    out |= ((f * a + b * (255 - a)) / 255) << shift;
+                }
+                pixels[y * size + x] = out;
+            }
+        }
+        BufferedImage result = new BufferedImage(size, height, BufferedImage.TYPE_INT_ARGB);
+        result.setRGB(0, 0, size, height, pixels, 0, size);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(result, "png", bytes);
+        return bytes.toByteArray();
     }
 
     /** The texture (or animation strip) with its host rock pixels replaced, or null when it has no recognisable host rock. */
