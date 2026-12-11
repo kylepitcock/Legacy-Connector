@@ -90,20 +90,6 @@
    "awaiting_retest": true
   },
   {
-   "issue": 106,
-   "mod": "Starminer Mod",
-   "reported_as": "Starminer 1.7.10",
-   "mc": "1.7.10",
-   "status": "partial",
-   "basis": "label",
-   "details": "I created a new world, running the mod. The world loads, but most things that Starminer adds are either not functional, or barely functional. Any and all gravity related blocks (like the Gravity Core, or the Gravity Wall) do not work at all. In 1.7.10, it's meant to create a gravitational field that attracts you to its surface, rotating the player as they walk across the surface. On 1.21, nothing…",
-   "lc": "",
-   "neoforge": "21.1.264",
-   "link": "https://www.curseforge.com/minecraft/mc-mods/star-miner/files/3151097",
-   "date": "2026-12-11",
-   "open": true
-  },
-  {
    "issue": 107,
    "mod": "Witchery",
    "reported_as": "Witchery",
