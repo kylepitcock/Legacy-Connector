@@ -142,6 +142,11 @@ public final class MiscCompat {
         return new net.minecraft.world.item.HoeItem(tier, props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed)));
     }
 
+    /** {@code LootDataType.directory()} (1.20.1): the data pack folder; 1.21.1 derives it from the registry key. */
+    public static String lootDataTypeDirectory(net.minecraft.world.level.storage.loot.LootDataType<?> type) {
+        return net.minecraft.core.registries.Registries.elementsDirPath(type.registryKey());
+    }
+
     public static boolean isEdible(Item item) {
         return item.getDefaultInstance().has(net.minecraft.core.component.DataComponents.FOOD);
     }

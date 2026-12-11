@@ -1262,3 +1262,4 @@ net/minecraft/network/protocol/game/ClientboundRemoveMobEffectPacket	getEffect	(
 net/minecraft/world/item/trading/MerchantOffers	writeToStream	(Lnet/minecraft/network/FriendlyByteBuf;)V	PacketCompat1201	writeOffers	-
 net/minecraft/world/item/trading/MerchantOffers	createFromStream	(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/world/item/trading/MerchantOffers;	PacketCompat1201	readOffers	-
 net/minecraft/commands/arguments/ParticleArgument	readParticle	(Lcom/mojang/brigadier/StringReader;Lnet/minecraft/core/HolderLookup;)Lnet/minecraft/core/particles/ParticleOptions;	PacketCompat1201	readParticle	-
+net/minecraft/world/level/storage/loot/LootDataType	directory	()Ljava/lang/String;	MiscCompat	lootDataTypeDirectory	-
