@@ -219,6 +219,9 @@ public final class ClientEvents1122 {
             if (wantsHud()) {
                 RenderContext.beginGui(graphics);
                 try {
+                    // GuiIngameForge.renderHUDText ended with post(TEXT) after the text lines; HUD overlays that draw below the hotbar
+                    // (the spell name under a wand) listen for exactly that element
+                    post(new RenderGameOverlayEvent.Post(root(partial), ElementType.TEXT), "HUD");
                     post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
                 } finally {
                     RenderContext.end();
