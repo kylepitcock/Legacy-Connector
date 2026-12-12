@@ -146,7 +146,8 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/projecte/files/all?page=1&pageSize=20&version=1.7.10&showAlphaFiles=hide",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 113,
@@ -2281,7 +2282,8 @@
    "neoforge": "21.1.268",
    "link": "https://www.curseforge.com/minecraft/mc-mods/sync/files/2682824",
    "date": "2026-12-12",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 502,
