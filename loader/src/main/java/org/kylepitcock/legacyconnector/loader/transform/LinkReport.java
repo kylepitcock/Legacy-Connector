@@ -87,6 +87,9 @@ public final class LinkReport {
     /** The required library (mod id) each entry of {@link #missingRequiredLibClasses} was looked for in. */
     public final Map<String, String> requiredLibOf = new TreeMap<>();
 
+    /** Offline check only: classes with a value of a missing class passed where another class is required ({@code BytecodeCheck.MissingAssign}), one line per class. */
+    public final java.util.List<String> missingClassAssign = new java.util.ArrayList<>();
+
     /** A class found nowhere: external, unless its package belongs to a required modern mod, where it is an unresolved link. */
     void absentClass(Hierarchy hierarchy, String owner, String from) {
         String lib = hierarchy.requiredLibrary(owner);
