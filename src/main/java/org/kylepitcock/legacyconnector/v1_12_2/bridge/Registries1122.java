@@ -53,6 +53,10 @@ public final class Registries1122 {
         };
     }
 
+    /** The 1.12 registry names of the vanilla biomes that differ from the lower-case name of their {@code Biomes} constant. */
+    private static final Map<String, String> BIOME_REGISTRY_NAMES = Map.of("beaches", "beach", "taiga_cold", "cold_taiga", "taiga_cold_hills", "cold_taiga_hills",
+            "smaller_extreme_hills", "extreme_hills_edge", "ice_flats", "ice_plains", "savanna_rock", "savanna_plateau");
+
     /** 1.12 entity ids the 1.13+ renames changed (legacy -> modern). */
     private static final Map<String, String> ENTITY_RENAMES = Map.ofEntries(
             Map.entry("zombie_pigman", "zombified_piglin"), Map.entry("snowman", "snow_golem"),
@@ -473,6 +477,11 @@ public final class Registries1122 {
             ensureVanilla();
             Vanilla1122.ensureLoaded();
             V v = byName.get(key);
+            if (v == null && key != null && "minecraft".equals(key.getNamespace()) && type == legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.class) {
+                // the vanilla biomes are registered under their constant's name; 1.12 registered six of them under another (Open Terrain Generator asks for "ice_flats")
+                String constant = BIOME_REGISTRY_NAMES.get(key.getPath());
+                if (constant != null) v = byName.get(new ResourceLocation("minecraft", constant));
+            }
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && (type == Block.class || type == Item.class)) {
                 // a vanilla name nobody asked for through Blocks/Items yet
                 Object made = type == Block.class ? Vanilla1122.blockByName(key.getPath()) : Vanilla1122.itemByName(key.getPath());
