@@ -153,8 +153,18 @@ public final class RecipeCompat {
         }
     }
 
+    /**
+     * Forge's {@code fromJson(id, json, IContext)}: a serializer that overrides this one (it reads tags through the context) leaves the two-argument method a stub
+     * that returns null, because Forge only ever called the three-argument one.
+     */
+    private static java.lang.reflect.Method legacyWithContext(Object serializer) {
+        return legacy(serializer, "fromJson", net.minecraft.resources.ResourceLocation.class, com.google.gson.JsonObject.class, net.neoforged.neoforge.common.conditions.ICondition.IContext.class);
+    }
+
     /** {@code RecipeSerializer.fromJson(id, json)} on any serializer: the mod's legacy method, or the codec of a modern serializer. */
     public static Recipe fromJson(net.minecraft.world.item.crafting.RecipeSerializer serializer, net.minecraft.resources.ResourceLocation id, com.google.gson.JsonObject json) {
+        var withContext = legacyWithContext(serializer);
+        if (withContext != null) return (Recipe) invoke(withContext, serializer, id, json, net.neoforged.neoforge.common.conditions.ICondition.IContext.EMPTY);
         var m = legacy(serializer, "fromJson", net.minecraft.resources.ResourceLocation.class, com.google.gson.JsonObject.class);
         if (m != null) return (Recipe) invoke(m, serializer, id, json);
         com.mojang.serialization.DataResult<Object> r = serializer.codec().codec().parse(com.mojang.serialization.JsonOps.INSTANCE, json);
@@ -181,6 +191,7 @@ public final class RecipeCompat {
     /** {@code codec()} of a class that declares the legacy serializer methods (added by the translator): the JSON form read through {@code JsonOps}. */
     public static com.mojang.serialization.MapCodec codec(Object serializer) {
         var m = legacy(serializer, "fromJson", net.minecraft.resources.ResourceLocation.class, com.google.gson.JsonObject.class);
+        var withContext = legacyWithContext(serializer);
         return new com.mojang.serialization.MapCodec<Recipe>() {
             @Override
             public <T> java.util.stream.Stream<T> keys(com.mojang.serialization.DynamicOps<T> ops) {
@@ -189,14 +200,21 @@ public final class RecipeCompat {
 
             @Override
             public <T> com.mojang.serialization.DataResult<Recipe> decode(com.mojang.serialization.DynamicOps<T> ops, com.mojang.serialization.MapLike<T> input) {
-                if (m == null) return com.mojang.serialization.DataResult.error(() -> "The recipe serializer has no fromJson");
+                if (m == null && withContext == null) return com.mojang.serialization.DataResult.error(() -> "The recipe serializer has no fromJson");
                 try {
                     com.google.gson.JsonObject obj = new com.google.gson.JsonObject();
                     input.entries().forEach(p -> {
                         String k = ops.getStringValue(p.getFirst()).result().orElse(null);
                         if (k != null) obj.add(k, ops.convertTo(com.mojang.serialization.JsonOps.INSTANCE, p.getSecond()));
                     });
-                    Recipe made = (Recipe) invoke(m, serializer, UNKNOWN_ID, obj);
+                    Recipe made;
+                    if (withContext != null) {
+                        // the reload's own condition context (it knows the tags), when the ops carry it
+                        var context = net.neoforged.neoforge.common.conditions.ConditionalOps.retrieveContext().decode(ops, input).result().orElse(net.neoforged.neoforge.common.conditions.ICondition.IContext.EMPTY);
+                        made = (Recipe) invoke(withContext, serializer, UNKNOWN_ID, obj, context);
+                    } else {
+                        made = (Recipe) invoke(m, serializer, UNKNOWN_ID, obj);
+                    }
                     // 1.20.1 skipped a recipe the serializer returned null for (a condition that does not hold); 1.21.1 would keep a holder of null and crash
                     return made == null ? com.mojang.serialization.DataResult.error(() -> "The recipe serializer returned no recipe") : com.mojang.serialization.DataResult.success(made);
                 } catch (RuntimeException e) {
