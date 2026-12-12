@@ -2363,14 +2363,15 @@
    "mod": "Brutality",
    "reported_as": "Brutality 0.8.4 connector 0.5.6",
    "mc": "1.20.1",
-   "status": "crashes",
+   "status": "loads",
    "basis": "label",
    "details": "game crashes",
    "lc": "",
    "neoforge": "21.1.268",
    "link": "https://modrinth.com/mod/brutality-a-terramity-addon",
-   "date": "2026-12-11",
-   "open": true
+   "date": "2026-12-12",
+   "open": true,
+   "awaiting_retest": true
   }
  ]
 }
