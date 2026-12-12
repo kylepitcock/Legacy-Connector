@@ -2373,6 +2373,20 @@
    "date": "2026-12-12",
    "open": true,
    "awaiting_retest": true
+  },
+  {
+   "issue": 511,
+   "mod": "Roundabout GravityLivingEntityMixin rdbt$this crash",
+   "reported_as": "Roundabout 3.8.1 (1.20.1) GravityLivingEntityMixin rdbt$this crash",
+   "mc": "1.20.1",
+   "status": "crashes",
+   "basis": "form",
+   "details": "Cant know. It instantly crashes so Nothing works. It also doesn't generate a Crash log.",
+   "lc": "0.5.6-nightly.357.0360e22",
+   "neoforge": "21.1.268",
+   "link": "https://modrinth.com/mod/roundabout_the_jojo_mod",
+   "date": "2026-12-12",
+   "open": true
   }
  ]
 }
