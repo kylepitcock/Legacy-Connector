@@ -504,6 +504,17 @@ public abstract class EntityLivingBase extends Entity {
         }
     }
 
+    /**
+     * 1.7.10's per-tick action hook of every living entity (func_70626_be); a mod's {@code EntityLivingBase} subclass that is no mob (Portal Gun's
+     * turret looks for targets here) overrides it, and {@link #mcc$serverAiStep} is what the host calls.
+     */
+    protected void updateEntityActionState() {
+    }
+
+    public void mcc$serverAiStep() {
+        updateEntityActionState();
+    }
+
     public void onLivingUpdate() {
         if (attackTime > 0) --attackTime;
         // the modern update below does the walking; the count runs down as the 1.7.10 one did

@@ -1,0 +1,1 @@
+var t = G.t; "hasTarget=" + t.hasTarget + " target=" + t.target + " hasAttacked=" + t.hasAttacked + " fireTime=" + t.fireTime + " retraction=" + t.retraction + " searchTimer=" + t.searchTimer + " alive=" + t.isEntityAlive() + " zombieHealth=" + G.z.getHealth() + " yaw=" + t.rotationYaw + " tick=" + t.ticksExisted;
