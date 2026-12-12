@@ -262,6 +262,8 @@ public final class Vanilla1122 {
         // the plain and tipped arrows are ItemArrow itself (Forge's isInfinite tests the exact class), the spectral one its subclass
         if (modern instanceof net.minecraft.world.item.SpectralArrowItem) return new VanillaSpectralArrow();
         if (modern instanceof net.minecraft.world.item.ArrowItem) return new legacyconnector.v1_12_2.net.minecraft.item.ItemArrow();
+        // a spawn egg is an ItemMonsterPlacer to legacy code (Sync's treadmill tests the held item's class and reads the entity it names)
+        if (modern instanceof net.minecraft.world.item.SpawnEggItem egg) return new VanillaSpawnEgg(egg);
         var food = modern == null ? null : modern.components().get(net.minecraft.core.component.DataComponents.FOOD);
         if (food != null) {
             // mods cast vanilla food to ItemFood (Project Vibrant Journeys); 1.12 kept the modifier, 1.21 the absolute saturation
@@ -1009,6 +1011,23 @@ public final class Vanilla1122 {
 
     /** A vanilla item as a legacy object. */
     public static final class VanillaItem extends Item {
+    }
+
+    /**
+     * A vanilla spawn egg as 1.12's {@code ItemMonsterPlacer}. 1.12 stored the entity in the stack's {@code EntityTag}; the modern egg is one
+     * item per entity, so {@code getNamedIdFrom} falls back to the item's own entity.
+     */
+    public static final class VanillaSpawnEgg extends legacyconnector.v1_12_2.net.minecraft.item.ItemMonsterPlacer {
+        private final net.minecraft.world.item.SpawnEggItem egg;
+
+        VanillaSpawnEgg(net.minecraft.world.item.SpawnEggItem egg) {
+            this.egg = egg;
+        }
+
+        @Override
+        public ResourceLocation mcc$namedEntity() {
+            return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(egg.getType(new net.minecraft.world.item.ItemStack(egg)));
+        }
     }
 
     private static legacyconnector.v1_12_2.net.minecraft.item.Item.ToolMaterial toolMaterial(net.minecraft.world.item.Tier tier) {
