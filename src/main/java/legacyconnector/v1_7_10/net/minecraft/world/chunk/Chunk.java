@@ -211,9 +211,11 @@ public class Chunk {
     /** A chunk of 256-high column arrays, as legacy terrain generators build them. */
     public Chunk(World world, Block[] blocks, byte[] meta, int x, int z) {
         this(world, x, z, null);
-        this.mcc$blocks = blocks;
+        // 1.7.10's constructor copied the arrays into its storage at once: a provider that builds every chunk in one reused array (Realistic World Gen) must not
+        // see an earlier chunk change under it when the next one is generated
+        this.mcc$blocks = blocks.clone();
         this.mcc$height = Math.max(1, blocks.length / 256);
-        this.mcc$meta = meta == null ? new byte[blocks.length] : meta;
+        this.mcc$meta = meta == null ? new byte[blocks.length] : meta.clone();
         this.isTerrainPopulated = false;
         this.isLightPopulated = false;
     }
