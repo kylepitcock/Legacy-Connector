@@ -727,8 +727,7 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/thermal-expansion/files/all?page=1&pageSize=20&showAlphaFiles=show",
    "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "open": true
   },
   {
    "issue": 249,
@@ -2278,7 +2277,7 @@
    "lc": "",
    "neoforge": "21.1.268",
    "link": "https://www.curseforge.com/minecraft/mc-mods/sync/files/2682824",
-   "date": "2026-12-11",
+   "date": "2026-12-12",
    "open": true
   },
   {
