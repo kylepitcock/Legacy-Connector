@@ -36,6 +36,7 @@ public final class LegacyGuiTextures {
         } catch (IOException | RuntimeException e) {
             // a missing title texture keeps the missing texture
         }
+        containerSheets(out);
         try {
             BufferedImage sheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = sheet.createGraphics();
@@ -69,6 +70,39 @@ public final class LegacyGuiTextures {
             // legacy books keep the modern sheet, without arrows
         }
     }
+
+    /**
+     * Container sheets that vanilla 1.20.2 cut the animated parts out of (they became GUI sprites), put back at their 1.7.10 positions
+     * so legacy machines that bind the vanilla sheet by path and blit the flame, arrow or bubbles from it (IC2 Classic's Iron Furnace
+     * draws its burn and progress meters from {@code textures/gui/container/furnace.png}) show them. The background region is untouched.
+     */
+    static void containerSheets(Map<String, Supplier<byte[]>> out) {
+        compose(out, FURNACE, "textures/gui/container/furnace.png",
+                "textures/gui/sprites/container/furnace/lit_progress.png", 176, 0,
+                "textures/gui/sprites/container/furnace/burn_progress.png", 176, 14);
+        compose(out, BREWING, "textures/gui/container/brewing_stand.png",
+                "textures/gui/sprites/container/brewing_stand/brew_progress.png", 176, 0,
+                "textures/gui/sprites/container/brewing_stand/bubbles.png", 185, 0);
+    }
+
+    private static void compose(Map<String, Supplier<byte[]>> out, String target, String base, Object... sprites) {
+        try {
+            BufferedImage sheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = sheet.createGraphics();
+            draw(g, base, 0, 0);
+            for (int i = 0; i < sprites.length; i += 3) draw(g, (String) sprites[i], (Integer) sprites[i + 1], (Integer) sprites[i + 2]);
+            g.dispose();
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            ImageIO.write(sheet, "png", bytes);
+            byte[] png = bytes.toByteArray();
+            out.put("assets/minecraft/" + target, () -> png);
+        } catch (IOException | RuntimeException e) {
+            // the machine keeps the modern sheet, without the animated parts
+        }
+    }
+
+    static final String FURNACE = "textures/gui/legacy_furnace.png";
+    static final String BREWING = "textures/gui/legacy_brewing_stand.png";
 
     /** The rebuilt 1.7.10 book sheet ({@link TextureLocations} sends {@code textures/gui/book.png} here). */
     static final String BOOK = "textures/gui/legacy_book.png";
