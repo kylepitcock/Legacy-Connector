@@ -102,7 +102,11 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     private static final Map<String, String> GENERATED_MODELS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A block variant whose model a mod's own ModelLoader loads ({@code ns:path} is the model below models/, with the block/ folder). */
-    public record LoaderVariant(ResourceLocation block, int meta, String ns, String path, JsonObject source) {}
+    /** {@code state} is null for the variant of a metadata state, else the legacy state beyond the metadata whose variant it is (a connection state). */
+    public record LoaderVariant(ResourceLocation block, int meta, String ns, String path, JsonObject source, IBlockState state) {}
+
+    /** The state beyond a block's metadata whose variant is being resolved (see stateModels). */
+    private static final ThreadLocal<IBlockState> LOADER_STATE = new ThreadLocal<>();
 
     private static final List<LoaderVariant> LOADER_VARIANTS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -110,7 +114,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
      * A submodel of a block variant whose model a mod's own ModelLoader loads (Forge's "submodel": drawn in addition to the variant's model;
      * The Betweenlands' poison ivy has a blank model and one submodel per connected side). {@code index} is the order in the variant.
      */
-    public record LoaderSub(ResourceLocation block, int meta, int index, String ns, String path, JsonObject source) {}
+    public record LoaderSub(ResourceLocation block, int meta, int index, String ns, String path, JsonObject source, IBlockState state) {}
 
     private static final List<LoaderSub> LOADER_SUBS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -1047,10 +1051,13 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             if (metaLocations.contains(name) || !done.add(name)) continue;
             String key = "state_" + n++;
             Res r;
+            LOADER_STATE.set(state);
             try {
                 r = multipart ? resolveMultipart(original, id, state, key, out) : resolveState(original, id, state, mapped == null ? null : mapped.get(state), key, out);
             } catch (RuntimeException e) {
                 continue;
+            } finally {
+                LOADER_STATE.remove();
             }
             if (r.fallback != null) continue; // nothing better than the model of its metadata
             // the state's own textures may live outside blocks/ and items/ (Betweenlands' puddles: fluids/); the metadata's states listed only theirs
@@ -1265,6 +1272,48 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         return acc != null && (!acc.subs.isEmpty() || (!acc.alts.isEmpty() && acc.alts.get(0).has("model")));
     }
 
+    private static int gcd(int a, int b) {
+        return b == 0 ? a : gcd(b, a % b);
+    }
+
+    /** The number of models an alternative with submodels stands for: the entries of its (first) list submodel, else one. */
+    private static int altSubChoices(JsonObject alt) {
+        if (!alt.has(ALT_SUBS)) return 1;
+        for (JsonElement e : alt.getAsJsonArray(ALT_SUBS)) if (e.isJsonArray() && e.getAsJsonArray().size() > 1) return Math.min(16, e.getAsJsonArray().size());
+        return 1;
+    }
+
+    /**
+     * One composite model of an alternative and its submodels (choice {@code choice} of the list one), written as a model file: the variant's model
+     * and each submodel are children, turned as a blockstate variant turns them. Null when no child resolves.
+     */
+    private static JsonObject altComposite(JsonObject alt, JsonObject base, ResourceLocation id, String key, int choice, Map<String, Supplier<byte[]>> out) {
+        List<JsonElement> pieces = new ArrayList<>();
+        pieces.add(base);
+        int n = 0;
+        JsonObject textures = alt.has("textures") && alt.get("textures").isJsonObject() ? alt.getAsJsonObject("textures") : null;
+        for (JsonElement e : alt.getAsJsonArray(ALT_SUBS)) {
+            JsonElement pick = e;
+            if (e.isJsonArray()) pick = e.getAsJsonArray().isEmpty() ? null : e.getAsJsonArray().get(Math.min(choice, e.getAsJsonArray().size() - 1));
+            if (pick == null || !pick.isJsonObject()) continue;
+            JsonObject sub = pick.getAsJsonObject();
+            if (textures != null) {
+                JsonObject merged = textures.deepCopy();
+                if (sub.has("textures") && sub.get("textures").isJsonObject()) for (var t : sub.getAsJsonObject("textures").entrySet()) merged.add(t.getKey(), t.getValue());
+                sub = sub.deepCopy();
+                sub.add("textures", merged);
+            }
+            JsonObject m = sub.has("model") ? blockModels(sub, id, key + "_sub" + n++, out) : null;
+            if (m != null) pieces.add(m);
+        }
+        ResourceLocation file = stateModelFile(id, key, pieces, out);
+        if (file == null) return null;
+        JsonObject variant = new JsonObject();
+        variant.addProperty("model", file.toString());
+        if (base.has("uvlock")) variant.add("uvlock", base.get("uvlock"));
+        return variant;
+    }
+
     /** Builds the model JSON of a merged variant, or a plain cube when no part of it can be drawn. */
     private static Res finish(Acc acc, ResourceLocation id, String key, String reason, Map<String, Supplier<byte[]>> out) {
         Res r = new Res();
@@ -1276,6 +1325,14 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         JsonArray alts = new JsonArray();
         String why = null;
         int i = 0;
+        int resolved = 0;
+        // an alternative with submodels of its own becomes one or more composite models (a list submodel: one per entry), so the weights are scaled
+        // to the least common multiple of the entry counts
+        int common = 1;
+        for (JsonObject a : acc.alts) {
+            int count = altSubChoices(a);
+            if (count > 1) common = Math.min(64, common / gcd(common, count) * count);
+        }
         for (JsonObject a : acc.alts) {
             JsonObject forge = a;
             if (a.has("model") && a.get("model").isJsonPrimitive() && a.get("model").getAsString().toLowerCase(java.util.Locale.ROOT).startsWith("forge:")) {
@@ -1284,7 +1341,21 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             }
             JsonObject m = forge == null || !forge.has("model") ? null : blockModels(forge, id, key + (acc.alts.size() > 1 ? "_" + i : ""), out);
             if (m != null) {
-                alts.add(m);
+                int count = altSubChoices(a);
+                if (a.has(ALT_SUBS) && !a.getAsJsonArray(ALT_SUBS).isEmpty()) {
+                    int weight = m.has("weight") && m.get("weight").isJsonPrimitive() ? Math.max(1, m.get("weight").getAsInt()) : 1;
+                    int scaled = weight * (common / Math.max(1, Math.min(count, common)));
+                    for (int c = 0; c < Math.min(count, common); c++) {
+                        JsonObject composite = altComposite(a, m, id, key + (acc.alts.size() > 1 ? "_" + i : "") + "_c" + c, c, out);
+                        if (composite == null) continue;
+                        composite.addProperty("weight", scaled);
+                        alts.add(composite);
+                    }
+                } else {
+                    if (common > 1) m.addProperty("weight", (m.has("weight") && m.get("weight").isJsonPrimitive() ? Math.max(1, m.get("weight").getAsInt()) : 1) * common);
+                    alts.add(m);
+                }
+                resolved++;
             } else if (why == null) {
                 why = forge != null && forge.has("model") ? "model " + forge.get("model").getAsString() + " not found" : "variant without a model";
             }
@@ -1302,7 +1373,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             JsonObject m = sub.has("model") ? blockModels(sub, id, key + "_sub" + r.parts.size(), out) : null;
             if (m != null) r.parts.add(m);
         }
-        if (alts.size() == acc.alts.size() && alts.size() > 0) {
+        if (resolved == acc.alts.size() && alts.size() > 0) {
             r.model = alts.size() == 1 ? alts.get(0) : alts;
         } else if (!r.parts.isEmpty() && !acc.alts.get(0).has("model")) {
             r.model = null; // only submodels
@@ -1386,14 +1457,6 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     private static void apply(Acc acc, JsonElement over) {
         if (over.isJsonArray()) {
             JsonArray arr = over.getAsJsonArray();
-            if (arr.size() > 1 && !hasSubmodel(arr.get(0))) {
-                // a weighted alternative that needs submodels drawn in addition (Betweenlands' carved spirit tree logs: the ends model plus carved
-                // sides) cannot be told from the other alternatives by a vanilla variant, whose parts are drawn for every pick: drawing the alternative
-                // without them left a log of end faces only, with holes where its neighbours cull
-                JsonArray kept = new JsonArray();
-                for (JsonElement e : arr) if (!hasSubmodel(e)) kept.add(e);
-                arr = kept;
-            }
             if (arr.size() == 0) return;
             if (arr.size() == 1) {
                 applyObject(acc, arr.get(0));
@@ -1402,22 +1465,18 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 acc.alts = new ArrayList<>();
                 for (JsonElement e : arr) {
                     JsonObject copy = base.deepCopy();
-                    if (e.isJsonObject()) mergeInto(copy, e.getAsJsonObject(), acc, acc.alts.isEmpty());
+                    if (e.isJsonObject()) mergeInto(copy, e.getAsJsonObject(), acc, false);
                     acc.alts.add(copy);
                 }
             } else {
                 for (int i = 0; i < acc.alts.size(); i++) {
                     JsonElement e = arr.get(i % arr.size());
-                    if (e.isJsonObject()) mergeInto(acc.alts.get(i), e.getAsJsonObject(), acc, i == 0);
+                    if (e.isJsonObject()) mergeInto(acc.alts.get(i), e.getAsJsonObject(), acc, false);
                 }
             }
         } else {
             applyObject(acc, over);
         }
-    }
-
-    private static boolean hasSubmodel(JsonElement e) {
-        return e != null && e.isJsonObject() && e.getAsJsonObject().has("submodel");
     }
 
     private static void applyObject(Acc acc, JsonElement over) {
@@ -1428,6 +1487,24 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     /** Textures and custom data merge, rotations add, submodels accumulate, every other key replaces. */
     private static void mergeInto(JsonObject into, JsonObject over, Acc acc, boolean collectSubs) {
         boolean sub = over.has("submodel");
+        if (sub && !collectSubs && !over.get("submodel").isJsonNull()) {
+            // a weighted alternative's own submodels (a list is a random pick among its entries): drawn with that alternative only
+            JsonArray own = into.has(ALT_SUBS) ? into.getAsJsonArray(ALT_SUBS) : new JsonArray();
+            JsonElement sm = over.get("submodel");
+            if (sm.isJsonPrimitive()) {
+                JsonObject entry = new JsonObject();
+                entry.addProperty("model", sm.getAsString());
+                copyRotation(entry, over);
+                if (over.has("uvlock")) entry.add("uvlock", over.get("uvlock"));
+                if (over.has("textures")) entry.add("textures", over.get("textures").deepCopy());
+                own.add(entry);
+            } else if (sm.isJsonObject()) {
+                for (var e : sm.getAsJsonObject().entrySet()) {
+                    if (e.getValue().isJsonObject() || e.getValue().isJsonArray()) own.add(e.getValue().deepCopy());
+                }
+            }
+            if (own.size() > 0) into.add(ALT_SUBS, own);
+        }
         if (sub && collectSubs) {
             JsonElement sm = over.get("submodel");
             if (sm.isJsonPrimitive()) {
@@ -1471,6 +1548,9 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             }
         }
     }
+
+    /** The submodels of one weighted alternative, while the variant is merged (objects, or arrays of the objects one is picked from). */
+    private static final String ALT_SUBS = "mcc$subs";
 
     /** The Forge transform of a merged variant, for its item model only (no block variant key). */
     private static final String ITEM_TRANSFORM = "mcc$transform";
@@ -2231,16 +2311,18 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         if (!modelResolves(modelNs, modelPath, out, 0)) {
             // a model no json file describes may belong to a mod's own ModelLoader (Immersive Engineering's "smartmodel/connector"): the
             // variant is baked from that loader at ModelEvent (CustomModels1122), the blockstate gets a plain cube until then
-            java.util.regex.Matcher meta = java.util.regex.Pattern.compile("meta_(\\d+)(_\\d+)?(_sub(\\d+))?").matcher(key);
-            if (meta.matches() && loaderAccepts(modelNs, modelPath)) {
-                int n = Integer.parseInt(meta.group(1));
-                if (meta.group(3) != null) {
-                    int index = Integer.parseInt(meta.group(4));
-                    if (LOADER_SUBS.stream().noneMatch(v -> v.block().equals(blockId) && v.meta() == n && v.index() == index)) {
-                        LOADER_SUBS.add(new LoaderSub(blockId, n, index, modelNs, modelPath, source.deepCopy()));
+            java.util.regex.Matcher meta = java.util.regex.Pattern.compile("(meta_(\\d+)|state_\\d+)(_\\d+)?(_sub(\\d+))?").matcher(key);
+            IBlockState ofState = key.startsWith("state_") ? LOADER_STATE.get() : null;
+            if (meta.matches() && loaderAccepts(modelNs, modelPath) && (ofState != null || meta.group(2) != null)) {
+                int n = meta.group(2) != null ? Integer.parseInt(meta.group(2)) : -1;
+                if (meta.group(4) != null) {
+                    int index = Integer.parseInt(meta.group(5));
+                    if (LOADER_SUBS.stream().noneMatch(v -> v.block().equals(blockId) && v.meta() == n && v.index() == index
+                            && java.util.Objects.equals(v.state(), ofState))) {
+                        LOADER_SUBS.add(new LoaderSub(blockId, n, index, modelNs, modelPath, source.deepCopy(), ofState));
                     }
-                } else if (LOADER_VARIANTS.stream().noneMatch(v -> v.block().equals(blockId) && v.meta() == n)) {
-                    LOADER_VARIANTS.add(new LoaderVariant(blockId, n, modelNs, modelPath, source.deepCopy()));
+                } else if (LOADER_VARIANTS.stream().noneMatch(v -> v.block().equals(blockId) && v.meta() == n && java.util.Objects.equals(v.state(), ofState))) {
+                    LOADER_VARIANTS.add(new LoaderVariant(blockId, n, modelNs, modelPath, source.deepCopy(), ofState));
                 }
                 return fallbackModel(blockId, source, key, out) instanceof JsonObject placeholder ? placeholder : null;
             }

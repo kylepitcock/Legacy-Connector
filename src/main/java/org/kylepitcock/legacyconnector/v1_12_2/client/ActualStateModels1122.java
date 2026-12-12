@@ -77,6 +77,15 @@ final class ActualStateModels1122 {
                         }
                     }
                 }
+                // a mod's loader model drawn for states beyond the metadata (connections): those states have models of their own
+                if (!putStates) {
+                    for (IBlockState state : block.getBlockState().getValidStates()) {
+                        if (CustomModels1122.isStateModel(own.get(state))) {
+                            putStates = true;
+                            break;
+                        }
+                    }
+                }
                 if (custom && !putStates) continue;
                 // every legacy state: its own model if it has one, else its metadata's model (1.12 had a variant for each)
                 Map<IBlockState, BakedModel> byState = new HashMap<>();
