@@ -41,7 +41,7 @@ public class OpenGlHelper {
     }
 
     public static void glBlendFunc(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
-        RenderContext.setBlendFunc(srcRgb, dstRgb);
+        RenderContext.setBlendFunc(srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
         RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
     }
@@ -153,6 +153,7 @@ public class OpenGlHelper {
      */
     public static void func_153171_g(int target, int framebuffer) {
         if (!RenderSystem.isOnRenderThread()) return;
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.flushPending();
         if (framebuffer == 0) {
             var main = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
             if (main != null) framebuffer = main.frameBufferId;

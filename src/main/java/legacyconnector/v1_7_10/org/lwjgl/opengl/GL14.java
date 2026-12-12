@@ -157,7 +157,10 @@ public class GL14 extends org.lwjgl.opengl.GL14 {
     }
 
     public static void glBlendFuncSeparate(int p0, int p1, int p2, int p3) {
-        if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL14.glBlendFuncSeparate(p0, p1, p2, p3);
+        if (!RenderSystem.isOnRenderThread()) return;
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setBlendFunc(p0, p1, p2, p3);
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
+        org.lwjgl.opengl.GL14.glBlendFuncSeparate(p0, p1, p2, p3);
     }
 
     public static void glWindowPos2i(int p0, int p1) {

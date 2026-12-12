@@ -155,6 +155,8 @@ public final class RenderContext {
         boolean lightmap = true;
         boolean legacyDepthTest = true;
         int blendSrc = 770, blendDst = 771; // GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA
+        /** glBlendFuncSeparate's alpha factors when they differ from the colour ones (and from the default 1, 0); -1 otherwise. */
+        int blendSrcA = -1, blendDstA = -1;
         int depthFunc = 515; // GL_LEQUAL
         boolean depthWrite = true;
         int colorWrite = 0xF; // r, g, b, a bits
@@ -288,6 +290,17 @@ public final class RenderContext {
 
     static State state() {
         return st();
+    }
+
+    /**
+     * Draws the geometry batched so far into the render target bound now. A legacy renderer that draws into its own framebuffer and
+     * then binds another one (1.12.2 Betweenlands' sky rift draws the Overworld sky into an offscreen target) must not have that
+     * geometry land in the next target when the batch is drawn at the end of the frame.
+     */
+    public static void flushPending() {
+        if (!RenderSystem.isOnRenderThread()) return;
+        State s = st();
+        if (s != null && s.frames != null && !s.frames.isEmpty()) flushBatch(s);
     }
 
     private static Deque<Frame> frames() {
@@ -989,8 +1002,32 @@ public final class RenderContext {
         s.depthTest = on;
     }
 
-    public static void setBlendFunc(int src, int dst) {
+    /** glBlendFuncSeparate: the alpha channel takes its own factors (the sky rift of The Betweenlands carves a mask into a target's alpha). */
+    public static void setBlendFunc(int src, int dst, int srcA, int dstA) {
         State s = st();
+        boolean same = srcA == src && dstA == dst || src == 770 && dst == 771 && srcA == 1 && dstA == 0;
+        int a = same ? -1 : srcA, b = same ? -1 : dstA;
+        if (a != s.blendSrcA || b != s.blendDstA) {
+            if (s.blend && gui(s) != null) flushBatch(s);
+            s.blendSrcA = a;
+            s.blendDstA = b;
+            // the colour pair below may be unchanged: force the update, the two pairs make one state
+            s.blendSrc = -2;
+        }
+        setBlendFunc(src, dst, true);
+    }
+
+    public static void setBlendFunc(int src, int dst) {
+        setBlendFunc(src, dst, false);
+    }
+
+    private static void setBlendFunc(int src, int dst, boolean keepAlpha) {
+        State s = st();
+        if (!keepAlpha) {
+            if (s.blendSrcA >= 0) s.blendSrc = -2;
+            s.blendSrcA = -1;
+            s.blendDstA = -1;
+        }
         if (src == s.blendSrc && dst == s.blendDst) return;
         // what a screen batched was drawn with the previous function (the function travels with the render type, see stated)
         if (s.blend && gui(s) != null) flushBatch(s);
@@ -1143,7 +1180,7 @@ public final class RenderContext {
     // covered the screen around the minimap instead. In a screen the legacy values travel with the render type, and a
     // change or a depth clear first draws what was batched under the previous state.
 
-    private record Stated(RenderType base, int depthFunc, boolean depthWrite, int colorWrite, int blendSrc, int blendDst) {}
+    private record Stated(RenderType base, int depthFunc, boolean depthWrite, int colorWrite, int blendSrc, int blendDst, int blendSrcA, int blendDstA) {}
     private static final java.util.Map<Stated, RenderType> STATED = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static void setDepthFunc(int func) {
@@ -1208,11 +1245,11 @@ public final class RenderContext {
         // Untextured world glows (AM2's lectern rays) must not occlude geometry behind their transparent edges.
         boolean depthState = (gui(s) != null || exactDepthState || itemMask(s, s.depthFunc)) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
                 || s.blend && !s.depthWrite;
-        boolean blendState = s.blend && (exactDepthState || s.blendSrc != 770 || s.blendDst != 771);
+        boolean blendState = s.blend && (exactDepthState || s.blendSrc != 770 || s.blendDst != 771 || s.blendSrcA >= 0);
         if (!depthState && !blendState) return base;
         // -1: the part is not carried, the base type's own state stays (a translucent type's depth writes are off)
         Stated key = new Stated(base, depthState ? s.depthFunc : -1, !depthState || s.depthWrite, depthState ? s.colorWrite : 0xF,
-                blendState ? s.blendSrc : -1, blendState ? s.blendDst : -1);
+                blendState ? s.blendSrc : -1, blendState ? s.blendDst : -1, blendState ? s.blendSrcA : -1, blendState ? s.blendDstA : -1);
         RenderType known = STATED.get(key);
         if (known != null) return known;
         return STATED.computeIfAbsent(key, k -> withBatchingClass(base, new RenderType(
@@ -1227,7 +1264,8 @@ public final class RenderContext {
                     }
                     if (k.blendSrc() >= 0) {
                         RenderSystem.enableBlend();
-                        RenderSystem.blendFunc(k.blendSrc(), k.blendDst());
+                        if (k.blendSrcA() >= 0) RenderSystem.blendFuncSeparate(k.blendSrc(), k.blendDst(), k.blendSrcA(), k.blendDstA());
+                        else RenderSystem.blendFunc(k.blendSrc(), k.blendDst());
                     }
                 }, () -> {
                     base.clearRenderState();
@@ -1627,7 +1665,7 @@ public final class RenderContext {
     /** Everything a display list's output depends on that it does not set itself: the emulated state at the call and the frame's light. */
     record BakeState(ResourceLocation texture, String sheet, boolean texture2d, boolean blend, boolean cull, boolean depthTest, boolean additive,
             boolean additiveAlpha, boolean lighting, boolean lightmap, boolean legacyDepthTest, boolean depthWrite, boolean lineMode,
-            boolean armorLayering, boolean exactDepthState, boolean compatPack, int forcedLight, int blendSrc, int blendDst, int depthFunc,
+            boolean armorLayering, boolean exactDepthState, boolean compatPack, int forcedLight, int blendSrc, int blendDst, int blendSrcA, int blendDstA, int depthFunc,
             int colorWrite, int light, int overlay, int kind, float r, float g, float b, float a) {}
 
     /** Calls that could not be baked by reason (1 no frame, 2 screen, 3 no buffers, 4 capture, 5 projection, 6 texture matrix, 7 texgen, 8 bounds, 9 matrix mode, 10 texture unit, 11 glBegin open, 12 item, 13 nested frames, 14 shadow pass); racy counts for logs. */
@@ -1673,7 +1711,7 @@ public final class RenderContext {
         }
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.cull, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
-                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a);
+                s.blendSrc, s.blendDst, s.blendSrcA, s.blendDstA, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a);
     }
 
     /** The caller's current pose (positions of a baked list are placed with it). */
@@ -1718,7 +1756,7 @@ public final class RenderContext {
     static BakeState withoutColor(BakeState k) {
         return new BakeState(k.texture(), k.sheet(), k.texture2d(), k.blend(), k.cull(), k.depthTest(), k.additive(), k.additiveAlpha(), k.lighting(), k.lightmap(),
                 k.legacyDepthTest(), k.depthWrite(), k.lineMode(), k.armorLayering(), k.exactDepthState(), k.compatPack(), k.forcedLight(), k.blendSrc(),
-                k.blendDst(), k.depthFunc(), k.colorWrite(), k.light(), k.overlay(), k.kind(), 0, 0, 0, 0);
+                k.blendDst(), k.blendSrcA(), k.blendDstA(), k.depthFunc(), k.colorWrite(), k.light(), k.overlay(), k.kind(), 0, 0, 0, 0);
     }
 
     /** Ends a baking run and puts the emulated state back as it was at the call (the list ran against it only to be recorded). */
@@ -1744,6 +1782,8 @@ public final class RenderContext {
         s.forcedLight = before.forcedLight();
         s.blendSrc = before.blendSrc();
         s.blendDst = before.blendDst();
+        s.blendSrcA = before.blendSrcA();
+        s.blendDstA = before.blendDstA();
         s.depthFunc = before.depthFunc();
         s.colorWrite = before.colorWrite();
         s.r = before.r();
@@ -1788,7 +1828,7 @@ public final class RenderContext {
     private static BakeState bakeStateNow(State s, Frame f) {
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.cull, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
-                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a);
+                s.blendSrc, s.blendDst, s.blendSrcA, s.blendDstA, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a);
     }
 
     // ------------------------------------------------------------------ matrix stack

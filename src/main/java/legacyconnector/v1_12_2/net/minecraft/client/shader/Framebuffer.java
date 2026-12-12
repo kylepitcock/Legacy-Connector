@@ -153,11 +153,15 @@ public class Framebuffer {
     }
 
     public void bindFramebuffer(boolean setViewport) {
-        if (mcc$target != null && renderThread()) mcc$target.bindWrite(setViewport);
+        if (mcc$target != null && renderThread()) {
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.flushPending();
+            mcc$target.bindWrite(setViewport);
+        }
     }
 
     public void unbindFramebuffer() {
         if (!renderThread()) return;
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.flushPending();
         if (mcc$target != null) mcc$target.unbindWrite();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
@@ -172,6 +176,7 @@ public class Framebuffer {
 
     public void framebufferClear() {
         if (mcc$target == null || !renderThread()) return;
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.flushPending();
         mcc$target.setClearColor(framebufferColor[0], framebufferColor[1], framebufferColor[2], framebufferColor[3]);
         mcc$target.clear(Minecraft.ON_OSX);
         if (!mcc$isMain) Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
