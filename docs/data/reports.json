@@ -640,8 +640,7 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/ic2-classic/files/8153677",
    "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "open": true
   },
   {
    "issue": 236,
@@ -1202,15 +1201,14 @@
    "mod": "The Betweenlands",
    "reported_as": "The Betweenlands The Betweenlands v3.9.6 (1.12.2)",
    "mc": "1.12.2",
-   "status": "crashes",
+   "status": "partial",
    "basis": "label",
    "details": "The game hang in the dimension. Not only that but the skybox render over the blocks of the game limiting the view to a small bubble some vegetation of the dimension does not render and appear transparent or the purple black box [debug.log](https://github.com/user-attachments/files/35052363/debug.log) [instance_audit.txt](https://github.com/user-attachments/files/35052365/instance_audit.txt)",
    "lc": "",
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/angry-pixel-the-betweenlands-mod/files/all?page=1&pageSize=20&showAlphaFiles=show",
-   "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "date": "2026-12-12",
+   "open": true
   },
   {
    "issue": 317,
@@ -1314,8 +1312,7 @@
    "neoforge": "21.1.266",
    "link": "",
    "date": "2026-12-11",
-   "open": true,
-   "awaiting_retest": true
+   "open": true
   },
   {
    "issue": 325,
