@@ -406,6 +406,17 @@ public class Block {
         return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaBlockConstants.get(getClass(), "func_149686_d", 1) != 0;
     }
 
+    /**
+     * The modern state a vanilla block wrapped as a plain Block stands for: its modern block (also set for a modern-only block, which has
+     * no legacy id: copper ore and deepslate read as air here and were no solid cube, so Railcraft's tunnel bore laid no track on them),
+     * else the state of its legacy id.
+     */
+    private net.minecraft.world.level.block.state.BlockState mcc$plainVanillaState() {
+        if (mcc$modern != null) return mcc$modern.defaultBlockState();
+        if (mcc$vanilla.modern() instanceof net.minecraft.world.level.block.Block b) return b.defaultBlockState();
+        return org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+    }
+
     /** A vanilla block wrapped as a plain Block: the constant table only knows Block's own defaults for it. */
     private boolean mcc$plainVanilla() {
         return mcc$vanilla != null && getClass() == Block.class;
@@ -418,8 +429,7 @@ public class Block {
     private boolean mcc$modernSolid(boolean fallback) {
         if (mcc$vanilla == null) return fallback;
         try {
-            var state = mcc$modern != null ? mcc$modern.defaultBlockState()
-                    : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+            var state = mcc$plainVanillaState();
             if (state == null) return fallback;
             return state.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
         } catch (RuntimeException e) {
@@ -1144,8 +1154,7 @@ public class Block {
         // wires of legacy mods (RedLogic) only connect to blocks that answer true
         if (mcc$plainVanilla()) {
             try {
-                var state = mcc$modern != null ? mcc$modern.defaultBlockState()
-                        : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+                var state = mcc$plainVanillaState();
                 return state != null && state.isSignalSource();
             } catch (RuntimeException ignored) {
                 // not bridged yet: no power source
@@ -1177,8 +1186,7 @@ public class Block {
     /** The power this vanilla block gives by itself, whatever stands at the position: 1.7.10's own method of the block class. */
     private int mcc$ownSignal(int side, boolean strong) {
         try {
-            var state = mcc$modern != null ? mcc$modern.defaultBlockState()
-                    : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+            var state = mcc$plainVanillaState();
             if (state == null) return 0;
             var dir = net.minecraft.core.Direction.from3DDataValue(side);
             var empty = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
