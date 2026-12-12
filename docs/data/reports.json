@@ -727,7 +727,8 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/thermal-expansion/files/all?page=1&pageSize=20&showAlphaFiles=show",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 249,
@@ -1145,7 +1146,8 @@
    "neoforge": "21.1.265",
    "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 312,
@@ -1681,7 +1683,8 @@
    "neoforge": "21.1.265",
    "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 383,
@@ -2374,14 +2377,15 @@
    "mod": "Roundabout GravityLivingEntityMixin rdbt$this crash",
    "reported_as": "Roundabout 3.8.1 (1.20.1) GravityLivingEntityMixin rdbt$this crash",
    "mc": "1.20.1",
-   "status": "crashes",
+   "status": "loads",
    "basis": "label",
    "details": "Cant know. It instantly crashes so Nothing works. It also doesn't generate a Crash log.",
    "lc": "",
    "neoforge": "21.1.268",
    "link": "https://modrinth.com/mod/roundabout_the_jojo_mod",
    "date": "2026-12-12",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   }
  ]
 }
