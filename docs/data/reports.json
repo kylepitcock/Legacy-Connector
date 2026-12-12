@@ -2404,6 +2404,20 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/botania/files/8901969",
    "date": "2026-12-12",
    "open": true
+  },
+  {
+   "issue": 515,
+   "mod": "YAFNAFM and YAFNAFMEA main extra additions",
+   "reported_as": "YAFNAFM and YAFNAFMEA 2.0.0 (main mod) 1.0.0 (extra additions mod) (1.20.1)",
+   "mc": "1.20.1",
+   "status": "fails",
+   "basis": "form",
+   "details": "game loads, nothing happens, just the average mods I also installed",
+   "lc": "5.6 I think? It was the most recent one",
+   "neoforge": "1.21.1",
+   "link": "https://modrinth.com/mod/yet-another-fnaf-mod and https://modrinth.com/mod/yafnafmod2",
+   "date": "2026-12-12",
+   "open": true
   }
  ]
 }
