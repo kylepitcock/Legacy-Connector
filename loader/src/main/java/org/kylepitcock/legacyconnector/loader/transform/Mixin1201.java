@@ -117,6 +117,10 @@ final class Mixin1201 {
         // class level: string targets
         fixAnnotation(mixin, ctx);
         targets = targets(mixin);
+        // a Minecraft interface 1.21.1 removed (1.20.1 RiderShieldingMount): the target class would fail to load when Mixin adds it, which takes the game down at its bootstrap
+        if (node.interfaces != null && (node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) == 0) {
+            node.interfaces.removeIf(i -> i.startsWith("net/minecraft/") && isMissing(i, h));
+        }
         for (MethodNode m : node.methods) {
             fixAll(m.invisibleAnnotations, ctx);
             fixAll(m.visibleAnnotations, ctx);

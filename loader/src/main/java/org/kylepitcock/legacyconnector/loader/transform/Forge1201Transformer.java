@@ -861,6 +861,8 @@ public final class Forge1201Transformer {
         if (modCtors > 0) result.notes.add("@Mod constructor taking FMLJavaModLoadingContext: a (IEventBus, ModContainer) constructor was generated for NeoForge");
         int subscribersMoved = Subscribers1201.apply(nodes);
         if (subscribersMoved > 0) result.notes.add("Event subscriber classes with instance handlers: " + subscribersMoved + " registered by the main class for their static handlers (Forge ignored the instance ones)");
+        int mixinHelpers = MixinPrivateHelpers1201.apply(nodes);
+        if (mixinHelpers > 0) result.notes.add("Mixins: " + mixinHelpers + " private helper method(s) renamed because another mixin of the mod declares the same method non-private (NeoForge's Mixin fails the target class when both merge)");
         Mixin1201.redirectStandIns(nodes, mixinStats);
         for (ClassNode node : nodes) {
             int foreign = ForeignMixinRef1201.apply(node, jarClasses, peerNames, McMembers1201::hasClass);
