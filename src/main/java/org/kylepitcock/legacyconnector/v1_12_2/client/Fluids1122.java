@@ -132,12 +132,12 @@ public final class Fluids1122 {
                 var block = legacy.getBlock();
                 var handler = block == null ? null : Colors1122.blocks().mcc$handler(block);
                 if (handler != null && getter != null && pos != null) {
-                    int color = handler.colorMultiplier(block.getDefaultState(), org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.access(getter),
+                    int color = handler.colorMultiplier(block.getDefaultState(), Colors1122.world(), // the client world, as block colour handlers get it (a chunk region has no biomes of its own)
                             new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ()), 0);
                     if (color != -1) return opaque(color);
                 }
             } catch (RuntimeException | LinkageError e) {
-                // the fluid's own colour
+                RenderErrors1122.report("a legacy block colour handler of a fluid", e);
             }
             return getTintColor();
         }
