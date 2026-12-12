@@ -1362,12 +1362,29 @@ public class LegacyBlockAdapter extends net.minecraft.world.level.block.Block {
         }
     }
 
+    /**
+     * 1.4.7 to 1.6.4 pick block (the client's middle click): a block whose item has subtypes and whose mod says nothing of the pick damage
+     * (no damageDropped, getDamageValue, idPicked or getPickBlock) is picked as the subtype of its own metadata. The base getDamageValue answers
+     * damageDropped(meta), which is 0 for such a block, so every Forestry ore picked as apatite.
+     */
+    private boolean metadataPicks(legacyconnector.v1_7_10.net.minecraft.item.Item item) {
+        if (!item.getHasSubtypes() || !(item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock)
+                || legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockFromItem(item) != legacy) return false;
+        if (!legacyconnector.v1_6_4.net.minecraft.util.Ids.idEraClass(legacy.getClass())) return false;
+        return !overrides(legacy, "damageDropped", int.class) && !overrides(legacy, "getDamageValue", World.class, int.class, int.class, int.class)
+                && !overrides(legacy, "idPicked", World.class, int.class, int.class, int.class);
+    }
+
     @Override
     public net.minecraft.world.item.ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         if (level instanceof LevelAccessor acc) {
             World w = world(acc);
             var item = legacy.getItem(w, pos.getX(), pos.getY(), pos.getZ());
-            if (item != null) return new ItemStack(item, 1, legacy.getDamageValue(w, pos.getX(), pos.getY(), pos.getZ())).mcc$modern();
+            if (item != null) {
+                int damage = legacy.getDamageValue(w, pos.getX(), pos.getY(), pos.getZ());
+                if (damage == 0 && metadataPicks(item)) damage = w.getBlockMetadata(pos.getX(), pos.getY(), pos.getZ());
+                return new ItemStack(item, 1, damage).mcc$modern();
+            }
         }
         return super.getCloneItemStack(level, pos, state);
     }
