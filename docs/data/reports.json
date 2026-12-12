@@ -154,14 +154,14 @@
    "mod": "Kindred Legacy",
    "reported_as": "Kindred Legacy pre-1.3_1 (1.12.2)",
    "mc": "1.12.2",
-   "status": "partial",
+   "status": "works",
    "basis": "label",
    "details": "Most of the mod works as of about two weeks since making this initial post, so I'm going to remove the comments for \"working\" things and leave only issues. Issues that have been stricken through have been fixed; I think it's neat to see a log of resolved problems. - ~Vastaya Ninetales is unable to summon fireballs below y=0~ - ~Foxfire Zorua is unable to summon foxfires when not exposed to skylig…",
    "lc": "",
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/kindred-legacy",
-   "date": "2026-12-11",
-   "open": true
+   "date": "2026-12-12",
+   "open": false
   },
   {
    "issue": 114,
@@ -1461,7 +1461,8 @@
    "neoforge": "21.1.267",
    "link": "https://www.curseforge.com/minecraft/mc-mods/gtce-tj-edition",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 345,
@@ -1528,14 +1529,14 @@
    "mod": "ExtrabiomesXL",
    "reported_as": "ExtrabiomesXL 3.11.0 (1.4.7)",
    "mc": "1.4.7",
-   "status": "partial",
+   "status": "works",
    "basis": "label",
    "details": "The Biomes, trees, plants and blocks spawn The modded biomes seem small and in long thin bands but that's a hard thing to check <img width=\"1920\" height=\"1009\" alt=\"ExtrabiomesXL Alpine\" src=\"https://github.com/user-attachments/assets/97af043d-2fb2-4f22-8164-d0c46257c784\" /> <img width=\"1920\" height=\"1009\" alt=\"ExtrabiomesXL Autumn Woods\" src=\"https://github.com/user-attachments/assets/21e7ceae-d…",
    "lc": "",
    "neoforge": "21.1.265",
    "link": "https://www.feed-the-beast.com/modpacks/70-direwolf20-147/mods",
-   "date": "2026-12-11",
-   "open": true
+   "date": "2026-12-12",
+   "open": false
   },
   {
    "issue": 359,
@@ -2282,7 +2283,7 @@
    "neoforge": "21.1.268",
    "link": "https://www.curseforge.com/minecraft/mc-mods/sync/files/2682824",
    "date": "2026-12-11",
-   "open": false
+   "open": true
   },
   {
    "issue": 502,
