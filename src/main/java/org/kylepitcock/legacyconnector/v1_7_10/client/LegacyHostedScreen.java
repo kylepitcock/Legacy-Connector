@@ -95,9 +95,18 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         RenderContext.beginGui(graphics);
         RenderContext.mcc$beginScreenDepth(); // 1.7.10's screen depth state: cleared depth, depth test on
         sidePanels.begin(leftPos, imageWidth, width);
+        // the legacy GUI draws the stack on the mouse with its full count: during a drag split it shows what stays in hand (63 dragged over
+        // five slots showed 63, not 3). The container's stack is swapped for the remainder for the length of the draw.
+        net.minecraft.world.item.ItemStack realCarried = menu.getCarried();
+        boolean swapped = false;
+        if (held != null && draggedOver.size() > 1 && !realCarried.isEmpty()) {
+            menu.setCarried(realCarried.copyWithCount(dragRemainder(realCarried)));
+            swapped = true;
+        }
         try {
             failed = !ScreenGuard.run(this, () -> legacy.drawScreen(mouseX, mouseY, partialTick));
         } finally {
+            if (swapped) menu.setCarried(realCarried);
             sidePanels.end();
             RenderContext.end();
             com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
@@ -125,6 +134,19 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     /** What the legacy GUI drew beside its window (Forestry's ledgers) in the last frame, as {x, y, width, height}. */
     public java.util.List<int[]> sidePanelAreas() {
         return sidePanels.areas();
+    }
+
+    /** What stays in hand while the held stack is dragged over the slots (the modern screen's quickCraftingRemainder). */
+    private int dragRemainder(net.minecraft.world.item.ItemStack carried) {
+        if (held.button() == 2) return carried.getMaxStackSize();
+        int remainder = carried.getCount();
+        int place = net.minecraft.world.inventory.AbstractContainerMenu.getQuickCraftPlaceCount(draggedOver, held.button(), carried);
+        for (var slot : draggedOver) {
+            int have = slot.getItem().isEmpty() ? 0 : slot.getItem().getCount();
+            int max = Math.min(carried.getMaxStackSize(), slot.getMaxStackSize(carried));
+            remainder -= Math.min(place + have, max) - have;
+        }
+        return Math.max(remainder, 0);
     }
 
     /** The slots of a drag split: highlighted, each with the item and the count it gets when the button is released. */
