@@ -110,6 +110,7 @@ final class Mixin1201 {
         if (mixin == null) return 0;
         st.mixinClasses++;
         List<String> targets = targets(mixin);
+        st.unusedShadowsRemoved += detachCapabilityProviderSuper(node);
         Ctx ctx = new Ctx(srg, t, targets, st, forge);
         // the refmap's 1.20.1 descriptors of the selectors, read before the strings are rewritten
         java.util.Map<AnnotationNode, List<String>> hints = InjectionRepair.refmapHints(node, st.refmaps.get(node.name), d -> mapDescriptor(d, t));
@@ -431,6 +432,32 @@ final class Mixin1201 {
         }
         node.methods.removeAll(gone);
         return gone.size();
+    }
+
+    private static final String CAPABILITY_PROVIDER = "legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/CapabilityProvider";
+
+    /**
+     * A 1.20.1 mixin into Entity / BlockEntity / ItemStack / Level declares {@code extends CapabilityProvider<Target>}, the superclass those classes have in Forge, so
+     * that its code compiles against them. In 1.21.1 none of them has it, and Mixin refuses a mixin whose superclass is not in the target's hierarchy (the whole mixin
+     * is lost, with the interfaces it makes the target implement). A mixin class is never instantiated: its superclass becomes Object and its constructor calls
+     * Object's. Returns 1 when it changed the class.
+     */
+    static int detachCapabilityProviderSuper(ClassNode node) {
+        if (!CAPABILITY_PROVIDER.equals(node.superName) || (node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0) return 0;
+        node.superName = "java/lang/Object";
+        for (MethodNode m : node.methods) {
+            if (!m.name.equals("<init>")) continue;
+            for (org.objectweb.asm.tree.AbstractInsnNode in : m.instructions.toArray()) {
+                if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi && mi.getOpcode() == org.objectweb.asm.Opcodes.INVOKESPECIAL && mi.owner.equals(CAPABILITY_PROVIDER) && mi.name.equals("<init>")) {
+                    Type[] args = Type.getArgumentTypes(mi.desc);
+                    org.objectweb.asm.tree.InsnList pops = new org.objectweb.asm.tree.InsnList();
+                    for (int i = args.length - 1; i >= 0; i--) pops.add(new org.objectweb.asm.tree.InsnNode(args[i].getSize() == 2 ? org.objectweb.asm.Opcodes.POP2 : org.objectweb.asm.Opcodes.POP));
+                    m.instructions.insertBefore(mi, pops);
+                    m.instructions.set(mi, new org.objectweb.asm.tree.MethodInsnNode(org.objectweb.asm.Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false));
+                }
+            }
+        }
+        return 1;
     }
 
     /** An injector handler that no other code of the mixin refers to, so it can be removed on its own. */
