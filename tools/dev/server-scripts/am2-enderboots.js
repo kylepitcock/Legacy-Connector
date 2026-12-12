@@ -18,6 +18,9 @@ if (tick == 0) {
   _out("armorInventory[0]=" + ai[0] + " len=" + ai.length);
   sp.setOnGround(true);
   sp.jumpFromGround();
+  var BL = T("am2.buffs.BuffList");
+  ["agility", "leap", "entangled", "haste"].forEach(function (n) { try { _out("potion " + n + " id=" + BL[n].field_76415_H + " active=" + lp.isPotionActive(BL[n].field_76415_H)); } catch (e) { _out("potion " + n + " EXC " + e); } });
+  _out("instanceof EntityPlayer(am2 view)=" + (lp instanceof T("legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer")) + " flipRotation=" + EP.For(lp).getFlipRotation());
   _out("flipped after sneak-jump(real) " + EP.For(lp).getIsFlipped());
   var JE = T("legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingEvent$LivingJumpEvent");
   T("legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge").EVENT_BUS.post(new JE(lp));
