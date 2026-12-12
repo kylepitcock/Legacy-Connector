@@ -198,3 +198,5 @@ net/neoforged/neoforge/event/EventHooks.onFinalizeSpawnSpawner(Lnet/minecraft/wo
 net/neoforged/neoforge/event/EventHooks.doPlayerHarvestCheck(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/block/state/BlockState;Z)Z	Tail.doPlayerHarvestCheck
 # dungeon (monster room) spawner mobs are a data map in 1.21.1
 net/neoforged/neoforge/common/DungeonHooks.addDungeonMob(Lnet/minecraft/world/entity/EntityType;I)F	addDungeonMob
+net/neoforged/fml/loading/LoadingModList.getModFileById(Ljava/lang/String;)Lnet/neoforged/fml/loading/moddiscovery/ModFileInfo;	Tail.loadingFileById
+net/neoforged/fml/loading/moddiscovery/ModFileInfo.versionString()Ljava/lang/String;	Tail.modFileVersionString

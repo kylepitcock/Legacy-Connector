@@ -341,6 +341,22 @@ public final class ForgeApiTail1201 {
         return loading != null && loading.getModFileById(modId) != null;
     }
 
+    /**
+     * {@code LoadingModList.getModFileById("forge")}: Forge's own mod file (a mixin config plugin reading the Forge version before deciding which compatibility mixins
+     * apply). NeoForge's file is the same thing under the id {@code neoforge}; its version is answered as the Forge 1.20.1 build ({@link #modFileVersionString}).
+     */
+    public static net.neoforged.fml.loading.moddiscovery.ModFileInfo loadingFileById(net.neoforged.fml.loading.LoadingModList list, String modId) {
+        return list.getModFileById("forge".equals(modId) ? "neoforge" : modId);
+    }
+
+    /** {@code ModFileInfo.versionString()}: NeoForge's own file reports the Forge 1.20.1 version (mods gate on "47.x or higher"), any other file its own. */
+    public static String modFileVersionString(net.neoforged.fml.loading.moddiscovery.ModFileInfo file) {
+        for (var mod : file.getMods()) {
+            if ("neoforge".equals(mod.getModId())) return legacyconnector.v1_20_1.net.minecraftforge.versions.forge.ForgeVersion.FORGE_VERSION;
+        }
+        return file.versionString();
+    }
+
     /** {@code ModList.get().getModFileById(id)}, with the same early fallback as {@link #modListIsLoaded}. */
     public static net.neoforged.neoforgespi.language.IModFileInfo modListFileById(net.neoforged.fml.ModList list, String modId) {
         if (list != null) return list.getModFileById(modId);

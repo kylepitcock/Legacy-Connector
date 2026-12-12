@@ -58,6 +58,8 @@ final class Mixin1201 {
         int unusedShadowsRemoved;
         /** old descriptors from the jar's refmaps (mixin class to annotation string to descriptor), set by the transformer before the classes are processed */
         Map<String, Map<String, String>> refmaps = Map.of();
+        /** the whole refmap values (mixin class to annotation string to SRG member text), for accessors/invokers whose name is implied by the handler's name */
+        Map<String, Map<String, String>> refmapNames = Map.of();
 
         /**
          * What the proof dropped, for the run-time degraded summary: line 1 the one-line summary (counts and the first targets), then one line per dropped
@@ -130,6 +132,7 @@ final class Mixin1201 {
             fixAll(f.visibleAnnotations, ctx);
         }
         for (MethodNode m : node.methods) defineSynchedDataHandler(m);
+        for (MethodNode m : node.methods) nameImpliedAccessor(m, st.refmapNames.get(node.name), ctx);
         // chat injections whose 1.21.1 target dropped or added parameters keep their original handler behind an adapter (ChatMixin1201)
         if (targets.size() == 1) st.stringsMoved += ChatMixin1201.apply(node, targets.get(0));
         if (targets.size() == 1) {
@@ -612,6 +615,48 @@ final class Mixin1201 {
         m.instructions.insert(head);
         m.maxLocals++;
         m.maxStack = Math.max(m.maxStack, 1);
+    }
+
+    /**
+     * An {@code @Accessor}/{@code @Invoker} without a value takes its target name from the method name ({@code callPutOption} to {@code putOption}), and the
+     * refmap (dropped from the config: 1.21.1 runs with Mojang names) is what turned that implied name into the SRG one. Multi-loader mods (Pehkui) write the
+     * Yarn-style name there, so without the refmap it names nothing in the target: the invoker is written into the annotation as the Mojang name.
+     */
+    private static void nameImpliedAccessor(MethodNode m, Map<String, String> names, Ctx ctx) {
+        if (names == null || names.isEmpty()) return;
+        for (List<AnnotationNode> list : java.util.Arrays.asList(m.invisibleAnnotations, m.visibleAnnotations)) {
+            if (list == null) continue;
+            for (AnnotationNode a : list) {
+                boolean invoker = "Lorg/spongepowered/asm/mixin/gen/Invoker;".equals(a.desc);
+                if (!invoker && !"Lorg/spongepowered/asm/mixin/gen/Accessor;".equals(a.desc)) continue;
+                if (a.values != null) { boolean has = false; for (int i = 0; i < a.values.size(); i += 2) has |= "value".equals(a.values.get(i)); if (has) continue; }
+                String implied = impliedName(m.name, invoker);
+                String ref = implied == null ? null : names.get(implied);
+                if (ref == null) continue;
+                String mapped = mapMember(ref, ctx);
+                int paren = mapped.indexOf('(');
+                int colon = mapped.indexOf(':');
+                int end = paren >= 0 ? paren : colon >= 0 ? colon : mapped.length();
+                int semi = mapped.startsWith("L") ? mapped.indexOf(';') : -1;
+                String name = mapped.substring(semi >= 0 && semi < end ? semi + 1 : 0, end);
+                if (name.isEmpty() || name.equals(implied)) continue;
+                if (a.values == null) a.values = new ArrayList<>();
+                a.values.add("value");
+                a.values.add(name);
+                ctx.st.membersRenamed++;
+            }
+        }
+    }
+
+    private static String impliedName(String method, boolean invoker) {
+        String[] prefixes = invoker ? new String[] {"call", "invoke"} : new String[] {"get", "set", "is"};
+        for (String p : prefixes) {
+            if (method.startsWith(p) && method.length() > p.length() && Character.isUpperCase(method.charAt(p.length()))) {
+                String rest = method.substring(p.length());
+                return Character.toLowerCase(rest.charAt(0)) + rest.substring(1);
+            }
+        }
+        return null;
     }
 
     private static boolean isMissing(String target, Mc1201Hierarchy h) {
