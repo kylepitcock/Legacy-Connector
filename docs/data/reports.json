@@ -2390,6 +2390,20 @@
    "date": "2026-12-12",
    "open": true,
    "awaiting_retest": true
+  },
+  {
+   "issue": 513,
+   "mod": "Botania",
+   "reported_as": "Botania (1.20.1)",
+   "mc": "1.20.1",
+   "status": "crashes",
+   "basis": "form",
+   "details": "- Game crashes.",
+   "lc": "0.5.6",
+   "neoforge": "21.1.265",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/botania/files/8901969",
+   "date": "2026-12-12",
+   "open": true
   }
  ]
 }
