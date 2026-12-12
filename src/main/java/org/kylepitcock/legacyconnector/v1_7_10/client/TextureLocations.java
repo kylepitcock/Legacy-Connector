@@ -16,6 +16,8 @@ public final class TextureLocations {
             // the book sheet with its page arrows, rebuilt by LegacyGuiTextures
             Map.entry("textures/gui/book.png", LegacyGuiTextures.BOOK),
             Map.entry("textures/gui/title/minecraft.png", LegacyGuiTextures.TITLE),
+            Map.entry("textures/gui/container/furnace.png", LegacyGuiTextures.FURNACE),
+            Map.entry("textures/gui/container/brewing_stand.png", LegacyGuiTextures.BREWING),
             Map.entry("textures/gui/container/generic_54.png", "textures/gui/container/generic_54.png"),
             Map.entry("textures/entity/chest/normal.png", "textures/entity/chest/normal.png"),
             Map.entry("textures/entity/steve.png", "textures/entity/player/wide/steve.png"),
