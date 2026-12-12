@@ -77,6 +77,9 @@ public final class SilentFailureChecks {
         if (twin != null) expected.add(twin);
     }
 
+    /** Tags whose legacy items are added by what their blocks are (saplings, leaves, logs), not only by registrations (RecipeBridge.generateTags): extras are expected there. */
+    private static final java.util.Set<String> AUTO_TAGGED = java.util.Set.of("treeSapling", "treeLeaves", "logWood");
+
     private List<String> oreTagsPerSubtype() {
         List<String> out = new ArrayList<>();
         Map<net.minecraft.world.item.Item, Map<Integer, String>> byModern = new LinkedHashMap<>();
@@ -108,7 +111,7 @@ public final class SilentFailureChecks {
             for (net.minecraft.world.item.Item item : expected) checkedNamespaces.add(BuiltInRegistries.ITEM.getKey(item).getNamespace());
             for (net.minecraft.world.item.Item item : inTag) {
                 String ns = BuiltInRegistries.ITEM.getKey(item).getNamespace();
-                if (!expected.contains(item) && !ns.equals("minecraft") && checkedNamespaces.contains(ns)) out.add("tag of " + name + " holds " + BuiltInRegistries.ITEM.getKey(item) + " that no registration names");
+                if (!expected.contains(item) && !ns.equals("minecraft") && checkedNamespaces.contains(ns) && !AUTO_TAGGED.contains(name)) out.add("tag of " + name + " holds " + BuiltInRegistries.ITEM.getKey(item) + " that no registration names");
             }
         }
         for (var m : byModern.entrySet()) {
