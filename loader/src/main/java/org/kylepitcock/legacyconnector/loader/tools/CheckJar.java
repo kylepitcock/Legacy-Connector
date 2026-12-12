@@ -93,6 +93,7 @@ public final class CheckJar {
     }
 
     public static void main(String[] args) throws Exception {
+        BytecodeCheck.probeMissingAssign = !"false".equalsIgnoreCase(LoaderFlags.CHECK_VERIFY.get());
         // the bridges that need no modern mod (CoFH RF) are always active in the game: the shim replaces the shaded copies of their API
         LegacyVersion.setBridgedRoots(org.kylepitcock.legacyconnector.loader.LibraryBridges.KNOWN.stream().filter(b -> b.modernModId() == null)
                 .map(org.kylepitcock.legacyconnector.loader.LibraryBridges.Bridge::apiRoot).toList());
@@ -280,6 +281,8 @@ public final class CheckJar {
                     + result.links.stubbedMembers.size() + " synthesized members");
             if (jar.coreModClass != null) System.out.println("  coremod: " + jar.coreModClass + " (not executed)");
             for (String note : result.notes) System.out.println("  note: " + note);
+            for (String w : result.links.missingClassAssign) System.out.println("  warning: " + w);
+            if (!result.links.missingClassAssign.isEmpty()) { JsonArray wl = new JsonArray(); result.links.missingClassAssign.forEach(wl::add); rec.add("missingClassAssign", wl); }
             if (!"-q".equals(LoaderFlags.CHECK_QUIET.get(""))) System.out.print(result.links.render());
         }
         checkAssets(recordsByOutJar, originals);
