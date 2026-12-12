@@ -1268,3 +1268,4 @@ net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$Formula	getType
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$Formula	serializeParams	(Lcom/google/gson/JsonObject;Lcom/google/gson/JsonSerializationContext;)V	Round11Compat	serializeFormula	-
 net/minecraft/world/level/storage/loot/parameters/LootContextParamSets	get	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/world/level/storage/loot/parameters/LootContextParamSet;	Round11Compat	lootParamSet	-
 net/minecraft/world/level/storage/loot/parameters/LootContextParamSets	getKey	(Lnet/minecraft/world/level/storage/loot/parameters/LootContextParamSet;)Lnet/minecraft/resources/ResourceLocation;	Round11Compat	lootParamSetKey	-
+net/minecraft/util/StringRepresentable	fromEnum	(Ljava/util/function/Supplier;)Lnet/minecraft/util/StringRepresentable$EnumCodec;	MiscCompat	fromEnum	-

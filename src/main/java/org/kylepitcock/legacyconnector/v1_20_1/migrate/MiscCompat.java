@@ -41,6 +41,38 @@ public final class MiscCompat {
     private MiscCompat() {}
 
     /** {@code PackResources.location()} of a pack written for 1.20.1, which only has {@code packId()}. */
+    /**
+     * {@code StringRepresentable.fromEnum(Enum::values)}: a mod that copies vanilla's own pattern for {@code ArmorMaterials} (Brutality) hands in the values of the
+     * stand-in class, which is no enum, and 1.21.1 casts the array to {@code Enum[]}. The result is a codec over the values' serialized names (their
+     * {@code getSerializedName} or, for the stand-ins, {@code toString}): the field type {@code EnumCodec} is kept by a subclass that overrides encode and decode.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static net.minecraft.util.StringRepresentable.EnumCodec fromEnum(Supplier values) {
+        try {
+            return net.minecraft.util.StringRepresentable.fromEnum(values);
+        } catch (ClassCastException e) {
+            Object[] all = (Object[]) values.get();
+            java.util.Map<String, Object> byName = new java.util.LinkedHashMap<>();
+            for (Object o : all) byName.put(nameOf(o), o);
+            com.mojang.serialization.Codec<Object> codec = com.mojang.serialization.Codec.stringResolver(MiscCompat::nameOf, byName::get);
+            return new net.minecraft.util.StringRepresentable.EnumCodec(new Enum[0], byName::get) {
+                @Override
+                public com.mojang.serialization.DataResult decode(com.mojang.serialization.DynamicOps ops, Object value) {
+                    return codec.decode(ops, value);
+                }
+
+                @Override
+                public com.mojang.serialization.DataResult encode(net.minecraft.util.StringRepresentable input, com.mojang.serialization.DynamicOps ops, Object prefix) {
+                    return codec.encode(input, ops, prefix);
+                }
+            };
+        }
+    }
+
+    private static String nameOf(Object o) {
+        return o instanceof net.minecraft.util.StringRepresentable r ? r.getSerializedName() : String.valueOf(o);
+    }
+
     public static net.minecraft.server.packs.PackLocationInfo packLocation(Object pack) {
         String id = ((net.minecraft.server.packs.PackResources) pack).packId();
         return new net.minecraft.server.packs.PackLocationInfo(id, Component.literal(id), net.minecraft.server.packs.repository.PackSource.BUILT_IN,
