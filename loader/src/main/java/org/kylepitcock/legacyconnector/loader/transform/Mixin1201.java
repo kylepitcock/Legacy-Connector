@@ -378,12 +378,17 @@ final class Mixin1201 {
         List<FieldNode> goneFields = new java.util.ArrayList<>();
         List<MethodNode> goneMethods = new java.util.ArrayList<>();
         Set<MethodNode> handlers = new java.util.LinkedHashSet<>();
+        Set<MethodNode> stubbed = new java.util.LinkedHashSet<>();
         for (FieldNode f : node.fields) {
             if (!plainShadow(f.invisibleAnnotations, f.visibleAnnotations) || !Boolean.FALSE.equals(hasMember(target, f.name + ":" + f.desc, false, h, new java.util.HashSet<>()))) continue;
             Set<MethodNode> u = users.getOrDefault(f.name + ":" + f.desc, Set.of());
             if (u.stream().allMatch(m -> isLoneHandler(m, users))) {
                 goneFields.add(f);
                 handlers.addAll(u);
+            } else if (u.stream().allMatch(m -> isLoneHandler(m, users) || isPlainMethod(m))) {
+                // plain methods (an interface the mixin adds to the target) read the gone field: they answer a default, the mixin and its interface stay
+                goneFields.add(f);
+                for (MethodNode m : u) (isPlainMethod(m) ? stubbed : handlers).add(m);
             }
         }
         for (MethodNode s : node.methods) {
@@ -397,8 +402,39 @@ final class Mixin1201 {
         node.fields.removeAll(goneFields);
         node.methods.removeAll(goneMethods);
         node.methods.removeAll(handlers);
+        for (MethodNode m : stubbed) {
+            stubToDefault(m);
+            notes.add("Mixin " + node.name + ": method " + m.name + " answers a default: it used a @Shadow member that " + target + " no longer has");
+        }
         for (MethodNode m : handlers) notes.add("Mixin " + node.name + ": injector " + m.name + " dropped: it uses a @Shadow member that " + target + " no longer has");
         return goneFields.size() + goneMethods.size();
+    }
+
+    /** A method with no Mixin annotation at all, no abstract/native/constructor: ordinary code of the mixin (an implemented interface method, a helper). */
+    private static boolean isPlainMethod(MethodNode m) {
+        if ((m.access & (org.objectweb.asm.Opcodes.ACC_ABSTRACT | org.objectweb.asm.Opcodes.ACC_NATIVE)) != 0 || m.name.startsWith("<")) return false;
+        for (List<AnnotationNode> l : java.util.Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
+            if (l != null) for (AnnotationNode a : l) if (ours(a.desc)) return false;
+        }
+        return true;
+    }
+
+    private static void stubToDefault(MethodNode m) {
+        m.instructions.clear();
+        m.tryCatchBlocks.clear();
+        if (m.localVariables != null) m.localVariables.clear();
+        Type r = Type.getReturnType(m.desc);
+        int op;
+        switch (r.getSort()) {
+            case Type.VOID -> op = -1;
+            case Type.LONG -> { m.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.LCONST_0)); op = org.objectweb.asm.Opcodes.LRETURN; }
+            case Type.FLOAT -> { m.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.FCONST_0)); op = org.objectweb.asm.Opcodes.FRETURN; }
+            case Type.DOUBLE -> { m.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.DCONST_0)); op = org.objectweb.asm.Opcodes.DRETURN; }
+            case Type.OBJECT, Type.ARRAY -> { m.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.ACONST_NULL)); op = org.objectweb.asm.Opcodes.ARETURN; }
+            default -> { m.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.ICONST_0)); op = org.objectweb.asm.Opcodes.IRETURN; }
+        }
+        m.instructions.add(new org.objectweb.asm.tree.InsnNode(op < 0 ? org.objectweb.asm.Opcodes.RETURN : op));
+        m.maxStack = 2;
     }
 
     /** An injector handler that no other code of the mixin refers to, so it can be removed on its own. */
