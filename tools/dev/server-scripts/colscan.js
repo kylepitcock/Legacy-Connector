@@ -1,3 +1,4 @@
+// Dev probe (-PserverTickScript, from tick 90): at tick 100 scans 8x8 chunks around 0,0 of the overworld block by block and logs "COLSCAN empty(blocks) N of M" (columns with no non-air block); found the reused-array race of #344.
 if (tick == 100) {
   try {
     var lvl = server.overworld();
