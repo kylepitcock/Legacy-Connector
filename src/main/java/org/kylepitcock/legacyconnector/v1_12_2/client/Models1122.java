@@ -215,7 +215,7 @@ public final class Models1122 {
             for (var e : mapper.putStateModelLocations(block).entrySet()) {
                 var mrl = e.getValue();
                 if (!mrl.getNamespace().equals(location.getNamespace()) || !mrl.getPath().equals(location.getPath()) || !mrl.getVariant().equals(variant)) continue;
-                BlockState state = modern.defaultBlockState().setValue(Legacy1122Block.META, block.getMetaFromState(e.getKey()) & 15);
+                BlockState state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.defaultBlockState().setValue(Legacy1122Block.META, block.getMetaFromState(e.getKey()) & 15));
                 var target = BlockModelShaper.stateToModelLocation(state);
                 if (!found.contains(target)) found.add(target);
             }
@@ -276,7 +276,7 @@ public final class Models1122 {
                         continue;
                     }
                     int meta = block.getMetaFromState(e.getKey()) & 15;
-                    BlockState state = modern.defaultBlockState().setValue(Legacy1122Block.META, meta);
+                    BlockState state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.defaultBlockState().setValue(Legacy1122Block.META, meta));
                     map.computeIfAbsent(e.getValue().toString(), k -> new ArrayList<>()).add(BlockModelShaper.stateToModelLocation(state));
                 }
             } catch (RuntimeException | LinkageError e) {

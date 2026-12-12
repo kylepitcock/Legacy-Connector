@@ -52,7 +52,9 @@ public class TwinOreBlock1122 extends Legacy1122Block {
     /** A stack of the stone ore's item as the variant's (the legacy code only knows the one ore). */
     private ItemStack own(ItemStack stack) {
         var twin = stack.isEmpty() ? null : TwinOres1122.twinItem(stack.getItem());
-        return twin == null || !(twin instanceof net.minecraft.world.item.BlockItem b) || b.getBlock() != this
+        // the variant's item places the variant of the original block; a split block's other variants are the same legacy block's
+        return twin == null || !(twin instanceof net.minecraft.world.item.BlockItem b)
+                || !(b.getBlock() == this || b.getBlock() instanceof TwinOreBlock1122 other && other.legacy() == legacy())
                 ? stack : new ItemStack(twin.builtInRegistryHolder(), stack.getCount(), stack.getComponentsPatch());
     }
 }

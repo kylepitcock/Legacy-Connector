@@ -21,7 +21,7 @@ public class TwinOreItem1122 extends Legacy1122BlockItem {
     @Override
     protected BlockState getPlacementState(BlockPlaceContext context) {
         int blockMeta = legacy().getMetadata(meta()) & 15;
-        BlockState state = getBlock().defaultBlockState().setValue(Legacy1122Block.META, blockMeta);
+        BlockState state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(getBlock().defaultBlockState().setValue(Legacy1122Block.META, blockMeta));
         return canPlace(context, state) ? state : null;
     }
 }

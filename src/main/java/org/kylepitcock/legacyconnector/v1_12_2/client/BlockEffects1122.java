@@ -33,13 +33,13 @@ final class BlockEffects1122 implements IClientBlockExtensions {
 
     static void register(RegisterClientExtensionsEvent event) {
         for (Block block : BlockBridge1122.modBlocks()) {
-            var modern = BlockBridge1122.modern(block);
-            if (modern == null) continue;
-            try {
-                event.registerBlock(new BlockEffects1122(block), modern);
-            } catch (RuntimeException e) {
-                // a block that already has client extensions (fluids) keeps those
-                LoggerFactory.getLogger("LegacyConnector/Client").debug("No particle hooks for {}: {}", block.getClass().getName(), e.toString());
+            for (var part : org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.parts(block)) {
+                try {
+                    event.registerBlock(new BlockEffects1122(block), part.block());
+                } catch (RuntimeException e) {
+                    // a block that already has client extensions (fluids) keeps those
+                    LoggerFactory.getLogger("LegacyConnector/Client").debug("No particle hooks for {}: {}", block.getClass().getName(), e.toString());
+                }
             }
         }
     }
