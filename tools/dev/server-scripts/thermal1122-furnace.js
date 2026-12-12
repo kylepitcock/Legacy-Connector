@@ -13,7 +13,7 @@ if (tick == 0) {
     try {
       var it = R.ITEM.get(RL.parse(id));
       var ls = St.fromModern(new MS(it));
-      out(id + " manager.recipeExists=" + FM.recipeExists(ls) + " smeltingResult=" + FR.instance().getSmeltingResult(ls));
+      out(id + " manager.recipeExists=" + FM.recipeExists(ls, false) + " smeltingResult=" + FR.instance().getSmeltingResult(ls));
     } catch (e) { out(id + " ERR " + e); }
   });
 }
