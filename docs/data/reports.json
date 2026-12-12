@@ -1207,7 +1207,8 @@
    "neoforge": "21.1.265",
    "link": "https://www.curseforge.com/minecraft/mc-mods/angry-pixel-the-betweenlands-mod/files/all?page=1&pageSize=20&showAlphaFiles=show",
    "date": "2026-12-12",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 317,
@@ -1311,7 +1312,8 @@
    "neoforge": "21.1.266",
    "link": "",
    "date": "2026-12-11",
-   "open": true
+   "open": true,
+   "awaiting_retest": true
   },
   {
    "issue": 325,
