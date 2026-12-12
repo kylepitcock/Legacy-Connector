@@ -2446,6 +2446,20 @@
    "link": "https://www.curseforge.com/minecraft/mc-mods/better-combat-rebirth/files/2601052",
    "date": "2026-12-12",
    "open": true
+  },
+  {
+   "issue": 519,
+   "mod": "Alex's Caves",
+   "reported_as": "Alex's Caves 2.0.2 (1.20.1)",
+   "mc": "1.20.1",
+   "status": "crashes",
+   "basis": "form",
+   "details": "The game doesn’t load.",
+   "lc": "legacyconnector-0.5.6-nightly.378.cd6e0…",
+   "neoforge": "21.1.268",
+   "link": "https://www.curseforge.com/minecraft/mc-mods/alexs-caves",
+   "date": "2026-12-12",
+   "open": true
   }
  ]
 }
