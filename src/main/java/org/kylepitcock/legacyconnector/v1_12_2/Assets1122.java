@@ -615,6 +615,17 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         JsonObject alt = acc.alts.get(0);
         String m = alt.has("model") && alt.get("model").isJsonPrimitive() ? alt.get("model").getAsString().toLowerCase(java.util.Locale.ROOT) : "forge:item-layer";
         if (ObjAssets1122.isObj(m)) return objItemModel(ns, m, alt, path, out);
+        if (m.equals("forge:multi-layer")) {
+            // an item drawn by the layers of a multi-layer variant (Betweenlands' edge moss: its "inventory" variant takes the model from the
+            // file's defaults, whose layers name variants of random alternatives): the solid layer's model is the item's
+            JsonObject layer = customLoader(alt, ResourceLocation.fromNamespaceAndPath(ns, path), 0);
+            JsonObject resolved = layer == null ? null : blockModels(layer, ResourceLocation.fromNamespaceAndPath(ns, path), "item_" + path, out);
+            if (resolved == null || !resolved.has("model")) return null;
+            JsonObject item = new JsonObject();
+            item.addProperty("parent", resolved.get("model").getAsString());
+            applyItemTransform(item, alt);
+            return item;
+        }
         if (!(alt.has("textures") && alt.get("textures").isJsonObject() && alt.getAsJsonObject("textures").size() > 0)) return null;
         String parent;
         if (m.equals("forge:item-layer") || m.equals("builtin/generated") || m.equals("item/generated") || m.equals("minecraft:item/generated")) {
@@ -1375,6 +1386,14 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     private static void apply(Acc acc, JsonElement over) {
         if (over.isJsonArray()) {
             JsonArray arr = over.getAsJsonArray();
+            if (arr.size() > 1 && !hasSubmodel(arr.get(0))) {
+                // a weighted alternative that needs submodels drawn in addition (Betweenlands' carved spirit tree logs: the ends model plus carved
+                // sides) cannot be told from the other alternatives by a vanilla variant, whose parts are drawn for every pick: drawing the alternative
+                // without them left a log of end faces only, with holes where its neighbours cull
+                JsonArray kept = new JsonArray();
+                for (JsonElement e : arr) if (!hasSubmodel(e)) kept.add(e);
+                arr = kept;
+            }
             if (arr.size() == 0) return;
             if (arr.size() == 1) {
                 applyObject(acc, arr.get(0));
@@ -1395,6 +1414,10 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         } else {
             applyObject(acc, over);
         }
+    }
+
+    private static boolean hasSubmodel(JsonElement e) {
+        return e != null && e.isJsonObject() && e.getAsJsonObject().has("submodel");
     }
 
     private static void applyObject(Acc acc, JsonElement over) {

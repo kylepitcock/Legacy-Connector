@@ -33,9 +33,15 @@ public class ItemRenderer {
         RenderItem.mcc$instance().renderItem(heldStack, entitylivingbaseIn, transform, leftHanded);
     }
 
-    /** The modern game draws the first-person hands and their items. */
+    /**
+     * The modern game draws the first-person hands and their items; this draws one hand at the current matrix, for a mod that cancelled
+     * {@code RenderSpecificHandEvent} and placed the hand itself.
+     */
     public void renderItemInFirstPerson(legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer player, float partialTicks, float pitch, EnumHand hand,
             float swingProgress, ItemStack stack, float equippedProgress) {
+        if (hand == null) return;
+        org.kylepitcock.legacyconnector.v1_12_2.client.Hands1122.renderHand(partialTicks, pitch, hand.mcc$modern(), swingProgress,
+                stack == null ? net.minecraft.world.item.ItemStack.EMPTY : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), equippedProgress);
     }
 
     public void renderItemInFirstPerson(float partialTicks) {

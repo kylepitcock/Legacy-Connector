@@ -12,7 +12,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
  * hand renderer's own private methods, at the legacy matrix of the current draw. Missing methods (another mapping) draw nothing.
  */
 public final class Hands1122 {
-    private static Method renderPlayerArm, renderMapHand;
+    private static Method renderPlayerArm, renderMapHand, renderArmWithItem;
     private static Field mainHandItem, offHandItem;
     private static boolean reflected;
 
@@ -36,6 +36,14 @@ public final class Hands1122 {
             renderMapHand.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             renderMapHand = null;
+        }
+        try {
+            renderArmWithItem = c.getDeclaredMethod("renderArmWithItem", net.minecraft.client.player.AbstractClientPlayer.class, float.class, float.class,
+                    net.minecraft.world.InteractionHand.class, float.class, net.minecraft.world.item.ItemStack.class, float.class,
+                    com.mojang.blaze3d.vertex.PoseStack.class, net.minecraft.client.renderer.MultiBufferSource.class, int.class);
+            renderArmWithItem.setAccessible(true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            renderArmWithItem = null;
         }
         try {
             mainHandItem = c.getDeclaredField("mainHandItem");
@@ -63,6 +71,25 @@ public final class Hands1122 {
             renderPlayerArm.invoke(mc.gameRenderer.itemInHandRenderer, pose, RenderContext.buffers(), light(), equipProgress, swingProgress, side);
         } catch (ReflectiveOperationException | RuntimeException e) {
             RenderErrors1122.report("drawing the first-person arm", e);
+        }
+    }
+
+    /**
+     * 1.12's {@code renderItemInFirstPerson(player, partialTicks, pitch, hand, swing, stack, equipProgress)}: the arm and the item as the game draws a
+     * hand, at the current matrix (a mod that cancelled {@code RenderSpecificHandEvent} to place the hand itself draws it again through this).
+     * Not through the event: the modern game fires it before this method.
+     */
+    public static void renderHand(float partialTicks, float pitch, net.minecraft.world.InteractionHand hand, float swing, net.minecraft.world.item.ItemStack stack,
+            float equip) {
+        var pose = RenderContext.pose();
+        var mc = Minecraft.getInstance();
+        if (pose == null || mc.player == null || mc.gameRenderer == null || stack == null) return;
+        reflect();
+        if (renderArmWithItem == null) return;
+        try {
+            renderArmWithItem.invoke(mc.gameRenderer.itemInHandRenderer, mc.player, partialTicks, pitch, hand, swing, stack, equip, pose, RenderContext.buffers(), light());
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            RenderErrors1122.report("drawing a first-person hand", e);
         }
     }
 
