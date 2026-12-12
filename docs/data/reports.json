@@ -2432,6 +2432,20 @@
    "link": "",
    "date": "2026-12-12",
    "open": true
+  },
+  {
+   "issue": 518,
+   "mod": "Better Combat Rebirth",
+   "reported_as": "Better Combat Rebirth 1.5.6 (1.12.2)",
+   "mc": "1.12.2",
+   "status": "partial",
+   "basis": "form",
+   "details": "Better Combat Rebirth works overall (dual wielding, attacks, damage), but three visual parts of its HUD/effects are broken. All three appear to stem from Legacy Connector's compatibility layer rather than the mod itself. Fixing them could also benefit other 1.12.2 mods that rely on the same vanilla assets and events.",
+   "lc": "0.5.6-nightly.378 (cd6e056)",
+   "neoforge": "21.1.268",
+   "link": "",
+   "date": "2026-12-12",
+   "open": true
   }
  ]
 }
