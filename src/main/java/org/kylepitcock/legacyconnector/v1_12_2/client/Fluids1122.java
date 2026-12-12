@@ -126,6 +126,19 @@ public final class Fluids1122 {
 
         @Override
         public int getTintColor(FluidState state, BlockAndTintGetter getter, BlockPos pos) {
+            // Forge's fluid model tinted with the fluid's colour, and a mod's block colour handler (tint index 0: Betweenlands' swamp water takes
+            // its colour from the biome there) coloured the fluid block the same way
+            try {
+                var block = legacy.getBlock();
+                var handler = block == null ? null : Colors1122.blocks().mcc$handler(block);
+                if (handler != null && getter != null && pos != null) {
+                    int color = handler.colorMultiplier(block.getDefaultState(), org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.access(getter),
+                            new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ()), 0);
+                    if (color != -1) return opaque(color);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                // the fluid's own colour
+            }
             return getTintColor();
         }
 
