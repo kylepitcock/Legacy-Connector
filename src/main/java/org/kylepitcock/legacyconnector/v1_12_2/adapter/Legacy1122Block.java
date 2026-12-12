@@ -93,6 +93,8 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
     // hooks taking an IBlockAccess
     private final boolean bounds;
     private final boolean collisionBox;
+    /** The block overrides {@code isFireSource} (Forge: fire on top of it never burns out). */
+    private final boolean fireSource;
     private final boolean replaceable;
     private final boolean lightValue;
     /** The block overrides getRenderType (EnumBlockRenderType.INVISIBLE: only a tile entity renderer or nothing draws it). */
@@ -152,6 +154,7 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
         Class<?> A = legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class;
         this.bounds = overrides(legacy, "getBoundingBox", S, A, P);
         this.collisionBox = overrides(legacy, "getCollisionBoundingBox", S, A, P);
+        this.fireSource = overrides(legacy, "isFireSource", W, P, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.class);
         Class<?> V = legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.class;
         this.tracedBoxes = collisionList && !bounds && overrides(legacy, "collisionRayTrace", S, W, P, V, V);
         this.rayTraced = !tracedBoxes && overrides(legacy, "collisionRayTrace", S, W, P, V, V);
@@ -880,6 +883,39 @@ public class Legacy1122Block extends net.minecraft.world.level.block.Block imple
         } finally {
             guard[0] = false;
         }
+    }
+
+    /** Forge's {@code isFireSource}: fire on top of the block (peat, netherrack-likes) burns on without fuel. */
+    @Override
+    public boolean isFireSource(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.core.Direction side) {
+        if (!fireSource || !(level instanceof Level l)) return super.isFireSource(state, level, pos, side);
+        try {
+            return legacy.isFireSource(world(l), pos(pos), legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.mcc$of(side));
+        } catch (RuntimeException | LinkageError e) {
+            LegacyCall.failed("isFireSource", legacy, e, null);
+            return false;
+        }
+    }
+
+    /**
+     * 1.12 asked {@code isTopSolid} (an opaque full cube by the block's own answers, not its collision box) where fire, torches and plants need a
+     * solid top, so a block with a lower collision box (peat: 14/16) still carried fire. The modern check reads this shape, so such a block supports
+     * as a full block.
+     */
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getBlockSupportShape(BlockState state, net.minecraft.world.level.BlockGetter getter, BlockPos pos) {
+        if (collisionBox && !collisionList && !IN_LEGACY_SHAPE.get()[0]) {
+            try {
+                var ls = state(state);
+                var box = legacyBox(state, getter, pos, true);
+                if (box != null && !box.isEmpty() && box.max(net.minecraft.core.Direction.Axis.Y) < 1.0 && legacy.isTopSolid(ls)) {
+                    return net.minecraft.world.phys.shapes.Shapes.block();
+                }
+            } catch (RuntimeException | LinkageError e) {
+                // the default shape
+            }
+        }
+        return super.getBlockSupportShape(state, getter, pos);
     }
 
     /** Several collision boxes (machines, pipes, frames): what the mod's addCollisionBoxToList adds for a mask around the block. */
