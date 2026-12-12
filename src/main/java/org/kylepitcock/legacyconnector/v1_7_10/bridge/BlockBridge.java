@@ -331,7 +331,23 @@ public final class BlockBridge {
         return total[0];
     }
 
+    /**
+     * The blocks whose mod already wrote their own item into {@code Item.itemsList} (Forestry's ore block, which it never passes to registerBlock) are
+     * registered when every mod's init is done, before any postInit: the game had their items from the constructor on, and a mod that reads them in
+     * postInit (Thermal Expansion builds its pulverizer recipes from the ore dictionary there, where the ore stacks of such a block still had no item
+     * and were dropped, #248 #382). Blocks without an item of their own wait for the end-of-loading sweep, as their mods may still register them.
+     */
+    public static synchronized int registerImplicitDeclared() {
+        int[] total = {0};
+        legacyconnector.v1_6_4.net.minecraft.util.Ids.inEachSpace(() -> total[0] += registerImplicitInSpace(true));
+        return total[0];
+    }
+
     private static int registerImplicitInSpace() {
+        return registerImplicitInSpace(false);
+    }
+
+    private static int registerImplicitInSpace(boolean declaredOnly) {
         boolean numeric = false;
         for (var m : org.kylepitcock.legacyconnector.core.LegacyMods.all()) numeric |= m.version.equals("1.6.4") || m.version.equals("1.5.2") || m.version.equals("1.4.7");
         if (!numeric) return 0;
@@ -340,6 +356,7 @@ public final class BlockBridge {
         for (int id = 1; id < list.length; id++) {
             Block block = list[id];
             if (block == null || block.mcc$modern != null || block.mcc$vanilla != null || NAMES.containsKey(block)) continue;
+            if (declaredOnly && !(legacyconnector.v1_6_4.net.minecraft.util.Ids.item(id) instanceof ItemBlock own && own.mcc$block() == block)) continue;
             if (registerImplicitOne(block, id)) count++;
         }
         if (count > 0) LOG.info("Registered {} legacy block(s) that their mods never registered (the numeric id table had them)", count);
