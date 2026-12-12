@@ -2418,6 +2418,20 @@
    "link": "https://modrinth.com/mod/yet-another-fnaf-mod and https://modrinth.com/mod/yafnafmod2",
    "date": "2026-12-12",
    "open": true
+  },
+  {
+   "issue": 516,
+   "mod": "OreSpawn",
+   "reported_as": "OreSpawn 1.7.10-20.3 (1.7.10)",
+   "mc": "1.7.10",
+   "status": "partial",
+   "basis": "form",
+   "details": "Follow-up to #52, which was closed after testing on 0.1.0. I retested OreSpawn on nightly 378 and found the following issues.",
+   "lc": "0.5.6-nightly.378 (cd6e056)",
+   "neoforge": "21.1.268",
+   "link": "",
+   "date": "2026-12-12",
+   "open": true
   }
  ]
 }
