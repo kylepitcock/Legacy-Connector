@@ -62,8 +62,19 @@ public class ItemMonsterPlacer extends Item {
     /** The entity id the egg spawns, or null when it names none. */
     public static ResourceLocation getNamedIdFrom(ItemStack stack) {
         NBTTagCompound tag = stack.getTagCompound();
-        if (tag == null || !tag.hasKey("EntityTag", 10)) return null;
-        NBTTagCompound entityTag = tag.getCompoundTag("EntityTag");
-        return entityTag.hasKey("id", 8) ? new ResourceLocation(entityTag.getString("id")) : null;
+        if (tag != null && tag.hasKey("EntityTag", 10)) {
+            NBTTagCompound entityTag = tag.getCompoundTag("EntityTag");
+            if (entityTag.hasKey("id", 8)) return new ResourceLocation(entityTag.getString("id"));
+        }
+        if (stack.getItem() instanceof ItemMonsterPlacer egg) {
+            net.minecraft.resources.ResourceLocation id = egg.mcc$namedEntity();
+            return id == null ? null : new ResourceLocation(id.toString());
+        }
+        return null;
+    }
+
+    /** The entity a modern vanilla egg item names (one item per entity); null for eggs that carry it in their stack. */
+    public net.minecraft.resources.ResourceLocation mcc$namedEntity() {
+        return null;
     }
 }
