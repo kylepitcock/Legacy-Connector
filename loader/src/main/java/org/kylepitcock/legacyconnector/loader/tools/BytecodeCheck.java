@@ -89,6 +89,33 @@ public final class BytecodeCheck {
     /** Names of types that could not be resolved (treated as assignable). */
     public final Set<String> unknownTypes = new TreeSet<>();
     public final Map<String, Group> groups = new LinkedHashMap<>();
+    /**
+     * Offline warning (not a verification failure): a value of a class that is not in the mod set, shim or synthesized API is passed to a parameter, field or
+     * return typed as another CLASS (not an interface). A real JVM's verifier must load the missing class for that assignability check and fails linking the
+     * whole class, while the layer lets the class load and run up to the first real use ({@code AbsentDependencyStubber}). The check runs on the classes
+     * before that stubber replaces the code after the first missing reference ({@link #probeMissingAssign}). One entry per class (its first site).
+     */
+    public record MissingAssign(String cls, String method, String missing, String expected, int sites) {
+        public String describe() {
+            return cls.replace('/', '.') + "." + method + ": a value of class " + missing.replace('/', '.') + " (not available) is passed where class " + expected.replace('/', '.')
+                    + " is required; a real JVM must load the missing class for that check and refuses the whole class" + (sites > 1 ? " (" + sites + " sites)" : "");
+        }
+    }
+
+    private final Map<String, MissingAssign> missingAssign = new LinkedHashMap<>();
+    private String curClass = "", curMethod = "";
+    /** Set by the offline check ({@code CheckJar}): the translation then runs {@link #probeMissingAssign} on every class before stubbing absent dependencies. */
+    public static volatile boolean probeMissingAssign;
+
+    /** Runs the data-flow analysis over the classes only for the {@link MissingAssign} warning; one line per class. */
+    public static List<String> probeMissingAssign(Collection<ClassNode> nodes, Hierarchy hierarchy) {
+        BytecodeCheck check = new BytecodeCheck(hierarchy);
+        for (ClassNode n : nodes) if (!isMixin(n)) check.check(n);
+        List<String> out = new ArrayList<>();
+        for (MissingAssign m : check.missingAssign.values()) out.add(m.describe());
+        return out;
+    }
+
     private static final int MAX_LISTED = 25;
     private static final int MAX_EXAMPLES = 3;
     private static final Pattern EXPECTED_FOUND = Pattern.compile("[Ee]xpected (.+?), but found (.+)$");
@@ -250,6 +277,8 @@ public final class BytecodeCheck {
         for (MethodNode m : cls.methods) {
             if ((m.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0 || m.instructions.size() == 0) continue;
             methodsChecked++;
+            curClass = cls.name;
+            curMethod = m.name + m.desc;
             try {
                 new Analyzer<BasicValue>(new Verifier(cls)).analyze(cls.name, m);
             } catch (AnalyzerException e) {
@@ -390,6 +419,24 @@ public final class BytecodeCheck {
             return false;
         }
 
+        /** Records a value whose class (or a superclass) is unknown where a known non-interface class other than Object is required. */
+        private void noteMissing(Type expected, Type value) {
+            String want = expected.getInternalName();
+            if (want.equals("java/lang/Object") || want.equals(value.getInternalName())) return;
+            ClassInfo target = hierarchy.find(want);
+            if (target == null || (target.access & Opcodes.ACC_INTERFACE) != 0 || synthInterfaces.contains(want)) return;
+            int guard = 0;
+            for (String c = value.getInternalName(); c != null && guard++ < 64; ) {
+                if (c.equals(want)) return;
+                ClassInfo ci = hierarchy.find(c);
+                if (ci == null) {
+                    missingAssign.merge(curClass, new MissingAssign(curClass, curMethod, c, want, 1), (a, b) -> new MissingAssign(a.cls(), a.method(), a.missing(), a.expected(), a.sites() + 1));
+                    return;
+                }
+                c = ci.superName;
+            }
+        }
+
         /** ASM's version asks a class loader whether the expected class is an interface; here an unknown class is assignable and a known one decides from its flags. */
         @Override
         protected boolean isSubTypeOf(BasicValue value, BasicValue expected) {
@@ -417,6 +464,7 @@ public final class BytecodeCheck {
             }
             if (dim < expectedDim) return false;
             if (dim > expectedDim) type = Type.getObjectType("java/lang/Object");
+            noteMissing(expectedType, type);
             return isAssignableFrom(expectedType, type);
         }
 

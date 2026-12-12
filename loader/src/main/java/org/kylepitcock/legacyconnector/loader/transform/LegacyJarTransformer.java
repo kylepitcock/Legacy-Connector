@@ -668,6 +668,13 @@ public final class LegacyJarTransformer {
         for (ClassNode node : nodes.values()) Am2GravityFix.apply(node);
         for (ClassNode node : nodes.values()) Am2SpellBookFix.apply(node);
         for (ClassNode node : nodes.values()) Am2LecternFix.apply(node);
+        if (org.kylepitcock.legacyconnector.loader.tools.BytecodeCheck.probeMissingAssign) {
+            try {
+                result.links.missingClassAssign.addAll(org.kylepitcock.legacyconnector.loader.tools.BytecodeCheck.probeMissingAssign(nodes.values(), hierarchy));
+            } catch (RuntimeException | LinkageError ignored) {
+                // a warning only
+            }
+        }
         int absent = 0;
         for (ClassNode node : nodes.values()) absent += AbsentDependencyStubber.apply(node, hierarchy, result.links);
         if (absent > 0) result.notes.add(absent + " method(s) use mods that are not installed; they throw NoClassDefFoundError if called");

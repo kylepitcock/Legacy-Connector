@@ -845,6 +845,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             Ingredients ingredients = new Ingredients();
             Layout layout = new Layout(legacy);
             layout.focus = focus;
+            layout.ingredients = ingredients;
             try {
                 recipe.wrapper().getIngredients(ingredients);
                 if (recipe.wrapper() instanceof legacyconnector.v1_12_2.mezz.jei.api.recipe.wrapper.ICustomCraftingRecipeWrapper custom) {
@@ -1125,6 +1126,38 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         }
 
         legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> focus;
+        /** What the wrapper declared: JEI 4 found recipes by it, not by the slot flags a category passes to init (Thermal's pyrolysis tank says "input" for its creosote output). */
+        Ingredients ingredients;
+
+        /** The slot's role: the declared flag, unless the wrapper lists the slot's content only as an output (or only as an input). */
+        RecipeIngredientRole roleOf(Slot<?> s) {
+            boolean declared = s.input;
+            RecipeIngredientRole fallback = declared ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT;
+            if (ingredients == null) return fallback;
+            Object first = null;
+            for (Object o : s.stacks) if (o != null) { first = o; break; }
+            if (first == null) return fallback;
+            Class<?> key = Ingredients.key(first.getClass());
+            boolean in = listed(ingredients.inputs.get(key), first);
+            boolean out = listed(ingredients.outputs.get(key), first);
+            if (in != out) return in ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT;
+            return fallback;
+        }
+
+        private static boolean listed(List<List<?>> lists, Object o) {
+            if (lists == null) return false;
+            for (List<?> l : lists) {
+                for (Object x : l) {
+                    if (x == null) continue;
+                    if (o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f && x instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack g) {
+                        if (f.isFluidEqual(g)) return true;
+                    } else if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack a && x instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack b) {
+                        if (a.isItemEqual(b)) return true;
+                    }
+                }
+            }
+            return false;
+        }
 
         @Override public legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<?> getFocus() { return focus; }
         @Override public void setRecipeTransferButton(int posX, int posY) {}
@@ -1160,7 +1193,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             for (var e : items.slots.entrySet()) {
                 int index = e.getKey();
                 var s = e.getValue();
-                IRecipeSlotBuilder slot = builder.addSlot(s.input ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT, s.x + s.insetX, s.y + s.insetY);
+                IRecipeSlotBuilder slot = builder.addSlot(roleOf(s), s.x + s.insetX, s.y + s.insetY);
                 List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>();
                 // a slot of an ingredient type of the mod's own (Mekanism's gases) holds objects of that type: left out, not bridged
                 for (Object o : s.stacks) if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack st && !st.isEmpty()) stacks.add(Stacks1122.toModern(st));
@@ -1186,7 +1219,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             for (var e : fluids.slots.entrySet()) {
                 int index = e.getKey();
                 var s = e.getValue();
-                IRecipeSlotBuilder slot = builder.addSlot(s.input ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT, s.x, s.y);
+                IRecipeSlotBuilder slot = builder.addSlot(roleOf(s), s.x, s.y);
                 List<net.neoforged.neoforge.fluids.FluidStack> stacks = new ArrayList<>();
                 for (Object o : s.stacks) {
                     var m = o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack st ? FluidBridge1122.toModern(st) : null;

@@ -119,6 +119,18 @@ class Mixin1201RepairTest implements Opcodes {
     }
 
     @Test
+    void nameOnlySelectorMadeAmbiguousByANewOverloadIsPinned_issue511() {
+        // ClientLevel.playLocalSound(double x3, SoundEvent, SoundSource, float, float, boolean) gained a sibling playLocalSound(Entity, SoundEvent, SoundSource, float, float):
+        // a bare name would hit both and Mixin rejects the handler on the second
+        ClassNode n = mixin("m/ClientLevelMixin", "net/minecraft/client/multiplayer/ClientLevel");
+        MethodNode h = handler(n, "onSound", "(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ" + CI + ")V");
+        AnnotationNode a = injector(h, INJECT, "playLocalSound", "HEAD", null);
+        run(n);
+        assertEquals("playLocalSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ)V", methods(a).get(0));
+        assertEquals("(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ" + CI + ")V", h.desc);
+    }
+
+    @Test
     void exactNameIsLeftAlone() {
         ClassNode n = mixin("m/TickMixin", ENTITY);
         MethodNode h = handler(n, "onTick", "(" + CI + ")V");

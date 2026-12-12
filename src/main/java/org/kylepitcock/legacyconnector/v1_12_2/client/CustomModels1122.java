@@ -168,6 +168,13 @@ public final class CustomModels1122 {
         }
     }
 
+    /** The locations of the loader models baked for states beyond a block's metadata. */
+    private static final java.util.Set<net.minecraft.client.resources.model.ModelResourceLocation> STATE_MODELS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static boolean isStateModel(net.minecraft.client.resources.model.ModelResourceLocation location) {
+        return location != null && STATE_MODELS.contains(location);
+    }
+
     /** Bakes the loader models of the block variants no json describes, as the models of their metadata states. */
     private static void bakeVariants(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models) {
         var subs = org.kylepitcock.legacyconnector.v1_12_2.Assets1122.loaderSubs();
@@ -182,12 +189,21 @@ public final class CustomModels1122 {
                 // Forge's variant loader drew the variant's submodels with it (each with its own rotation and custom data)
                 java.util.List<IBakedModel> extra = new java.util.ArrayList<>();
                 for (var sub : subs) {
-                    if (!sub.block().equals(variant.block()) || sub.meta() != variant.meta()) continue;
+                    if (!sub.block().equals(variant.block()) || sub.meta() != variant.meta() || !java.util.Objects.equals(sub.state(), variant.state())) continue;
                     IModel subModel = loadLoaderModel(sub.ns(), sub.path(), sub.source());
                     IBakedModel subBaked = subModel == null ? null : bakeVariantModel(subModel, sub.source());
                     if (subBaked != null) extra.add(subBaked);
                 }
                 if (!extra.isEmpty()) baked = new CompositeBaked(baked, extra);
+                if (variant.state() != null) {
+                    // a state beyond the block's metadata (a connection): its own model, chosen by the actual state (ActualStateModels1122)
+                    var location = Models1122.stateLocations().get(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(variant.state()));
+                    if (location != null) {
+                        models.put(location, Models1122.modern(baked));
+                        STATE_MODELS.add(location);
+                    }
+                    continue;
+                }
                 var state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.defaultBlockState().setValue(org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block.META, variant.meta()));
                 models.put(net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state), Models1122.modern(baked));
             } catch (RuntimeException | LinkageError ex) {
@@ -201,6 +217,7 @@ public final class CustomModels1122 {
     static void bakeInto(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models) {
         if (!anyLoader()) return;
         LoaderChildModel1122.clearOverrides();
+        STATE_MODELS.clear();
         bakeVariants(models);
         for (var e : Models1122.allLocations().entrySet()) {
             IModel model = load(e.getKey());

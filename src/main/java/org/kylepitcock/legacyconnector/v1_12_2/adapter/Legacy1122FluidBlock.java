@@ -35,6 +35,8 @@ public class Legacy1122FluidBlock extends Legacy1122Block implements BucketPicku
     private volatile int[] lightByMeta;
     private volatile Fluid fluid;
     private int pickupFailures;
+    /** The block draws and collides as its legacy block (it holds another block's fluid, see {@link #mcc$bindShared}). */
+    private volatile boolean shared;
 
     public Legacy1122FluidBlock(Block legacy, Properties properties) {
         super(legacy, properties);
@@ -45,6 +47,18 @@ public class Legacy1122FluidBlock extends Legacy1122Block implements BucketPicku
         this.fluid = legacyFluid;
         this.lightByMeta = light;
         this.fluidByMeta = byMeta;
+    }
+
+    /** Holds the fluid of another fluid block of the same fluid while keeping its own model (underwater plants): not drawn as a fluid block, not picked up. */
+    public void mcc$bindShared(Legacy1122FluidBlock own) {
+        this.shared = true;
+        own.copyBindingTo(this);
+    }
+
+    private void copyBindingTo(Legacy1122FluidBlock other) {
+        other.fluid = fluid;
+        other.lightByMeta = lightByMeta;
+        other.fluidByMeta = fluidByMeta;
     }
 
     /** The legacy fluid this block holds, or null while unbound. */
@@ -66,17 +80,17 @@ public class Legacy1122FluidBlock extends Legacy1122Block implements BucketPicku
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return bound() ? RenderShape.INVISIBLE : super.getRenderShape(state);
+        return bound() && !shared ? RenderShape.INVISIBLE : super.getRenderShape(state);
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
-        return bound() ? Shapes.empty() : super.getShape(state, getter, pos, context);
+        return bound() && !shared ? Shapes.empty() : super.getShape(state, getter, pos, context);
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
-        return bound() ? Shapes.empty() : super.getCollisionShape(state, getter, pos, context);
+        return bound() && !shared ? Shapes.empty() : super.getCollisionShape(state, getter, pos, context);
     }
 
     /** Forge's BlockFluidBase light: the fluid's luminosity scaled by how full the block is. */
@@ -93,7 +107,7 @@ public class Legacy1122FluidBlock extends Legacy1122Block implements BucketPicku
     @Override
     public ItemStack pickupBlock(Player player, LevelAccessor level, BlockPos pos, BlockState state) {
         Fluid own = mcc$fluid();
-        if (own == null || !(level instanceof Level real) || !state.getFluidState().isSource()) return ItemStack.EMPTY;
+        if (own == null || shared || !(level instanceof Level real) || !state.getFluidState().isSource()) return ItemStack.EMPTY;
         try {
             var world = WorldBridge1122.wrap(real);
             var p = legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos);

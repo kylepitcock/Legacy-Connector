@@ -163,8 +163,46 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
     public ITextureObject getTexture(ResourceLocation textureLocation) {
         if (textureLocation == null) return null;
         if (textureLocation.getPath().equals("textures/atlas/blocks.png")) return TextureMap.mcc$blocks();
+        ITextureObject known;
         synchronized (this) {
-            return mapTextureObjects.get(textureLocation);
+            known = mapTextureObjects.get(textureLocation);
+        }
+        if (known == null || known instanceof BoundTexture) {
+            ITextureObject skin = skinTexture(textureLocation);
+            if (skin != null) return skin;
+        }
+        return known;
+    }
+
+    /**
+     * A player skin (the modern skin manager's, or the default skins) as 1.12 handed it out: a ThreadDownloadImageData holding the skin image.
+     * Mods that cut the skin into pieces (Sync's shell destruction fragments) read the image from it; the pixels come from the GL texture.
+     */
+    private ITextureObject skinTexture(ResourceLocation location) {
+        String path = location.getPath();
+        if (!(path.startsWith("skins/") || path.contains("textures/entity/player/") || path.equals("textures/entity/steve.png") || path.equals("textures/entity/alex.png"))) return null;
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return null;
+        try {
+            var modern = mcc$modern(location);
+            int id = net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(modern).getId();
+            org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, id);
+            int w = org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH);
+            int h = org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT);
+            if (w <= 0 || h <= 0) return null;
+            int[] pixels = new int[w * h];
+            java.nio.IntBuffer buffer = org.lwjgl.BufferUtils.createIntBuffer(w * h);
+            org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL12C.GL_BGRA, org.lwjgl.opengl.GL12C.GL_UNSIGNED_INT_8_8_8_8_REV, buffer);
+            buffer.get(pixels);
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            image.setRGB(0, 0, w, h, pixels, 0, w);
+            var download = new legacyconnector.v1_12_2.net.minecraft.client.renderer.ThreadDownloadImageData(null, null, null, null);
+            download.setBufferedImage(image);
+            synchronized (this) {
+                mapTextureObjects.put(location, download);
+            }
+            return download;
+        } catch (RuntimeException | LinkageError e) {
+            return null;
         }
     }
 

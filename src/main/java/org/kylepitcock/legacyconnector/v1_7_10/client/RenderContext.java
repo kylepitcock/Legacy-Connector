@@ -181,6 +181,8 @@ public final class RenderContext {
         com.mojang.blaze3d.vertex.VertexSorting savedSorting;
         org.joml.Matrix4f savedModelView;
         PoseStack.Pose foldedPose;
+        /** The legacy code loaded the identity into the model-view before starting its own projection (a HUD that draws in normalised coordinates). */
+        boolean modelIdentityPending;
         /** Scratch for {@link #quad}: the corners with the texture matrix applied. */
         final double[][] uvScratch = {new double[8], new double[8], new double[8], new double[8]};
         final org.joml.Vector4f uv = new org.joml.Vector4f();
@@ -1801,6 +1803,7 @@ public final class RenderContext {
             if (beginProjection(s)) s.projectionStack.push(new org.joml.Matrix4f(s.projection));
             return;
         }
+        s.modelIdentityPending = false;
         PoseStack p = pose(s);
         if (p != null) {
             p.pushPose();
@@ -1826,6 +1829,7 @@ public final class RenderContext {
             else setProjection(s, previous);
             return;
         }
+        s.modelIdentityPending = false;
         Frame f = s.frames.peek();
         PoseStack p = f == null ? null : f.pose;
         // A pop with nothing pushed (legacy code is sloppy) must not remove the caller's base matrix: the caller's own pushes are
@@ -1886,6 +1890,10 @@ public final class RenderContext {
             s.textureMatrix = new org.joml.Matrix4f(m);
         } else if (s.matrixMode == GL_PROJECTION) {
             if (beginProjection(s)) setProjection(s, m);
+        } else if (s.projection == null && pose(s) != null && m.equals(new org.joml.Matrix4f())) {
+            // glPushMatrix, glLoadIdentity, then glMatrixMode(GL_PROJECTION): the identity belongs to the projection the code is about to
+            // start; beginProjection puts it into the pose (the HUD pass sits at a raised depth that a projection of its own would clip)
+            s.modelIdentityPending = true;
         } else if (s.projection != null && pose(s) != null) {
             // the model-view: only once the legacy code has its own projection (1.7.10's identity then means "no camera");
             // under the modern projection an identity would drop the screen or world transform the legacy code never set up
@@ -1928,6 +1936,11 @@ public final class RenderContext {
         s.projection = new org.joml.Matrix4f(s.savedProjection);
         s.foldedPose = p.last();
         s.foldedPose.pose().mulLocal(s.savedModelView);
+        if (s.modelIdentityPending) {
+            s.foldedPose.pose().identity();
+            s.foldedPose.normal().identity();
+        }
+        s.modelIdentityPending = false;
         var stack = RenderSystem.getModelViewStack();
         stack.pushMatrix();
         stack.identity();

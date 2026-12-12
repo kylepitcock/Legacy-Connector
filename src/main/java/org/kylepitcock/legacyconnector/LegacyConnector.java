@@ -155,6 +155,7 @@ public final class LegacyConnector {
             org.kylepitcock.legacyconnector.core.Quarantine.install(forge1201);
         }
         org.kylepitcock.legacyconnector.core.SilentFailureChecks.register();
+        org.kylepitcock.legacyconnector.core.SelfTestWatchdogGuard.register();
         LegacyMods.registerPlatform(new Platform1710());
         LegacyMods.registerPlatform(new org.kylepitcock.legacyconnector.v1_12_2.Platform1122());
         LegacyMods.registerPlatform(new org.kylepitcock.legacyconnector.vb1_7_3.PlatformB173());

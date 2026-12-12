@@ -330,7 +330,14 @@ public final class InjectionRepair {
         }
         if (old == null) {
             if (captured.isEmpty()) return Outcome.EXACT;
-            for (String d : decl) if (callbackFits(voidCb, d) && captured.equals(Arrays.asList(Type.getArgumentTypes(d)))) return Outcome.EXACT; // Mixin takes all target parameters or none: a prefix is no valid handler
+            for (String d : decl) if (callbackFits(voidCb, d) && captured.equals(Arrays.asList(Type.getArgumentTypes(d)))) {
+                // Mixin takes all target parameters or none: a prefix is no valid handler. A name-only selector that 1.21.1 made ambiguous (a new overload,
+                // ClientLevel.playLocalSound(Entity, SoundEvent, ...) next to the old (double, double, double, ...)) would hit the overload the handler does not
+                // fit and fail the whole class: pin the one overload the handler captures.
+                List<String> fitting = new ArrayList<>();
+                for (String e : decl) if (callbackFits(voidCb, e) && captured.equals(Arrays.asList(Type.getArgumentTypes(e)))) fitting.add(e);
+                return decl.size() > 1 && fitting.size() == 1 ? finish(original, prefix + name + d, List.of()) : Outcome.EXACT;
+            }
             List<String> cands = new ArrayList<>();
             List<ParamAlignment.Insert> ins = null;
             for (String d : decl) {
