@@ -695,6 +695,7 @@ public final class RecipeBridge {
         CommonTags items = new CommonTags();
         CommonTags blockTags = new CommonTags();
         Set<String> oreItems = new LinkedHashSet<>();
+        Map<String, Set<String>> oreNamesOf = new LinkedHashMap<>();
         for (var e : tags.entrySet()) {
             var tag = OreDictBridge.tagFor(e.getKey());
             boolean ore = tag.toString().equals("c:ores") || tag.toString().startsWith("c:ores/");
@@ -705,14 +706,17 @@ public final class RecipeBridge {
                 }
             }
             items.add(tag.toString(), e.getValue());
-            if (ore) oreItems.addAll(e.getValue());
+            if (ore) {
+                oreItems.addAll(e.getValue());
+                for (String id : e.getValue()) oreNamesOf.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(e.getKey());
+            }
             if (BlockTagMirror.mirrored(tag)) {
                 Set<String> blocks = BlockTagMirror.blocksOf(e.getValue());
                 if (tag.toString().equals("minecraft:logs")) blocks.addAll(wood);
                 if (!blocks.isEmpty()) blockTags.add(tag.toString(), blocks);
             }
         }
-        oreGroundTags(items, blockTags, oreItems);
+        oreGroundTags(items, blockTags, oreItems, oreNamesOf);
         items.tags().forEach((tag, ids) -> putTag(out, "item", ResourceLocation.parse(tag), ids));
         blockTags.tags().forEach((tag, ids) -> putTag(out, "block", ResourceLocation.parse(tag), ids));
     }
@@ -722,7 +726,7 @@ public final class RecipeBridge {
      * it), and the ground of the ores that have a deepslate form: those are stone ores, their twins deepslate ores. Each subtype is a block
      * of its own ({@link BlockFlattening1710}), so every one is asked.
      */
-    private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems) {
+    private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems, Map<String, Set<String>> oreNamesOf) {
         blockTags.add("c:ores", BlockTagMirror.blocksOf(oreItems));
         Set<String> stone = new LinkedHashSet<>();
         Set<String> deepslate = new LinkedHashSet<>();
@@ -732,6 +736,21 @@ public final class RecipeBridge {
             stone.add(base);
             deepslate.add(BuiltInRegistries.ITEM.getKey(t.item()).toString());
         }
+        // ores that sit in softer ground (Railcraft's saltpeter in sand): the ground the ore dictionary names and the item's own name tell, as for 1.12
+        Map<String, Set<String>> soft = new LinkedHashMap<>();
+        for (String id : oreItems) {
+            if (stone.contains(id) || deepslate.contains(id)) continue;
+            var key = ResourceLocation.tryParse(id);
+            if (key == null || key.getNamespace().equals("minecraft")) continue;
+            List<String> texts = new ArrayList<>(oreNamesOf.getOrDefault(id, Set.of()));
+            texts.add(key.getPath());
+            String ground = org.kylepitcock.legacyconnector.v1_12_2.bridge.OreHost.of(texts, null);
+            if (ground != null && !ground.isEmpty()) soft.computeIfAbsent(ground, k -> new LinkedHashSet<>()).add(id);
+        }
+        soft.forEach((ground, ids) -> {
+            items.add("c:ores_in_ground/" + ground, ids);
+            blockTags.add("c:ores_in_ground/" + ground, BlockTagMirror.blocksOf(ids));
+        });
         items.add("c:ores_in_ground/stone", stone);
         items.add("c:ores_in_ground/deepslate", deepslate);
         blockTags.add("c:ores_in_ground/stone", BlockTagMirror.blocksOf(stone));
