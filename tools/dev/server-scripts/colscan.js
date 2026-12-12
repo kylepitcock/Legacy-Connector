@@ -1,0 +1,25 @@
+if (tick == 100) {
+  try {
+    var lvl = server.overworld();
+    var HT = Java.type("net.minecraft.world.level.levelgen.Heightmap.Types");
+    var BP = Java.type("net.minecraft.core.BlockPos");
+    var empty = 0, total = 0, hmBad = 0, onlyBedrock = 0;
+    var perChunk = [];
+    for (var cx = -4; cx < 4; cx++) for (var cz = -4; cz < 4; cz++) {
+      var ch = lvl.getChunk(cx, cz);
+      var e = 0;
+      for (var x = 0; x < 16; x++) for (var z = 0; z < 16; z++) {
+        total++;
+        var top = -999;
+        for (var y = lvl.getMaxBuildHeight() - 1; y >= lvl.getMinBuildHeight(); y--) {
+          if (!ch.getBlockState(new BP(cx * 16 + x, y, cz * 16 + z)).isAir()) { top = y; break; }
+        }
+        if (top <= lvl.getMinBuildHeight()) { empty++; e++; }
+        var h = ch.getHeight(HT.WORLD_SURFACE, x, z) - 1;
+        if (h != top) hmBad++;
+      }
+      perChunk.push(e);
+    }
+    log.info("COLSCAN empty(blocks) " + empty + " of " + total + " heightmap-mismatch " + hmBad + " per chunk " + perChunk.join(","));
+  } catch (err) { log.info("COLSCAN failed: " + err); }
+}
