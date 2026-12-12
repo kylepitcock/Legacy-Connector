@@ -45,7 +45,7 @@ public final class Colors1122 {
     }
 
     /** The world legacy colour handlers read (the client world; a chunk mesher's region shows the same blocks). */
-    private static IBlockAccess world() {
+    static IBlockAccess world() {
         var level = Minecraft.getInstance().level;
         if (level == null) return null;
         Object world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
