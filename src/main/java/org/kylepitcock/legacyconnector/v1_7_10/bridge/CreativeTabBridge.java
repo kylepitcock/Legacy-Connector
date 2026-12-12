@@ -380,10 +380,19 @@ public final class CreativeTabBridge {
                 if (o instanceof ItemStack s && safeNonEmpty(s)) {
                     net.minecraft.world.item.ItemStack m = s.mcc$modern().copy();
                     m.setCount(1);
+                    var twin = TwinOreItems1710.twinStack(m);
                     try {
                         event.accept(m);
                     } catch (IllegalArgumentException | IllegalStateException duplicate) {
                         // Already present (e.g. two legacy items flattened to the same modern stack).
+                    }
+                    // a stone ore's deepslate item is listed next to it, as in the mod's own tab
+                    if (twin != null) {
+                        try {
+                            event.accept(twin);
+                        } catch (IllegalArgumentException | IllegalStateException duplicate) {
+                            // already listed
+                        }
                     }
                 }
             }
