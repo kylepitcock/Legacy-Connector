@@ -281,8 +281,75 @@ public final class Advancements1122 {
                 LOG.warn("Cannot read the advancements of {}: {}", mod.legacyId, e.toString());
             }
         }
+        addAddonFiles(out);
         return out;
     }
+
+    /**
+     * Addon jars without a mod of their own (they are game libraries after translation) keep the files of their host mod in a nested folder,
+     * {@code assets/<addon>/<hostMod>/advancements/**.json}; the host mod's own code walks that folder and adds the advancements to the host's
+     * namespace (the 1.12 advancement manager is reloaded by reflection, which the layer cannot honour). A folder named after a loaded 1.12.2 mod
+     * is read here under that mod's namespace.
+     */
+    private static void addAddonFiles(List<Entry> out) {
+        ModuleLayer own = Advancements1122.class.getModule().getLayer();
+        if (own == null) return;
+        Set<ModuleLayer> layers = new java.util.LinkedHashSet<>();
+        java.util.ArrayDeque<ModuleLayer> todo = new java.util.ArrayDeque<>(List.of(own));
+        while (!todo.isEmpty()) {
+            ModuleLayer l = todo.poll();
+            if (l != ModuleLayer.boot() && layers.add(l)) todo.addAll(l.parents());
+        }
+        Set<String> seenJars = new HashSet<>();
+        for (ModuleLayer layer : layers) for (Module module : layer.modules()) {
+            if (module.getDescriptor() == null) continue;
+            var location = layer.configuration().findModule(module.getName()).flatMap(r -> r.reference().location());
+            if (location.isEmpty()) continue;
+            java.io.File file;
+            try {
+                java.net.URI uri = location.get();
+                String path = "file".equals(uri.getScheme()) ? uri.getPath() : java.net.URLDecoder.decode(uri.getRawPath().replaceAll("%23\\d+!.*$", ""), StandardCharsets.UTF_8);
+                file = new java.io.File(path);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (!file.isFile() || !seenJars.add(file.getPath())) continue;
+            try (java.util.jar.JarFile jar = new java.util.jar.JarFile(file)) {
+                var manifest = jar.getManifest();
+                if (manifest == null || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))
+                        || !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))) continue;
+                List<String> names = new ArrayList<>();
+                for (var en = jar.entries(); en.hasMoreElements(); ) {
+                    String n = en.nextElement().getName();
+                    String[] parts = n.split("/", 5);
+                    // assets/<addon>/<hostMod>/advancements/<rest>.json
+                    if (parts.length == 5 && parts[0].equals("assets") && parts[3].equals("advancements") && n.endsWith(".json")
+                            && LegacyMods.find(parts[2]) != null) names.add(n);
+                }
+                if (names.isEmpty()) continue;
+                java.nio.file.FileSystem fs = FS_CACHE.computeIfAbsent(file.getPath(), k -> {
+                    try {
+                        return java.nio.file.FileSystems.newFileSystem(file.toPath());
+                    } catch (IOException | RuntimeException e) {
+                        return null;
+                    }
+                });
+                if (fs == null) continue;
+                java.util.Collections.sort(names);
+                for (String n : names) {
+                    String[] parts = n.split("/", 5);
+                    String name = Ids.normalizePath(parts[4].substring(0, parts[4].length() - ".json".length()));
+                    if (name.startsWith("_") || name.contains("/_")) continue;
+                    String key = Ids.normalizePath(parts[2]) + ":" + name;
+                    if (out.stream().noneMatch(e -> e.key.equals(key))) out.add(new Entry(key, fs.getPath(n)));
+                }
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("Cannot read the addon advancements of {}: {}", file.getName(), e.toString());
+            }
+        }
+    }
+
+    private static final Map<String, java.nio.file.FileSystem> FS_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Whether the {@code conditions} array of a file holds (only a missing mod fails it; unknown condition types hold). */
     private static boolean conditionsHold(JsonElement conditions) {
