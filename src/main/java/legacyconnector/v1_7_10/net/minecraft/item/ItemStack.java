@@ -680,7 +680,8 @@ public final class ItemStack {
         var x = a.mcc$stack.getItem();
         var y = b.mcc$stack.getItem();
         return x == y || a.mcc$stack.isEmpty() || b.mcc$stack.isEmpty() || mcc$deepslateOre(x) == mcc$deepslateOre(y)
-                || a.mcc$item != b.mcc$item || a.getItemDamage() != b.getItemDamage();
+                || a.mcc$item != b.mcc$item || a.getItemDamage() != b.getItemDamage()
+                || org.kylepitcock.legacyconnector.core.flatten.RecipeCallers.matching();
     }
 
     private static boolean mcc$deepslateOre(net.minecraft.world.item.Item item) {

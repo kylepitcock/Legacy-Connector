@@ -736,7 +736,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
      * (recipes accept it), but it must not stack onto the stone one. Asked wherever stacks are compared for merging, with the tags.
      */
     public static boolean mcc$sameVariant(ItemStack a, ItemStack b) {
-        return a.mcc$deepslate == b.mcc$deepslate || a.item != b.item || a.itemDamage != b.itemDamage;
+        return a.mcc$deepslate == b.mcc$deepslate || a.item != b.item || a.itemDamage != b.itemDamage
+                || org.kylepitcock.legacyconnector.core.flatten.RecipeCallers.matching();
     }
 
     public static boolean areItemStacksEqual(ItemStack a, ItemStack b) {
