@@ -71,6 +71,7 @@ public class Vec3i implements Comparable<Vec3i> {
 
     @Override
     public String toString() {
-        return "Vec3i{x=" + x + ", y=" + y + ", z=" + z + '}';
+        // vanilla: Guava toStringHelper(this) prints the simple class name (BlockPos{...}); mods show it in GUIs
+        return getClass().getSimpleName() + "{x=" + getX() + ", y=" + getY() + ", z=" + getZ() + '}';
     }
 }
