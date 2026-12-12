@@ -64,12 +64,18 @@ public final class Ids {
     public static String modVersionOnStack() {
         if (LOADER_VERSION.isEmpty()) return null;
         return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
-                .map(f -> LOADER_VERSION.get(spaceKey(f.getDeclaringClass()))).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+                .map(f -> versionOfClass(f.getDeclaringClass())).filter(java.util.Objects::nonNull).findFirst().orElse(null));
     }
 
     /** Whether a class belongs to a mod with a numeric id space (1.6.4 and older; 1.7.10 mods have none). */
     public static boolean idEraClass(Class<?> cls) {
         return cls.getClassLoader() != null && LOADER_VERSION.containsKey(spaceKey(cls));
+    }
+
+    /** The version of the mod a class belongs to, null for any other class (JDK frames have no class loader: the map takes no null key). */
+    private static String versionOfClass(Class<?> cls) {
+        Object key = spaceKey(cls);
+        return key == null ? null : LOADER_VERSION.get(key);
     }
 
     /** The key a mod's classes are found by: their named module (one per translated jar), else the class loader. */
@@ -84,7 +90,7 @@ public final class Ids {
         if (v != null) return v;
         if (SPACES.size() <= 1) return SPACES.isEmpty() ? "1.6.4" : SPACES.keySet().iterator().next();
         String found = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
-                .map(f -> LOADER_VERSION.get(spaceKey(f.getDeclaringClass()))).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+                .map(f -> versionOfClass(f.getDeclaringClass())).filter(java.util.Objects::nonNull).findFirst().orElse(null));
         return found != null ? found : SPACES.keySet().iterator().next();
     }
 
